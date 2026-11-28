@@ -1487,7 +1487,7 @@ quota_detect() {
       *,prjquota,*) QUOTA=active QUOTA_WHY="$hometarget has project quota"; return 0;;
     esac
     QUOTA=unsupported
-    QUOTA_WHY="$home is on its own file system ($hometarget, $(findmnt -no FSTYPE "$hometarget" 2>/dev/null || echo unknown)) without project quota; the installer prepares quota only on the root file system. Enable it by hand: https://github.com/maki-it/hostashi/wiki/Command-line#storage-pools (ext4: tune2fs -O project,quota -Q prjquota while unmounted, then prjquota in /etc/fstab)"
+    QUOTA_WHY="$home is on its own file system ($hometarget, $(findmnt -no FSTYPE "$hometarget" 2>/dev/null || echo unknown)) without project quota; the installer prepares quota only on the root file system. Enable it by hand: https://hostashi.com/docs/Command-line/#storage-pools (ext4: tune2fs -O project,quota -Q prjquota while unmounted, then prjquota in /etc/fstab)"
     return 0
   fi
   src=$(findmnt -no SOURCE / 2>/dev/null) fstype=$(findmnt -no FSTYPE / 2>/dev/null) opts=$(findmnt -no OPTIONS / 2>/dev/null)

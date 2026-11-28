@@ -74,7 +74,7 @@ func adminCmd(ctx context.Context, c *agentrpc.Client, cmd string, args []string
 		}
 
 		if p.Quota != "enforced" {
-			fmt.Fprintf(out, "note: disk limits on %s are not enforced (quota %s); see the wiki page Command-line, storage pools\n",
+			fmt.Fprintf(out, "note: disk limits on %s are not enforced (quota %s); see https://hostashi.com/docs/Command-line/#storage-pools\n",
 				p.Path, orUnknown(p.Quota))
 		}
 	case sub == "pool rename" && len(args) == 3:

@@ -38,7 +38,7 @@ Full drafts for the decisions that need the project owner's input. The overview 
 | [0040](0040-file-manager.md) | File manager in the panel | Accepted |
 | [0041](0041-external-database-servers.md) | External database servers | Accepted (Addendum 1 too) |
 | [0042](0042-panel-on-port-443.md) | Panel on port 443 under its own host name | Accepted |
-| [0043](0043-user-documentation.md) | User documentation in the GitHub wiki | Accepted |
+| [0043](0043-user-documentation.md) | User documentation in the GitHub wiki | Superseded by 0079 |
 | [0044](0044-outgoing-email.md) | Outgoing email through an SMTP relay | Accepted |
 | [0045](0045-object-cache-per-site.md) | Object cache (Valkey) per site | Accepted |
 | [0046](0046-page-cache-per-site.md) | Page cache (nginx FastCGI cache) per site | Accepted |

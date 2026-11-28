@@ -68,7 +68,7 @@ XDG_CONFIG_HOME
 # SEE ALSO
 **nginx**(8), **systemctl**(1), **restic**(1)
 
-The documentation is at <https://github.com/maki-it/hostashi/wiki>.
+The documentation is at <https://hostashi.com/docs/>.
 `
 
 // manCommand is one entry of the usage text: one or more lines of

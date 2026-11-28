@@ -67,4 +67,14 @@ The wiki sync (`wiki.yml`) is removed once the site is live. The wiki keeps one 
 
 ## Open questions for Kim
 
-None left; decided by Kim in the thread on 2026-11-28: deploy option A, one site, a detailed start page. Accepted by Kim on 2026-11-28. `www.hostashi.com` redirects to `hostashi.com` with the site's www setting (ADR-0065), and `hostashi.de` with `www.hostashi.de` redirect there too, as redirect domains of the same site (ADR-0068) [A: recommendation, not asked yet].
+None left; decided by Kim in the thread on 2026-11-28: deploy option A, one site, a detailed start page. Accepted by Kim on 2026-11-28. `www.hostashi.com` redirects to `hostashi.com` with the site's www setting (ADR-0065). `hostashi.de` is not used for now (Kim, 2026-11-29).
+
+## Implementation notes (2026-11-29)
+
+Notes on the rollout; they change no decision.
+
+- PR 672 moved the pages to `website/docs/docs/` and added the Zensical project with a strict build in the Docs workflow. Fonts are served by the site (`font = false`, no Google Fonts), and there is no `repo_url`, so visitors' browsers never call `api.github.com`.
+- PR 674 added the start pages of `hostashi.com` and `get.hostashi.com` (screenshots approved by Kim); both present Hostashi as a product of Maki IT with a link to maki-it.de (Kim, 2026-11-28).
+- PR 676 added `website.yml`, which publishes the build to the branch `website`. Kim set up the static site with Git deploy of that branch over HTTPS and the repository webhook on 2026-11-29.
+- Page addresses keep the wiki's file names (`/docs/Install/`), so links written since the move stay valid.
+- After that, the wiki workflow only replaces the wiki with one page that points to `hostashi.com/docs/`; `_Sidebar.md` and `_Footer.md` are gone; `install.sh`, the man page and the README link to the new address.

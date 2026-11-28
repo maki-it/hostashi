@@ -37,13 +37,13 @@ sudo bash install.sh --panel-domain panel.example.com        # shows the plan
 sudo bash install.sh --yes --panel-domain panel.example.com  # installs
 ```
 
-The script adds the signed Hostashi apt repository (`get.hostashi.com/apt`), installs the `hostashi` package and runs its installer. Later updates come with `sudo apt upgrade`. Releases are signed with Sigstore; see [Releases](https://github.com/maki-it/hostashi/wiki/Releases) for how to check a download.
+The script adds the signed Hostashi apt repository (`get.hostashi.com/apt`), installs the `hostashi` package and runs its installer. Later updates come with `sudo apt upgrade`. Releases are signed with Sigstore; see [Releases](https://hostashi.com/docs/Releases/) for how to check a download.
 
-Requirements, options and the first login: [Install](https://github.com/maki-it/hostashi/wiki/Install) in the wiki.
+Requirements, options and the first login: [Install](https://hostashi.com/docs/Install/) in the documentation.
 
 ## Documentation
 
-- **Using Hostashi:** the [wiki](https://github.com/maki-it/hostashi/wiki). It is written in [`website/docs/docs/`](website/docs/docs/) and mirrored after each merge ([ADR-0043](docs/adr/0043-user-documentation.md)).
+- **Using Hostashi:** the [documentation on hostashi.com](https://hostashi.com/docs/). It is written in [`website/docs/docs/`](website/docs/docs/) and published after each merge ([ADR-0079](docs/adr/0079-website-and-docs-with-zensical.md)).
 - **How it is built:** the planning documents below and the architecture decision records in [`docs/adr/`](docs/adr/).
 
 | # | Document | Content |

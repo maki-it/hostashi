@@ -8,10 +8,6 @@
 site_name = "Hostashi"
 site_description = "Open-source control panel for a single Linux server"
 site_url = "https://hostashi.com/"
-exclude_docs = """
-_Sidebar.md
-_Footer.md
-"""
 # No repo_url: the theme would fetch stars and forks from api.github.com in
 # every visitor's browser. The footer links to GitHub instead.
 copyright = 'Hostashi is a product of <a href="https://maki-it.de/">Maki IT</a> · Text licensed under CC-BY-4.0 · © 2026 Maki IT'

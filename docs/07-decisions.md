@@ -46,7 +46,7 @@ Index of all architecture decision records; the full texts are in [`adr/`](adr/)
 | 0040 | File manager in the panel | Accepted on 2026-11-20 ([adr/0040](adr/0040-file-manager.md)) | |
 | 0041 | External database servers | Accepted on 2026-11-20 ([adr/0041](adr/0041-external-database-servers.md)) | |
 | 0042 | Panel on port 443 under its own host name | Accepted on 2026-11-20 ([adr/0042](adr/0042-panel-on-port-443.md)) | |
-| 0043 | User documentation in the GitHub wiki | Accepted on 2026-11-20 ([adr/0043](adr/0043-user-documentation.md)) | |
+| 0043 | User documentation in the GitHub wiki | Superseded by 0079 on 2026-11-29 ([adr/0043](adr/0043-user-documentation.md)) | |
 | 0044 | Outgoing email through an SMTP relay | Accepted on 2026-11-21 ([adr/0044](adr/0044-outgoing-email.md)) | |
 | 0045 | Object cache (Valkey) per site | Accepted on 2026-11-21 ([adr/0045](adr/0045-object-cache-per-site.md)) | |
 | 0046 | Page cache (nginx FastCGI cache) per site | Accepted on 2026-11-21 ([adr/0046](adr/0046-page-cache-per-site.md)) | |
@@ -370,7 +370,7 @@ These questions were asked before the first line of code. They are all answered:
 
 ## ADR-0043 User documentation in the GitHub wiki
 
-**Full text (status Accepted, 2026-11-20):** [adr/0043](adr/0043-user-documentation.md). Summary: Kim wants proper end-user documentation in the repository's GitHub wiki. Recommended: write the pages in the main repository under `docs/wiki/` so they get PR review, markdownlint, link check and REUSE, and mirror them to the wiki with a small `git`-only workflow after each merge. Task-oriented pages for server admins, panel admins, managers and users, from install to recovery. Screenshots only after the UI redesign, taken with the Playwright e2e setup. Decided by Kim: mirrored from the repository.
+**Full text (status Accepted 2026-11-20, superseded by ADR-0079 on 2026-11-29):** [adr/0043](adr/0043-user-documentation.md). Summary: Kim wants proper end-user documentation in the repository's GitHub wiki. Recommended: write the pages in the main repository under `docs/wiki/` so they get PR review, markdownlint, link check and REUSE, and mirror them to the wiki with a small `git`-only workflow after each merge. Task-oriented pages for server admins, panel admins, managers and users, from install to recovery. Screenshots only after the UI redesign, taken with the Playwright e2e setup. Decided by Kim: mirrored from the repository.
 
 ## ADR-0044 Outgoing email through an SMTP relay
 

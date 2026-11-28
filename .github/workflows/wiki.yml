@@ -1,11 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# Mirrors website/docs/docs/ to the repository's GitHub wiki (ADR-0043) until
-# hostashi.com serves the documentation (ADR-0079). The wiki is
-# a copy: every run replaces its content, so edits made in the wiki's web
-# editor do not survive. Links between pages are written as Page.md so the
-# link checker can follow them in the repository; the copy drops ".md",
-# which is how the wiki links its pages.
+# The user documentation moved from the GitHub wiki (ADR-0043) to
+# hostashi.com (ADR-0079). This workflow replaces the wiki's content with one
+# page that points there, so old links still lead somewhere. It runs when
+# this file changes or by hand.
 
 name: Wiki
 
@@ -13,7 +11,6 @@ on:
   push:
     branches: [main]
     paths:
-      - "website/docs/docs/**"
       - ".github/workflows/wiki.yml"
   workflow_dispatch:
 
@@ -26,15 +23,12 @@ concurrency:
 
 jobs:
   sync:
-    name: Mirror website/docs/docs to the wiki
+    name: Point the wiki to hostashi.com
     runs-on: ubuntu-latest
     permissions:
       # The wiki is pushed with the job token; it needs write access.
       contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - name: Push to the wiki
         env:
           TOKEN: ${{ github.token }}
@@ -46,10 +40,13 @@ jobs:
           git -c http.extraheader="$auth" clone --depth 1 "https://github.com/$REPO.wiki.git" "$RUNNER_TEMP/wiki"
           wiki="$RUNNER_TEMP/wiki"
           find "$wiki" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          cp -R website/docs/docs/. "$wiki/"
-          # [text](Page.md) and [text](Page.md#part) -> [text](Page) and [text](Page#part)
-          find "$wiki" -name '*.md' -not -path "$wiki/.git/*" \
-            -exec sed -i -E 's/\]\(([A-Za-z0-9_-]+)\.md(#[^)]*)?\)/](\1\2)/g' {} +
+          cat >"$wiki/Home.md" <<'MD'
+          # Hostashi documentation
+
+          The documentation has moved to **[hostashi.com/docs](https://hostashi.com/docs/)**.
+
+          Its source is in [`website/docs/docs/`](https://github.com/maki-it/hostashi/tree/main/website/docs/docs) in the repository.
+          MD
           cd "$wiki"
           git add -A
           if git diff --cached --quiet; then
