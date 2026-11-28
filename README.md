@@ -43,7 +43,7 @@ Requirements, options and the first login: [Install](https://hostashi.com/docs/I
 
 ## Documentation
 
-- **Using Hostashi:** the [documentation on hostashi.com](https://hostashi.com/docs/). It is written in [`website/docs/docs/`](website/docs/docs/) and published after each merge ([ADR-0079](docs/adr/0079-website-and-docs-with-zensical.md)).
+- **Using Hostashi:** the documentation on [hostashi.com](https://hostashi.com/). It is written in [`website/docs/docs/`](website/docs/docs/) and published after each merge ([ADR-0079](docs/adr/0079-website-and-docs-with-zensical.md)).
 - **How it is built:** the planning documents below and the architecture decision records in [`docs/adr/`](docs/adr/).
 
 | # | Document | Content |
