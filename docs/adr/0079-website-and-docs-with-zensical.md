@@ -76,5 +76,5 @@ Notes on the rollout; they change no decision.
 - PR 672 moved the pages to `website/docs/docs/` and added the Zensical project with a strict build in the Docs workflow. Fonts are served by the site (`font = false`, no Google Fonts), and there is no `repo_url`, so visitors' browsers never call `api.github.com`.
 - PR 674 added the start pages of `hostashi.com` and `get.hostashi.com` (screenshots approved by Kim); both present Hostashi as a product of Maki IT with a link to maki-it.de (Kim, 2026-11-28).
 - PR 676 added `website.yml`, which publishes the build to the branch `website`. Kim set up the static site with Git deploy of that branch over HTTPS and the repository webhook on 2026-11-29.
-- Page addresses keep the wiki's file names (`/docs/Install/`), so links written since the move stay valid.
+- Page addresses keep the wiki's file names (`/docs/Install/`), so links written since the move stay valid; only `Home.md` became `index.md`, so `/docs/` itself is the introduction (nginx answered 403 for a folder without an index).
 - After that, the wiki workflow only replaces the wiki with one page that points to `hostashi.com/docs/`; `_Sidebar.md` and `_Footer.md` are gone; `install.sh`, the man page and the README link to the new address.

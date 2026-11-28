@@ -29,7 +29,7 @@ sudo bash install.sh --yes --panel-domain panel.example.com
 
 <div class="hs-actions" markdown>
 [Install guide](docs/Install.md){ .md-button .md-button--primary }
-[Read the docs](docs/Home.md){ .md-button }
+[Read the docs](docs/index.md){ .md-button }
 [Source on GitHub](https://github.com/maki-it/hostashi){ .md-button .hs-button--plain }
 </div>
 

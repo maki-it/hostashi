@@ -15,7 +15,7 @@ extra_css = ["stylesheets/hostashi.css"]
 nav = [
   { "Home" = "index.md" },
   { "Getting started" = [
-    { "Introduction" = "docs/Home.md" },
+    { "Introduction" = "docs/index.md" },
     { "Install" = "docs/Install.md" },
     { "First steps" = "docs/First-steps.md" },
   ] },
