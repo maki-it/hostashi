@@ -7,6 +7,7 @@ The cache is off until you switch it on. It listens only on a socket that the si
 ## Switch it on
 
 **For:** everyone who can change the site.
+{ .hs-for }
 
 1. Open the site and go to the **App › Cache** tab.
 2. Under **Object cache**, switch it on. It starts with 64 MiB.
@@ -28,6 +29,7 @@ Other apps connect to the Unix socket `/run/hostashi-valkey/<site>/valkey.sock` 
 ## Size
 
 **For:** admins and managers.
+{ .hs-for }
 
 The size is 32 to 1024 MiB and at most half of the site's memory limit, so the cache cannot take the memory PHP needs. When the cache is full, it drops the entries used least recently. Change the size on the same card; the cache restarts and is empty afterwards.
 
@@ -36,6 +38,7 @@ The cache's memory counts against the site's memory limit, because it runs in th
 ## Default in a limit preset
 
 **For:** admins.
+{ .hs-for }
 
 A limit preset can switch the object cache on for its sites: under **Limits**, edit the preset and choose a size under **Default for new sites**. A site gets the cache when it is created, imported or switched to the preset. If you change the size in the preset later, sites that follow the preset and have the cache on get the new size; the preset never switches a site's cache on or off afterwards. The size must be at most half of the preset's memory limit.
 

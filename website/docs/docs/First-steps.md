@@ -1,6 +1,7 @@
 # First steps
 
 **For:** the first panel admin, right after the [install](Install.md).
+{ .hs-for }
 
 ## 1. Create the admin account
 

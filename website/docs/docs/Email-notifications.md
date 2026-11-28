@@ -7,6 +7,7 @@ Email is off until an admin sets up a relay. Without it everything works as befo
 ## Set up the relay
 
 **For:** admins.
+{ .hs-for }
 
 1. Open **Email** in the Administration part of the menu.
 2. Enter the relay:
@@ -33,6 +34,7 @@ Links in emails point to the panel's own address (the `--panel-domain` of the in
 ## Your email address
 
 **For:** every account.
+{ .hs-for }
 
 On **Your account → Email**, enter your address. Hostashi sends a link to it; the address is used only after you open that link (within 24 hours). Changing the address sends a note to the old one. When an admin invites you with an address, accepting the invitation confirms it.
 

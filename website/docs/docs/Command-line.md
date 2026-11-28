@@ -1,6 +1,7 @@
 # Command line
 
 **For:** server admin. Every command runs on the server as root, for example with `sudo`, unless it says otherwise.
+{ .hs-for }
 
 Most work is done in the panel. The command line is for what the panel cannot do for you: the first login, getting back in, checks and emergencies.
 
@@ -100,10 +101,14 @@ These commands go through the panel's API like [`hostashi api`](#using-the-api-f
 
 A storage pool is an extra volume for site homes, for example a provider volume for large sites. Hostashi never formats or mounts a volume. You prepare it first:
 
-> **Before you format:** check the device twice.
-> Formatting erases everything on the volume, and `mkfs` does not know whether you still need it. Before step 1, run `lsblk -f` and `cat /etc/fstab` and make sure the device is the new, empty volume: it has no mount point, no label or UUID that `/etc/fstab` still uses, and is not where `/home` lives. Hypervisors and cloud consoles may attach a volume under a name that an earlier disk had (`/dev/sdb`), so go by size and serial (`lsblk -o NAME,SIZE,SERIAL,LABEL,UUID,MOUNTPOINTS`), not by name.
->
-> If the volume replaces an old one, remove or comment out the old line in `/etc/fstab` and run `systemctl daemon-reload`. A line whose device is gone makes systemd wait 90 seconds for it at every login below that mount point, and without `nofail` the next boot stops in emergency mode. `hostashi doctor` reports such lines (`system.fstab`).
+<div class="admonition warning" markdown>
+<p class="admonition-title">Before you format: check the device twice</p>
+
+Formatting erases everything on the volume, and `mkfs` does not know whether you still need it. Before step 1, run `lsblk -f` and `cat /etc/fstab` and make sure the device is the new, empty volume: it has no mount point, no label or UUID that `/etc/fstab` still uses, and is not where `/home` lives. Hypervisors and cloud consoles may attach a volume under a name that an earlier disk had (`/dev/sdb`), so go by size and serial (`lsblk -o NAME,SIZE,SERIAL,LABEL,UUID,MOUNTPOINTS`), not by name.
+
+If the volume replaces an old one, remove or comment out the old line in `/etc/fstab` and run `systemctl daemon-reload`. A line whose device is gone makes systemd wait 90 seconds for it at every login below that mount point, and without `nofail` the next boot stops in emergency mode. `hostashi doctor` reports such lines (`system.fstab`).
+
+</div>
 
 1. Create an ext4 or XFS file system on the volume. For disk limits per site, create it with project quota: `mkfs.ext4 -O quota,project -E quotatype=prjquota /dev/...` (an existing, unmounted ext4 volume: `tune2fs -O project,quota -Q prjquota /dev/...`). XFS needs nothing at this step.
 2. Add it to `/etc/fstab` by UUID (from `lsblk -f`, not `/dev/sdX`) with `nosuid,nodev,nofail` and, for disk limits, `prjquota`, for example `UUID=... /srv/vol1 ext4 nosuid,nodev,nofail,prjquota 0 2`, then run `systemctl daemon-reload` and mount it.

@@ -1,6 +1,7 @@
 # Limits
 
 **For:** panel admins and managers set limits; users can see them.
+{ .hs-for }
 
 Each site with a Linux user has its own limits, so one busy or broken site cannot slow down the others. The site's **Operations › Limits** tab shows them and what the site uses.
 

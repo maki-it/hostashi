@@ -1,8 +1,9 @@
 # Git deploy
 
-A site can take its files from a Git repository. Each deploy fetches the branch, builds it in a new release folder and switches the site to it in one step, so visitors never see a half-updated site and a failed build never goes live. Older releases stay for a rollback.
-
 **For:** admins and managers of a site set up the repository; everybody who can open the site, users too, can deploy and roll back.
+{ .hs-for }
+
+A site can take its files from a Git repository. Each deploy fetches the branch, builds it in a new release folder and switches the site to it in one step, so visitors never see a half-updated site and a failed build never goes live. Older releases stay for a rollback.
 
 The **Files › Git deploy** tab is there for static, PHP, Node.js, app and Python sites. Proxy and redirect sites have no files of their own, so they have no Git tab.
 
@@ -29,7 +30,12 @@ Open the site's **Files › Git deploy** tab and fill in the form.
 
 The build runs as the site's Linux user, inside the site's limits, with the site's Node.js and Python first on the `PATH`. It can do what the site's user can do over SSH, nothing more.
 
-> **Shared paths matter.** Each deploy starts from the files in the repository. Anything the site writes into its own folder while it runs, such as uploads or plugins that WordPress installs, is gone after the next deploy unless its path is shared. On the first deploy, a shared file from the repository (a default `.env`, say) becomes the starting point; later deploys keep the shared copy.
+<div class="admonition note" markdown>
+<p class="admonition-title">Shared paths matter</p>
+
+Each deploy starts from the files in the repository. Anything the site writes into its own folder while it runs, such as uploads or plugins that WordPress installs, is gone after the next deploy unless its path is shared. On the first deploy, a shared file from the repository (a default `.env`, say) becomes the starting point; later deploys keep the shared copy.
+
+</div>
 
 ### Access token
 

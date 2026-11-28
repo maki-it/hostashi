@@ -1,10 +1,11 @@
 # Real visitor address
 
+**For:** everyone who can change the site; own proxy addresses only admins.
+{ .hs-for }
+
 Behind a CDN such as Cloudflare or behind a load balancer, every request seems to come from the proxy. The site's logs, PHP's `REMOTE_ADDR`, the `X-Real-IP` of apps and proxied sites, and the maintenance allowlist then all see the proxy's address instead of the visitor's.
 
 With the setting on, nginx takes the visitor's address from a header, but only for connections that come from the proxies you trust. A request from anywhere else keeps its own address, whatever headers it sends. The setting is per site and off by default.
-
-**For:** everyone who can change the site; own proxy addresses only admins.
 
 ## Switch it on
 

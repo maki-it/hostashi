@@ -1,8 +1,9 @@
 # Security headers
 
-A site can send the common security headers with every answer: error pages, files and the answers of PHP alike. You switch them on the site's **Security › Security headers** tab. HSTS has its own switch on the **Domains & HTTPS › HTTPS** tab.
-
 **For:** everyone who can change the site.
+{ .hs-for }
+
+A site can send the common security headers with every answer: error pages, files and the answers of PHP alike. You switch them on the site's **Security › Security headers** tab. HSTS has its own switch on the **Domains & HTTPS › HTTPS** tab.
 
 ## Change the headers
 

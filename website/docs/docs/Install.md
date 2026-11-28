@@ -1,12 +1,13 @@
 # Install
 
 **For:** server admin (needs root on the server).
+{ .hs-for }
 
 Hostashi installs on a **fresh** server and sets up everything it needs itself: nginx, PHP-FPM, MariaDB, fail2ban, a firewall, disk quota and the panel. Do not install it on a server that already hosts websites.
 
 ## Requirements
 
-| | |
+| Requirement | Details |
 |---|---|
 | Operating system | Debian 13 or Ubuntu 26.04 LTS, freshly installed |
 | Architecture | amd64 or arm64 |

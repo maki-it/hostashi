@@ -1,8 +1,9 @@
 # System settings
 
-Hostashi shows the server's hostname, time zone, clock and uptime, changes the hostname and the time zone, and reboots the server ([ADR-0060](https://github.com/maki-it/hostashi/blob/main/docs/adr/0060-time-zone-hostname-and-reboot.md)). The page also holds the panel's own certificate and its real visitor address.
-
 **For:** admins. Managers and users do not see the page.
+{ .hs-for }
+
+Hostashi shows the server's hostname, time zone, clock and uptime, changes the hostname and the time zone, and reboots the server ([ADR-0060](https://github.com/maki-it/hostashi/blob/main/docs/adr/0060-time-zone-hostname-and-reboot.md)). The page also holds the panel's own certificate and its real visitor address.
 
 Open **System** in the Server part of the menu.
 

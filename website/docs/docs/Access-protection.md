@@ -1,8 +1,9 @@
 # Access protection
 
-A site can let only some addresses in, block some addresses, or ask for a user name and password: for the whole site or only for some paths, such as the admin area of a CMS. nginx checks this before the site sees a request, for every file and page. You set it on the site's **Security › Access** tab.
-
 **For:** everyone who can change the site.
+{ .hs-for }
+
+A site can let only some addresses in, block some addresses, or ask for a user name and password: for the whole site or only for some paths, such as the admin area of a CMS. nginx checks this before the site sees a request, for every file and page. You set it on the site's **Security › Access** tab.
 
 ![The Access tab of a site](images/site-access.png)
 

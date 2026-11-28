@@ -1,5 +1,8 @@
 # Staging and copies
 
+**For:** panel admins and managers.
+{ .hs-for }
+
 **Copy site** creates a new site from an existing one. You get a copy of its files, of its databases on this server and of its settings. A **staging copy** is meant for trying changes, such as a WordPress or plugin update, a new theme or another PHP version. You test on a separate domain with real content, and the live site stays as it is.
 
 It is in the **Actions** menu of the site header (**Copy site…**), which opens the card on the site's Overview. Only admins and managers see it.

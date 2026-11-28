@@ -1,6 +1,7 @@
 # Site types
 
 **For:** panel admins and managers. Users see the type of their sites and can switch a site between static and PHP.
+{ .hs-for }
 
 Every site has one type. It decides what serves the site's domains. Domains, HTTPS, security headers, the maintenance page and the site logs work the same for every type.
 

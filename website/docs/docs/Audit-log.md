@@ -1,8 +1,9 @@
 # Audit log
 
-Hostashi writes every change made in the panel or through the API to an audit log: who did it, when, what it was and what it concerned. Failed logins and rejected API tokens are in it too. Entries cannot be changed or deleted, not even by an admin.
-
 **For:** admins. Managers and users do not see the audit log.
+{ .hs-for }
+
+Hostashi writes every change made in the panel or through the API to an audit log: who did it, when, what it was and what it concerned. Failed logins and rejected API tokens are in it too. Entries cannot be changed or deleted, not even by an admin.
 
 ## View the log
 

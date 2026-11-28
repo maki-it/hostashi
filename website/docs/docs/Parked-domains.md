@@ -7,6 +7,7 @@ A domain is either parked or belongs to a site, never both.
 ## Park a domain
 
 **For:** admins and managers.
+{ .hs-for }
 
 1. Open **Parked domains** and choose **Park a domain**.
 2. Enter the domain, pick a parking page and choose whether it gets HTTPS.
@@ -16,6 +17,7 @@ The built-in parking page is used unless you choose one of your own under **Main
 ## Make a site of a parked domain
 
 **For:** admins and managers.
+{ .hs-for }
 
 1. Open **Parked domains**. In the domain's row, choose the globe button **Make a site**, or open the domain and use **Make a site** there.
 2. The **New site** form opens with the domain filled in and HTTPS set as it was for the parked domain. Add more domains, such as the `www.` name, if you want.
@@ -26,6 +28,7 @@ The parking page ends when the site is live. The site gets its own certificate; 
 ## Delete a site and park its domains
 
 **For:** admins and managers.
+{ .hs-for }
 
 This deletes the site with its files, databases, cron jobs and SSH logins, like **Delete**, and parks the domains you choose in the same step, so they keep answering.
 

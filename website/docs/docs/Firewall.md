@@ -1,6 +1,7 @@
 # Firewall
 
 **For:** panel admins.
+{ .hs-for }
 
 Hostashi runs its own firewall (nftables). It lets in SSH, the websites and the panel, and drops everything else. Outgoing traffic is not limited. If your provider has a firewall in front of the server as well, that one still applies: open a port there too.
 

@@ -1,10 +1,11 @@
 # Virus scan
 
+**For:** admins switch the scan on for the server. Everybody who can open a site, users too, can scan it and quarantine flagged files. Admins and managers of the site change its schedule, mark false positives and restore files from the quarantine.
+{ .hs-for }
+
 The virus scan checks the files of your sites with [ClamAV](https://www.clamav.net/), the open-source scanner from the server's distribution. It finds known malware such as web shells, mailers and infected uploads, lists the files it flagged and lets you move them into a quarantine. It never deletes a file.
 
 A clean result does not mean a clean site: ClamAV finds known samples only. Keep the sites' software up to date and the [firewall](Firewall.md) on.
-
-**For:** admins switch the scan on for the server. Everybody who can open a site, users too, can scan it and quarantine flagged files. Admins and managers of the site change its schedule, mark false positives and restore files from the quarantine.
 
 ## Switch it on
 

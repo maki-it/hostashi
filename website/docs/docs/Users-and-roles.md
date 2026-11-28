@@ -1,6 +1,7 @@
 # Users and roles
 
 **For:** panel admins.
+{ .hs-for }
 
 ## Roles
 

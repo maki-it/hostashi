@@ -1,6 +1,7 @@
 # API tokens
 
 **For:** everyone with a panel account.
+{ .hs-for }
 
 An API token lets a script, a monitoring system, a deploy job or the `hostashi` command line use the panel's API as you. You can have several tokens, one for each job, and each one has its own name, scopes, sites and lifetime. Revoke a token and only the job that used it stops working.
 

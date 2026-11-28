@@ -1,6 +1,7 @@
 # Cron jobs
 
 **For:** everybody who can open a site, including users.
+{ .hs-for }
 
 A cron job runs a command on a schedule, as the site's Linux user, inside the site's limits. Open the site's **App › Cron** tab.
 

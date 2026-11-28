@@ -1,8 +1,9 @@
 # Application profiles and hardening
 
-An application profile tells the panel what runs on a static or PHP site, such as WordPress or Laravel. The profile brings hardening rules: nginx answers requests for files that should never be public with 404, before the site's files or PHP see them. You choose the profile when you create a site and can change it later on the site's **Security › Hardening** tab.
-
 **For:** everyone who can change the site.
+{ .hs-for }
+
+An application profile tells the panel what runs on a static or PHP site, such as WordPress or Laravel. The profile brings hardening rules: nginx answers requests for files that should never be public with 404, before the site's files or PHP see them. You choose the profile when you create a site and can change it later on the site's **Security › Hardening** tab.
 
 ![The Hardening tab of a WordPress site](images/site-hardening.png)
 
@@ -62,6 +63,7 @@ Hidden files and folders such as `.git`, `.env` or `.htaccess` are always blocke
 Admins can make their own profiles, for example a WordPress profile that also blocks `readme.html`, or a static profile that serves `htdocs/dist`. An own profile has the same values as a built-in one and no nginx text.
 
 **For:** admins. Everyone who can create or change a site can choose an own profile.
+{ .hs-for }
 
 ![The list of application profiles](images/profiles.png)
 

@@ -1,8 +1,9 @@
 # Database limits
 
-Every site has two values for its local databases, next to its disk space and memory: a size at which Hostashi warns, and how many connections each of its database users may open at the same time. They come from the site's limit preset and can be changed per site.
-
 **For:** administrators, who edit the presets, and managers, who change the limits of a site. Everyone who can open a site sees its values.
+{ .hs-for }
+
+Every site has two values for its local databases, next to its disk space and memory: a size at which Hostashi warns, and how many connections each of its database users may open at the same time. They come from the site's limit preset and can be changed per site.
 
 ## The values
 

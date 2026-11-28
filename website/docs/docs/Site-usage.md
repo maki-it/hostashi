@@ -1,8 +1,9 @@
 # Site usage
 
-Hostashi shows how much CPU, memory, disk I/O and web traffic each site uses, so you can see which site loads the server most.
-
 **For:** a site's own usage, everyone who may see the site. The ranking of all sites, admins only.
+{ .hs-for }
+
+Hostashi shows how much CPU, memory, disk I/O and web traffic each site uses, so you can see which site loads the server most.
 
 ## Usage of a site
 

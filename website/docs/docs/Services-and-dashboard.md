@@ -1,8 +1,9 @@
 # Services and dashboard
 
-Hostashi shows the system services the panel depends on, restarts them on request and keeps a history of the server's load: CPU, memory, network and disks.
-
 **For:** admins. Managers and users see neither the services nor the dashboard.
+{ .hs-for }
+
+Hostashi shows the system services the panel depends on, restarts them on request and keeps a history of the server's load: CPU, memory, network and disks.
 
 ## Dashboard
 

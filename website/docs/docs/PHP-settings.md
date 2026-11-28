@@ -1,8 +1,9 @@
 # PHP settings
 
-Every site runs its own PHP. On the site's **App › PHP** tab you choose the PHP version and set the most common PHP settings, such as the memory limit, the largest upload and the time zone. Only the twelve settings below can be set. Settings that keep sites apart, such as `open_basedir` or `disable_functions`, stay fixed.
-
 **For:** everyone who can change the site.
+{ .hs-for }
+
+Every site runs its own PHP. On the site's **App › PHP** tab you choose the PHP version and set the most common PHP settings, such as the memory limit, the largest upload and the time zone. Only the twelve settings below can be set. Settings that keep sites apart, such as `open_basedir` or `disable_functions`, stay fixed.
 
 ## Change a setting
 

@@ -1,6 +1,7 @@
 # Backups
 
 **For:** panel admins.
+{ .hs-for }
 
 Hostashi backs up every site's files and every database once a day with restic, encrypted, to an SFTP server. Restores never touch the live site.
 

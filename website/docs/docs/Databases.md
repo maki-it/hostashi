@@ -1,6 +1,7 @@
 # Databases
 
 **For:** everybody who can open a site, including users.
+{ .hs-for }
 
 Every database belongs to one site. By default databases live in the server's own MariaDB; admins can add external servers (see below).
 
@@ -37,6 +38,7 @@ On the database's page, **Delete database** removes it together with its users. 
 ## External database servers
 
 **For:** admins. Under **Hosting → Databases → Database servers**, add a MariaDB, MySQL (8.0 or newer) or PostgreSQL server that the panel creates databases on:
+{ .hs-for }
 
 - Give it a name for the panel, the host name or address, the port and an administrator account. For MariaDB and MySQL it needs `CREATE`, `DROP`, `CREATE USER` and `GRANT OPTION`; for PostgreSQL a role with `CREATEDB` and `CREATEROLE`, not a superuser.
 - The panel stores that administrator password encrypted. It is the only database password Hostashi keeps.

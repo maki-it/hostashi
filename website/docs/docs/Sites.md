@@ -1,6 +1,7 @@
 # Sites
 
 **For:** panel admins and managers. Users see and change only the sites they were given.
+{ .hs-for }
 
 A site is everything that answers for a set of domains: the web server configuration, the certificate and, for most types, its own Linux user with a home folder, its own PHP, Node.js or Python processes, cron jobs, SSH access and limits. Sites cannot read each other's files.
 

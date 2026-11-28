@@ -5,6 +5,7 @@ What to do when you cannot get into the panel any more.
 ## Locked out: lost password or second factor
 
 **For:** server admin (needs root on the server).
+{ .hs-for }
 
 If you lost your password, your authenticator app or your passkeys, an admin can reset your account in the panel. If **you are the last admin**, nobody can do that for you, so Hostashi has a command for it on the server.
 

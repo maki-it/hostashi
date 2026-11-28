@@ -1,6 +1,7 @@
 # Moving from CloudPanel
 
 **For:** panel admins.
+{ .hs-for }
 
 Hostashi can take over the sites of a CloudPanel server: their domains, files, databases, PHP settings, cron jobs, SSH keys and checked nginx directives. The move goes from the old server to a **new** server with Hostashi; the old server keeps running until every site is switched, and is turned off afterwards.
 

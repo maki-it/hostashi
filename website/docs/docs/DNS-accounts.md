@@ -1,5 +1,8 @@
 # DNS accounts
 
+**For:** admins. Managers and users see which check a site uses but cannot switch it to DNS, because DNS can get certificates for names that do not point to this server.
+{ .hs-for }
+
 By default Let's Encrypt checks a domain over HTTP: it fetches a file from port 80 of the server the domain points to. With a DNS account, Hostashi can prove the domain over DNS instead (DNS-01): it writes a short-lived TXT record through the API of your DNS provider. That helps when
 
 - port 80 is closed or the site sits behind a proxy that does not pass the check through,
@@ -7,8 +10,6 @@ By default Let's Encrypt checks a domain over HTTP: it fetches a file from port 
 - and later for wildcard names such as `*.example.com`, which Let's Encrypt only issues over DNS.
 
 Hostashi does not run DNS itself. It only creates and deletes `_acme-challenge` TXT records at your provider.
-
-**For:** admins. Managers and users see which check a site uses but cannot switch it to DNS, because DNS can get certificates for names that do not point to this server.
 
 ![The DNS accounts page](images/dns-accounts.png)
 

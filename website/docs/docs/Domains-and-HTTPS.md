@@ -1,6 +1,7 @@
 # Domains and HTTPS
 
 **For:** panel admins and managers. Users cannot change domains or certificates, because a domain is a claim on a name that other customers might need.
+{ .hs-for }
 
 ## Point the domain to the server
 

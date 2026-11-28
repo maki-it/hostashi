@@ -1,6 +1,9 @@
 # Releases
 
-How Hostashi releases are signed and published (ADR-0050). This page is for maintainers.
+**For:** maintainers of Hostashi.
+{ .hs-for }
+
+How Hostashi releases are signed and published ([ADR-0050](https://github.com/maki-it/hostashi/blob/main/docs/adr/0050-signed-releases-and-apt-updates.md)).
 
 ## The apt signing key
 
@@ -31,7 +34,7 @@ The script refuses to replace an existing key. A new key reaches servers only th
 
 ### The runtimes key (once)
 
-Newer Node.js and CPython pins reach servers through their own apt suite `runtimes`, published from `main` without a release (ADR-0077). It is signed with a second key that servers trust for that suite only, so it can never sign a Hostashi package. Create it the same way:
+Newer Node.js and CPython pins reach servers through their own apt suite `runtimes`, published from `main` without a release ([ADR-0077](https://github.com/maki-it/hostashi/blob/main/docs/adr/0077-automatic-security-updates-for-pinned-runtimes.md)). It is signed with a second key that servers trust for that suite only, so it can never sign a Hostashi package. Create it the same way:
 
 ```sh
 bash new.sh --runtimes

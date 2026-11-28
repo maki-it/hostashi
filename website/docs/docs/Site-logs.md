@@ -1,8 +1,9 @@
 # Site logs
 
-Each site has three logs: the **access** log of every request, the **web server error** log of nginx, and the **PHP error** log of the site's PHP. A PHP site also has the **WordPress install** log: the output of WP-CLI during the last [WordPress install](Application-profiles.md#install-wordpress) from the panel, empty if there was none. You can read them in the panel and follow new lines as they arrive.
-
 **For:** admins and managers for every site, users for their own sites.
+{ .hs-for }
+
+Each site has three logs: the **access** log of every request, the **web server error** log of nginx, and the **PHP error** log of the site's PHP. A PHP site also has the **WordPress install** log: the output of WP-CLI during the last [WordPress install](Application-profiles.md#install-wordpress) from the panel, empty if there was none. You can read them in the panel and follow new lines as they arrive.
 
 ## Read and follow a log
 
