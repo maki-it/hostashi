@@ -12,6 +12,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/maki-it/hostashi/internal/crlines"
 )
 
 // Flags of `hostashi git-sync`. The agent writes them into the deploy
@@ -83,11 +85,18 @@ func Run(ctx context.Context, args []string, euid int, stderr io.Writer) error {
 		auth.Key = b
 	}
 
+	// Git redraws its progress lines with carriage returns; the log keeps
+	// only the last state of each line.
+	progress := &crlines.Writer{W: stderr}
+
 	res, err := Sync(ctx, Options{
 		URL: f.url, Branch: f.branch, Commit: f.commit, Auth: auth,
 		Cache: f.cache, Release: f.release, Shared: f.shared, SharedDir: f.sharedDir,
-		Depth: f.depth, Progress: stderr,
+		Depth: f.depth, Progress: progress,
 	})
+
+	_ = progress.Flush()
+
 	if err != nil {
 		return err
 	}

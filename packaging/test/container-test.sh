@@ -1706,6 +1706,10 @@ x test ! -e /run/hostashi-deploy/gitsite/token || fail "credentials left after t
   fail "the finished build unit is still $(x systemctl show -p ActiveState --value hostashi-build@gitsite.service)"
 [ "$(api GET "/api/v1/sites/gitsite/deploys/$did/log")" = 200 ] || fail "deploy log: $(x cat /tmp/api.out)"
 x grep -q 'echo built' /tmp/api.out || fail "log without the build command: $(x cat /tmp/api.out)"
+# Git's progress is written as plain lines, without the carriage returns
+# that redraw a terminal line.
+! x grep -q $'\r' "/var/log/hostashi/app/gitsite/deploy-$did.log" ||
+  fail "deploy log with carriage returns: $(x cat -A "/var/log/hostashi/app/gitsite/deploy-$did.log")"
 # Rollback to the files from before is not offered; back to the deploy
 # itself is a switch without a build.
 [ "$(api POST "/api/v1/sites/gitsite/deploys/$did/rollback")" = 200 ] || fail "rollback: $(x cat /tmp/api.out)"

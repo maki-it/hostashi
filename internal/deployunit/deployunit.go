@@ -35,6 +35,7 @@ import (
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/appunit"
+	"github.com/maki-it/hostashi/internal/crlines"
 	"github.com/maki-it/hostashi/internal/cron"
 	"github.com/maki-it/hostashi/internal/statefile"
 )
@@ -868,7 +869,9 @@ func (m *Manager) RunLog(_ context.Context, req agentapi.DeployStatusRequest) (a
 }
 
 // readTail is the end of a file, at most n bytes, and whether it was cut;
-// "" if there is none.
+// "" if there is none. Lines redrawn with carriage returns, from logs
+// written before git-sync collapsed them or from build commands, keep only
+// their last state.
 func readTail(name string, n int64) (string, bool) {
 	f, err := os.Open(name)
 	if err != nil {
@@ -885,7 +888,7 @@ func readTail(name string, n int64) (string, bool) {
 
 	b, _ := io.ReadAll(io.LimitReader(f, n))
 
-	return strings.ToValidUTF8(string(b), "?"), cut
+	return crlines.String(strings.ToValidUTF8(string(b), "?")), cut
 }
 
 // logTail is the end of a run's log, "" if there is none.

@@ -611,6 +611,22 @@ func TestLog(t *testing.T) {
 	if _, err := e.m.RunLog(ctx, agentapi.DeployStatusRequest{Site: "other", ID: 3}); err == nil {
 		t.Fatal("unknown site accepted")
 	}
+
+	// A log with redrawn progress lines, as git-sync wrote it before it
+	// collapsed them, keeps only the last state of each line.
+	redrawn := "Counting objects:   0% (1/183)\rCounting objects: 100% (183/183)\rCounting objects: 100% (183/183), done.\nbuild ok\r\n"
+	if err := os.WriteFile(e.m.LogFile("blog", 4), []byte(redrawn), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	l, err = e.m.RunLog(ctx, agentapi.DeployStatusRequest{Site: "blog", ID: 4})
+	if want := "Counting objects: 100% (183/183), done.\nbuild ok\n"; err != nil || l.Log != want || l.Truncated {
+		t.Fatalf("redrawn log %q %v %v", l.Log, l.Truncated, err)
+	}
+
+	if got := logTail(e.m.LogFile("blog", 4)); got != "Counting objects: 100% (183/183), done.\nbuild ok\n" {
+		t.Fatalf("tail %q", got)
+	}
 }
 
 // The build unit has the deploy unit's sandbox and no credentials.
