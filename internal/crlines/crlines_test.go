@@ -13,8 +13,10 @@ func TestString(t *testing.T) {
 	for _, tc := range []struct{ name, in, want string }{
 		{"empty", "", ""},
 		{"no carriage return", "a\nb\n", "a\nb\n"},
-		{"git progress", "Enumerating objects: 3, done.\nCounting objects:  33% (1/3)\rCounting objects:  66% (2/3)\rCounting objects: 100% (3/3)\rCounting objects: 100% (3/3), done.\nTotal 3\n",
-			"Enumerating objects: 3, done.\nCounting objects: 100% (3/3), done.\nTotal 3\n"},
+		{
+			"git progress", "Enumerating objects: 3, done.\nCounting objects:  33% (1/3)\rCounting objects:  66% (2/3)\rCounting objects: 100% (3/3)\rCounting objects: 100% (3/3), done.\nTotal 3\n",
+			"Enumerating objects: 3, done.\nCounting objects: 100% (3/3), done.\nTotal 3\n",
+		},
 		{"crlf", "a\r\nb\r\n", "a\nb\n"},
 		{"several carriage returns before the line end", "a\r\r\nb\n", "a\nb\n"},
 		{"redraw then crlf", "1%\r2%\r\n", "2%\n"},
