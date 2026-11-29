@@ -161,13 +161,21 @@ pymdownx.highlight = {}
 pymdownx.inlinehilite = {}
 pymdownx.superfences = {}
 # Hover previews for every link from one docs page to another.
-"zensical.extensions.preview" = { targets.include = ["docs/*"] }
+"zensical.extensions.preview" = { sources.include = ["docs/*"], targets.include = ["docs/*"] }
 
 # Tags in the front matter of the docs pages; docs/tags.md lists them.
 [project.plugins.tags]
 
 # Compresses the PNG screenshots when the site is built.
 [project.plugins.optimize]
+
+# Minifies HTML, CSS and JavaScript, also inline, when the site is built.
+[project.plugins.minify]
+minify_html = true
+minify_js = true
+minify_css = true
+minify_inline_js = true
+minify_inline_css = true
 
 [[project.extra.social]]
 icon = "fontawesome/brands/github"
