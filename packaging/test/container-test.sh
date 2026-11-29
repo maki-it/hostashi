@@ -1780,6 +1780,14 @@ for _ in $(seq 1 90); do
 done
 [ "$dstate" = failed ] || fail "failing build ended $dstate"
 [ "$(x readlink /home/gitsite/htdocs)" = ".deploy/releases/$did" ] || fail "a failed build went live"
+# Its release is deleted right away, its log stays.
+fid=$(x cat /tmp/api.out | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"])')
+for _ in $(seq 1 10); do
+  x test -e "/home/gitsite/.deploy/releases/$fid" || break
+  sleep 1
+done
+x test ! -e "/home/gitsite/.deploy/releases/$fid" || fail "the release of the failed build was kept"
+x test -s "/var/log/hostashi/app/gitsite/deploy-$fid.log" || fail "the log of the failed build is gone"
 # The host key of an SSH repository: the panel reads what the server
 # presents (here a second sshd on the machine's own address) and pins the
 # key the administrator confirms.

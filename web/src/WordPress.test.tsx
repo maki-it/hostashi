@@ -80,6 +80,7 @@ describe("WordPressCard", () => {
   it("shows a finished and a failed install", async () => {
     mockFetch({
       ["GET " + path]: { body: { state: "succeeded", installed: true, empty: false, log: "Success: WordPress installed successfully." } },
+      ["GET " + path + "/overview"]: { body: { updates: 0, stale: false, task: { state: "none" } } },
     });
     const { unmount } = render(<WordPressCard site={site} />);
     expect(await screen.findByText("WordPress is installed.")).toBeInTheDocument();
@@ -109,6 +110,7 @@ describe("WordPressCard", () => {
   it("reinstalls after the site's name is typed", async () => {
     const calls = mockFetch({
       ["GET " + path]: { body: { state: "succeeded", installed: true, empty: false, database: "blog_wp" } },
+      ["GET " + path + "/overview"]: { body: { updates: 0, stale: false, task: { state: "none" } } },
       ["POST " + path + "/reinstall"]: {
         status: 202,
         body: { state: "running", database: "blog_wp2", droppedDatabase: "blog_wp", adminPassword: "Vq7mR2xK9pLt4Wz8Bn3sHc6J" },

@@ -26,7 +26,8 @@ const width = Number(process.env.SHOTS_WIDTH) || 1280;
 const locale = process.env.SHOTS_LOCALE || "en-GB";
 
 // Each shot opens a hash route, optionally does something, and takes the
-// page (or one element) as it is then; full takes the whole page.
+// page (or one element) as it is then; full takes the whole page, height
+// a taller window for one shot.
 const shots = [
   { name: "sites", hash: "#/sites", ready: "table" },
   { name: "services", hash: "#/services", ready: "text=Real-time virus scan (clamonacc)", full: true },
@@ -117,19 +118,19 @@ const shots = [
   },
   {
     name: "site-wordpress",
-    hash: "#/sites/blog/web",
+    hash: "#/sites/blog/wordpress",
     ready: "text=Install WordPress",
     full: true,
     act: async (page) => {
       await page.getByLabel("Site title").fill("Kim's blog");
       await page.getByLabel(/Admin user/).fill("kim");
       await page.getByLabel("Admin email").fill("kim@example.com");
-      await page.getByRole("heading", { name: "WordPress" }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+      await page.getByRole("heading", { name: "WordPress", exact: true }).evaluate((h) => h.scrollIntoView({ block: "start" }));
     },
   },
   {
     name: "site-wordpress-password",
-    hash: "#/sites/blog/web",
+    hash: "#/sites/blog/wordpress",
     ready: "text=Install WordPress",
     act: async (page) => {
       await page.getByLabel(/Admin user/).fill("kim");
@@ -140,23 +141,38 @@ const shots = [
   },
   {
     name: "site-wordpress-installed",
-    hash: "#/sites/shop/web",
+    hash: "#/sites/shop/wordpress",
     ready: "text=WordPress is installed.",
     act: async (page) => {
-      await page.getByRole("heading", { name: "WordPress" }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+      await page.getByRole("table", { name: "Plugins" }).waitFor();
+    },
+  },
+  {
+    name: "site-wordpress-overview",
+    hash: "#/sites/shop/wordpress",
+    ready: "text=WordPress overview",
+    act: async (page) => {
+      await page.getByRole("table", { name: "Plugins" }).waitFor();
+      await page.getByRole("heading", { name: "WordPress overview" }).evaluate((h) => {
+        h.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -110);
+      });
     },
   },
   {
     name: "site-wordpress-reinstall",
-    hash: "#/sites/shop/web",
+    hash: "#/sites/shop/wordpress",
     ready: "text=WordPress is installed.",
-    full: true,
+    height: 1060,
     act: async (page) => {
       await page.getByRole("button", { name: "Reinstall WordPress" }).click();
       await page.getByLabel(/Admin user/).fill("kim");
       await page.getByLabel("Admin email").fill("kim@example.com");
       await page.getByLabel(/to confirm/).fill("shop");
-      await page.getByRole("heading", { name: "WordPress" }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+      await page.getByRole("heading", { name: "WordPress", exact: true }).evaluate((h) => {
+        h.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -110);
+      });
     },
   },
   {
@@ -468,6 +484,7 @@ try {
   for (const s of shots) {
     if (only.length && !only.includes(s.name)) continue;
     const page = await context.newPage();
+    if (s.height) await page.setViewportSize({ width, height: s.height });
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     await page.clock.setFixedTime(new Date("2026-11-22T18:00:00Z"));

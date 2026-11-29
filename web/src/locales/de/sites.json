@@ -15,6 +15,7 @@
       "https": "HTTPS",
       "web": "Web",
       "php": "PHP",
+      "wordpress": "WordPress",
       "cache": "Cache",
       "cron": "Cron",
       "files": "Dateimanager",
@@ -621,6 +622,47 @@
       "not_found": "Die Site gibt es nicht mehr.",
       "notEmpty": "Der Document Root ist nicht leer. WordPress installiert sich nur in einen leeren Ordner.",
       "generic": "Die WordPress-Installation konnte nicht gestartet oder gelesen werden. Versuch es noch einmal."
+    },
+    "overview": {
+      "title": "WordPress-Überblick",
+      "version": "WordPress-Version",
+      "coreUpdate": "Update auf {{version}}",
+      "upToDate": "Aktuell",
+      "checked": "Geprüft",
+      "never": "Noch nicht geprüft",
+      "check": "Jetzt prüfen",
+      "checking": "WordPress, Plugins und Themes werden gelesen …",
+      "failed": "WordPress konnte nicht gelesen werden: {{error}}.",
+      "failedPlain": "WordPress konnte nicht gelesen werden.",
+      "log": "Log anzeigen",
+      "logLabel": "Ausgabe von WP-CLI",
+      "updates_one": "{{count}} Update wartet",
+      "updates_other": "{{count}} Updates warten",
+      "noUpdates": "Keine Updates offen",
+      "plugins": "Plugins",
+      "themes": "Themes",
+      "name": "Name",
+      "status": "Status",
+      "installedVersion": "Version",
+      "update": "Update",
+      "none": "Keins",
+      "autoUpdate": "Auto-Updates an",
+      "noPlugins": "Keine Plugins.",
+      "noThemes": "Keine Themes.",
+      "skipped_one": "{{count}} Eintrag fehlt, weil WordPress ihn in unerwarteter Form gemeldet hat.",
+      "skipped_other": "{{count}} Einträge fehlen, weil WordPress sie in unerwarteter Form gemeldet hat.",
+      "hint": "Gelesen mit WP-CLI als Site-Benutzer, ohne die Plugins der Site zu laden. Plugins, die über eigene Server aktualisieren (manche kostenpflichtige), zeigen ihre Updates hier eventuell nicht.",
+      "statuses": {
+        "active": "Aktiv",
+        "active-network": "Im Netzwerk aktiv",
+        "inactive": "Inaktiv",
+        "must-use": "Must-use",
+        "dropin": "Drop-in",
+        "parent": "Eltern-Theme"
+      },
+      "errors": {
+        "wordpress_busy": "Gerade läuft ein anderer WordPress-Vorgang dieser Site. Versuch es erneut, wenn er fertig ist."
+      }
     }
   }
 }
