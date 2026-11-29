@@ -762,6 +762,12 @@ func (r *Repo) exec(ctx context.Context, out io.Writer, extraEnv []string, args 
 	}
 
 	if ctx.Err() != nil {
+		// restic retries a failing backend for minutes; its last retry
+		// line says why, which a connection test shows (ADR-0081).
+		if last := lastLine(stderr.Bytes()); last != "" {
+			return nil, fmt.Errorf("resticctl: %s: %w: %s", args[0], ctx.Err(), last)
+		}
+
 		return nil, fmt.Errorf("resticctl: %s: %w", args[0], ctx.Err())
 	}
 
@@ -778,11 +784,19 @@ func (r *Repo) exec(ctx context.Context, out io.Writer, extraEnv []string, args 
 		return nil, ErrWrongPassword
 	}
 
-	if args[0] == "init" && strings.Contains(msg, "already exists") {
+	// SFTP and local say "already exists", S3 "already initialized".
+	if args[0] == "init" && (strings.Contains(msg, "already exists") || strings.Contains(msg, "already initialized")) {
 		return nil, ErrExists
 	}
 
 	return nil, fmt.Errorf("resticctl: %s exited %d: %s", args[0], ee.ExitCode(), msg)
+}
+
+// lastLine returns the last non-empty line of out.
+func lastLine(out []byte) string {
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+
+	return strings.TrimSpace(lines[len(lines)-1])
 }
 
 // exitMessage picks restic's own error text: the exit_error message of the
