@@ -67,3 +67,53 @@ The job dumps before it drops to the site user: it listens on a Unix socket in a
 ## Open questions
 
 1. ~~Is a root `authorized_keys` line on the old server acceptable when it is locked to read-only SFTP and one port forward?~~ Decided by Kim (2026-11-19): yes [V: Kim, thread]. A separate user with read rights on all homes would need more changes on the old server and still read the same data [A].
+
+## Addendum 1: the panel scans the old server over SFTP
+
+**Status:** Proposed. **Date drafted:** 2026-11-29. **Decides:** Kim.
+
+### Context
+
+- Today the person copies the `hostashi` binary to the old server, runs `hostashi cloudpanel scan -json -full` there as root, copies the report back and uploads it [V: `web/src/Migrate.tsx`, `website/docs/docs/CloudPanel-import.md`]. Kim got stuck at exactly this step on 2026-11-29 and asked why the panel cannot do it with the key it already has [V: Kim, thread].
+- When the scan has to run, the key and the pinned host key are already set up (steps 1 and 2 of the page come first) [V: `web/src/Migrate.tsx`].
+- The key is locked to `sftp-server -R`: it can read, list and stat every file as root, nothing else [V: Part 1, `TestLockedKeyAgainstOpenSSH`]. Running the scanner on the old server over SSH would need a key that runs a command, which Part 1 rules out.
+- The scanner reads the old system only through a small reader (`ReadFile`, `ReadDir`, `Mode`, `Exists`, `ReadOwned`, `ReadUserFile`, `Usage`) in `internal/cloudpanel/scan/fsx.go`; parsing works on bytes [V: code, 2026-11-29]. The import already reads the old tree through an SFTP interface (`transfer.Remote`: `ReadDir`, `Lstat`, `ReadLink`, `Open`) [V: `internal/cloudpanel/transfer/transfer.go`].
+- The agent has no network (`IPAddressDeny=any`); network jobs run as their own units, like `hostashi-import@` [V: `packaging/systemd/hostashi-agent.service`].
+- The full report can hold passwords from nginx snippets and cron commands [V: `-full` help text]. With the manual way it lies on the old server and on the person's computer for a while.
+- Part 1 option C (a read-only `sshfs` mount plus the local scanner) was rejected for FUSE, a mount as root and a third process [V: Part 1]. Reading over SFTP in Go has none of these.
+
+### Options
+
+| Option | Pro | Contra |
+|--------|-----|--------|
+| **A. The scanner reads over the existing SFTP session, in a job on the new server** | No binary and no command on the old server; the key stays read-only; the full report never leaves the new server | A second reader to keep in line with the local one; measuring the size of each home is slower and less exact over SFTP |
+| B. Keep the upload, explain the download better | No code | The step that blocked Kim stays: download, verify, copy, run, copy back |
+| C. Allow one fixed command for the key (`command="hostashi cloudpanel scan …"`) | Scanner runs unchanged | Needs the binary on the old server anyway, and a key that runs a program as root is what Part 1 avoids |
+
+**Recommendation: A.** The upload stays as a fallback, for example when the old server is not reachable from the new one.
+
+### Proposal
+
+1. **Reader interface.** The scanner takes an interface with the methods of today's reader. The local one (openat2, `-root`) stays for `hostashi cloudpanel scan`; a new one reads over `pkg/sftp`. Both pass the same fixture tests [A].
+2. **Same checks over SFTP.** SFTP has no `O_NOFOLLOW` and no `openat2`, so the SFTP reader:
+   - `lstat`s a path first and refuses anything that is not a regular file or directory (no FIFOs or devices, so `sftp-server` never blocks on an open);
+   - after opening, checks the handle with `fstat` (owner, mode, regular file) before reading, so a file swapped in between is refused, not read [V: `sftp.File.Stat` sends `SSH_FXP_FSTAT` on the handle, pkg/sftp v1.13.13 `client.go`];
+   - keeps the size limits and the owner checks of `ReadOwned` and `ReadUserFile` (also without `-strict`), and the root-owned check with `-strict`;
+   - puts a time limit on the whole scan and on each request.
+   The old server's own `/` is the root; there is no chroot to escape, as with `-root /` today [A].
+3. **Usage.** The size per home is summed from `ReadDir` attributes (one request per directory). SFTP v3 has no link count and no block count, so hard links count twice and the number is the file size, not the disk use [U: SFTP v3 attributes]. The report marks it as an estimate; it only sizes the default limits (+50 %) [V: PR 138]. The person can skip it, as with `-no-usage`.
+4. **Job.** A new oneshot unit `hostashi-cpscan@<id>.service`, started by the agent like an import. It gets the key, the pinned host key and the address as credentials (`LoadCredential=`) and runs as a dynamic user without capabilities and without write access except its result file, so a hostile file on the old server meets the parser in an unprivileged process [A]. Network as for the import job.
+5. **API and UI.** `POST /api/v1/migrations/cloudpanel/reports/scan` (scope `migrations:write`) starts it; the result is stored as a report exactly like an upload, in the same list and limit (`MaxReports`). The page gets a **Scan old server** button above the upload, enabled once the host key is trusted, and shows the run's state. Screenshots before the UI PR.
+6. **Docs.** The CloudPanel import page describes the button first and the manual scan as the fallback.
+
+### Consequences
+
+- No new `os/exec` exception, no new dependency (`pkg/sftp` is there), no change to the `authorized_keys` line or to anything on the old server.
+- One more unit and one more agent operation (`cloudpanel.scan.start`, `cloudpanel.scan.get`), with an OpenAPI entry.
+- The scan of the old server now runs where the key is, which already can read every file of the old server (Part 3 consequences), so the panel gains no new read rights.
+- The full report is created on the new server and never shown in the chat or on another computer.
+- The manual `hostashi cloudpanel scan` stays for the fallback and for checking a server before the key is added.
+
+### Open questions
+
+1. Does Kim want the panel to scan by itself (A) or keep the upload only (B)?
