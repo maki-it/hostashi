@@ -256,6 +256,10 @@ type siteDomainsRequest struct {
 	// there (202). false changes at once; the site is served over HTTP
 	// until the new certificate is there.
 	WaitForCertificate *bool `json:"waitForCertificate,omitempty"`
+	// RewriteWordPress: once the new primary domain is live, the site's
+	// WordPress gets the addresses of the old primary domain rewritten to
+	// it (ADR-0080 part 6). PHP sites only.
+	RewriteWordPress bool `json:"rewriteWordPress,omitempty"`
 }
 
 // pendingDomainsJSON is a domain change that waits for its certificate
@@ -266,6 +270,8 @@ type pendingDomainsJSON struct {
 	RequestedAt     time.Time  `json:"requestedAt"`
 	Error           string     `json:"error"`
 	FailedAt        *time.Time `json:"failedAt"`
+	// RewriteWordPress: the change rewrites WordPress once it is live.
+	RewriteWordPress bool `json:"rewriteWordPress,omitempty"`
 }
 
 func toPendingDomainsJSON(s store.Site) *pendingDomainsJSON {
@@ -276,6 +282,7 @@ func toPendingDomainsJSON(s store.Site) *pendingDomainsJSON {
 
 	return &pendingDomainsJSON{
 		Domains: c.Domains, RedirectDomains: c.Redirect, RequestedAt: c.RequestedAt, Error: c.Error, FailedAt: timeOrNil(c.FailedAt),
+		RewriteWordPress: c.RewriteWordPress,
 	}
 }
 
@@ -681,7 +688,7 @@ func registerSites(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
 		defer cancel()
 
-		req := hosting.DomainsRequest{Domains: in.Domains, KeepRedirect: in.RedirectDomains == nil}
+		req := hosting.DomainsRequest{Domains: in.Domains, KeepRedirect: in.RedirectDomains == nil, RewriteWordPress: in.RewriteWordPress}
 		if in.RedirectDomains != nil {
 			req.RedirectDomains = *in.RedirectDomains
 		}

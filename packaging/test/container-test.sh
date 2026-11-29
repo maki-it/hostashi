@@ -1649,6 +1649,35 @@ rm -f /tmp/wpqs.code
 [ "$(api DELETE /api/v1/sites/wpqs)" = 204 ] || fail "delete site wpqs: $(x cat /tmp/api.out)"
 unset stpass stuser
 
+step "a domain change rewrites WordPress's addresses (ADR-0080 part 6)"
+# The site is on HTTP, so the change is live at once and the rewrite runs
+# right after it; changing back rewrites again.
+wp_siteurl() { x mariadb -Nse "SELECT option_value FROM wpq_wp.wp_options WHERE option_name='siteurl'"; }
+wp_rewrite() {
+  [ "$(api PUT /api/v1/sites/wpq/domains "{\"domains\":[\"$1\"],\"rewriteWordPress\":true}")" = 200 ] ||
+    fail "change the domain of wpq to $1: $(x cat /tmp/api.out)"
+  for _ in $(seq 1 60); do
+    [ "$(wp_siteurl)" = "http://$1" ] && break
+    sleep 2
+  done
+  [ "$(wp_siteurl)" = "http://$1" ] || {
+    x journalctl --no-pager -o short-precise -u hostashi-wp-task@wpq.service -n 60 || true
+    api GET /api/v1/sites/wpq/wordpress >/dev/null
+    fail "siteurl after the change to $1: $(wp_siteurl) $(x cat /tmp/api.out)"
+  }
+  for _ in $(seq 1 30); do
+    [ "$(api GET /api/v1/sites/wpq/wordpress)" = 200 ] || fail "WordPress state: $(x cat /tmp/api.out)"
+    x grep -q '"rewrite"' /tmp/api.out || break
+    sleep 2
+  done
+  ! x grep -q '"rewrite"' /tmp/api.out || fail "rewrite to $1 not finished: $(x cat /tmp/api.out)"
+}
+wp_rewrite wpqn.example.com
+x mariadb -Nse "SELECT option_value FROM wpq_wp.wp_options WHERE option_name='home'" | grep -qx 'http://wpqn.example.com' || fail "home not rewritten"
+api GET '/api/v1/audit?action=site.wordpress.rewrite&limit=1' >/dev/null
+x grep -q wpqn.example.com /tmp/api.out || fail "rewrite not in the audit log: $(x cat /tmp/api.out)"
+wp_rewrite wpq.example.com
+
 step "WordPress reinstall and a deleted WordPress (ADR-0069)"
 # The panel sees the WordPress in the document root and its database.
 [ "$(api GET /api/v1/sites/wpq/wordpress)" = 200 ] || fail "WordPress state: $(x cat /tmp/api.out)"

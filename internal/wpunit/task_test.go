@@ -316,6 +316,7 @@ func TestWPTaskRequestValidate(t *testing.T) {
 		{Site: "blog", Kind: agentapi.WPTaskUpdate, PHP: "8.4", Themes: []string{"all"}},
 		{Site: "blog", Kind: agentapi.WPTaskRestore, PHP: "8.4", Dump: "20261129T100000Z-before-update.sql"},
 		{Site: "blog", Kind: agentapi.WPTaskAutoUpdates, PHP: "8.4", Plugins: []string{"akismet"}, Enable: true},
+		{Site: "blog", Kind: agentapi.WPTaskRewrite, PHP: "8.4", From: "old.example.com", URL: "https://blog.example.com"},
 	}
 	for _, r := range ok {
 		if err := r.Validate(); err != nil {
@@ -332,6 +333,10 @@ func TestWPTaskRequestValidate(t *testing.T) {
 		{Site: "blog", Kind: agentapi.WPTaskAutoUpdates, PHP: "8.4", Plugins: []string{"all"}},
 		{Site: "blog", Kind: agentapi.WPTaskAutoUpdates, PHP: "8.4"},
 		{Site: "blog", Kind: agentapi.WPTaskUpdate, PHP: "8.4", Core: true, Enable: true},
+		{Site: "blog", Kind: agentapi.WPTaskRewrite, PHP: "8.4", From: "old.example.com"},
+		{Site: "blog", Kind: agentapi.WPTaskRewrite, PHP: "8.4", From: "x'.example.com", URL: "https://blog.example.com"},
+		{Site: "blog", Kind: agentapi.WPTaskRewrite, PHP: "8.4", From: "blog.example.com", URL: "http://blog.example.com"},
+		{Site: "blog", Kind: agentapi.WPTaskInspect, PHP: "8.4", From: "old.example.com", URL: "https://blog.example.com"},
 	}
 	for _, r := range bad {
 		if r.Validate() == nil {

@@ -5515,6 +5515,9 @@
           "requestedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "rewriteWordPress": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -7726,6 +7729,9 @@
               "null"
             ]
           },
+          "rewriteWordPress": {
+            "type": "boolean"
+          },
           "waitForCertificate": {
             "type": [
               "boolean",
@@ -9615,6 +9621,26 @@
           "log": {
             "type": "string"
           },
+          "objectCache": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WordPressObjectCache"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rewrite": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WordPressRewrite"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "state": {
             "type": "string"
           }
@@ -9743,6 +9769,21 @@
         },
         "type": "object"
       },
+      "WordPressObjectCache": {
+        "additionalProperties": false,
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "otherDropIn": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "connected"
+        ],
+        "type": "object"
+      },
       "WordPressOverview": {
         "additionalProperties": false,
         "properties": {
@@ -9814,6 +9855,40 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "WordPressRewrite": {
+        "additionalProperties": false,
+        "properties": {
+          "dump": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "failedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "type": "string"
+          },
+          "requestedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "requestedAt",
+          "url"
+        ],
         "type": "object"
       },
       "WordPressStart": {
@@ -26170,6 +26245,98 @@
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "sites.wordpress:install"
+      }
+    },
+    "/api/v1/sites/{name}/wordpress/rewrite": {
+      "delete": {
+        "operationId": "dismissSiteWordPressRewrite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:write"
+            ]
+          }
+        ],
+        "summary": "Drop the rewrite of WordPress's addresses after a domain change",
+        "tags": [
+          "sites"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.wordpress:manage"
+      }
+    },
+    "/api/v1/sites/{name}/wordpress/rewrite/retry": {
+      "post": {
+        "operationId": "retrySiteWordPressRewrite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:write"
+            ]
+          }
+        ],
+        "summary": "Rewrite WordPress's addresses after a domain change again",
+        "tags": [
+          "sites"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.wordpress:manage"
       }
     },
     "/api/v1/sites/{name}/wordpress/update": {

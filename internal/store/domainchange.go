@@ -27,6 +27,9 @@ type DomainChange struct {
 	// Error and FailedAt describe the last failed attempt (none: empty).
 	Error    string
 	FailedAt time.Time
+	// RewriteWordPress: once live, the site's WordPress gets its old
+	// primary domain rewritten to the new one (ADR-0080 part 6).
+	RewriteWordPress bool
 }
 
 // pendingElsewhere refuses d when a pending change of a site other than
@@ -66,8 +69,9 @@ func (s *Store) DomainPending(ctx context.Context, d string) (bool, error) {
 
 // SetDomainChange stores or replaces the pending domain change of a site.
 // Every name must be free: not a domain or pending name of another site,
-// not parked, and not the panel's (checked by the caller).
-func (s *Store) SetDomainChange(ctx context.Context, name string, set DomainSet, actor int64, now time.Time) error {
+// not parked, and not the panel's (checked by the caller). rewrite marks
+// a WordPress rewrite for when it goes live.
+func (s *Store) SetDomainChange(ctx context.Context, name string, set DomainSet, rewrite bool, actor int64, now time.Time) error {
 	tx, err := s.w.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store: %w", err)
@@ -116,11 +120,12 @@ func (s *Store) SetDomainChange(ctx context.Context, name string, set DomainSet,
 		by = actor
 	}
 
-	if _, err := tx.ExecContext(ctx, `INSERT INTO site_domain_changes (site_id, domains, redirect_domains, requested_by, requested_at, error, failed_at)
-		VALUES (?, ?, ?, ?, ?, '', 0)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO site_domain_changes (site_id, domains, redirect_domains, requested_by, requested_at, error, failed_at, rewrite_wordpress)
+		VALUES (?, ?, ?, ?, ?, '', 0, ?)
 		ON CONFLICT (site_id) DO UPDATE SET domains = excluded.domains, redirect_domains = excluded.redirect_domains,
-			requested_by = excluded.requested_by, requested_at = excluded.requested_at, error = '', failed_at = 0`,
-		id, string(domains), string(redirect), by, now.Unix()); err != nil {
+			requested_by = excluded.requested_by, requested_at = excluded.requested_at, error = '', failed_at = 0,
+			rewrite_wordpress = excluded.rewrite_wordpress`,
+		id, string(domains), string(redirect), by, now.Unix(), boolInt(rewrite)); err != nil {
 		return fmt.Errorf("store: %w", err)
 	}
 
@@ -139,7 +144,7 @@ func nonNilStrings(v []string) []string {
 	return v
 }
 
-const domainChangeColumns = `s.name, c.domains, c.redirect_domains, coalesce(c.requested_by, 0), c.requested_at, c.error, c.failed_at`
+const domainChangeColumns = `s.name, c.domains, c.redirect_domains, coalesce(c.requested_by, 0), c.requested_at, c.error, c.failed_at, c.rewrite_wordpress`
 
 func scanDomainChange(r scanner) (DomainChange, error) {
 	var (
@@ -148,7 +153,7 @@ func scanDomainChange(r scanner) (DomainChange, error) {
 		requested, failed int64
 	)
 
-	if err := r.Scan(&c.Site, &domains, &redirect, &c.RequestedBy, &requested, &c.Error, &failed); err != nil {
+	if err := r.Scan(&c.Site, &domains, &redirect, &c.RequestedBy, &requested, &c.Error, &failed, &c.RewriteWordPress); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return DomainChange{}, ErrNotFound
 		}

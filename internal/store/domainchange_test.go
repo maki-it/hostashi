@@ -82,21 +82,21 @@ func TestDomainChange(t *testing.T) {
 		t.Fatalf("no change: %v", err)
 	}
 
-	if err := s.SetDomainChange(ctx, "nope", DomainSet{Domains: []string{"x.example.com"}}, 0, now); !errors.Is(err, ErrNotFound) {
+	if err := s.SetDomainChange(ctx, "nope", DomainSet{Domains: []string{"x.example.com"}}, false, 0, now); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown site: %v", err)
 	}
 
-	if err := s.SetDomainChange(ctx, "blog", DomainSet{Domains: []string{"shop.example.com"}}, 0, now); !errors.Is(err, ErrDomainTaken) {
+	if err := s.SetDomainChange(ctx, "blog", DomainSet{Domains: []string{"shop.example.com"}}, false, 0, now); !errors.Is(err, ErrDomainTaken) {
 		t.Fatalf("name of another site: %v", err)
 	}
 
 	set := DomainSet{Domains: []string{"new.example.com"}, Redirect: []string{"old.example.com"}}
-	if err := s.SetDomainChange(ctx, "blog", set, 0, now); err != nil {
+	if err := s.SetDomainChange(ctx, "blog", set, true, 0, now); err != nil {
 		t.Fatal(err)
 	}
 
 	c, err := s.DomainChangeOf(ctx, "blog")
-	if err != nil || fmt.Sprint(c.Domains, c.Redirect) != "[new.example.com] [old.example.com]" || !c.RequestedAt.Equal(now) || c.Error != "" {
+	if err != nil || fmt.Sprint(c.Domains, c.Redirect) != "[new.example.com] [old.example.com]" || !c.RequestedAt.Equal(now) || c.Error != "" || !c.RewriteWordPress {
 		t.Fatalf("change: %+v %v", c, err)
 	}
 
@@ -105,7 +105,7 @@ func TestDomainChange(t *testing.T) {
 		t.Fatalf("take pending name: %v", err)
 	}
 
-	if err := s.SetDomainChange(ctx, "shop", DomainSet{Domains: []string{"new.example.com"}}, 0, now); !errors.Is(err, ErrDomainPending) {
+	if err := s.SetDomainChange(ctx, "shop", DomainSet{Domains: []string{"new.example.com"}}, false, 0, now); !errors.Is(err, ErrDomainPending) {
 		t.Fatalf("second change: %v", err)
 	}
 
@@ -149,7 +149,7 @@ func TestDomainChange(t *testing.T) {
 	}
 
 	// Cancel, and a deleted site takes its change along.
-	if err := s.SetDomainChange(ctx, "shop", DomainSet{Domains: []string{"shop.example.org"}}, 0, now); err != nil {
+	if err := s.SetDomainChange(ctx, "shop", DomainSet{Domains: []string{"shop.example.org"}}, false, 0, now); err != nil {
 		t.Fatal(err)
 	}
 
@@ -161,7 +161,7 @@ func TestDomainChange(t *testing.T) {
 		t.Fatalf("cancel twice: %v %v", ok, err)
 	}
 
-	if err := s.SetDomainChange(ctx, "shop", DomainSet{Domains: []string{"shop.example.org"}}, 0, now); err != nil {
+	if err := s.SetDomainChange(ctx, "shop", DomainSet{Domains: []string{"shop.example.org"}}, false, 0, now); err != nil {
 		t.Fatal(err)
 	}
 

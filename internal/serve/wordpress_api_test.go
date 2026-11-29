@@ -16,6 +16,8 @@ import (
 type stubWP struct {
 	reqs []agentapi.WPInstallRequest
 	err  error
+	// st, when set, is the status the agent reports.
+	st *agentapi.WPInstallStatus
 }
 
 func (s *stubWP) WPInstallStart(_ context.Context, req agentapi.WPInstallRequest) (agentapi.WPInstallStatus, error) {
@@ -29,6 +31,10 @@ func (s *stubWP) WPInstallStart(_ context.Context, req agentapi.WPInstallRequest
 }
 
 func (s *stubWP) WPInstallStatus(_ context.Context, req agentapi.WPStatusRequest) (agentapi.WPInstallStatus, error) {
+	if s.st != nil {
+		return *s.st, nil
+	}
+
 	return agentapi.WPInstallStatus{Site: req.Site, State: "failed", Error: "core install failed", Log: "Error: no database"}, nil
 }
 
@@ -72,6 +78,23 @@ func TestWordPressOverHTTP(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"state":"failed"`) || strings.Contains(rec.Body.String(), got.AdminPassword) {
 		t.Fatalf("status: %d %s", rec.Code, rec.Body)
 	}
+
+	// How an installed WordPress uses the object cache (ADR-0080 part 5).
+	for st, want := range map[agentapi.WPInstallStatus]string{
+		{State: "none", Installed: true}: `"objectCache":{"connected":false}`,
+		{State: "none", Installed: true, ObjectCacheDropIn: agentapi.WPRedisDropIn, ObjectCacheSocket: true}: `"objectCache":{"connected":true}`,
+		{State: "none", Installed: true, ObjectCacheDropIn: agentapi.WPRedisDropIn}:                          `"objectCache":{"connected":false}`,
+		{State: "none", Installed: true, ObjectCacheDropIn: "W3 Total Cache"}:                                `"objectCache":{"connected":false,"otherDropIn":"W3 Total Cache"}`,
+	} {
+		wp.st = &st
+
+		rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/blog/wordpress", cookie: c})
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("%+v: %d %s", st, rec.Code, rec.Body)
+		}
+	}
+
+	wp.st = nil
 
 	for name, tc := range map[string]struct {
 		site, body string

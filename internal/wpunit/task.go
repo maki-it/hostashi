@@ -47,6 +47,7 @@ func (m *Manager) StartTask(ctx context.Context, req agentapi.WPTaskRequest) (ag
 		job := wpcli.Job{Task: &wpcli.TaskJob{
 			Kind: req.Kind, PHP: req.PHP, Path: docRoot(acct.Home, req.WebDir), Home: acct.Home,
 			Core: req.Core, Plugins: req.Plugins, Themes: req.Themes, Dump: req.Dump, Enable: req.Enable,
+			From: req.From, URL: req.URL,
 		}}
 		if req.Kind == agentapi.WPTaskObjectCacheOn {
 			job.Task.Socket, job.Task.Prefix = objcache.DefaultSocketDir+"/"+req.Site+"/valkey.sock", req.Site
@@ -157,7 +158,8 @@ func (m *Manager) TaskStatus(ctx context.Context, req agentapi.WPTaskStatusReque
 		out.State, out.Error = agentapi.DeployFailed, err.Error()
 	}
 
-	if out.Kind == agentapi.WPTaskUpdate {
+	// A rewrite reports its dump the same way.
+	if out.Kind == agentapi.WPTaskUpdate || out.Kind == agentapi.WPTaskRewrite {
 		_ = m.readLog(req.Site, func(r io.Reader) error {
 			res, err := wpcli.ParseUpdateLog(r)
 			if err == nil {

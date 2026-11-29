@@ -673,6 +673,7 @@ func Run(ctx context.Context, cfg Config) error {
 
 	go deps.Sites.RunDeploys(ctx)
 	go deps.Sites.RunClones(ctx)
+	go deps.Sites.RunWordPressRewrites(ctx)
 
 	// Malware scans run one at a time; new findings are emailed
 	// (ADR-0064).

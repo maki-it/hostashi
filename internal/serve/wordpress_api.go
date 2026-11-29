@@ -50,6 +50,33 @@ type wordPressJSON struct {
 	Database  string `json:"database,omitempty"`
 	// Cron is the real cron of an installed WordPress (ADR-0080 part 3).
 	Cron *wordPressCronJSON `json:"cron,omitempty"`
+	// ObjectCache is how an installed WordPress uses the site's object
+	// cache (ADR-0080 part 5).
+	ObjectCache *wordPressObjectCacheJSON `json:"objectCache,omitempty"`
+	// Rewrite is the rewrite of the addresses after a domain change that
+	// is due or failed (ADR-0080 part 6).
+	Rewrite *wordPressRewriteJSON `json:"rewrite,omitempty"`
+}
+
+// wordPressRewriteJSON: From, the old primary domain, becomes URL. A
+// failed rewrite has Error and the dump written before it, to restore;
+// it is not started again until it is retried.
+type wordPressRewriteJSON struct {
+	From        string     `json:"from"`
+	URL         string     `json:"url"`
+	RequestedAt time.Time  `json:"requestedAt"`
+	Error       string     `json:"error,omitempty"`
+	Dump        string     `json:"dump,omitempty"`
+	FailedAt    *time.Time `json:"failedAt,omitempty"`
+}
+
+// wordPressObjectCacheJSON: Connected means the drop-in of Redis Object
+// Cache is in place and wp-config.php points it at the site's socket.
+// OtherDropIn names the plugin another wp-content/object-cache.php
+// belongs to, which the panel leaves alone; the site user writes it.
+type wordPressObjectCacheJSON struct {
+	Connected   bool   `json:"connected"`
+	OtherDropIn string `json:"otherDropIn,omitempty"`
 }
 
 // wordPressCronJSON: Enabled is DISABLE_WP_CRON in wp-config.php, which
@@ -115,6 +142,12 @@ func wordPressFail(log *slog.Logger, w http.ResponseWriter, err error, what stri
 		return
 	}
 
+	if errors.Is(err, hosting.ErrNoRewrite) {
+		writeError(w, http.StatusNotFound, "no_rewrite", "the site has no WordPress rewrite")
+
+		return
+	}
+
 	dbFail(log, w, err, what)
 }
 
@@ -136,6 +169,11 @@ func registerWordPress(mux *routeMux, a authn, svc *hosting.Service, log *slog.L
 
 		if st.Installed {
 			out.Cron = &wordPressCronJSON{Enabled: st.CronOff}
+			out.ObjectCache = &wordPressObjectCacheJSON{Connected: st.ObjectCacheDropIn == agentapi.WPRedisDropIn && st.ObjectCacheSocket}
+
+			if st.ObjectCacheDropIn != "" && st.ObjectCacheDropIn != agentapi.WPRedisDropIn {
+				out.ObjectCache.OtherDropIn = st.ObjectCacheDropIn
+			}
 
 			j, ok, err := svc.WordPressCronJob(ctx, r.PathValue("name"))
 			if err != nil {
@@ -149,7 +187,46 @@ func registerWordPress(mux *routeMux, a authn, svc *hosting.Service, log *slog.L
 			}
 		}
 
+		rw, err := svc.WordPressRewrite(ctx, r.PathValue("name"))
+		if err != nil {
+			wordPressFail(log, w, err, "read WordPress rewrite")
+
+			return
+		}
+
+		if rw != nil {
+			out.Rewrite = &wordPressRewriteJSON{
+				From: rw.From, URL: rw.URL, RequestedAt: rw.RequestedAt, Error: rw.Error, Dump: rw.Dump, FailedAt: timeOrNil(rw.FailedAt),
+			}
+		}
+
 		writeJSON(w, http.StatusOK, out)
+	}))
+
+	// A failed rewrite after a domain change runs again; 404 when the
+	// site has none.
+	mux.Op("POST /api/v1/sites/{name}/wordpress/rewrite/retry", openapi.Operation{
+		ID: "retrySiteWordPressRewrite", Tag: "sites", Summary: "Rewrite WordPress's addresses after a domain change again", Status: http.StatusNoContent,
+	}, a.allow("sites.wordpress:manage", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		if err := svc.RetryWordPressRewrite(r.Context(), p.User.ID, r.PathValue("name")); err != nil {
+			wordPressFail(log, w, err, "retry WordPress rewrite")
+
+			return
+		}
+
+		w.WriteHeader(http.StatusNoContent)
+	}))
+
+	mux.Op("DELETE /api/v1/sites/{name}/wordpress/rewrite", openapi.Operation{
+		ID: "dismissSiteWordPressRewrite", Tag: "sites", Summary: "Drop the rewrite of WordPress's addresses after a domain change", Status: http.StatusNoContent,
+	}, a.allow("sites.wordpress:manage", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		if err := svc.DismissWordPressRewrite(r.Context(), p.User.ID, r.PathValue("name")); err != nil {
+			wordPressFail(log, w, err, "drop WordPress rewrite")
+
+			return
+		}
+
+		w.WriteHeader(http.StatusNoContent)
 	}))
 
 	// Sets (enabled) or deletes DISABLE_WP_CRON in wp-config.php as the

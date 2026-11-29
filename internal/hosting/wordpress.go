@@ -342,11 +342,25 @@ func (s *Service) followWordPress(ctx context.Context, name string) {
 // never touched. The plugin's own drop-in with another socket, as after
 // an import, is pointed at the site's cache. With the cache off, the plugin's drop-in goes again.
 //
+// A due rewrite of the addresses after a domain change runs before all
+// of them.
+//
 // A failed run of the same task in the last ten minutes is not repeated
 // on every read.
 func (s *Service) followPlugins(ctx context.Context, site store.Site, st agentapi.WPInstallStatus) error {
+	rw, err := s.st.WordPressRewriteOf(ctx, site.Name)
+	if errors.Is(err, store.ErrNotFound) {
+		err = nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	due := rw.Site != "" && rw.Error == ""
+
 	kinds, err := s.pluginTasks(ctx, site, st)
-	if err != nil || len(kinds) == 0 {
+	if err != nil || (len(kinds) == 0 && !due) {
 		return err
 	}
 
@@ -357,6 +371,11 @@ func (s *Service) followPlugins(ctx context.Context, site store.Site, st agentap
 
 	if last.State == agentapi.DeployRunning {
 		return nil
+	}
+
+	// A due rewrite of the addresses goes first (ADR-0080 part 6).
+	if due {
+		return s.followRewrite(ctx, site, rw, last)
 	}
 
 	for _, kind := range kinds {

@@ -48,7 +48,13 @@ func (a RPCAgent) WPTaskStatus(ctx context.Context, req agentapi.WPTaskStatusReq
 
 // EnableWordPressTasks sets the agent for WordPress tasks. Without it the
 // overview answers ErrNoWordPress.
-func (s *Service) EnableWordPressTasks(a WPTaskAgent) { s.wptask = a }
+func (s *Service) EnableWordPressTasks(a WPTaskAgent) {
+	s.wptask = a
+
+	if s.rewriteKick == nil {
+		s.rewriteKick = make(chan struct{}, 1)
+	}
+}
 
 // wpOverviews is the last overview per site.
 type wpOverviews struct {

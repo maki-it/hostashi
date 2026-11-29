@@ -48,6 +48,9 @@ const (
 	// (ADR-0080 part 5).
 	TaskObjectCacheOn  = "objectcache-on"
 	TaskObjectCacheOff = "objectcache-off"
+	// TaskRewrite dumps the database and rewrites the addresses of the
+	// old primary domain to the new one (ADR-0080 part 6).
+	TaskRewrite = "rewrite"
 )
 
 // UpdateMarker starts the line with the result of an update run; the
@@ -80,6 +83,10 @@ type TaskJob struct {
 	// (TaskObjectCacheOn).
 	Socket string `json:"socket,omitempty"`
 	Prefix string `json:"prefix,omitempty"`
+	// From and URL are the old primary domain and the site's new address
+	// (TaskRewrite).
+	From string `json:"from,omitempty"`
+	URL  string `json:"url,omitempty"`
 }
 
 // Validate checks the job.
@@ -117,6 +124,14 @@ func (j TaskJob) Validate() error {
 			strings.ContainsAny(j.Socket, "'\"\\$\n\x00 ") {
 			return fmt.Errorf("wpcli: invalid socket %q", j.Socket)
 		}
+	case TaskRewrite:
+		if j.Core || len(j.Plugins)+len(j.Themes) > 0 || j.Dump != "" || j.Enable {
+			return errors.New("wpcli: a rewrite names nothing else")
+		}
+
+		if err := agentapi.ValidateWPRewrite(j.From, j.URL); err != nil {
+			return fmt.Errorf("wpcli: %w", err)
+		}
 	case TaskAutoUpdates:
 		if j.Core || len(j.Plugins)+len(j.Themes) == 0 {
 			return errors.New("wpcli: auto-updates name plugins or themes")
@@ -133,6 +148,10 @@ func (j TaskJob) Validate() error {
 
 	if j.Kind != TaskObjectCacheOn && (j.Socket != "" || j.Prefix != "") {
 		return errors.New("wpcli: only connecting the object cache names a socket")
+	}
+
+	if j.Kind != TaskRewrite && (j.From != "" || j.URL != "") {
+		return errors.New("wpcli: only a rewrite names addresses")
 	}
 
 	if err := agentapi.ValidatePHPVersion(j.PHP); err != nil {
@@ -202,6 +221,8 @@ func (r *Runner) RunTask(ctx context.Context, j TaskJob) error {
 		return purgePlugin(j)
 	case TaskObjectCacheOn, TaskObjectCacheOff:
 		return objectCache(ctx, run, j, out)
+	case TaskRewrite:
+		return r.rewrite(ctx, run, j, out)
 	}
 
 	return inspect(ctx, run, j.Path, out)

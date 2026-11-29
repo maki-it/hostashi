@@ -48,10 +48,14 @@ const (
 	// it (ADR-0080 part 5).
 	WPTaskObjectCacheOn  = "objectcache-on"
 	WPTaskObjectCacheOff = "objectcache-off"
+	// WPTaskRewrite dumps the database and rewrites the addresses of the
+	// old primary domain From to URL after a domain change (ADR-0080
+	// part 6), then reads the overview.
+	WPTaskRewrite = "rewrite"
 )
 
 // WPTaskKinds are the tasks the agent starts.
-var WPTaskKinds = []string{WPTaskInspect, WPTaskUpdate, WPTaskRestore, WPTaskAutoUpdates, WPTaskCronOn, WPTaskCronOff, WPTaskPurgeOn, WPTaskPurgeOff, WPTaskObjectCacheOn, WPTaskObjectCacheOff}
+var WPTaskKinds = []string{WPTaskInspect, WPTaskUpdate, WPTaskRestore, WPTaskAutoUpdates, WPTaskCronOn, WPTaskCronOff, WPTaskPurgeOn, WPTaskPurgeOff, WPTaskObjectCacheOn, WPTaskObjectCacheOff, WPTaskRewrite}
 
 // WPTaskRequest starts a task on a site's WordPress.
 type WPTaskRequest struct {
@@ -71,6 +75,10 @@ type WPTaskRequest struct {
 	// Enable turns the auto-updates of Plugins and Themes on, else off
 	// (WPTaskAutoUpdates).
 	Enable bool `json:"enable,omitempty"`
+	// From and URL are the old primary domain and the site's new address,
+	// http(s)://domain (WPTaskRewrite).
+	From string `json:"from,omitempty"`
+	URL  string `json:"url,omitempty"`
 }
 
 // Validate checks every field.
@@ -102,6 +110,10 @@ func (r WPTaskRequest) Validate() error {
 		if err := ValidateWPDumpName(r.Dump); err != nil {
 			return err
 		}
+	case WPTaskRewrite:
+		if err := ValidateWPRewrite(r.From, r.URL); err != nil {
+			return err
+		}
 	case WPTaskAutoUpdates:
 		if r.Core || len(r.Plugins)+len(r.Themes) == 0 {
 			return errors.New("wordpress: auto-updates name plugins or themes")
@@ -126,7 +138,30 @@ func (r WPTaskRequest) Validate() error {
 		return errors.New("wordpress: only a restore names a dump")
 	}
 
+	if r.Kind != WPTaskRewrite && (r.From != "" || r.URL != "") {
+		return errors.New("wordpress: only a rewrite names addresses")
+	}
+
 	return ValidateWebDir(r.WebDir)
+}
+
+// ValidateWPRewrite checks the addresses of a rewrite: a domain, and
+// http(s)://domain with another domain.
+func ValidateWPRewrite(from, to string) error {
+	if err := ValidateDomain(from); err != nil {
+		return fmt.Errorf("wordpress: rewrite from: %w", err)
+	}
+
+	_, host, err := ParseWPCloneURL(to)
+	if err != nil {
+		return err
+	}
+
+	if host == from {
+		return errors.New("wordpress: a rewrite needs another domain")
+	}
+
+	return nil
 }
 
 // WPTaskStatusRequest asks for a site's last task.
@@ -149,7 +184,8 @@ type WPTaskStatus struct {
 	// Overview is what the task read at its end: always for a succeeded
 	// inspect, after an update or a restore when it got that far.
 	Overview *WPOverview `json:"overview,omitempty"`
-	// Update is the result of an update that got past its dump.
+	// Update is the result of an update that got past its dump; for a
+	// rewrite it names only the dump.
 	Update *WPUpdateResult `json:"update,omitempty"`
 }
 

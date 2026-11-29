@@ -25,6 +25,9 @@ type DomainsRequest struct {
 	// Now changes at once, even when the site would be served over HTTP
 	// until a certificate for the new names is there.
 	Now bool
+	// RewriteWordPress: once the new primary domain is live, the site's
+	// WordPress gets the old one rewritten to it (ADR-0080 part 6).
+	RewriteWordPress bool
 }
 
 // SetDomains replaces the served domains of an active site and keeps its
@@ -110,6 +113,10 @@ func (s *Service) ChangeDomains(ctx context.Context, actor int64, name string, r
 		return store.Site{}, nil, ErrState
 	}
 
+	if err := s.wantsRewrite(site, req.RewriteWordPress); err != nil {
+		return store.Site{}, nil, err
+	}
+
 	if len(set.Redirect) > 0 && site.Type == store.SiteTypeRedirect {
 		return store.Site{}, nil, fmt.Errorf("%w: a redirect site sends every domain to its target; it has no redirect domains", ErrInvalid)
 	}
@@ -148,7 +155,7 @@ func (s *Service) ChangeDomains(ctx context.Context, actor int64, name string, r
 	}
 
 	if !req.Now && s.waitsForCert(site, all) {
-		if err := s.st.SetDomainChange(ctx, name, set, actor, s.now()); err != nil {
+		if err := s.st.SetDomainChange(ctx, name, set, req.RewriteWordPress, actor, s.now()); err != nil {
 			if errors.Is(err, store.ErrDomainTaken) {
 				return store.Site{}, nil, fmt.Errorf("%w: %w", ErrDomainTaken, err)
 			}
@@ -172,9 +179,15 @@ func (s *Service) ChangeDomains(ctx context.Context, actor int64, name string, r
 		return site, &c, nil
 	}
 
+	from := site.Domains[0]
+
 	site, err = s.applyDomains(ctx, actor, site, set)
 	if err != nil {
 		return store.Site{}, nil, err
+	}
+
+	if req.RewriteWordPress {
+		s.queueRewrite(ctx, actor, site, from)
 	}
 
 	if _, err := s.st.DeleteDomainChange(ctx, name); err != nil {
@@ -356,11 +369,18 @@ func (s *Service) finishDomainChange(ctx context.Context, c store.DomainChange) 
 			return err
 		}
 
-		if _, err := s.applyDomains(ctx, c.RequestedBy, site, c.DomainSet); err != nil {
+		from := site.Domains[0]
+
+		site, err := s.applyDomains(ctx, c.RequestedBy, site, c.DomainSet)
+		if err != nil {
 			return err
 		}
 
-		_, err := s.st.DeleteDomainChange(ctx, c.Site)
+		if c.RewriteWordPress {
+			s.queueRewrite(ctx, c.RequestedBy, site, from)
+		}
+
+		_, err = s.st.DeleteDomainChange(ctx, c.Site)
 
 		return err
 	}
@@ -422,6 +442,11 @@ func (s *Service) finishDomainChange(ctx context.Context, c store.DomainChange) 
 
 	s.log.InfoContext(ctx, "domain change done", "site", site.Name, "domains", c.Domains, "redirectDomains", c.Redirect)
 	s.auditDomains(ctx, c.RequestedBy, site.Name, old, c.DomainSet)
+
+	if c.RewriteWordPress && len(old.Domains) > 0 {
+		site.Domains, site.RedirectDomains = c.Domains, c.Redirect
+		s.queueRewrite(ctx, c.RequestedBy, site, old.Domains[0])
+	}
 
 	return nil
 }

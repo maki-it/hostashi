@@ -164,24 +164,25 @@ type Service struct {
 	now func() time.Time
 	mu  sync.Mutex
 
-	issuer     Issuer
-	kick       chan struct{}
-	cron       CronAgent      // nil: no cron jobs
-	limits     LimitsAgent    // nil: no resource limits (ADR-0015)
-	ssh        SSHAgent       // nil: no SSH keys (ADR-0032)
-	cache      CacheAgent     // nil: no object caches (ADR-0045)
-	apps       AppAgent       // nil: no Node.js apps (ADR-0054)
-	envBox     *secrets.Box   // nil: apps have no environment variables
-	gitBox     *secrets.Box   // nil: no Git deploy (ADR-0062)
-	deploys    DeployAgent    // nil: no deploy runs (ADR-0062)
-	wp         WordPressAgent // nil: no WordPress installs (ADR-0069)
-	wptask     WPTaskAgent    // nil: no WordPress tasks (ADR-0080)
-	wpov       wpOverviews
-	clones     CloneAgent    // nil: no clones (ADR-0070)
-	cloneKick  chan struct{} // wakes RunClones
-	deployKick chan struct{} // wakes RunDeploys
-	scans      ScanAgent     // nil: no malware scans (ADR-0064)
-	scanKick   chan struct{} // wakes RunScans
+	issuer      Issuer
+	kick        chan struct{}
+	cron        CronAgent      // nil: no cron jobs
+	limits      LimitsAgent    // nil: no resource limits (ADR-0015)
+	ssh         SSHAgent       // nil: no SSH keys (ADR-0032)
+	cache       CacheAgent     // nil: no object caches (ADR-0045)
+	apps        AppAgent       // nil: no Node.js apps (ADR-0054)
+	envBox      *secrets.Box   // nil: apps have no environment variables
+	gitBox      *secrets.Box   // nil: no Git deploy (ADR-0062)
+	deploys     DeployAgent    // nil: no deploy runs (ADR-0062)
+	wp          WordPressAgent // nil: no WordPress installs (ADR-0069)
+	wptask      WPTaskAgent    // nil: no WordPress tasks (ADR-0080)
+	wpov        wpOverviews
+	clones      CloneAgent    // nil: no clones (ADR-0070)
+	cloneKick   chan struct{} // wakes RunClones
+	rewriteKick chan struct{} // wakes RunWordPressRewrites
+	deployKick  chan struct{} // wakes RunDeploys
+	scans       ScanAgent     // nil: no malware scans (ADR-0064)
+	scanKick    chan struct{} // wakes RunScans
 	// scanProgress is the progress of the running scans by run id, as
 	// the last poll got it from the agent.
 	scanProgress sync.Map

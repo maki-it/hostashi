@@ -93,3 +93,14 @@ The ADR as a whole, including the order of work, was accepted by Kim on 2026-11-
 Decided by Kim on 2026-11-29. Part 4 does not use `TriggerLimitIntervalSec=`/`TriggerLimitBurst=` on the path unit. When systemd reaches that limit, it puts the path unit into a failed state, and the path unit stops watching the file until someone restarts it. After a burst of saves, the cache would then never be purged again, not even after normal changes.
 
 Instead, `hostashi-pagecache-purge@<site>.service` runs `hostashi pagecache-purge <site>`. That command purges at once, so a single change shows without delay. It then waits 5 seconds. If the signal file changed after the first purge began, it purges once more; for this it reads only the file's modification time, with `lstat`, never its content. Many changes in a row thus empty the cache about once every 5 seconds, and no change is lost. The path of the file reaches the path unit (`PathChanged=`) and the service (`HOSTASHI_PURGE_SIGNAL`) through drop-ins that the agent writes from its own registry. The units run for the sites whose page cache uses the WordPress or WooCommerce rule set.
+
+## Addendum 2: how the domain rewrite runs (2026-11-29)
+
+Part 6 as built. The migration is 0076, not 0075 (0075 went to the managed cron job of part 3).
+
+- `PUT /api/v1/sites/{name}/domains` takes `rewriteWordPress`, for PHP sites only. A change that waits for its certificate keeps the flag in `site_domain_changes.rewrite_wordpress`.
+- When the change is live, the panel stores a row in `site_wordpress_rewrites`: the old primary domain and the new address (`https://` when the site wants HTTPS). Nothing is stored when the primary domain stays, or when either name is not a plain domain. A second change before the first rewrite ran replaces the row.
+- The row runs as the WordPress task `rewrite` as soon as no other task of the site runs. `RunWordPressRewrites` looks every minute and right after a change. Every read of the WordPress state also moves it on, and the rewrite goes before the plugin tasks of parts 4 and 5.
+- The task writes a dump as in part 2. It then runs the same `search-replace` steps as the staging clone, from the old domain and its `www` name to the new domain, plus the other scheme of the new domain to its own. After that come `cache flush` and the overview. The panel empties the page cache when the task succeeded.
+- Success removes the row and writes `site.wordpress.rewrite` to the audit log. A failure stays on the row with WP-CLI's last error and the name of the dump, and is audited as `site.wordpress.rewrite.failed`. `GET /api/v1/sites/{name}/wordpress` shows it under `rewrite`. It does not run again until someone sends `POST .../wordpress/rewrite/retry`; `DELETE .../wordpress/rewrite` drops it. Both need `sites.wordpress:manage`.
+- When the site has no WordPress any more, or is no longer a PHP site, the row is dropped.
