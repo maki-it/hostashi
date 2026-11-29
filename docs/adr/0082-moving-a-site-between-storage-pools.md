@@ -44,7 +44,7 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 
 ## Recommendation
 
-Options **A, A, A**.
+Options **A, A, A** (downtime decided by Kim, 2026-11-30: A, two passes).
 
 1. **Operation.** New agent operation `site.move {site, pool}` (start), `site.move.get {site}` and `site.move.cancel {site}`. Only names cross the socket; the agent resolves both paths from its registry. The move runs as a background job of the agent with its state in a root-only file (`/var/lib/hostashi-agent/moves/<site>.json`), so it survives an agent restart (item 9). One move per server at a time [A: the copy is bound by disk I/O]; other work that writes into the home (clone, restore, Git deploy, import, permission reset, scan, WP-CLI tasks) is refused with "busy" for that site while it runs, and a move is refused while one of them runs.
 2. **Checks before the start** (409 or 422 with the reason):
@@ -91,6 +91,5 @@ Options **A, A, A**.
 
 ## Open questions
 
-1. Downtime with two passes (option A), or the site stopped for the whole copy?
-2. Old copy for 7 days, or another period?
-3. Moves for admins only, or also managers?
+1. Old copy for 7 days, or another period?
+2. Moves for admins only, or also managers?
