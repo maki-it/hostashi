@@ -1673,7 +1673,7 @@ wp_rewrite() {
   ! x grep -q '"rewrite"' /tmp/api.out || fail "rewrite to $1 not finished: $(x cat /tmp/api.out)"
 }
 wp_rewrite wpqn.example.com
-x mariadb -Nse "SELECT option_value FROM wpq_wp.wp_options WHERE option_name='home'" | grep -qx 'http://wpqn.example.com' || fail "home not rewritten"
+x mariadb -Nse "SELECT option_value FROM wpq_wp.wp_options WHERE option_name='home'" | grep -x 'http://wpqn.example.com' >/dev/null || fail "home not rewritten"
 api GET '/api/v1/audit?action=site.wordpress.rewrite&limit=1' >/dev/null
 x grep -q wpqn.example.com /tmp/api.out || fail "rewrite not in the audit log: $(x cat /tmp/api.out)"
 wp_rewrite wpq.example.com
