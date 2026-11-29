@@ -285,6 +285,7 @@ func TestTLSCopyOperation(t *testing.T) {
 	}
 
 	chain, key := selfSigned(t, "blog.example.com", "www.blog.example.com")
+
 	up, err := agentapi.TLSUpload.Call(ctx, c, agentapi.TLSUploadRequest{
 		User: "blog", Chain: chain, Key: key, Domains: []string{"blog.example.com"}, AllowUntrusted: true,
 	})

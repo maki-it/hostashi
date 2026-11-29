@@ -40,6 +40,7 @@ func TestCopy(t *testing.T) {
 
 	for _, pair := range [][2]string{{s.KeyPath("blog"), s.KeyPath("_park-7")}, {s.CertPath("blog"), s.CertPath("_park-7")}} {
 		a, _ := os.ReadFile(pair[0])
+
 		b, err := os.ReadFile(pair[1])
 		if err != nil || !bytes.Equal(a, b) {
 			t.Fatalf("%s differs from %s: %v", pair[1], pair[0], err)

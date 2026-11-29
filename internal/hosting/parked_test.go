@@ -354,7 +354,9 @@ func TestDeleteAndParkWithHTTPSAndPage(t *testing.T) {
 func TestDeleteAndParkKeepsCertificate(t *testing.T) {
 	s, ag, _ := newService(t)
 	ctx := t.Context()
+
 	parkClock(s)
+
 	iss := &fakeIssuer{validDays: 1090}
 	s.EnableTLS(iss)
 
@@ -406,7 +408,9 @@ func TestDeleteAndParkKeepsCertificate(t *testing.T) {
 func TestDeleteAndParkCopyFails(t *testing.T) {
 	s, ag, _ := newService(t)
 	ctx := t.Context()
+
 	parkClock(s)
+
 	iss := &fakeIssuer{validDays: 1090}
 	s.EnableTLS(iss)
 
@@ -440,6 +444,7 @@ func TestDeleteAndParkCopyFails(t *testing.T) {
 func TestDeleteAndParkCustomCertificate(t *testing.T) {
 	s, ag, _ := newService(t)
 	ctx := t.Context()
+
 	parkClock(s)
 	s.EnableTLS(&fakeIssuer{validDays: 1090})
 
@@ -473,6 +478,7 @@ func TestDeleteAndParkCustomCertificate(t *testing.T) {
 func TestDeleteAndParkWithoutHTTPS(t *testing.T) {
 	s, ag, _ := newService(t)
 	ctx := t.Context()
+
 	parkClock(s)
 	s.EnableTLS(&fakeIssuer{validDays: 1090})
 
