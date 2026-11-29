@@ -34,7 +34,7 @@ const group = (id: keyof Catalog["sites"]["nav"]["groups"], tabs: NavTab[]): Sit
 export const siteGroups: readonly SiteGroup[] = [
   group("overview", ["overview"]),
   group("domains", ["domains", "https"]),
-  group("app", ["web", "php", "cache", "wordpress", "cron"]),
+  group("app", ["web", "php", "wordpress", "cache", "cron"]),
   group("files", ["files", "git"]),
   group("security", ["access", "hardening", "headers", "malware", "ssh"]),
   group("ops", ["usage", "limits", "logs", "realip", "nginx"]),

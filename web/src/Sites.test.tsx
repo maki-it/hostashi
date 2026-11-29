@@ -800,7 +800,7 @@ describe("SitePage", () => {
     await user.click(await screen.findByRole("tab", { name: "App" }));
     const inner = screen.getByRole("tablist", { name: "App" });
     expect(await within(inner).findByRole("tab", { name: "WordPress" })).toBeInTheDocument();
-    expect(within(inner).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Web", "PHP", "Cache", "WordPress", "Cron"]);
+    expect(within(inner).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Web", "PHP", "WordPress", "Cache", "Cron"]);
   });
 
   it("hides the WordPress tab when the web root holds another app", async () => {
