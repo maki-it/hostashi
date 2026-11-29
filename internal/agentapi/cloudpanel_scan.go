@@ -34,6 +34,28 @@ type CloudPanelScan struct {
 	// Collected is set once the panel removed the report from the agent.
 	Collected bool   `json:"collected,omitempty"`
 	Error     string `json:"error,omitempty"`
+	// Progress is how far a running scan got; only set while it runs.
+	Progress *CloudPanelScanProgress `json:"progress,omitempty"`
+}
+
+// Steps of a running scan.
+const (
+	ScanStepConnect = "connect" // opening the SSH and SFTP session
+	ScanStepConfig  = "config"  // reading the vhosts and their settings
+	ScanStepUsage   = "usage"   // measuring the homes
+)
+
+// CloudPanelScanProgress is how far a running scan got.
+type CloudPanelScanProgress struct {
+	Step string `json:"step"`
+	// Done of Total vhosts (config) or homes (usage).
+	Done  int `json:"done"`
+	Total int `json:"total"`
+	// Item is the site user whose home is being measured (usage).
+	Item string `json:"item,omitempty"`
+	// Bytes and Files counted in that home so far.
+	Bytes int64 `json:"bytes,omitempty"`
+	Files int64 `json:"files,omitempty"`
 }
 
 // CloudPanelScanGetRequest asks for one scan, or removes its report.

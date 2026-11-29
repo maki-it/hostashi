@@ -32,6 +32,29 @@ type Options struct {
 	// SkipUsage leaves out measuring each home, which reads every
 	// directory below it.
 	SkipUsage bool
+	// Progress, if set, is called as the scan goes on: after each vhost
+	// and, while a home is measured, after each directory. It must be
+	// quick; the panel shows the last state it saw.
+	Progress func(Progress)
+}
+
+// Steps of a scan, in order, as Progress reports them. StepConnect is
+// the caller's: the scan itself starts with StepConfig.
+const (
+	StepConnect = "connect"
+	StepConfig  = "config"
+	StepUsage   = "usage"
+)
+
+// Progress is how far a scan got.
+type Progress struct {
+	Step string
+	// Done of Total vhosts (StepConfig) or homes (StepUsage).
+	Done, Total int
+	// Item is the site user whose home is measured (StepUsage).
+	Item string
+	// Bytes and Files counted in the current home so far.
+	Bytes, Files int64
 }
 
 const (
@@ -70,7 +93,7 @@ type source interface {
 	// final symlink, always owned by uid.
 	ReadUserFile(abs string, uid int, limit int64) ([]byte, error)
 	// Usage measures the tree below abs.
-	Usage(abs string) (Usage, error)
+	Usage(abs string, tick func(Usage)) (Usage, error)
 }
 
 // Run scans the tree. It never writes anything.
@@ -91,7 +114,12 @@ func run(r source, o Options) (*Report, error) {
 	}
 
 	rep := &Report{Format: Format}
-	s := &scanner{r: r, now: now, rep: rep, inc: includer{r: r}}
+	s := &scanner{r: r, now: now, rep: rep, inc: includer{r: r}, progress: o.Progress}
+	if s.progress == nil {
+		s.progress = func(Progress) {}
+	}
+
+	s.progress(Progress{Step: StepConfig})
 
 	s.loadPasswd()
 	s.loadPools()
@@ -111,8 +139,9 @@ func run(r source, o Options) (*Report, error) {
 		rep.Global = append(rep.Global, Finding{SevInfo, "panel_detected", "home of the panel user " + panelUser + " exists; looks like a CloudPanel server", "", 0})
 	}
 
-	for _, n := range names {
+	for i, n := range names {
 		s.vhostFile(path.Join(sitesEnabled, n))
+		s.progress(Progress{Step: StepConfig, Done: i + 1, Total: len(names)})
 	}
 
 	s.extraUsers()
@@ -151,6 +180,16 @@ func run(r source, o Options) (*Report, error) {
 func (s *scanner) usage() {
 	byUser := map[string]*Usage{}
 
+	total := 0
+	seen := map[string]bool{}
+
+	for _, st := range s.rep.Sites {
+		if st.User != "" && !seen[st.User] {
+			seen[st.User] = true
+			total++
+		}
+	}
+
 	for i := range s.rep.Sites {
 		st := &s.rep.Sites[i]
 		if st.User == "" {
@@ -160,9 +199,15 @@ func (s *scanner) usage() {
 		u, ok := byUser[st.User]
 		if !ok {
 			home := "/home/" + st.User
+			done, item := len(byUser), st.User
+			s.progress(Progress{Step: StepUsage, Done: done, Total: total, Item: item})
+
+			tick := func(u Usage) {
+				s.progress(Progress{Step: StepUsage, Done: done, Total: total, Item: item, Bytes: u.Bytes, Files: u.Inodes})
+			}
 
 			if m, err := s.r.Mode(home); err == nil && m.IsDir() {
-				if got, err := s.r.Usage(home); err == nil {
+				if got, err := s.r.Usage(home, tick); err == nil {
 					u = &got
 				} else {
 					st.Findings = append(st.Findings, Finding{SevInfo, "usage_unknown", "could not measure the home: " + err.Error(), home, 0})
@@ -209,6 +254,8 @@ type scanner struct {
 	poolsL []*poolRef
 	used   map[string]bool // site users that have a site
 	extra  map[string]bool // additional SSH users of a site
+
+	progress func(Progress)
 }
 
 func (s *scanner) global(sev Severity, code, msg, src string) {

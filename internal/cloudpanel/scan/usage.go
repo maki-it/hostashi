@@ -36,7 +36,8 @@ var errUsageLimit = errors.New("usage walk limit reached")
 
 // Usage walks the tree below abs without following symlinks and without
 // leaving its file system, as quota on the new server would count it.
-func (r *reader) Usage(abs string) (Usage, error) {
+// tick, if set, gets the count so far after each directory.
+func (r *reader) Usage(abs string, tick func(Usage)) (Usage, error) {
 	f, err := r.open(abs, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW)
 	if err != nil {
 		return Usage{}, err
@@ -49,7 +50,7 @@ func (r *reader) Usage(abs string) (Usage, error) {
 		return Usage{}, err
 	}
 
-	w := usageWalk{dev: st.Dev, seen: map[[2]uint64]bool{}}
+	w := usageWalk{dev: st.Dev, seen: map[[2]uint64]bool{}, tick: tick}
 	w.add(&st)
 
 	err = w.dir(f, 0)
@@ -67,6 +68,7 @@ type usageWalk struct {
 	dev           uint64
 	bytes, inodes int64
 	seen          map[[2]uint64]bool
+	tick          func(Usage)
 }
 
 func (w *usageWalk) add(st *unix.Stat_t) {
@@ -126,6 +128,10 @@ func (w *usageWalk) dir(f *os.File, depth int) error {
 		}
 
 		if errors.Is(err, io.EOF) || (err == nil && len(ents) == 0) {
+			if w.tick != nil {
+				w.tick(Usage{Bytes: w.bytes, Inodes: w.inodes})
+			}
+
 			return nil
 		}
 

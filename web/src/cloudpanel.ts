@@ -98,6 +98,19 @@ export type ScanJob = {
   size?: number;
   collected?: boolean;
   error?: string;
+  progress?: ScanProgress;
+};
+
+// How far a running scan got: connecting, reading the vhosts (done of
+// total) or measuring the homes (done of total, with the count of the
+// home being measured).
+export type ScanProgress = {
+  step: "connect" | "config" | "usage";
+  done: number;
+  total: number;
+  item?: string;
+  bytes?: number;
+  files?: number;
 };
 
 const scans = "/migrations/cloudpanel/scans";

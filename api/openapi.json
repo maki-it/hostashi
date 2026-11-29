@@ -1715,6 +1715,16 @@
           "id": {
             "type": "string"
           },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CloudPanelScanProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "size": {
             "type": "integer"
           },
@@ -1733,6 +1743,35 @@
           "created",
           "id",
           "state"
+        ],
+        "type": "object"
+      },
+      "CloudPanelScanProgress": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "type": "integer"
+          },
+          "done": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "integer"
+          },
+          "item": {
+            "type": "string"
+          },
+          "step": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "step",
+          "total"
         ],
         "type": "object"
       },
