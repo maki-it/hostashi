@@ -1351,7 +1351,7 @@ php_unit() { sed "s/@VERSION@/$1/g" "$UNIT_DIR/hostashi-php@.service"; }
 
 chk_units() {
   local u
-  for u in hostashi-agent.service hostashi.service hostashi-panel.socket hostashi-backup.service hostashi-backup.timer hostashi-restore@.service hostashi-import@.service hostashi-dbjob@.service hostashi-valkey@.service hostashi-node@.service hostashi-app@.service hostashi-python@.service hostashi-python-venv@.service hostashi-deploy@.service hostashi-build@.service hostashi-scan@.service hostashi-scan.slice hostashi-files@.service hostashi-files@.socket hostashi-wpcli-install.service hostashi-wp@.service hostashi-wp-task@.service; do
+  for u in hostashi-agent.service hostashi.service hostashi-panel.socket hostashi-backup.service hostashi-backup.timer hostashi-restore@.service hostashi-import@.service hostashi-cpscan@.service hostashi-dbjob@.service hostashi-valkey@.service hostashi-node@.service hostashi-app@.service hostashi-python@.service hostashi-python-venv@.service hostashi-deploy@.service hostashi-build@.service hostashi-scan@.service hostashi-scan.slice hostashi-files@.service hostashi-files@.socket hostashi-wpcli-install.service hostashi-wp@.service hostashi-wp-task@.service; do
     file_matches "/etc/systemd/system/$u" 0644 root:root <"$UNIT_DIR/$u" || { echo "$u differs"; return 1; }
   done
   dir_ok "$(dirname "$NGINX_DROPIN")" 755 root:root || { echo "nginx drop-in directory"; return 1; }
@@ -1365,7 +1365,7 @@ chk_units() {
 }
 do_units() {
   local u
-  for u in hostashi-agent.service hostashi.service hostashi-panel.socket hostashi-backup.service hostashi-backup.timer hostashi-restore@.service hostashi-import@.service hostashi-dbjob@.service hostashi-valkey@.service hostashi-node@.service hostashi-app@.service hostashi-python@.service hostashi-python-venv@.service hostashi-deploy@.service hostashi-build@.service hostashi-scan@.service hostashi-scan.slice hostashi-files@.service hostashi-files@.socket hostashi-wpcli-install.service hostashi-wp@.service hostashi-wp-task@.service; do
+  for u in hostashi-agent.service hostashi.service hostashi-panel.socket hostashi-backup.service hostashi-backup.timer hostashi-restore@.service hostashi-import@.service hostashi-cpscan@.service hostashi-dbjob@.service hostashi-valkey@.service hostashi-node@.service hostashi-app@.service hostashi-python@.service hostashi-python-venv@.service hostashi-deploy@.service hostashi-build@.service hostashi-scan@.service hostashi-scan.slice hostashi-files@.service hostashi-files@.socket hostashi-wpcli-install.service hostashi-wp@.service hostashi-wp-task@.service; do
     write_file "/etc/systemd/system/$u" 0644 root:root <"$UNIT_DIR/$u"
     [ $? -le 1 ] || return 1
   done
@@ -1801,8 +1801,16 @@ do_quota() {
   fi
 }
 
+# secs_since START prints the seconds since START ($EPOCHREALTIME) with
+# one decimal.
+secs_since() {
+  local us=$(( ${EPOCHREALTIME/./} - ${1/./} ))
+  printf '%d.%d' $((us / 1000000)) $((us % 1000000 / 100000))
+}
+
 run_steps() {
-  local s why
+  local s why t0 all
+  all=$EPOCHREALTIME
   for s in $STEPS; do
     if why=$(chk_"$s" 2>&1); then
       printf '  [ok]      %s\n' "$s"
@@ -1815,12 +1823,33 @@ run_steps() {
     fi
     printf '  [apply]   %s: %s\n' "$s" "$why"
     note "step $s: $why"
+    t0=$EPOCHREALTIME
     if ! do_"$s" || ! why=$(chk_"$s" 2>&1); then
-      log "step '$s' FAILED${why:+ ($why)}, see $LOG. Re-running the installer is safe."
+      log "step '$s' FAILED after $(secs_since "$t0") s${why:+ ($why)}, see $LOG. Re-running the installer is safe."
       return 3
     fi
+    printf '  [done]    %s (%s s)\n' "$s" "$(secs_since "$t0")"
     CHANGES=$((CHANGES + 1))
   done
+  [ "$MODE" = plan ] || printf '  [steps]   %d changed in %s s\n' "$CHANGES" "$(secs_since "$all")"
+}
+
+# no_apt_path puts stand-ins for apt-get, apt and aptitude first in PATH
+# for an upgrade (the hostashi package's postinst): dpkg holds the lock,
+# so any of them would wait for it until DPkg::Lock::Timeout. The
+# stand-ins fail at once and say so, for this script and every helper it
+# starts. apt-cache and dpkg-query only read and stay.
+NO_APT_DIR=""
+no_apt_path() {
+  local c
+  NO_APT_DIR=$(mktemp -d /tmp/hostashi-noapt.XXXXXX) || { log "cannot create a directory for the apt stand-ins"; exit 1; }
+  trap 'rm -rf "$NO_APT_DIR"' EXIT
+  for c in apt-get apt aptitude; do
+    printf '#!/bin/sh\necho "install: REFUSED: %s $*: dpkg holds the apt lock during a package upgrade; run it once apt is done" >&2\nexit 100\n' "$c" >"$NO_APT_DIR/$c"
+    chmod 0755 "$NO_APT_DIR/$c"
+  done
+  PATH=$NO_APT_DIR:$PATH
+  export PATH
 }
 
 # parse_args sets the option variables. Mode words only come from the
@@ -1908,6 +1937,7 @@ main() {
     parse_args "${SAVED_ARGS[@]}"
     parse_args "$@"
     MODE=apply YES=yes NO_APT=yes
+    no_apt_path
     [ -n "$BINARY" ] || BINARY=$PKG_BIN
   else
     parse_args "$@"

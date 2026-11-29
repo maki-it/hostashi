@@ -32,8 +32,9 @@ jobs:
   merge:
     name: Merge when green
     runs-on: ubuntu-latest
-    # The installer tests take the longest (about 10 minutes).
-    timeout-minutes: 75
+    # The installer tests take the longest (about 10 minutes), on the
+    # branch and again in the merge queue.
+    timeout-minutes: 120
     permissions:
       contents: write
       pull-requests: write
@@ -89,7 +90,30 @@ jobs:
           fi
 
           # --match-head-commit refuses when the branch moved meanwhile.
-          gh pr merge "$pr" --repo "$REPO" --squash --delete-branch --match-head-commit "$sha"
+          # With the merge queue on main, gh only adds the pull request to
+          # the queue, and the queue merges it once its checks pass on top
+          # of main. Without the queue, it merges right away.
+          gh pr merge "$pr" --repo "$REPO" --squash --match-head-commit "$sha"
+          owner=${REPO%/*} name=${REPO#*/}
+          state=""
+          for i in $(seq 1 120); do
+            state=$(gh api graphql -F owner="$owner" -F name="$name" -F pr="$pr" \
+              -f query='query($owner: String!, $name: String!, $pr: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $pr) { state isInMergeQueue } } }' \
+              --jq '.data.repository.pullRequest | "\(.state) \(.isInMergeQueue)"')
+            case "$state" in
+              "MERGED "*) break ;;
+              "OPEN true") ;;
+              # Give the queue a moment to take it; after that, an open pull
+              # request outside the queue was removed from it (failed checks).
+              "OPEN false") [ "$i" -le 4 ] || break ;;
+              *) break ;;
+            esac
+            sleep 30
+          done
+          if [ "${state%% *}" != "MERGED" ]; then
+            echo "::error::#$pr was not merged (state and in queue: $state)"; exit 1
+          fi
+          gh api -X DELETE "repos/$REPO/git/refs/heads/$BRANCH" >/dev/null 2>&1 || true
           gh pr comment "$pr" --repo "$REPO" --body "Merged by the pin workflow after every check on $sha passed (ADR-0077): only patch releases or builds of lines that were already pinned. Run: $RUN_URL"
           echo "Merged #$pr" | tee -a "$GITHUB_STEP_SUMMARY"
           # A merge with GITHUB_TOKEN starts no push workflows: publish the

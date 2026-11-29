@@ -276,6 +276,28 @@ func TestDeployFailures(t *testing.T) {
 		t.Fatalf("unknown %+v", list[0])
 	}
 
+	// The release a failed run left is deleted right away (ADR-0062).
+	if len(f.pruned) != 1 || slices.Contains(f.pruned[0].Keep, d.Release) {
+		t.Fatalf("pruned after unknown %+v", f.pruned)
+	}
+
+	// A failed build: failed, its release pruned.
+	d, err = s.Deploy(ctx, 1, "blog", store.DeploySourcePanel)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	f.finish(d.ID, agentapi.DeployStatus{State: agentapi.DeployFailed, Error: "exit status 1"})
+	s.pollDeploys(ctx)
+
+	if list, _ := s.Deploys(ctx, "blog", 1); list[0].State != store.DeployFailed || list[0].Error != "exit status 1" {
+		t.Fatalf("failed build %+v", list[0])
+	}
+
+	if len(f.pruned) != 2 || slices.Contains(f.pruned[1].Keep, d.Release) {
+		t.Fatalf("pruned after failed build %+v", f.pruned)
+	}
+
 	// The build succeeds but the switch fails: the run fails.
 	d, err = s.Deploy(ctx, 1, "blog", store.DeploySourcePanel)
 	if err != nil {
@@ -288,6 +310,10 @@ func TestDeployFailures(t *testing.T) {
 
 	if list, _ := s.Deploys(ctx, "blog", 1); list[0].State != store.DeployFailed || !strings.Contains(list[0].Error, "could not go live") {
 		t.Fatalf("switch failed %+v", list[0])
+	}
+
+	if len(f.pruned) != 3 || slices.Contains(f.pruned[2].Keep, d.Release) {
+		t.Fatalf("pruned after failed switch %+v", f.pruned)
 	}
 
 	// A row left queued by a restart fails after the grace time.

@@ -162,7 +162,15 @@ grep -q "saved to /var/lib/hostashi-installer/upgrade/hostashi-$v.db" <<<"$out" 
 [ "$(x stat -c '%a %U' "/var/lib/hostashi-installer/upgrade/hostashi-$v.db")" = "600 root" ] || fail "copy owner or mode"
 [ "$(x stat -c '%a' /var/lib/hostashi-installer/upgrade)" = 700 ] || fail "copy directory mode"
 x grep -q "hostashi $v -> " /var/log/hostashi-upgrade.log || fail "upgrade log"
-x grep -q ' is up$' /var/log/hostashi-upgrade.log || fail "postinst did not see the panel up"
+# The terminal shows the steps that change something, with their time.
+# apt runs dpkg on a pseudo-terminal: its lines end in CR LF.
+out=${out//$'\r'/}
+grep -q "^hostashi: setting up $v -> " <<<"$out" || fail "no start line: $out"
+grep -q '^hostashi:   binary: ' <<<"$out" || fail "no progress line for the binary step: $out"
+grep -q '^hostashi:   service ([0-9]*\.[0-9] s)$' <<<"$out" || fail "no time for the service step: $out"
+grep -q '^hostashi:   [0-9]* changed in [0-9]*\.[0-9] s$' <<<"$out" || fail "no step summary: $out"
+! grep -q '\[ok\]' <<<"$out" || fail "unchanged steps on the terminal: $out"
+x grep -q ' is up, upgrade took [0-9]* s$' /var/log/hostashi-upgrade.log || fail "postinst did not see the panel up"
 [ "$(x dpkg-query -W -f '${Status} ${Version}' hostashi)" = "install ok installed $v.1" ] || fail "not configured"
 x systemctl is-active -q hostashi-agent hostashi || fail "services not active"
 health || fail "panel not up after upgrade"
@@ -228,6 +236,18 @@ x chmod 0600 /etc/hostashi/install.options
 x dpkg --configure -a >/dev/null || fail "dpkg --configure -a after the fix"
 [ "$(x dpkg-query -W -f '${Status} ${Version}' hostashi)" = "install ok installed $v.2" ] || fail "not configured after the fix"
 health || fail "panel not up after the fix"
+
+step "a hanging installer ends the postinst instead of holding dpkg"
+if out=$(x env HOSTASHI_UPGRADE_TIMEOUT=0.01 /var/lib/dpkg/info/hostashi.postinst configure "$v.1" 2>&1); then
+  fail "postinst went through past its time limit"
+fi
+grep -q 'did not finish within 0.01 s' <<<"$out" || fail "no time limit message: $out"
+grep -q 'dpkg --configure -a' <<<"$out" || fail "no hint how to retry: $out"
+health || fail "panel not up after the stopped installer"
+step "during the package upgrade apt fails at once"
+out=$(x env HOSTASHI_LIB=1 bash -c 'source /usr/share/hostashi/install.sh && no_apt_path && apt-get install -y hello; echo "rc=$?"' 2>&1)
+grep -q '^rc=100$' <<<"$out" || fail "apt-get stand-in: $out"
+grep -q 'REFUSED: apt-get install -y hello: dpkg holds the apt lock' <<<"$out" || fail "apt-get stand-in message: $out"
 
 # apt upgrade with PHP packages in the same run (web3, 1.2.0 -> 1.3.0):
 # dpkg configures php-igbinary, which marks php-fpm triggers-pending, then
