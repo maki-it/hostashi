@@ -163,22 +163,15 @@ jobs:
             mariadb --version
             HOSTASHI_TEST_MARIADB_SOCKET=/run/mysqld/mysqld.sock /mariadb.test -test.v -test.count=1'
 
+  # One job per server family instead of one per matrix entry: each entry
+  # takes ~10 s of real work after ~25 s of set-up, and every matrix entry
+  # is its own check on the pull request. The loop keeps going after a
+  # failure (like fail-fast: false) and fails the job at the end.
   dbserver:
     needs: changes
     if: needs.changes.outputs.go == 'true'
-    name: External DB server (${{ matrix.image }}, TLS ${{ matrix.tls }})
+    name: External DB servers (MariaDB and MySQL)
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { image: "mariadb:10.11", tls: verify-ca }
-          - { image: "mariadb:11.8", tls: verify-ca }
-          - { image: "mariadb:12.3", tls: verify-ca }
-          - { image: "mariadb:11.8", tls: none }
-          - { image: "mysql:8.4", tls: verify-ca }
-          - { image: "mysql:9.7", tls: verify-ca }
-          - { image: "mysql:8.4", tls: none }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -191,11 +184,19 @@ jobs:
         env:
           CGO_ENABLED: "0"
         run: go test -c -o "$RUNNER_TEMP/dbserver.test" ./internal/dbserver/
-      - name: Run against the server over TCP
-        env:
-          IMAGE: ${{ matrix.image }}
-          MODE: ${{ matrix.tls }}
+      - name: Run against each server over TCP
         run: |
+          servers=(
+            "mariadb:10.11 verify-ca"
+            "mariadb:11.8 verify-ca"
+            "mariadb:12.3 verify-ca"
+            "mariadb:11.8 none"
+            "mysql:8.4 verify-ca"
+            "mysql:9.7 verify-ca"
+            "mysql:8.4 none"
+          )
+          # Pull all images at once while the certificates are made.
+          for s in "${servers[@]}"; do echo "${s%% *}"; done | sort -u | xargs -P 4 -n 1 docker pull -q >/dev/null &
           d="$RUNNER_TEMP/certs"
           install -d -m 0755 "$d"
           # A private CA and a server certificate for 127.0.0.1, so verify-ca
@@ -207,40 +208,41 @@ jobs:
           openssl x509 -req -in "$d/server.csr" -CA "$d/ca.pem" -CAkey "$d/ca.key" -CAcreateserial -days 1 \
             -extfile <(printf 'subjectAltName=IP:127.0.0.1') -out "$d/server.pem" 2>/dev/null
           chmod 0644 "$d"/*
-          case "$IMAGE" in
-            mariadb*) env=MARIADB_ROOT_PASSWORD; client=mariadb; plain=--skip-ssl ;;
-            mysql*) env=MYSQL_ROOT_PASSWORD; client=mysql; plain=--get-server-public-key ;;
-          esac
-          tls=()
-          if [ "$MODE" = verify-ca ]; then
-            tls=(--ssl-ca=/certs/ca.pem --ssl-cert=/certs/server.pem --ssl-key=/certs/server.key)
-          fi
-          docker run -d --name db -p 127.0.0.1:3306:3306 -v "$d:/certs:ro" -e "$env=rootpw" "$IMAGE" "${tls[@]}"
-          # Over TCP: the images first run a temporary server for their
-          # setup that listens only on the socket, then restart.
-          for _ in $(seq 1 120); do docker exec db "$client" "$plain" -h127.0.0.1 -P3306 -uroot -prootpw -e 'SELECT 1' >/dev/null 2>&1 && break; sleep 1; done
-          # A dedicated administrator, as ADR-0041 recommends, not root.
-          docker exec db "$client" "$plain" -h127.0.0.1 -P3306 -uroot -prootpw -e "CREATE USER 'hostashi_admin'@'%' IDENTIFIED BY 'Adm1n-pw'; GRANT ALL PRIVILEGES ON *.* TO 'hostashi_admin'@'%' WITH GRANT OPTION;"
-          HOSTASHI_TEST_DBSERVER=127.0.0.1:3306 HOSTASHI_TEST_DBSERVER_USER=hostashi_admin HOSTASHI_TEST_DBSERVER_PW=Adm1n-pw \
-            HOSTASHI_TEST_DBSERVER_CA="$d/ca.pem" HOSTASHI_TEST_DBSERVER_TLS="$MODE" \
-            "$RUNNER_TEMP/dbserver.test" -test.v -test.count=1
+          wait
+          failed=()
+          for s in "${servers[@]}"; do
+            read -r IMAGE MODE <<<"$s"
+            echo "::group::$IMAGE, TLS $MODE"
+            case "$IMAGE" in
+              mariadb*) env=MARIADB_ROOT_PASSWORD; client=mariadb; plain=--skip-ssl ;;
+              mysql*) env=MYSQL_ROOT_PASSWORD; client=mysql; plain=--get-server-public-key ;;
+            esac
+            tls=()
+            if [ "$MODE" = verify-ca ]; then
+              tls=(--ssl-ca=/certs/ca.pem --ssl-cert=/certs/server.pem --ssl-key=/certs/server.key)
+            fi
+            ok=true
+            docker run -d --name db -p 127.0.0.1:3306:3306 -v "$d:/certs:ro" -e "$env=rootpw" "$IMAGE" "${tls[@]}" >/dev/null || ok=false
+            # Over TCP: the images first run a temporary server for their
+            # setup that listens only on the socket, then restart.
+            for _ in $(seq 1 120); do docker exec db "$client" "$plain" -h127.0.0.1 -P3306 -uroot -prootpw -e 'SELECT 1' >/dev/null 2>&1 && break; sleep 1; done
+            # A dedicated administrator, as ADR-0041 recommends, not root.
+            $ok && { docker exec db "$client" "$plain" -h127.0.0.1 -P3306 -uroot -prootpw -e "CREATE USER 'hostashi_admin'@'%' IDENTIFIED BY 'Adm1n-pw'; GRANT ALL PRIVILEGES ON *.* TO 'hostashi_admin'@'%' WITH GRANT OPTION;" || ok=false; }
+            $ok && { HOSTASHI_TEST_DBSERVER=127.0.0.1:3306 HOSTASHI_TEST_DBSERVER_USER=hostashi_admin HOSTASHI_TEST_DBSERVER_PW=Adm1n-pw \
+              HOSTASHI_TEST_DBSERVER_CA="$d/ca.pem" HOSTASHI_TEST_DBSERVER_TLS="$MODE" \
+              "$RUNNER_TEMP/dbserver.test" -test.v -test.count=1 || ok=false; }
+            $ok || { docker logs db 2>&1 | tail -n 50; failed+=("$IMAGE, TLS $MODE"); }
+            docker rm -f db >/dev/null 2>&1 || true
+            echo "::endgroup::"
+            $ok || echo "::error::External DB server $IMAGE, TLS $MODE failed"
+          done
+          if [ "${#failed[@]}" -gt 0 ]; then printf 'failed: %s\n' "${failed[@]}"; exit 1; fi
 
   pgserver:
     needs: changes
     if: needs.changes.outputs.go == 'true'
-    name: External DB server (${{ matrix.image }}, TLS ${{ matrix.tls }})
+    name: External DB servers (PostgreSQL)
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { image: "postgres:14", tls: verify-ca }
-          - { image: "postgres:15", tls: verify-ca }
-          - { image: "postgres:16", tls: verify-ca }
-          - { image: "postgres:17", tls: verify-ca }
-          - { image: "postgres:18", tls: verify-ca }
-          - { image: "postgres:19", tls: verify-ca }
-          - { image: "postgres:18", tls: none }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -253,11 +255,18 @@ jobs:
         env:
           CGO_ENABLED: "0"
         run: go test -c -o "$RUNNER_TEMP/dbserver.test" ./internal/dbserver/
-      - name: Run against the server over TCP
-        env:
-          IMAGE: ${{ matrix.image }}
-          MODE: ${{ matrix.tls }}
+      - name: Run against each server over TCP
         run: |
+          servers=(
+            "postgres:14 verify-ca"
+            "postgres:15 verify-ca"
+            "postgres:16 verify-ca"
+            "postgres:17 verify-ca"
+            "postgres:18 verify-ca"
+            "postgres:19 verify-ca"
+            "postgres:18 none"
+          )
+          for s in "${servers[@]}"; do echo "${s%% *}"; done | sort -u | xargs -P 4 -n 1 docker pull -q >/dev/null &
           d="$RUNNER_TEMP/certs"
           install -d -m 0755 "$d"
           openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -subj /CN=test-ca \
@@ -271,34 +280,38 @@ jobs:
           # owns it with mode 0600.
           sudo chown 999:999 "$d/server.key"
           sudo chmod 0600 "$d/server.key"
-          args=()
-          if [ "$MODE" = verify-ca ]; then
-            args=(-c ssl=on -c ssl_cert_file=/certs/server.pem -c ssl_key_file=/certs/server.key)
-          fi
-          docker run -d --name db -p 127.0.0.1:5432:5432 -v "$d:/certs:ro" -e POSTGRES_PASSWORD=rootpw "$IMAGE" postgres "${args[@]}"
-          # Over TCP: the image first runs a temporary server for its setup
-          # that listens only on the socket, then restarts.
-          for _ in $(seq 1 120); do docker exec db pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1 && break; sleep 1; done
-          # A dedicated administrator, as ADR-0051 recommends, not a superuser.
-          docker exec -e PGPASSWORD=rootpw db psql -U postgres -v ON_ERROR_STOP=1 \
-            -c "CREATE ROLE hostashi_admin LOGIN CREATEDB CREATEROLE PASSWORD 'Adm1n-pw'"
-          HOSTASHI_TEST_PGSERVER=127.0.0.1:5432 HOSTASHI_TEST_PGSERVER_USER=hostashi_admin HOSTASHI_TEST_PGSERVER_PW=Adm1n-pw \
-            HOSTASHI_TEST_PGSERVER_CA="$d/ca.pem" HOSTASHI_TEST_PGSERVER_TLS="$MODE" \
-            "$RUNNER_TEMP/dbserver.test" -test.v -test.count=1 -test.run 'PG'
+          wait
+          failed=()
+          for s in "${servers[@]}"; do
+            read -r IMAGE MODE <<<"$s"
+            echo "::group::$IMAGE, TLS $MODE"
+            args=()
+            if [ "$MODE" = verify-ca ]; then
+              args=(-c ssl=on -c ssl_cert_file=/certs/server.pem -c ssl_key_file=/certs/server.key)
+            fi
+            ok=true
+            docker run -d --name db -p 127.0.0.1:5432:5432 -v "$d:/certs:ro" -e POSTGRES_PASSWORD=rootpw "$IMAGE" postgres "${args[@]}" >/dev/null || ok=false
+            # Over TCP: the image first runs a temporary server for its setup
+            # that listens only on the socket, then restarts.
+            for _ in $(seq 1 120); do docker exec db pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1 && break; sleep 1; done
+            # A dedicated administrator, as ADR-0051 recommends, not a superuser.
+            $ok && { docker exec -e PGPASSWORD=rootpw db psql -U postgres -v ON_ERROR_STOP=1 \
+              -c "CREATE ROLE hostashi_admin LOGIN CREATEDB CREATEROLE PASSWORD 'Adm1n-pw'" || ok=false; }
+            $ok && { HOSTASHI_TEST_PGSERVER=127.0.0.1:5432 HOSTASHI_TEST_PGSERVER_USER=hostashi_admin HOSTASHI_TEST_PGSERVER_PW=Adm1n-pw \
+              HOSTASHI_TEST_PGSERVER_CA="$d/ca.pem" HOSTASHI_TEST_PGSERVER_TLS="$MODE" \
+              "$RUNNER_TEMP/dbserver.test" -test.v -test.count=1 -test.run 'PG' || ok=false; }
+            $ok || { docker logs db 2>&1 | tail -n 50; failed+=("$IMAGE, TLS $MODE"); }
+            docker rm -f db >/dev/null 2>&1 || true
+            echo "::endgroup::"
+            $ok || echo "::error::External DB server $IMAGE, TLS $MODE failed"
+          done
+          if [ "${#failed[@]}" -gt 0 ]; then printf 'failed: %s\n' "${failed[@]}"; exit 1; fi
 
   pgctl:
     needs: changes
     if: needs.changes.outputs.go == 'true'
-    name: PostgreSQL client (server ${{ matrix.server }}, TLS ${{ matrix.tls }})
+    name: PostgreSQL client (servers 14, 17, 19)
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { server: "14", tls: verify-ca }
-          - { server: "17", tls: verify-ca }
-          - { server: "19", tls: verify-ca }
-          - { server: "19", tls: none }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -311,11 +324,10 @@ jobs:
         env:
           CGO_ENABLED: "0"
         run: go test -c -o "$RUNNER_TEMP/pgctl.test" ./internal/pgctl/
-      - name: Run the client from apt.postgresql.org against the server
-        env:
-          SERVER: ${{ matrix.server }}
-          MODE: ${{ matrix.tls }}
+      - name: Run the client from apt.postgresql.org against each server
         run: |
+          servers=("14 verify-ca" "17 verify-ca" "19 verify-ca" "19 none")
+          for s in "${servers[@]}"; do echo "postgres:${s%% *}"; done | sort -u | xargs -P 4 -n 1 docker pull -q >/dev/null &
           d="$RUNNER_TEMP/certs"
           install -d -m 0755 "$d"
           # A private CA and a server certificate, so verify-ca checks the chain.
@@ -327,29 +339,44 @@ jobs:
             -extfile <(printf 'subjectAltName=IP:127.0.0.1') -out "$d/server.pem" 2>/dev/null
           # The postgres image runs as uid 999 and wants its key private.
           sudo chown 999:999 "$d/server.key" && sudo chmod 0600 "$d/server.key" && chmod 0644 "$d/ca.pem" "$d/server.pem"
-          tls=()
-          if [ "$MODE" = verify-ca ]; then
-            tls=(-c ssl=on -c ssl_cert_file=/certs/server.pem -c ssl_key_file=/certs/server.key)
-          fi
-          # initdb's default trusts TCP from 127.0.0.1; passwords are what is tested.
-          docker run -d --name pg --network host -v "$d:/certs:ro" -e POSTGRES_PASSWORD=rootpw \
-            -e POSTGRES_INITDB_ARGS="--auth-host=scram-sha-256 --auth-local=trust" "postgres:$SERVER" "${tls[@]}"
-          for _ in $(seq 1 60); do docker exec pg pg_isready -h 127.0.0.1 -q && break; sleep 1; done
-          # The site role owns its databases; a password with : \ ' and a space.
-          docker exec pg psql -U postgres -qc "CREATE ROLE site1 LOGIN PASSWORD 'p:w\\x y''z'" \
-            -c 'CREATE DATABASE shop OWNER site1' -c 'CREATE DATABASE shopcopy OWNER site1'
-          # The client as a server gets it: pg-client-install on Debian 13.
-          docker run --rm --network host -v "$PWD/packaging:/packaging:ro" -v "$RUNNER_TEMP:/t:ro" debian:trixie bash -euc '
+          # The client as a server gets it: pg-client-install on Debian 13,
+          # installed once into a container that stays for all servers.
+          docker run -d --name client --network host -v "$PWD/packaging:/packaging:ro" -v "$RUNNER_TEMP:/t:ro" debian:trixie sleep infinity >/dev/null
+          docker exec client bash -euc '
             apt-get update -qq
             DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates gpg >/dev/null
             export HOSTASHI_PHP_LIB=/packaging/php/php-install
             /packaging/postgresql/pg-client-install install 19
             /packaging/postgresql/pg-client-install check 19
             install -m 0644 /t/certs/ca.pem /etc/test-ca.pem
-            useradd -m u1
-            HOSTASHI_TEST_PG=127.0.0.1:5432 HOSTASHI_TEST_PG_UID=$(id -u u1) HOSTASHI_TEST_PG_MAJOR=19 \
-              HOSTASHI_TEST_PG_PW="p:w\\x y'"'"'z" HOSTASHI_TEST_PG_TLS='"$MODE"' HOSTASHI_TEST_PG_CA=/etc/test-ca.pem \
-              /t/pgctl.test -test.v -test.count=1'
+            useradd -m u1'
+          wait
+          failed=()
+          for s in "${servers[@]}"; do
+            read -r SERVER MODE <<<"$s"
+            echo "::group::server $SERVER, TLS $MODE"
+            tls=()
+            if [ "$MODE" = verify-ca ]; then
+              tls=(-c ssl=on -c ssl_cert_file=/certs/server.pem -c ssl_key_file=/certs/server.key)
+            fi
+            ok=true
+            # initdb's default trusts TCP from 127.0.0.1; passwords are what is tested.
+            docker run -d --name pg --network host -v "$d:/certs:ro" -e POSTGRES_PASSWORD=rootpw \
+              -e POSTGRES_INITDB_ARGS="--auth-host=scram-sha-256 --auth-local=trust" "postgres:$SERVER" "${tls[@]}" >/dev/null || ok=false
+            for _ in $(seq 1 60); do docker exec pg pg_isready -h 127.0.0.1 -q && break; sleep 1; done
+            # The site role owns its databases; a password with : \ ' and a space.
+            $ok && { docker exec pg psql -U postgres -qc "CREATE ROLE site1 LOGIN PASSWORD 'p:w\\x y''z'" \
+              -c 'CREATE DATABASE shop OWNER site1' -c 'CREATE DATABASE shopcopy OWNER site1' || ok=false; }
+            $ok && { docker exec client bash -euc '
+              HOSTASHI_TEST_PG=127.0.0.1:5432 HOSTASHI_TEST_PG_UID=$(id -u u1) HOSTASHI_TEST_PG_MAJOR=19 \
+                HOSTASHI_TEST_PG_PW="p:w\\x y'"'"'z" HOSTASHI_TEST_PG_TLS='"$MODE"' HOSTASHI_TEST_PG_CA=/etc/test-ca.pem \
+                /t/pgctl.test -test.v -test.count=1' || ok=false; }
+            $ok || { docker logs pg 2>&1 | tail -n 50; failed+=("server $SERVER, TLS $MODE"); }
+            docker rm -f pg >/dev/null 2>&1 || true
+            echo "::endgroup::"
+            $ok || echo "::error::PostgreSQL client against server $SERVER, TLS $MODE failed"
+          done
+          if [ "${#failed[@]}" -gt 0 ]; then printf 'failed: %s\n' "${failed[@]}"; exit 1; fi
 
   restic:
     needs: changes
@@ -403,12 +430,8 @@ jobs:
   openssh:
     needs: changes
     if: needs.changes.outputs.go == 'true'
-    name: OpenSSH locked key (${{ matrix.image }})
+    name: OpenSSH locked key (Debian 13 and Ubuntu 26.04)
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        image: ["debian:trixie", "ubuntu:26.04"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -421,26 +444,35 @@ jobs:
         env:
           CGO_ENABLED: "0"
         run: go test -c -o "$RUNNER_TEMP/transfer.test" ./internal/cloudpanel/transfer/
-      - name: Check the authorized_keys line of ADR-0026 against the distribution's sshd
-        env:
-          IMAGE: ${{ matrix.image }}
+      - name: Check the authorized_keys line of ADR-0026 against the distributions' sshd
         run: |
-          docker run --rm -v "$RUNNER_TEMP/transfer.test:/transfer.test:ro" "$IMAGE" bash -euo pipefail -c '
-            apt-get update -qq
-            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends openssh-server >/dev/null
-            ssh -V
-            useradd -m site
-            install -d -o site -g site /home/site/htdocs /home/site/htdocs/sub
-            printf "x\n" | install -o site -g site -m 644 /dev/stdin /home/site/htdocs/index.php
-            printf "page\n" | install -o site -g site -m 644 /dev/stdin /home/site/htdocs/sub/page.html
-            printf "secret\n" | install -o root -g root -m 644 /dev/stdin /home/site/htdocs/root-owned
-            install -d -m 700 /root/.ssh
-            mkdir -p /run/sshd && ssh-keygen -A >/dev/null && /usr/sbin/sshd -p 2222
-            sleep 1
-            HOSTASHI_TEST_SSHD_PORT=2222 HOSTASHI_TEST_SSHD_AUTHORIZED_KEYS=/root/.ssh/authorized_keys \
-            HOSTASHI_TEST_SSHD_HOST_KEY=/etc/ssh/ssh_host_ed25519_key.pub \
-              /transfer.test -test.v -test.count=1 -test.run TestLockedKeyAgainstOpenSSH | tee /tmp/out
-            grep -q "^--- PASS: TestLockedKeyAgainstOpenSSH" /tmp/out'
+          # Both distributions at once, each with its own log.
+          for IMAGE in debian:trixie ubuntu:26.04; do
+            docker run --rm -v "$RUNNER_TEMP/transfer.test:/transfer.test:ro" "$IMAGE" bash -euo pipefail -c '
+              apt-get update -qq
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends openssh-server >/dev/null
+              ssh -V
+              useradd -m site
+              install -d -o site -g site /home/site/htdocs /home/site/htdocs/sub
+              printf "x\n" | install -o site -g site -m 644 /dev/stdin /home/site/htdocs/index.php
+              printf "page\n" | install -o site -g site -m 644 /dev/stdin /home/site/htdocs/sub/page.html
+              printf "secret\n" | install -o root -g root -m 644 /dev/stdin /home/site/htdocs/root-owned
+              install -d -m 700 /root/.ssh
+              mkdir -p /run/sshd && ssh-keygen -A >/dev/null && /usr/sbin/sshd -p 2222
+              sleep 1
+              HOSTASHI_TEST_SSHD_PORT=2222 HOSTASHI_TEST_SSHD_AUTHORIZED_KEYS=/root/.ssh/authorized_keys \
+              HOSTASHI_TEST_SSHD_HOST_KEY=/etc/ssh/ssh_host_ed25519_key.pub \
+                /transfer.test -test.v -test.count=1 -test.run TestLockedKeyAgainstOpenSSH | tee /tmp/out
+              grep -q "^--- PASS: TestLockedKeyAgainstOpenSSH" /tmp/out' >"$RUNNER_TEMP/openssh-${IMAGE%%:*}.log" 2>&1 &
+          done
+          rc=0
+          for IMAGE in debian:trixie ubuntu:26.04; do
+            wait -n || rc=1
+          done
+          for IMAGE in debian:trixie ubuntu:26.04; do
+            echo "::group::$IMAGE"; cat "$RUNNER_TEMP/openssh-${IMAGE%%:*}.log"; echo "::endgroup::"
+          done
+          exit "$rc"
 
   lint:
     needs: changes
