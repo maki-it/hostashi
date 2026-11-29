@@ -32,3 +32,4 @@
 /website/docs/docs/api/*
 !/website/docs/docs/api/index.md
 __pycache__/
+web/*.tsbuildinfo
