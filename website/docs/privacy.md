@@ -26,9 +26,11 @@ hostashi.com wird auf einem Server ausgeliefert, den Maki IT selbst betreibt, in
 
 Bei jedem Aufruf speichert der Webserver ein Zugriffsprotokoll: Ihre IP-Adresse, Datum und Uhrzeit, die aufgerufene Adresse, den HTTP-Statuscode, die übertragene Datenmenge, die zuvor besuchte Seite (Referrer) und die Kennung Ihres Browsers (User-Agent). Wir brauchen diese Daten, um die Website sicher zu betreiben, Fehler zu finden und Angriffe abzuwehren. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; unser berechtigtes Interesse ist der sichere und stabile Betrieb. Die Protokolle werden nach **7 Tagen** automatisch gelöscht. Wiederholte fehlgeschlagene Zugriffe auf geschützte Bereiche können dazu führen, dass Ihre IP-Adresse vorübergehend gesperrt wird.
 
-Die Website setzt **keine Cookies**. Schriften und Bilder liegen auf demselben Server; außer der Reichweitenmessung unten lädt sie nichts von anderen Servern nach. Ihr Browser speichert lokal, ob Sie das helle oder dunkle Farbschema gewählt haben, und Zwischenstände der Suche. Diese Angaben verlassen Ihr Gerät nicht; die Speicherung ist für die von Ihnen gewünschte Funktion unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG).
+Die Website setzt **keine Cookies**. Schriften und Bilder liegen auf demselben Server; außer der Reichweitenmessung und der Anzeige des GitHub-Repositorys unten lädt sie nichts von anderen Servern nach. Ihr Browser speichert lokal, ob Sie das helle oder dunkle Farbschema gewählt haben, und Zwischenstände der Suche. Diese Angaben verlassen Ihr Gerät nicht; die Speicherung ist für die von Ihnen gewünschte Funktion unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG).
 
 Links zu GitHub und anderen Websites führen zu deren Angeboten; dort gelten deren Datenschutzhinweise.
+
+Oben rechts zeigt die Website das GitHub-Repository mit der neuesten Version und der Zahl der Sterne und Forks. Diese Angaben lädt Ihr Browser direkt von `api.github.com` der GitHub, Inc. (USA, unter dem EU-US Data Privacy Framework zertifiziert); GitHub erhält dabei Ihre IP-Adresse und die Kennung Ihres Browsers. Das Ergebnis speichert Ihr Browser lokal zwischen, damit die Abfrage nicht bei jedem Seitenaufruf erneut erfolgt. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; unser berechtigtes Interesse ist, auf den Quelltext und seine Verbreitung hinzuweisen.
 
 #### Reichweitenmessung mit Rybbit
 
@@ -58,9 +60,11 @@ hostashi.com is served from a server that Maki IT operates itself, in Germany.
 
 For every request the web server writes an access log: your IP address, date and time, the requested address, the HTTP status code, the number of bytes sent, the referring page and your browser's user agent. We need this to run the site securely, find errors and fend off attacks. The legal basis is Art. 6(1)(f) GDPR; our legitimate interest is secure and stable operation. The logs are deleted automatically after **7 days**. Repeated failed requests to protected areas can get your IP address blocked for a while.
 
-The site sets **no cookies**. Fonts and images come from the same server; apart from the statistics below it loads nothing from other servers. Your browser stores locally whether you chose the light or dark colour scheme, and the state of the search. This never leaves your device and is strictly necessary for the function you asked for (Section 25(2) no. 2 TDDDG).
+The site sets **no cookies**. Fonts and images come from the same server; apart from the statistics and the GitHub repository widget below it loads nothing from other servers. Your browser stores locally whether you chose the light or dark colour scheme, and the state of the search. This never leaves your device and is strictly necessary for the function you asked for (Section 25(2) no. 2 TDDDG).
 
 Links to GitHub and other sites lead to their services, where their privacy notices apply.
+
+At the top right the site shows the GitHub repository with its latest version and its number of stars and forks. Your browser loads these directly from `api.github.com` of GitHub, Inc. (USA, certified under the EU-US Data Privacy Framework); GitHub receives your IP address and your browser's user agent. Your browser caches the result locally, so it is not fetched on every page. The legal basis is Art. 6(1)(f) GDPR; our legitimate interest is pointing to the source code and how widely it is used.
 
 #### Statistics with Rybbit
 

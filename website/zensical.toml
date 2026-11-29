@@ -9,7 +9,7 @@ site_name = "Hostashi"
 site_description = "Open-source control panel for a single Linux server"
 site_url = "https://hostashi.com/"
 # repo_url shows the repository with stars and forks in the header; the
-# visitor's browser fetches them from api.github.com (Kim, 2026-11-29).
+# visitor's browser fetches them from api.github.com (Kim, 2026-11-29; the privacy page says so).
 repo_url = "https://github.com/maki-it/hostashi"
 repo_name = "maki-it/hostashi"
 copyright = 'Hostashi is a product of <a href="https://maki-it.de/">Maki IT</a> · Text licensed under CC-BY-4.0 · © 2026 Maki IT · <a href="https://maki-it.de/impressum/">Impressum</a> · <a href="/privacy/">Datenschutz / Privacy</a>'
