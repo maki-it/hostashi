@@ -29,7 +29,7 @@ const (
 	// TestTimeout bounds one test; the unit's own limit is a little longer.
 	TestTimeout = 60 * time.Second
 	// testStale is when a test that never reported counts as failed.
-	testStale = 3 * time.Minute
+	testStale  = 3 * time.Minute
 	maxMessage = 300
 )
 
