@@ -1,6 +1,6 @@
 # ADR-0081 S3-compatible object storage as a backup target
 
-**Status:** Proposed. **Date drafted:** 2026-11-29. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0008 (backups with restic, and its amendments), ADR-0018 (REST API), ADR-0041 (external database servers, own CA), ADR-0058 (OpenAPI and CLI), ADR-0071 (UI in English and German), ADR-0074 (backups of deleted sites).
+**Status:** Accepted (Kim, 2026-11-29). **Date drafted:** 2026-11-29. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0008 (backups with restic, and its amendments), ADR-0018 (REST API), ADR-0041 (external database servers, own CA), ADR-0058 (OpenAPI and CLI), ADR-0071 (UI in English and German), ADR-0074 (backups of deleted sites).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
