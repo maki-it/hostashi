@@ -717,6 +717,17 @@
       "autoRunning": "Changing the auto-updates …",
       "autoFailed": "The auto-updates could not be changed: {{error}}.",
       "autoFailedPlain": "The auto-updates could not be changed."
+    },
+    "cron": {
+      "title": "Scheduled events",
+      "switch": "Run them from a cron job instead of WP-Cron",
+      "hint": "WP-Cron runs WordPress's scheduled events (publishing planned posts, update checks, plugin jobs) only when someone visits the site, and slows that visit down. A cron job of the panel runs them every 5 minutes, visitors or not. It shows up under Cron jobs.",
+      "on": "Cron job",
+      "off": "WP-Cron",
+      "paused": "Cron job paused",
+      "changing": "Being changed …",
+      "pausedText": "The cron job is paused under Cron jobs: WordPress's scheduled events do not run until you resume it.",
+      "slow": "The change takes longer than expected. Reload the page to see the current state."
     }
   }
 }

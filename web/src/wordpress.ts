@@ -16,7 +16,13 @@ export type WordPressStatus = {
   installed?: boolean;
   empty?: boolean;
   database?: string;
+  // The real cron of an installed WordPress (ADR-0080): enabled is
+  // DISABLE_WP_CRON in wp-config.php; jobId is the cron job of the panel
+  // that follows it.
+  cron?: WordPressCron;
 };
+
+export type WordPressCron = { enabled: boolean; jobId?: number; paused?: boolean };
 
 export type WordPressInput = {
   locale: string;
@@ -165,4 +171,10 @@ export async function listWordPressDumps(site: string): Promise<WPDump[]> {
 // confirm is the site's name.
 export function restoreWordPressDump(site: string, dump: string, confirm: string): Promise<WordPressTask> {
   return request<WordPressTask>("POST", path(site) + "/dumps/" + encodeURIComponent(dump) + "/restore", { confirm });
+}
+
+// setWordPressCron sets or deletes DISABLE_WP_CRON with a task; the cron
+// job of the panel follows the constant.
+export function setWordPressCron(site: string, enabled: boolean): Promise<WordPressTask> {
+  return request<WordPressTask>("PUT", path(site) + "/cron", { enabled });
 }

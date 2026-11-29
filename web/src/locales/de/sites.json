@@ -717,6 +717,17 @@
       "autoRunning": "Auto-Updates werden geändert …",
       "autoFailed": "Die Auto-Updates konnten nicht geändert werden: {{error}}.",
       "autoFailedPlain": "Die Auto-Updates konnten nicht geändert werden."
+    },
+    "cron": {
+      "title": "Geplante Ereignisse",
+      "switch": "Über einen Cron-Job ausführen statt über WP-Cron",
+      "hint": "WP-Cron führt die geplanten Ereignisse von WordPress (geplante Beiträge veröffentlichen, Update-Prüfungen, Aufgaben von Plugins) nur aus, wenn jemand die Seite aufruft, und bremst diesen Aufruf. Ein Cron-Job des Panels führt sie alle 5 Minuten aus, auch ohne Besucher. Er steht unter Cron-Jobs.",
+      "on": "Cron-Job",
+      "off": "WP-Cron",
+      "paused": "Cron-Job pausiert",
+      "changing": "Wird geändert …",
+      "pausedText": "Der Cron-Job ist unter Cron-Jobs pausiert: Die geplanten Ereignisse von WordPress laufen erst wieder, wenn du ihn fortsetzt.",
+      "slow": "Die Änderung dauert länger als erwartet. Lade die Seite neu, um den aktuellen Stand zu sehen."
     }
   }
 }

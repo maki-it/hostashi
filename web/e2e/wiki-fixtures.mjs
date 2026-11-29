@@ -533,6 +533,14 @@ const cronJobs = [
     status: { running: false, result: "exit-code", exitStatus: 1, lastStart: unix(0), lastEnd: unix(0) + 14, next: unix(-1) },
   },
 ];
+// The real cron of the WordPress site shop (ADR-0080), kept by the panel.
+const shopCron = [
+  {
+    id: 4, schedule: "*/5 * * * *", command: "wp cron event run --due-now --quiet --path=htdocs", timeoutSec: 0, nice: null, paused: false, managed: "wordpress",
+    createdAt: unix(9), updatedAt: unix(9),
+    status: { running: false, result: "success", exitStatus: 0, lastStart: unix(0, 16, 55), lastEnd: unix(0, 16, 55) + 3, next: unix(0, 17, 0) },
+  },
+];
 const cronOutputs = {
   1: { ran: true, lines: [], truncated: false },
   2: {
@@ -590,6 +598,7 @@ const dnsAccounts = [
 
 const routes = [
   ["GET", /^\/sites\/blog\/cron$/, () => ({ jobs: cronJobs, statusKnown: true })],
+  ["GET", /^\/sites\/shop\/cron$/, () => ({ jobs: shopCron, statusKnown: true })],
   ["GET", /^\/sites\/[^/]+\/cron$/, () => ({ jobs: [], statusKnown: true })],
   ["GET", /^\/sites\/blog\/cron\/(\d+)\/output$/, (m, q) => (q?.get?.("run") ? cronRunOutput(m[1], q.get("run")) : cronOutputs[m[1]])],
   ["GET", /^\/sites\/blog\/cron\/(\d+)\/runs$/, (m) => ({ runs: cronRuns[m[1]] ?? [] })],
@@ -702,7 +711,7 @@ const routes = [
     stale: false,
     task: { kind: "inspect", state: "succeeded", started: "2026-11-22T17:39:52Z" },
   })],
-  ["GET", /^\/sites\/shop\/wordpress$/, () => ({ state: "succeeded", installed: true, empty: false, database: "shop_wp", log: "Success: WordPress installed successfully.\nwordpress installed: https://shop.example.com\n" })],
+  ["GET", /^\/sites\/shop\/wordpress$/, () => ({ state: "succeeded", installed: true, empty: false, database: "shop_wp", cron: { enabled: true, jobId: 4 }, log: "Success: WordPress installed successfully.\nwordpress installed: https://shop.example.com\n" })],
   ["GET", /^\/sites\/[^/]+\/wordpress$/, () => ({ state: "none", installed: false, empty: true })],
   ["POST", /^\/sites\/[^/]+\/wordpress$/, () => ({ state: "running", database: "blog_wp", adminPassword: "Vq7mR2xK9pLt4Wz8Bn3sHc6J" })],
   ["GET", /^\/sites\/[^/]+\/access$/, () => ({

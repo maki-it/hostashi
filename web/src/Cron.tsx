@@ -212,9 +212,9 @@ function JobRow({ site, job, onChange }: { site: Site; job: CronJob; onChange: (
     ...(hasRun
       ? [{ label: showOutput ? t("cron.menu.hideOutput") : t("cron.menu.showOutput"), icon: <Terminal size={16} aria-hidden="true" />, onSelect: () => setShowOutput(!showOutput) }]
       : []),
-    { label: t("cron.menu.change"), icon: <PencilSimple size={16} aria-hidden="true" />, onSelect: () => setEditing(true) },
+    ...(job.managed ? [] : [{ label: t("cron.menu.change"), icon: <PencilSimple size={16} aria-hidden="true" />, onSelect: () => setEditing(true) }]),
     { label: job.paused ? t("cron.menu.resume") : t("cron.menu.pause"), icon: job.paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />, onSelect: togglePause },
-    { label: t("cron.menu.delete"), icon: <Trash size={16} aria-hidden="true" />, danger: true, onSelect: () => setConfirming(true) },
+    ...(job.managed ? [] : [{ label: t("cron.menu.delete"), icon: <Trash size={16} aria-hidden="true" />, danger: true, onSelect: () => setConfirming(true) }]),
   ];
 
   return (
@@ -225,6 +225,7 @@ function JobRow({ site, job, onChange }: { site: Site; job: CronJob; onChange: (
             <span className="ui-row ui-row-tight">
               <code>{job.schedule}</code>
               {job.paused && <Badge tone="warn">{t("cron.paused")}</Badge>}
+              {job.managed && <Badge tone="off">{t("cron.managed.badge")}</Badge>}
             </span>
             {words && <span className="ui-hint">{words}</span>}
           </div>
@@ -233,6 +234,7 @@ function JobRow({ site, job, onChange }: { site: Site; job: CronJob; onChange: (
           <div className="ui-stack-tight">
             <code className="ui-cron-cmd">{job.command}</code>
             <span className="ui-hint">{t("cron.limits", { minutes: limit, nice: job.nice ?? defaultNice })}</span>
+            {job.managed && <span className="ui-hint">{t("cron.managed.hint")}</span>}
           </div>
         </td>
         <td data-label={t("cron.columns.lastRun")}>

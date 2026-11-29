@@ -154,5 +154,9 @@
       "other": "{{result}}",
       "unknown": "end unknown"
     }
+  },
+  "managed": {
+    "badge": "WordPress",
+    "hint": "Kept by the panel for WordPress. Switch it off in the WordPress tab."
   }
 }

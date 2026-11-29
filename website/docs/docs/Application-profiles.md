@@ -211,3 +211,15 @@ The dumps are kept in the site's home under `.hostashi/wordpress/dumps`, readabl
 ![Restoring a database dump](images/site-wordpress-restore.png)
 
 An API token needs the scope `databases:delete` as well as `sites:write` to restore a dump.
+
+## Scheduled events: a cron job instead of WP-Cron
+
+WordPress has its own scheduler, WP-Cron, for publishing planned posts, checking for updates and the jobs of plugins. It runs only when someone visits the site, and it slows down that visit. On a quiet site planned posts appear late; on a busy one every visit pays for the check.
+
+The **Scheduled events** card in the **WordPress** tab switches this to a cron job of the panel. The panel sets `DISABLE_WP_CRON` in `wp-config.php`, and a cron job runs `wp cron event run --due-now` every 5 minutes as the site's user, with or without visitors. A quick install switches it on at once.
+
+![The Scheduled events card](images/site-wordpress-cron.png)
+
+The job appears under [Cron jobs](Cron-jobs.md), marked **WordPress**. There you can run it by hand, see its output or pause it; to change or remove it, switch it off in the **WordPress** tab. The job follows the constant in `wp-config.php`: if you delete `DISABLE_WP_CRON` there yourself, the panel removes the job the next time it reads the site's WordPress, and adds it again when the constant comes back.
+
+![The WordPress job in the cron list](images/site-cron-wordpress.png)

@@ -154,5 +154,9 @@
       "other": "{{result}}",
       "unknown": "Ende unbekannt"
     }
+  },
+  "managed": {
+    "badge": "WordPress",
+    "hint": "Vom Panel für WordPress angelegt. Ausschalten im Tab WordPress."
   }
 }

@@ -200,6 +200,15 @@ const shots = [
     },
   },
   {
+    name: "site-wordpress-cron",
+    hash: "#/sites/shop/wordpress",
+    ready: "text=Scheduled events",
+    act: async (page) => {
+      await page.getByRole("table", { name: "Plugins" }).waitFor();
+    },
+  },
+  { name: "site-cron-wordpress", hash: "#/sites/shop/cron", ready: "text=Add cron job" },
+  {
     name: "site-wordpress-reinstall",
     hash: "#/sites/shop/wordpress",
     ready: "text=WordPress is installed.",

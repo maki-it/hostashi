@@ -72,6 +72,21 @@ describe("CronSettings", () => {
     expect(screen.getByText("Paused", { selector: ".ui-badge" })).toBeInTheDocument();
   });
 
+  it("offers only pause for the WordPress job of the panel", async () => {
+    const user = userEvent.setup();
+    const managed: CronJob = { ...wpCron, command: "wp cron event run --due-now --quiet --path=htdocs", managed: "wordpress" };
+    mockFetch({ ["GET " + base]: { body: { jobs: [managed], statusKnown: true } } });
+    render(<CronSettings site={site} />);
+
+    const d = within(await screen.findByLabelText("Details of cron job 1"));
+    expect(d.getByText("WordPress", { selector: ".ui-badge" })).toBeInTheDocument();
+    expect(d.getByText(/Switch it off in the WordPress tab/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "More actions for cron job 1" }));
+    expect(screen.getByRole("menuitem", { name: "Pause" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Change" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Delete" })).not.toBeInTheDocument();
+  });
+
   it("says when the status is not known", async () => {
     mockFetch({ ["GET " + base]: { body: { jobs: [{ ...wpCron, status: undefined }], statusKnown: false } } });
     render(<CronSettings site={site} />);

@@ -22,6 +22,8 @@ A cron job runs a command on a schedule, as the site's Linux user, inside the si
 
 The list shows the last and the next run of each job and how the last run ended.
 
+A job marked **WordPress** is the one the panel keeps for the scheduled events of a WordPress site. It can be run and paused here; switch it on or off in the site's **WordPress** tab, see [Scheduled events](Application-profiles.md#scheduled-events-a-cron-job-instead-of-wp-cron).
+
 ## See the output of a run
 
 Click the result under **Last run**, or choose **More → Show output**. You see what the command wrote to standard output and standard error in its last run: at most the last 200 lines, as long as the server's system journal keeps them. **Copy** copies the text. Everybody who can see the site's cron jobs can see their output, so do not let a job print passwords.

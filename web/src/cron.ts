@@ -25,6 +25,9 @@ export type CronJob = {
   timeoutSec: number; // 0: the default
   nice: number | null; // null: the default
   paused: boolean;
+  // Set on a job the panel keeps itself, such as the real cron of a
+  // WordPress site (ADR-0080): it can only be paused.
+  managed?: "wordpress";
   createdAt: number;
   updatedAt: number;
   status?: CronStatus | undefined; // missing when the agent did not answer
