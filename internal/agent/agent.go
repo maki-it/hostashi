@@ -27,6 +27,7 @@ import (
 	"github.com/maki-it/hostashi/internal/backup"
 	"github.com/maki-it/hostashi/internal/certs"
 	"github.com/maki-it/hostashi/internal/cpimport"
+	"github.com/maki-it/hostashi/internal/cpscan"
 	"github.com/maki-it/hostashi/internal/cpsource"
 	"github.com/maki-it/hostashi/internal/cronjobs"
 	"github.com/maki-it/hostashi/internal/dbjob"
@@ -123,6 +124,9 @@ type Config struct {
 	// below StateDir with CloudPanel; without it cloudpanel.import answers
 	// failed_precondition.
 	CloudPanelImport *cpimport.Agent
+	// CloudPanelScan starts the scan jobs (ADR-0026 Addendum 1). Run
+	// builds it when nil.
+	CloudPanelScan *cpscan.Agent
 
 	// DBJobs imports and exports databases on external servers (ADR-0041
 	// addendum 1). Run builds it below StateDir; without it db.remote.*
@@ -383,7 +387,7 @@ func NewServer(cfg Config, serveUID uint32) *agentrpc.Server {
 
 	registerDoctor(s, cfg.Doctor, cfg.StateDir, h, cfg.Firewall, cfg.NodeInstall, cfg.Fail2ban, cfg.DBToolPort > 0)
 	registerBackup(s, cfg.Backup)
-	registerCloudPanel(s, cfg.CloudPanel, cfg.CloudPanelImport)
+	registerCloudPanel(s, cfg.CloudPanel, cfg.CloudPanelImport, cfg.CloudPanelScan)
 	registerDBJobs(s, cfg.DBJobs)
 	registerFirewall(s, cfg.Firewall)
 	registerFail2ban(s, cfg.Fail2ban, cfg.Log)
@@ -1615,6 +1619,10 @@ func Run(ctx context.Context, cfg Config) error {
 			Dir: filepath.Join(cpDir, "imports"), StateDir: cmp.Or(cfg.StateDir, DefaultStateDir),
 			Source: cfg.CloudPanel, Units: resticctl.Units{},
 		}
+	}
+
+	if cfg.CloudPanelScan == nil {
+		cfg.CloudPanelScan = &cpscan.Agent{Dir: filepath.Join(cpDir, "scans"), Source: cfg.CloudPanel, Units: resticctl.Units{}}
 	}
 
 	if cfg.DBToolUnits == nil && cfg.DBToolPort > 0 {

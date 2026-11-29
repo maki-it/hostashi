@@ -72,3 +72,49 @@ export function wordPressMessage(err: unknown): string {
   }
   return i18n.t("sites.wordpress.errors.generic");
 }
+
+// WordPress overview (ADR-0080): what WP-CLI read from the site's own
+// WordPress. Every value comes from the site and wordpress.org; the panel
+// checked its form, React escapes it.
+
+export type WPItem = {
+  name: string;
+  title?: string;
+  status: string;
+  version?: string;
+  update?: string;
+  autoUpdate?: boolean;
+};
+
+export type WPOverview = {
+  version: string;
+  coreUpdate?: string;
+  plugins: WPItem[];
+  themes: WPItem[];
+  skipped?: number;
+};
+
+export type WordPressTask = {
+  kind?: string;
+  state: WordPressState;
+  started?: string;
+  error?: string;
+  log?: string;
+};
+
+export type WordPressOverviewStatus = {
+  overview?: WPOverview;
+  checked?: string;
+  updates: number;
+  // No overview yet, or older than six hours: read it again.
+  stale: boolean;
+  task: WordPressTask;
+};
+
+export function getWordPressOverview(site: string): Promise<WordPressOverviewStatus> {
+  return request<WordPressOverviewStatus>("GET", path(site) + "/overview");
+}
+
+export function refreshWordPressOverview(site: string): Promise<WordPressTask> {
+  return request<WordPressTask>("POST", path(site) + "/overview/refresh");
+}

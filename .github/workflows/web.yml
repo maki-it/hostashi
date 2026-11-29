@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The merge queue tests the queued pull requests on top of main.
+  merge_group:
   workflow_dispatch:
 
 permissions:
@@ -16,6 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Merge queue runs filter like pull requests, against the queue base.
   # Pull requests run the frontend job only when the frontend or the Go code
   # and migrations it embeds into and tests against changed (the e2e test
   # drives the real server). Push to main and manual runs always run it. A skipped job counts
@@ -34,9 +37,9 @@ jobs:
         id: filter
         env:
           EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
-          if [ "$EVENT" != "pull_request" ]; then
+          if [ "$EVENT" != "pull_request" ] && [ "$EVENT" != "merge_group" ]; then
             echo "web=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi

@@ -16,6 +16,7 @@ import (
 	"io"
 	"log/slog"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/maki-it/hostashi/internal/cloudpanel/plan"
@@ -57,6 +58,9 @@ type Service struct {
 	pools    PoolLister
 	loads    *loads
 	cutover  *cutover
+
+	scanner   Scanner
+	collectMu sync.Mutex
 }
 
 // New returns a service. log may be nil.

@@ -140,8 +140,16 @@ make a new password for the read\-only database user on the old server and print
 copy the files of DOCROOT (below /home/REMOTE_USER/ on the old server) into SITE's home as cloudpanel\-import, and dump each old database into cloudpanel\-import\-db/NEW_DB\-<time>\&.sql for "db import", through the agent (root on the server); run it again for the final sync
 
 .TP
+\fBcloudpanel scan\-remote | cloudpanel scan\-status ID\fP
+scan the old server over the locked SSH key from here, through the agent (root on the server); the panel collects the report
+
+.TP
 \fBcloudpanel import\-run ID\fP
 one import (root; started by hostashi\-import@ID.service)
+
+.TP
+\fBcloudpanel scan\-run ID\fP
+one scan of the old server over SFTP (root, then nobody; started by hostashi\-cpscan@ID.service)
 
 .TP
 \fBdbjob run ID | dbjob finish ID\fP

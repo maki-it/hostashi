@@ -144,8 +144,14 @@ commands:
             database into cloudpanel-import-db/NEW_DB-<time>.sql for
             "db import", through the agent (root on the server); run it
             again for the final sync
+  cloudpanel scan-remote | cloudpanel scan-status ID
+            scan the old server over the locked SSH key from here, through
+            the agent (root on the server); the panel collects the report
   cloudpanel import-run ID
             one import (root; started by hostashi-import@ID.service)
+  cloudpanel scan-run ID
+            one scan of the old server over SFTP (root, then nobody;
+            started by hostashi-cpscan@ID.service)
   dbjob run ID | dbjob finish ID
             one import or export of a database on an external server and
             its cleanup (root; started by hostashi-dbjob@ID.service)
@@ -383,6 +389,8 @@ func run(ctx context.Context, args []string, euid int, stdout, stderr io.Writer)
 		switch {
 		case len(a) == 2 && a[0] == "import-run":
 			err = cloudpanelImportRun(ctx, *stateDir, a[1], log)
+		case len(a) == 2 && a[0] == "scan-run":
+			err = cloudpanelScanRun(ctx, *stateDir, a[1], log)
 		case len(a) >= 4 && a[0] == "import":
 			err = printJSON[agentapi.CloudPanelImport](stdout)(agentapi.CloudPanelImportStart.Call(ctx, agentrpc.NewClient(*socket),
 				agentapi.CloudPanelImportRequest{Site: a[1], RemoteUser: a[2], DocRoot: a[3], Databases: dbMaps(a[4:])}))
@@ -392,6 +400,11 @@ func run(ctx context.Context, args []string, euid int, stdout, stderr io.Writer)
 			if c, err = agentapi.CloudPanelSourceDB.Call(ctx, agentrpc.NewClient(*socket), agentapi.CloudPanelDBRequest{}); err == nil {
 				fmt.Fprintf(stdout, "-- Run this as root in MariaDB on the old server:\n%s\n", c.SQL)
 			}
+		case len(a) == 1 && a[0] == "scan-remote":
+			err = printJSON[agentapi.CloudPanelScan](stdout)(agentapi.CloudPanelScanStart.Call(ctx, agentrpc.NewClient(*socket), agentapi.CloudPanelScanRequest{}))
+		case len(a) == 2 && a[0] == "scan-status":
+			err = printJSON[agentapi.CloudPanelScan](stdout)(agentapi.CloudPanelScanGet.Call(ctx, agentrpc.NewClient(*socket),
+				agentapi.CloudPanelScanGetRequest{ID: a[1]}))
 		case len(a) == 2 && a[0] == "import-status":
 			err = printJSON[agentapi.CloudPanelImport](stdout)(agentapi.CloudPanelImportGet.Call(ctx, agentrpc.NewClient(*socket),
 				agentapi.CloudPanelImportGetRequest{ID: a[1]}))

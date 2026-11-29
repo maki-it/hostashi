@@ -28,6 +28,9 @@ const (
 	// instance is the import's id. It sits here because this package
 	// already starts the restore job the same way.
 	ImportUnit = "hostashi-import@"
+	// ScanUnit is the template of one scan of the old CloudPanel server
+	// over SFTP (ADR-0026 Addendum 1); the instance is the scan's id.
+	ScanUnit = "hostashi-cpscan@"
 	// DBJobUnit is the template of one import or export of a database on
 	// an external server (ADR-0041 addendum 1); the instance is the job's
 	// id.
@@ -65,6 +68,16 @@ func (Units) StartImport(ctx context.Context, id string) error {
 	}
 
 	return systemctl(ctx, "start", "--no-block", ImportUnit+id+".service")
+}
+
+// StartScan starts CloudPanel scan id in its own unit and returns at
+// once. The id has the same form as a restore id.
+func (Units) StartScan(ctx context.Context, id string) error {
+	if !restoreIDRe.MatchString(id) {
+		return fmt.Errorf("%w: scan id", ErrInvalid)
+	}
+
+	return systemctl(ctx, "start", "--no-block", ScanUnit+id+".service")
 }
 
 // StartDBJob starts remote database job id in its own unit and returns at

@@ -9,6 +9,7 @@ import (
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/cpimport"
+	"github.com/maki-it/hostashi/internal/cpscan"
 	"github.com/maki-it/hostashi/internal/cpsource"
 )
 
@@ -16,7 +17,7 @@ var errNoCloudPanel = &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: 
 
 // registerCloudPanel serves cloudpanel.source.* (ADR-0026). The private key
 // stays in the agent; answers carry only the public key and fingerprints.
-func registerCloudPanel(s *agentrpc.Server, src *cpsource.Source, imp *cpimport.Agent) {
+func registerCloudPanel(s *agentrpc.Server, src *cpsource.Source, imp *cpimport.Agent, sc *cpscan.Agent) {
 	agentrpc.Handle(s, agentapi.CloudPanelSourceGet, func(_ context.Context, _ agentrpc.Caller, _ agentapi.CloudPanelSourceGetRequest) (agentapi.CloudPanelSourceInfo, error) {
 		if src == nil {
 			return agentapi.CloudPanelSourceInfo{}, errNoCloudPanel
@@ -106,6 +107,8 @@ func registerCloudPanel(s *agentrpc.Server, src *cpsource.Source, imp *cpimport.
 
 		return r, mapImportError(err)
 	})
+
+	registerCloudPanelScan(s, sc)
 }
 
 func mapImportError(err error) error {
@@ -141,5 +144,70 @@ func mapCloudPanelError(err error) error {
 		return &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: "set the old server's address first"}
 	default:
 		return err
+	}
+}
+
+// registerCloudPanelScan serves cloudpanel.scan.* (ADR-0026 Addendum 1).
+// The report can hold passwords from the old server; it leaves the agent
+// only through cloudpanel.scan.read, to the panel, which stores it like an
+// upload and then removes it here.
+func registerCloudPanelScan(s *agentrpc.Server, sc *cpscan.Agent) {
+	agentrpc.Handle(s, agentapi.CloudPanelScanStart, func(ctx context.Context, _ agentrpc.Caller, req agentapi.CloudPanelScanRequest) (agentapi.CloudPanelScan, error) {
+		if sc == nil {
+			return agentapi.CloudPanelScan{}, errNoCloudPanel
+		}
+
+		r, err := sc.Start(ctx, req)
+
+		return r, mapCloudPanelScanError(err)
+	})
+
+	agentrpc.Handle(s, agentapi.CloudPanelScanGet, func(_ context.Context, _ agentrpc.Caller, req agentapi.CloudPanelScanGetRequest) (agentapi.CloudPanelScan, error) {
+		if sc == nil {
+			return agentapi.CloudPanelScan{}, errNoCloudPanel
+		}
+
+		r, err := sc.Get(req.ID)
+
+		return r, mapCloudPanelScanError(err)
+	})
+
+	agentrpc.Handle(s, agentapi.CloudPanelScanRead, func(_ context.Context, _ agentrpc.Caller, req agentapi.CloudPanelScanReadRequest) (agentapi.CloudPanelScanChunk, error) {
+		if sc == nil {
+			return agentapi.CloudPanelScanChunk{}, errNoCloudPanel
+		}
+
+		c, err := sc.Read(req.ID, req.Offset)
+
+		return c, mapCloudPanelScanError(err)
+	})
+
+	agentrpc.Handle(s, agentapi.CloudPanelScanRemove, func(_ context.Context, _ agentrpc.Caller, req agentapi.CloudPanelScanGetRequest) (agentapi.CloudPanelScan, error) {
+		if sc == nil {
+			return agentapi.CloudPanelScan{}, errNoCloudPanel
+		}
+
+		r, err := sc.Remove(req.ID)
+
+		return r, mapCloudPanelScanError(err)
+	})
+}
+
+func mapCloudPanelScanError(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, cpscan.ErrInvalid):
+		return &agentrpc.Error{Code: agentrpc.CodeInvalidArgument, Message: err.Error()}
+	case errors.Is(err, cpscan.ErrNotReady):
+		return &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: "set up the old server and confirm its host key first"}
+	case errors.Is(err, cpscan.ErrNoReport):
+		return &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: err.Error()}
+	case errors.Is(err, cpscan.ErrNotFound):
+		return &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: err.Error()}
+	case errors.Is(err, cpscan.ErrBusy):
+		return &agentrpc.Error{Code: agentrpc.CodeConflict, Message: "a scan is in progress"}
+	default:
+		return mapCloudPanelError(err)
 	}
 }

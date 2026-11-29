@@ -789,6 +789,34 @@ describe("SitePage", () => {
     expect(within(tabs).getByRole("tab", { name: "App" })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("shows the WordPress tab only for WordPress or an empty web root", async () => {
+    const user = userEvent.setup();
+    mockFetch({
+      ...php,
+      "GET /api/v1/sites": { body: { sites: [blog] } },
+      "GET /api/v1/sites/blog/wordpress": { body: { state: "none", installed: false, empty: true } },
+    });
+    render(<PageHarness />);
+    await user.click(await screen.findByRole("tab", { name: "App" }));
+    const inner = screen.getByRole("tablist", { name: "App" });
+    expect(await within(inner).findByRole("tab", { name: "WordPress" })).toBeInTheDocument();
+    expect(within(inner).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Web", "PHP", "WordPress", "Cache", "Cron"]);
+  });
+
+  it("hides the WordPress tab when the web root holds another app", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch({
+      ...php,
+      "GET /api/v1/sites": { body: { sites: [blog] } },
+      "GET /api/v1/sites/blog/wordpress": { body: { state: "none", installed: false, empty: false } },
+    });
+    render(<PageHarness />);
+    await user.click(await screen.findByRole("tab", { name: "App" }));
+    await waitFor(() => expect(calls.some((c) => c.path === "/api/v1/sites/blog/wordpress")).toBe(true));
+    const inner = screen.getByRole("tablist", { name: "App" });
+    expect(within(inner).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Web", "PHP", "Cache", "Cron"]);
+  });
+
   it("shows a site in German", async () => {
     setLanguage("de");
     mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [blog] } } });

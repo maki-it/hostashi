@@ -142,7 +142,10 @@ var completionTree = &compNode{sub: cmds(
 		leaf("database", "make a password for the read-only database user"),
 		leaf("import", "copy a site's files and databases"),
 		leaf("import-status", "show an import"),
+		leaf("scan-remote", "scan the old server over SSH from here"),
+		leaf("scan-status", "show a scan of the old server"),
 		&compNode{name: "import-run", hidden: true},
+		&compNode{name: "scan-run", hidden: true},
 	)},
 	&compNode{name: "dbjob", hidden: true},
 	&compNode{name: "node", help: "Node.js lines", sub: cmds(

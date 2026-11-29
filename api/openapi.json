@@ -1556,6 +1556,56 @@
         ],
         "type": "object"
       },
+      "CloudPanelScan": {
+        "additionalProperties": false,
+        "properties": {
+          "collected": {
+            "type": "boolean"
+          },
+          "created": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "finished": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "skipUsage": {
+            "type": "boolean"
+          },
+          "started": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "created",
+          "id",
+          "state"
+        ],
+        "type": "object"
+      },
+      "CloudPanelScanRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "skipUsage": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "CloudPanelSiteRequest": {
         "additionalProperties": false,
         "properties": {
@@ -14781,6 +14831,165 @@
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "migrations:read"
+      }
+    },
+    "/api/v1/migrations/cloudpanel/scans": {
+      "post": {
+        "operationId": "startCloudPanelScan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloudPanelScanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudPanelScan"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "migrations:write"
+            ]
+          }
+        ],
+        "summary": "Scan the old server over SSH from this server",
+        "tags": [
+          "migrations"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "migrations:write"
+      }
+    },
+    "/api/v1/migrations/cloudpanel/scans/{id}": {
+      "get": {
+        "operationId": "getCloudPanelScan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudPanelScan"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "migrations:read"
+            ]
+          }
+        ],
+        "summary": "Get a scan of the old server",
+        "tags": [
+          "migrations"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "migrations:read"
+      }
+    },
+    "/api/v1/migrations/cloudpanel/scans/{id}/report": {
+      "post": {
+        "operationId": "collectCloudPanelScan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudPanelReport"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "migrations:write"
+            ]
+          }
+        ],
+        "summary": "Store the report of a finished scan",
+        "tags": [
+          "migrations"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "migrations:write"
       }
     },
     "/api/v1/migrations/cloudpanel/sites/{name}/activate": {

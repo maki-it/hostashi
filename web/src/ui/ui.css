@@ -2766,3 +2766,13 @@ html:has(.ui-files) {
 .ui-stack[hidden] {
   display: none;
 }
+
+/* WordPress overview (ADR-0080): the facts and "Check now" on one line,
+   the button below them on a phone. */
+.ui-wp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
