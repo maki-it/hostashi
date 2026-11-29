@@ -15,6 +15,7 @@ import {
   type WordPressStart,
   type WordPressStatus,
 } from "./wordpress";
+import { WordPressOverviewCard } from "./WordPressOverview";
 
 // How often the card asks for the state of a running install.
 const pollMs = 3000;
@@ -124,6 +125,7 @@ export function WordPressCard({ site }: { site: Site }) {
           <InstallForm site={site} reinstall={{ database: status.database }} onStarted={started} onCancel={() => setReinstalling(false)} />
         )}
       </Card>
+      {finished && status.installed && <WordPressOverviewCard site={site.name} />}
     </>
   );
 }
