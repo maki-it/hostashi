@@ -1015,6 +1015,7 @@ for _ in $(seq 1 20); do
 done
 [ "$purged" = yes ] || { x journalctl --no-pager -u hostashi-pagecache-purge@wp.service -n 20 || true; fail "signal did not purge the cache"; }
 # A flood: many writes, few purges, and the path unit keeps watching.
+# shellcheck disable=SC2016 # expands in the site user's shell
 x runuser -u wp -- sh -c 'for i in $(seq 1 50); do echo $i >/home/wp/.hostashi/purge; done'
 sleep 7
 x systemctl is-active --quiet hostashi-pagecache-purge@wp.path || fail "purge path unit stopped after a flood"
