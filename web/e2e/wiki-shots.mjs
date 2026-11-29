@@ -370,13 +370,13 @@ const shots = [
   },
   {
     name: "backups-target",
-    hash: "#/backups",
+    hash: "#/backups?tab=config",
     ready: "text=Target and schedule",
     act: async (page) => page.getByRole("heading", { name: "Target and schedule" }).evaluate((h) => h.scrollIntoView({ block: "start" })),
   },
   {
     name: "backups-hourly",
-    hash: "#/backups",
+    hash: "#/backups?tab=config",
     ready: "text=Target and schedule",
     act: async (page) => {
       await page.getByLabel("Run backups").selectOption("1");

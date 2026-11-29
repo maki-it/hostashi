@@ -36,7 +36,7 @@ import {
 import { isPostgres, listServers, type DBServer } from "./databases";
 import { formatBytes, formatCount } from "./format";
 import i18n from "./i18n";
-import { Badge, Button, Card, CopyButton, exactTime, Field, IconButton, Notice, PageHead, RelTime, RowActions, Table, type Column, type Sort, type Tone } from "./ui";
+import { Badge, Button, Card, CopyButton, exactTime, Field, IconButton, Notice, PageHead, RelTime, RowActions, Table, tabPanelProps, Tabs, type Column, type Sort, type Tone } from "./ui";
 
 type QueryProps = {
   /** The address query: site (snapshots of that site) or deleted (of a deleted site), sort, dir. */
@@ -45,9 +45,11 @@ type QueryProps = {
   onQuery: (q: URLSearchParams) => void;
 };
 
-// Backups is the backup page (ADR-0037): status with "Back up now", the
-// snapshots of a site in a table with restore, then target, schedule and
-// host key.
+type BackupTab = "status" | "config";
+
+// Backups is the backup page (ADR-0037): "Back up now", then two tabs: the
+// status and the snapshots of a site in a table with restore, and target,
+// schedule and host key. Before the first setup, status and setup only.
 export function Backups({ query, onQuery }: QueryProps) {
   const { t } = useTranslation();
   const [info, setInfo] = useState<BackupInfo | null>(null);
@@ -67,6 +69,14 @@ export function Backups({ query, onQuery }: QueryProps) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Once set up, two tabs (Kim, 2026-11-29): status and snapshots, and
+  // the configuration. The tab is part of the address (?tab=config).
+  const tab: BackupTab = query.get("tab") === "config" ? "config" : "status";
+  const backupTabs = [
+    { id: "status", label: t("backups.tabs.status") },
+    { id: "config", label: t("backups.tabs.config") },
+  ] as const;
 
   async function run() {
     setBusy(true);
@@ -100,12 +110,40 @@ export function Backups({ query, onQuery }: QueryProps) {
       {note && <Notice tone="info" title={note} />}
       {!info ? (
         !error && <p aria-busy="true">{t("common.status.loading")}</p>
-      ) : (
+      ) : !info.ready ? (
+        // Before the first setup there is nothing to see but the setup.
         <>
           <StatusCard info={info} />
-          {info.ready && <SnapshotsCard query={query} onQuery={onQuery} />}
           <TargetCard info={info} onSaved={setInfo} />
           {info.settings.target && <HostKeyCard info={info} onConfirmed={setInfo} />}
+        </>
+      ) : (
+        <>
+          <Tabs
+            label={t("backups.title")}
+            tabs={backupTabs}
+            active={tab}
+            onChange={(id) => {
+              const next = new URLSearchParams(query);
+              if (id === "config") next.set("tab", id);
+              else next.delete("tab");
+              onQuery(next);
+            }}
+            idPrefix="backups"
+          />
+          <div {...tabPanelProps("backups", tab)} className="ui-stack">
+            {tab === "status" && (
+              <>
+                <StatusCard info={info} />
+                <SnapshotsCard query={query} onQuery={onQuery} />
+              </>
+            )}
+            {/* The settings stay mounted on the other tab: unsaved changes are kept. */}
+            <div className="ui-stack" hidden={tab !== "config"}>
+              <TargetCard info={info} onSaved={setInfo} />
+              {info.settings.target && <HostKeyCard info={info} onConfirmed={setInfo} />}
+            </div>
+          </div>
         </>
       )}
     </>

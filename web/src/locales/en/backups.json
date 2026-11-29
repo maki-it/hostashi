@@ -1,4 +1,8 @@
 {
+  "tabs": {
+    "status": "Status and snapshots",
+    "config": "Configuration"
+  },
   "title": "Backups",
   "description": "Scheduled restic backups of all sites and databases to any SFTP server, for example a Hetzner Storage Box, a NAS or another Linux server.",
   "backUpNow": "Back up now",
