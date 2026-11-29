@@ -31,6 +31,10 @@ import (
 	"github.com/maki-it/hostashi/internal/agentapi"
 )
 
+// DefaultDir is where the agent keeps the pages and nginx reads them. The
+// directory and its files are world-readable by design.
+const DefaultDir = "/var/lib/hostashi-pages"
+
 // Errors of the package.
 var (
 	ErrNoUpload = errors.New("pages: no upload in progress for this page")

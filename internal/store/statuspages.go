@@ -273,6 +273,28 @@ func (s *Store) names(ctx context.Context, query string, args ...any) ([]string,
 	return out, nil
 }
 
+// StatusPageFile returns the content of one file of a page in the version
+// digest, or ErrNotFound if the page, that version or the file is missing.
+func (s *Store) StatusPageFile(ctx context.Context, id int64, digest, path string) ([]byte, error) {
+	var b []byte
+
+	err := s.db.QueryRowContext(ctx, `SELECT f.content FROM status_page_files f JOIN status_pages p ON p.id = f.page_id WHERE p.id = ? AND p.digest = ? AND f.path = ?`,
+		id, digest, path).Scan(&b)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+
+	if b == nil {
+		b = []byte{}
+	}
+
+	return b, nil
+}
+
 // StatusPageFiles returns the files of a page with their contents.
 func (s *Store) StatusPageFiles(ctx context.Context, id int64) (map[string][]byte, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT path, content FROM status_page_files WHERE page_id = ?`, id)

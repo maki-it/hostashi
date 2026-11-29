@@ -85,6 +85,8 @@ None left.
 - The panel opens the tab before it asks for the link (popup blockers) and drops `window.opener` before the tab navigates.
 - No new agent operation, no new `os/exec` exception; the panel reads the pages directory read-only.
 
+**Implementation note (2026-11-29).** The preview reads the files from the panel database (`status_page_files`, for the page id and digest of the link) instead of the agent's pages directory. The agent holds a page only while a site or parked domain uses it, so the preview of a new page answered "no such file" (Kim, 2026-11-29). The path check and content types stay as above; the panel no longer reads the pages directory at all.
+
 **Consequences.** A preview link works for whoever holds it for 15 minutes, like a share link; it shows only what visitors of a site with that page see anyway. The token sits in the URL and so in the browser history; it expires quickly and unlocks nothing else [A]. Requests from the page itself (`fetch`, forms) are blocked in the preview, unlike on a live site.
 
 ## Addendum 2: the visited domain in a page (Kim's request, 2026-11-25)

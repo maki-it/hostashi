@@ -19,7 +19,6 @@ import (
 	"github.com/maki-it/hostashi/internal/auth"
 	"github.com/maki-it/hostashi/internal/hosting"
 	"github.com/maki-it/hostashi/internal/openapi"
-	"github.com/maki-it/hostashi/internal/pages"
 	"github.com/maki-it/hostashi/internal/statuspage"
 )
 
@@ -38,6 +37,10 @@ const (
 	previewTokenSz = 32
 )
 
+// errNoFile: the previewed page has no such file (or no longer that
+// version).
+var errNoFile = errors.New("serve: the page has no such file")
+
 type preview struct {
 	id, digest string
 	builtin    bool
@@ -46,19 +49,19 @@ type preview struct {
 
 // previews holds the live preview tokens in memory; a restart ends them.
 type previews struct {
-	mu   sync.Mutex
-	m    map[string]preview
-	now  func() time.Time
-	dir  string // pages.DefaultDir outside tests
+	mu  sync.Mutex
+	m   map[string]preview
+	now func() time.Time
+	// read returns a file of an uploaded page version from the panel
+	// database (hosting.Service.PageFile). The agent holds a page only
+	// while a site or parked domain uses it, so its copy cannot serve the
+	// preview of a new page.
+	read func(ctx context.Context, id, digest, rel string) ([]byte, error)
 	rand func([]byte) (int, error)
 }
 
-func newPreviews(dir string) *previews {
-	if dir == "" {
-		dir = pages.DefaultDir
-	}
-
-	return &previews{m: map[string]preview{}, now: time.Now, dir: dir, rand: rand.Read}
+func newPreviews(read func(ctx context.Context, id, digest, rel string) ([]byte, error)) *previews {
+	return &previews{m: map[string]preview{}, now: time.Now, read: read, rand: rand.Read}
 }
 
 func (p *previews) issue(pv preview) (string, error) {
@@ -109,22 +112,31 @@ func (p *previews) lookup(tok string) (preview, bool) {
 }
 
 // file returns the content of rel in the previewed page.
-func (p *previews) file(pv preview, rel string) ([]byte, error) {
+func (p *previews) file(ctx context.Context, pv preview, rel string) ([]byte, error) {
 	if pv.builtin {
 		files, _, ok := statuspage.Builtin(pv.id)
 		if !ok {
-			return nil, pages.ErrNoFile
+			return nil, errNoFile
 		}
 
 		b, ok := files[rel]
 		if !ok {
-			return nil, pages.ErrNoFile
+			return nil, errNoFile
 		}
 
 		return b, nil
 	}
 
-	return pages.ReadFile(p.dir, pv.id, pv.digest, rel)
+	if agentapi.ValidatePagePath(rel) != nil {
+		return nil, errNoFile
+	}
+
+	b, err := p.read(ctx, pv.id, pv.digest, rel)
+	if errors.Is(err, hosting.ErrPageNotFound) {
+		return nil, errNoFile
+	}
+
+	return b, err
 }
 
 // previewLinkJSON is the answer of POST .../preview.
@@ -186,10 +198,10 @@ func servePreview(ctx context.Context, w http.ResponseWriter, r *http.Request, p
 
 	var err error
 	if ok {
-		b, err = pv.file(p, rel)
+		b, err = pv.file(ctx, p, rel)
 	}
 
-	if !ok || errors.Is(err, pages.ErrNoFile) {
+	if !ok || errors.Is(err, errNoFile) {
 		writeError(w, http.StatusNotFound, "not_found", "the page has no such file")
 
 		return

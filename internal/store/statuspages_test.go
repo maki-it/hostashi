@@ -65,6 +65,16 @@ func TestStatusPagesAndMaintenance(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if b, err := s.StatusPageFile(ctx, id, newDigest, "index.html"); err != nil || string(b) != "new" {
+		t.Fatalf("file: %q %v", b, err)
+	}
+
+	for _, try := range [][2]string{{digest, "index.html"}, {newDigest, "css/a.css"}} {
+		if _, err := s.StatusPageFile(ctx, id, try[0], try[1]); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%v: %v", try, err)
+		}
+	}
+
 	files, err := s.StatusPageFiles(ctx, id)
 	if err != nil || len(files) != 1 || string(files["index.html"]) != "new" {
 		t.Fatalf("%v %v", files, err)

@@ -3,41 +3,36 @@
 package serve
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/maki-it/hostashi/internal/hosting"
 	"github.com/maki-it/hostashi/internal/statuspage"
 )
 
 const previewDigest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
-func previewServer(t *testing.T) (*previews, *http.ServeMux, *time.Time) {
+func previewServer(t *testing.T) (*previews, *http.ServeMux, *time.Time, map[string]string) {
 	t.Helper()
 
-	dir := t.TempDir()
-	page := filepath.Join(dir, "p7."+previewDigest)
+	files := map[string]string{"index.html": "<h1>Back soon</h1>", "img/logo.png": "PNG"}
+	read := func(_ context.Context, id, digest, rel string) ([]byte, error) {
+		b, ok := files[rel]
+		if id != "p7" || digest != previewDigest || !ok {
+			return nil, hosting.ErrPageNotFound
+		}
 
-	if err := os.MkdirAll(filepath.Join(page, "img"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := os.WriteFile(filepath.Join(page, "index.html"), []byte("<h1>Back soon</h1>"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := os.WriteFile(filepath.Join(page, "img", "logo.png"), []byte("PNG"), 0o644); err != nil {
-		t.Fatal(err)
+		return []byte(b), nil
 	}
 
 	now := time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC)
-	pv := newPreviews(dir)
+	pv := newPreviews(read)
 	pv.now = func() time.Time { return now }
 
 	mux := http.NewServeMux()
@@ -45,7 +40,7 @@ func previewServer(t *testing.T) (*previews, *http.ServeMux, *time.Time) {
 		servePreview(r.Context(), w, r, pv, slog.New(slog.DiscardHandler))
 	})
 
-	return pv, mux, &now
+	return pv, mux, &now, files
 }
 
 func get(mux http.Handler, path string) *httptest.ResponseRecorder {
@@ -56,7 +51,7 @@ func get(mux http.Handler, path string) *httptest.ResponseRecorder {
 }
 
 func TestPreviewServesThePageSandboxed(t *testing.T) {
-	pv, mux, _ := previewServer(t)
+	pv, mux, _, _ := previewServer(t)
 
 	tok, err := pv.issue(preview{id: "p7", digest: previewDigest})
 	if err != nil {
@@ -97,16 +92,9 @@ func TestPreviewServesThePageSandboxed(t *testing.T) {
 // %%DOMAIN%% in HTML, like nginx shows the visited one, and leaves other
 // files as they are.
 func TestPreviewDomainPlaceholder(t *testing.T) {
-	pv, mux, _ := previewServer(t)
-	page := filepath.Join(pv.dir, "p7."+previewDigest)
-
-	if err := os.WriteFile(filepath.Join(page, "index.html"), []byte("<p>%%DOMAIN%%</p><p>%%DOMAIN%%</p>"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := os.WriteFile(filepath.Join(page, "a.js"), []byte("'%%DOMAIN%%'"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	pv, mux, _, files := previewServer(t)
+	files["index.html"] = "<p>%%DOMAIN%%</p><p>%%DOMAIN%%</p>"
+	files["a.js"] = "'%%DOMAIN%%'"
 
 	tok, err := pv.issue(preview{id: "p7", digest: previewDigest})
 	if err != nil {
@@ -123,7 +111,7 @@ func TestPreviewDomainPlaceholder(t *testing.T) {
 }
 
 func TestPreviewBuiltinPage(t *testing.T) {
-	pv, mux, _ := previewServer(t)
+	pv, mux, _, _ := previewServer(t)
 
 	tok, err := pv.issue(preview{id: statuspage.BuiltinMaintenance, builtin: true})
 	if err != nil {
@@ -137,7 +125,7 @@ func TestPreviewBuiltinPage(t *testing.T) {
 }
 
 func TestPreviewTokens(t *testing.T) {
-	pv, mux, now := previewServer(t)
+	pv, mux, now, _ := previewServer(t)
 
 	tok, err := pv.issue(preview{id: "p7", digest: previewDigest})
 	if err != nil {

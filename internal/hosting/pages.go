@@ -187,6 +187,23 @@ func parseUpload(u PageUpload) (map[string][]byte, string, error) {
 	return files, agentapi.PageDigest(files), nil
 }
 
+// PageFile returns one file of the uploaded page id in the version digest
+// from the panel database, where every page lives whether or not a site
+// uses it. A missing page, version or file is ErrPageNotFound.
+func (s *Service) PageFile(ctx context.Context, id, digest, rel string) ([]byte, error) {
+	n, ok := parsePageID(id)
+	if !ok {
+		return nil, ErrPageNotFound
+	}
+
+	b, err := s.st.StatusPageFile(ctx, n, digest, rel)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, ErrPageNotFound
+	}
+
+	return b, err
+}
+
 // CreatePage stores an uploaded page. Nothing reaches the agent until a
 // site uses it.
 func (s *Service) CreatePage(ctx context.Context, actor int64, name, kind string, u PageUpload) (Page, error) {

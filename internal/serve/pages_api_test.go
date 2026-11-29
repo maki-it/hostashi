@@ -143,6 +143,44 @@ func TestStatusPagesOverHTTP(t *testing.T) {
 	}
 }
 
+// TestPreviewOfAnUnusedPage: a new page is on no site yet, so the agent
+// has no copy; the preview serves it from the panel database.
+func TestPreviewOfAnUnusedPage(t *testing.T) {
+	ag := &stubAgent{}
+	e := newAPIWithAgent(t, ag)
+	c := e.adminCookie(t)
+
+	body, ct := form(t, map[string]string{"name": "Soon", "kind": "parking", "file": "<h1>%%DOMAIN%% is parked</h1>"}, "soon.html")
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/status-pages", cookie: c, body: body, header: map[string]string{"Content-Type": ct}}); rec.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+
+	rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/status-pages/p1/preview", cookie: c})
+
+	var link previewLinkJSON
+	if err := json.Unmarshal(rec.Body.Bytes(), &link); rec.Code != http.StatusOK || err != nil || !strings.HasPrefix(link.URL, previewPrefix) {
+		t.Fatalf("preview link: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: link.URL}); rec.Code != http.StatusOK || rec.Body.String() != "<h1>example.com is parked</h1>" {
+		t.Fatalf("preview: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: link.URL + "style.css"}); rec.Code != http.StatusNotFound {
+		t.Errorf("missing file: %d %s", rec.Code, rec.Body)
+	}
+
+	// A new version ends the link of the old one.
+	body, ct = form(t, map[string]string{"file": "<h1>New</h1>"}, "soon.html")
+	if rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/status-pages/p1", cookie: c, body: body, header: map[string]string{"Content-Type": ct}}); rec.Code != http.StatusOK {
+		t.Fatalf("update: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: link.URL}); rec.Code != http.StatusNotFound {
+		t.Errorf("old version: %d %s", rec.Code, rec.Body)
+	}
+}
+
 func TestParkedDomainsOverHTTP(t *testing.T) {
 	ag := &stubAgent{}
 	e := newAPIWithAgent(t, ag)
