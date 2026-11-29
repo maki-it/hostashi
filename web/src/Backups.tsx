@@ -34,8 +34,9 @@ import {
   type Snapshot,
 } from "./backups";
 import { isPostgres, listServers, type DBServer } from "./databases";
+import { formatBytes, formatCount } from "./format";
 import i18n from "./i18n";
-import { Badge, Button, Card, CopyButton, exactTime, Field, IconButton, Notice, PageHead, RelTime, RowActions, Table, type Column, type Sort, type Tone } from "./ui";
+import { Badge, Button, Card, CopyButton, exactTime, Field, IconButton, Notice, PageHead, RelTime, RowActions, Table, tabPanelProps, Tabs, type Column, type Sort, type Tone } from "./ui";
 
 type QueryProps = {
   /** The address query: site (snapshots of that site) or deleted (of a deleted site), sort, dir. */
@@ -44,9 +45,11 @@ type QueryProps = {
   onQuery: (q: URLSearchParams) => void;
 };
 
-// Backups is the backup page (ADR-0037): status with "Back up now", the
-// snapshots of a site in a table with restore, then target, schedule and
-// host key.
+type BackupTab = "status" | "config";
+
+// Backups is the backup page (ADR-0037): "Back up now", then two tabs: the
+// status and the snapshots of a site in a table with restore, and target,
+// schedule and host key. Before the first setup, status and setup only.
 export function Backups({ query, onQuery }: QueryProps) {
   const { t } = useTranslation();
   const [info, setInfo] = useState<BackupInfo | null>(null);
@@ -66,6 +69,14 @@ export function Backups({ query, onQuery }: QueryProps) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Once set up, two tabs (Kim, 2026-11-29): status and snapshots, and
+  // the configuration. The tab is part of the address (?tab=config).
+  const tab: BackupTab = query.get("tab") === "config" ? "config" : "status";
+  const backupTabs = [
+    { id: "status", label: t("backups.tabs.status") },
+    { id: "config", label: t("backups.tabs.config") },
+  ] as const;
 
   async function run() {
     setBusy(true);
@@ -99,12 +110,40 @@ export function Backups({ query, onQuery }: QueryProps) {
       {note && <Notice tone="info" title={note} />}
       {!info ? (
         !error && <p aria-busy="true">{t("common.status.loading")}</p>
-      ) : (
+      ) : !info.ready ? (
+        // Before the first setup there is nothing to see but the setup.
         <>
           <StatusCard info={info} />
-          {info.ready && <SnapshotsCard query={query} onQuery={onQuery} />}
           <TargetCard info={info} onSaved={setInfo} />
           {info.settings.target && <HostKeyCard info={info} onConfirmed={setInfo} />}
+        </>
+      ) : (
+        <>
+          <Tabs
+            label={t("backups.title")}
+            tabs={backupTabs}
+            active={tab}
+            onChange={(id) => {
+              const next = new URLSearchParams(query);
+              if (id === "config") next.set("tab", id);
+              else next.delete("tab");
+              onQuery(next);
+            }}
+            idPrefix="backups"
+          />
+          <div {...tabPanelProps("backups", tab)} className="ui-stack">
+            {tab === "status" && (
+              <>
+                <StatusCard info={info} />
+                <SnapshotsCard query={query} onQuery={onQuery} />
+              </>
+            )}
+            {/* The settings stay mounted on the other tab: unsaved changes are kept. */}
+            <div className="ui-stack" hidden={tab !== "config"}>
+              <TargetCard info={info} onSaved={setInfo} />
+              {info.settings.target && <HostKeyCard info={info} onConfirmed={setInfo} />}
+            </div>
+          </div>
         </>
       )}
     </>
@@ -417,6 +456,8 @@ function HostKeyCard({ info, onConfirmed }: { info: BackupInfo; onConfirmed: (i:
 
 const snapLabel = (s: Snapshot) => (s.kind === "db" ? i18n.t("backups.snapshots.database", { name: s.database ?? "" }) : i18n.t("backups.snapshots.files"));
 // restoreWhat is the snapshot's content inside a sentence ("Restore files of …").
+// snapSize is the size of the snapshot's content, "" when unknown (made before restic 0.17).
+const snapSize = (s: Snapshot) => (s.bytes ? formatBytes(s.bytes) : "");
 const restoreWhat = (s: Snapshot) =>
   s.kind === "db" ? i18n.t("backups.snapshots.restoreDatabase", { name: s.database ?? "" }) : i18n.t("backups.snapshots.restoreFiles");
 
@@ -495,11 +536,31 @@ function SnapshotsCard({ query, onQuery }: QueryProps) {
       cell: (s) => (
         <>
           <RelTime iso={s.time} />
-          <span className="ui-phone-only ui-compact-meta">{snapLabel(s)}</span>
+          <span className="ui-phone-only ui-compact-meta">{[snapLabel(s), snapSize(s)].filter(Boolean).join(" · ")}</span>
         </>
       ),
     },
     { key: "kind", header: t("backups.snapshots.content"), sortValue: snapLabel, cell: snapLabel },
+    {
+      key: "size",
+      header: t("backups.snapshots.size"),
+      sortValue: (s) => s.bytes ?? 0,
+      cell: (s) =>
+        !s.bytes ? (
+          <span className="ui-hint">{t("backups.snapshots.sizeUnknown")}</span>
+        ) : s.kind === "files" && s.files ? (
+          <span
+            className="ui-time"
+            data-tip={t("backups.snapshots.fileCount", { count: s.files, n: formatCount(s.files) })}
+            tabIndex={0}
+            aria-label={`${snapSize(s)}, ${t("backups.snapshots.fileCount", { count: s.files, n: formatCount(s.files) })}`}
+          >
+            {snapSize(s)}
+          </span>
+        ) : (
+          snapSize(s)
+        ),
+    },
     {
       key: "actions",
       header: t("backups.snapshots.actions"),

@@ -111,7 +111,10 @@ const backups = {
   status: { running: false, started: day(0), finished: day(0), ok: true, items: backupItems, lastPrune: day(0), lastCheck: day(3), lastReadCheck: day(3), maintenanceOk: true },
 };
 
-const snapshots = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ id: "snap" + d + "abcd", time: day(d), kind: "files" })).concat([{ id: "dbsnap0abc", time: day(0), kind: "db", database: "blog_wp" }]);
+// The site grew a little every day; the oldest snapshot is from before restic recorded sizes.
+const snapshots = [0, 1, 2, 3, 4, 5]
+  .map((d) => ({ id: "snap" + d + "abcd", time: day(d), kind: "files", bytes: 180_000_000 - d * 1_400_000, files: 2400 - d * 3 }))
+  .concat([{ id: "snap6abcd", time: day(6), kind: "files" }, { id: "dbsnap0abc", time: day(0), kind: "db", database: "blog_wp", bytes: 24_600_000, files: 1 }]);
 
 const firewall = {
   enabled: true,

@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# hostashi.com: everything may be crawled. Search engines find the pages in the sitemap.
+User-agent: *
+Allow: /
+
+Sitemap: https://hostashi.com/sitemap.xml
