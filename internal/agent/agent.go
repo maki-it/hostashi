@@ -218,6 +218,9 @@ type Config struct {
 	Deploy *deployunit.Manager
 	// WordPress runs the quick installs (ADR-0069).
 	WordPress *wpunit.Manager
+	// WordPressTasks runs the management tasks on an installed WordPress
+	// (ADR-0080); Run builds it next to WordPress, as its peer.
+	WordPressTasks *wpunit.Manager
 	// Scan runs the sites' malware scans and Engine installs ClamAV
 	// (ADR-0064). Run builds both; without them site.scan.* and
 	// scan.engine.* answer failed_precondition.
@@ -338,7 +341,7 @@ func NewServer(cfg Config, serveUID uint32) *agentrpc.Server {
 			log = slog.New(slog.DiscardHandler)
 		}
 
-		h = &siteOps{m: cfg.Sites, web: cfg.Web, php: cfg.PHP, certs: cfg.Certs, db: cfg.DB, pages: cfg.Pages, cron: cfg.Cron, ssh: cfg.SSH, quota: cfg.Quota, slices: cfg.Slices, phpi: cfg.PHPInstall, cache: cfg.PageCache, objc: cfg.ObjectCache, apps: cfg.Apps, deploy: cfg.Deploy, wp: cfg.WordPress, scan: cfg.Scan, engine: cfg.Engine, realtime: cfg.Realtime, host: cfg.Host, files: cfg.Files, logs: cfg.Logs, logrotate: cfg.LogRotate, f2b: cfg.ProxyIgnore, auth: cfg.AuthFiles, log: log}
+		h = &siteOps{m: cfg.Sites, web: cfg.Web, php: cfg.PHP, certs: cfg.Certs, db: cfg.DB, pages: cfg.Pages, cron: cfg.Cron, ssh: cfg.SSH, quota: cfg.Quota, slices: cfg.Slices, phpi: cfg.PHPInstall, cache: cfg.PageCache, objc: cfg.ObjectCache, apps: cfg.Apps, deploy: cfg.Deploy, wp: cfg.WordPress, wptask: cfg.WordPressTasks, scan: cfg.Scan, engine: cfg.Engine, realtime: cfg.Realtime, host: cfg.Host, files: cfg.Files, logs: cfg.Logs, logrotate: cfg.LogRotate, f2b: cfg.ProxyIgnore, auth: cfg.AuthFiles, log: log}
 		h.acl = cfg.panelACL
 
 		if cfg.PHP != nil && cfg.PHP.Hidden == nil {
@@ -426,6 +429,7 @@ type siteOps struct {
 	apps     *appunit.Manager
 	deploy   *deployunit.Manager
 	wp       *wpunit.Manager
+	wptask   *wpunit.Manager
 	scan     *scanunit.Manager
 	engine   *scanunit.Engine
 	realtime *scanunit.Realtime
@@ -559,8 +563,12 @@ func (h *siteOps) register(s *agentrpc.Server) {
 			}
 		}
 
-		if h.wp != nil {
-			if err := h.wp.Remove(ctx, req.User); err != nil {
+		for _, m := range []*wpunit.Manager{h.wp, h.wptask} {
+			if m == nil {
+				continue
+			}
+
+			if err := m.Remove(ctx, req.User); err != nil {
 				h.log.ErrorContext(ctx, "remove wordpress unit of deleted site", "site", req.User, "err", err)
 			}
 		}
@@ -1714,6 +1722,17 @@ func Run(ctx context.Context, cfg Config) error {
 		cfg.WordPress = &wpunit.Manager{
 			Dir: filepath.Join(cmp.Or(cfg.StateDir, DefaultStateDir), "wordpress"), Site: wpSite(cfg.Sites), Hidden: cfg.Sites.HiddenPaths,
 			Ctl: phpctl.WPController{}, Log: cfg.Log,
+		}
+	}
+
+	if cfg.WordPressTasks == nil {
+		cfg.WordPressTasks = &wpunit.Manager{
+			Dir: filepath.Join(cmp.Or(cfg.StateDir, DefaultStateDir), "wordpress-tasks"), Site: wpSite(cfg.Sites), Hidden: cfg.Sites.HiddenPaths,
+			Ctl: phpctl.WPController{}, Log: cfg.Log, Tasks: true, Peer: cfg.WordPress,
+		}
+
+		if cfg.WordPress.Peer == nil {
+			cfg.WordPress.Peer = cfg.WordPressTasks
 		}
 	}
 

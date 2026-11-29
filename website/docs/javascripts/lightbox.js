@@ -32,7 +32,7 @@
     ev.preventDefault();
     var d = ensureDialog();
     var img = d.querySelector("img");
-    img.src = el.currentSrc || el.src;
+    img.src = el.dataset.full || el.currentSrc || el.src;
     img.alt = el.alt;
     d.showModal();
   });

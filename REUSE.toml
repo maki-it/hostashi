@@ -101,7 +101,7 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 # Images of the website and user documentation (ADR-0079) are
 # documentation, CC-BY-4.0 like the pages.
 [[annotations]]
-path = ["website/docs/docs/images/**", "website/docs/assets/*.svg"]
+path = ["website/docs/docs/images/**", "website/docs/assets/home/**", "website/docs/assets/*.svg"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Maki IT"
 SPDX-License-Identifier = "CC-BY-4.0"
