@@ -1,6 +1,6 @@
 # ADR-0082 Moving a site between storage pools
 
-**Status:** Proposed. **Date drafted:** 2026-11-30. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0015 (resource limits and quota), ADR-0016 (storage pools, finding 5 "Backups and moves"), ADR-0027 (maintenance pages), ADR-0032 (SSH and SFTP per site), ADR-0058 (OpenAPI and CLI), ADR-0061 (Python sites), ADR-0062 (Git deploy), ADR-0070 (staging and cloning, typed home copy), ADR-0071 (UI in English and German).
+**Status:** Accepted (Kim, 2026-11-30). **Date drafted:** 2026-11-30. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0015 (resource limits and quota), ADR-0016 (storage pools, finding 5 "Backups and moves"), ADR-0027 (maintenance pages), ADR-0032 (SSH and SFTP per site), ADR-0058 (OpenAPI and CLI), ADR-0061 (Python sites), ADR-0062 (Git deploy), ADR-0070 (staging and cloning, typed home copy), ADR-0071 (UI in English and German).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
@@ -91,4 +91,4 @@ Options **A, A, A** (downtime decided by Kim, 2026-11-30: A, two passes; old cop
 
 ## Open questions
 
-None. Remaining before Accepted: Kim sets the status.
+None.
