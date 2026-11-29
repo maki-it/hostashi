@@ -624,6 +624,10 @@ var (
 	BackupRun       = agentrpc.Op[BackupRunRequest, BackupRunResponse]{Name: "backup.run"}
 	BackupStatusGet = agentrpc.Op[BackupStatusRequest, BackupStatus]{Name: "backup.status"}
 	BackupSnapshots = agentrpc.Op[BackupSnapshotsRequest, BackupSnapshotsResponse]{Name: "backup.snapshots"}
+	// BackupTestStart starts a connection test in its own unit and
+	// BackupTestGet reads its result (ADR-0081, recommendation 6).
+	BackupTestStart = agentrpc.Op[BackupTestRequest, BackupTest]{Name: "backup.test"}
+	BackupTestGet   = agentrpc.Op[BackupTestGetRequest, BackupTest]{Name: "backup.test.get"}
 	// BackupSites lists the site names in the snapshot list, also of
 	// deleted sites (ADR-0074).
 	BackupSites = agentrpc.Op[BackupSitesRequest, BackupSitesResponse]{Name: "backup.sites"}
@@ -726,3 +730,54 @@ var (
 	BackupRestoreStart = agentrpc.Op[BackupRestoreRequest, BackupRestore]{Name: "backup.restore"}
 	BackupRestoreGet   = agentrpc.Op[BackupRestoreGetRequest, BackupRestore]{Name: "backup.restore.get"}
 )
+
+// Results of a connection test (ADR-0081, recommendation 6).
+const (
+	BackupTestReady         = "ready"         // the repository exists and the password opens it
+	BackupTestEmpty         = "empty"         // reachable; the first run creates the repository
+	BackupTestAuth          = "auth"          // the key or login was refused
+	BackupTestNotFound      = "notFound"      // the bucket or directory does not exist
+	BackupTestTLS           = "tls"           // the certificate was not trusted
+	BackupTestNetwork       = "network"       // the target did not answer
+	BackupTestWrongPassword = "wrongPassword" // a repository exists, but not for this password
+	BackupTestHostKey       = "hostKey"       // the SFTP host key does not match the pinned one
+	BackupTestError         = "error"         // anything else; Message says what
+)
+
+// BackupTestRequest starts a connection test. Without a target it tests
+// the saved one. An S3 target can be tested before it is saved; its secret
+// may be empty to use the stored one of the same access key ID. An SFTP
+// target is tested only as saved, because it needs its pinned host key.
+type BackupTestRequest struct {
+	Target *BackupTarget `json:"target,omitempty"`
+}
+
+// Validate checks the target.
+func (r BackupTestRequest) Validate() error {
+	if r.Target == nil {
+		return nil
+	}
+
+	if !r.Target.IsS3() {
+		return fmt.Errorf("%w: only an S3 target is tested before it is saved", ErrBackupInvalid)
+	}
+
+	return r.Target.Validate()
+}
+
+// BackupTestGetRequest has no parameters.
+type BackupTestGetRequest struct{}
+
+// Validate accepts the empty request.
+func (BackupTestGetRequest) Validate() error { return nil }
+
+// BackupTest is the last connection test. Repository names what was
+// tested, without secrets; Message is restic's short error text.
+type BackupTest struct {
+	Running    bool      `json:"running"`
+	Started    time.Time `json:"started,omitzero"`
+	Finished   time.Time `json:"finished,omitzero"`
+	Repository string    `json:"repository,omitempty"`
+	Result     string    `json:"result,omitempty"`
+	Message    string    `json:"message,omitempty"`
+}

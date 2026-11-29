@@ -297,6 +297,14 @@ func (r *Repo) Unlock(ctx context.Context) error {
 	return err
 }
 
+// CatConfig reads the repository's config file: the cheapest call that
+// reaches the target, checks the login and opens the repository with the
+// password. It changes nothing (ADR-0081, connection test).
+func (r *Repo) CatConfig(ctx context.Context) error {
+	_, err := r.run(ctx, "cat", "config")
+	return err
+}
+
 // Backup saves the given directories as one snapshot. Every path must be an
 // absolute clean path of plain characters. restic does not follow symlinks
 // and does not cross into other file systems.

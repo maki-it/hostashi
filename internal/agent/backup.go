@@ -54,6 +54,26 @@ func registerBackup(s *agentrpc.Server, b *backup.Agent) {
 		return info, mapBackupError(err)
 	})
 
+	agentrpc.Handle(s, agentapi.BackupTestStart, func(ctx context.Context, _ agentrpc.Caller, req agentapi.BackupTestRequest) (agentapi.BackupTest, error) {
+		if b == nil {
+			return agentapi.BackupTest{}, errNoBackup
+		}
+
+		st, err := b.StartTest(ctx, req.Target)
+
+		return st, mapBackupError(err)
+	})
+
+	agentrpc.Handle(s, agentapi.BackupTestGet, func(_ context.Context, _ agentrpc.Caller, _ agentapi.BackupTestGetRequest) (agentapi.BackupTest, error) {
+		if b == nil {
+			return agentapi.BackupTest{}, errNoBackup
+		}
+
+		st, err := b.TestResult()
+
+		return st, mapBackupError(err)
+	})
+
 	agentrpc.Handle(s, agentapi.BackupRun, func(ctx context.Context, _ agentrpc.Caller, _ agentapi.BackupRunRequest) (agentapi.BackupRunResponse, error) {
 		if b == nil {
 			return agentapi.BackupRunResponse{}, errNoBackup
@@ -141,6 +161,8 @@ func mapBackupError(err error) error {
 		return &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: "set a backup target and confirm its host key first"}
 	case errors.Is(err, backup.ErrRunning):
 		return &agentrpc.Error{Code: agentrpc.CodeConflict, Message: "a backup run is in progress"}
+	case errors.Is(err, backup.ErrTestRunning):
+		return &agentrpc.Error{Code: agentrpc.CodeConflict, Message: "a connection test is in progress"}
 	case errors.Is(err, backup.ErrRestoreBusy):
 		return &agentrpc.Error{Code: agentrpc.CodeConflict, Message: "a restore is in progress"}
 	case errors.Is(err, backup.ErrSnapshotNotFound):

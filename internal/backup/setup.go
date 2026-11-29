@@ -40,6 +40,7 @@ type Units interface {
 	EnableTimer(ctx context.Context) error
 	DisableTimer(ctx context.Context) error
 	StartRestore(ctx context.Context, id string) error
+	StartTest(ctx context.Context) error
 }
 
 // Errors of the agent side.

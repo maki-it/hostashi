@@ -114,6 +114,7 @@ commands:
             .sql.gz; the password is read from stdin, an empty line lets
             the panel generate one
   backup run   one backup now (root; normally started by hostashi-backup.service)
+  backup test  one connection test of the backup target (root; started by hostashi-backup-test.service)
   backup get | backup set | backup hostkey | backup start | backup status
             backup settings through the panel's API (needs hostashi login);
             set reads the settings as JSON and hostkey one public key from
@@ -367,6 +368,8 @@ func run(ctx context.Context, args []string, euid int, stdout, stderr io.Writer)
 		switch {
 		case len(a) == 1 && a[0] == "run":
 			err = backup.RunOnce(ctx, backup.RunConfig{StateDir: *stateDir, Log: log})
+		case len(a) == 1 && a[0] == "test":
+			err = backup.TestOnce(ctx, backup.RunConfig{StateDir: *stateDir, Log: log})
 		case len(a) == 2 && a[0] == "restore-run":
 			err = backup.RestoreOnce(ctx, backup.RunConfig{StateDir: *stateDir, Log: log}, a[1])
 		case strings.Join(a, " ") == "key show":

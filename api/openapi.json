@@ -1134,6 +1134,51 @@
         },
         "type": "object"
       },
+      "BackupTest": {
+        "additionalProperties": false,
+        "properties": {
+          "finished": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "repository": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "started": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "running"
+        ],
+        "type": "object"
+      },
+      "BackupTestRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupTargetInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Ceremony": {
         "additionalProperties": false,
         "properties": {
@@ -12165,6 +12210,100 @@
           }
         ],
         "summary": "Set the backup target, retention and window",
+        "tags": [
+          "backups"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "backups.server:write"
+      }
+    },
+    "/api/v1/backups/test": {
+      "get": {
+        "operationId": "getBackupTest",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupTest"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "backups:read"
+            ]
+          }
+        ],
+        "summary": "Result of the last connection test",
+        "tags": [
+          "backups"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "backups.server:read"
+      },
+      "post": {
+        "operationId": "startBackupTest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupTestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupTest"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "backups:write"
+            ]
+          }
+        ],
+        "summary": "Test the connection to the backup target",
         "tags": [
           "backups"
         ],

@@ -21,6 +21,8 @@ const Systemctl = "/usr/bin/systemctl"
 const (
 	RunUnit   = "hostashi-backup.service"
 	TimerUnit = "hostashi-backup.timer"
+	// TestUnit runs one connection test of the backup target (ADR-0081).
+	TestUnit = "hostashi-backup-test.service"
 	// RestoreUnit is the template of one restore; the instance is the
 	// restore's id.
 	RestoreUnit = "hostashi-restore@"
@@ -100,6 +102,12 @@ func (Units) RestartDBTool(ctx context.Context) error {
 // request while a run is active.
 func (Units) StartRun(ctx context.Context) error {
 	return systemctl(ctx, "start", "--no-block", RunUnit)
+}
+
+// StartTest starts a connection test and returns at once; systemd
+// ignores the request while a test is active.
+func (Units) StartTest(ctx context.Context) error {
+	return systemctl(ctx, "start", "--no-block", TestUnit)
 }
 
 // Reload makes systemd read the timer's drop-in again.

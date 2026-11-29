@@ -212,7 +212,7 @@ for kv in fs.suid_dumpable=0 fs.protected_regular=2 kernel.kptr_restrict=2 net.i
   [ "$got" = "${kv#*=}" ] || fail "$k is $got, want ${kv#*=}"
 done
 # A template has no properties of its own; an instance shows them.
-for u in hostashi-agent.service hostashi.service hostashi-backup.service hostashi-restore@probe.service hostashi-import@probe.service hostashi-cpscan@probe.service hostashi-dbjob@probe.service; do
+for u in hostashi-agent.service hostashi.service hostashi-backup.service hostashi-backup-test.service hostashi-restore@probe.service hostashi-import@probe.service hostashi-cpscan@probe.service hostashi-dbjob@probe.service; do
   [ "$(x systemctl show -p LimitCORE --value "$u")" = 0 ] || fail "$u allows core dumps"
 done
 
@@ -2062,6 +2062,17 @@ rm -f /tmp/bk.$$
 [ "$(x systemctl is-enabled hostashi-backup.timer)" = enabled ] || fail "backup timer not on after setup"
 x systemctl cat hostashi-backup.timer | grep '^OnCalendar=\*-\*-\* 02:00:00$' >/dev/null || fail "timer window not applied"
 x /usr/bin/hostashi backup key show | grep '^restic password: ' >/dev/null || fail "backup key show"
+# The connection test (ADR-0081) runs in its own unit; before the first
+# run the target is reachable but has no repository yet.
+bk_test() {
+  [ "$(api POST /api/v1/backups/test)" = 202 ] || fail "start connection test: $(x cat /tmp/api.out)"
+  for _ in $(seq 1 60); do
+    [ "$(api GET /api/v1/backups/test)" = 200 ] && x grep -q '"running":false' /tmp/api.out && break
+    sleep 1
+  done
+  x grep -q "\"result\":\"$1\"" /tmp/api.out || fail "connection test: want $1, got $(x cat /tmp/api.out; x journalctl -u hostashi-backup-test.service --no-pager | tail -20)"
+}
+bk_test empty
 r() { x env "RESTIC_REPOSITORY=sftp://$bk_user@$bk_host:$bk_port/$bk_path" RESTIC_PASSWORD_FILE=/etc/hostashi-agent/backup/password \
   restic -o 'sftp.args=-F /dev/null -i /etc/hostashi-agent/backup/id_ed25519 -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/hostashi-agent/backup/known_hosts' --no-cache "$@"; }
 # A site with a file and a database.
@@ -2074,6 +2085,7 @@ x mariadb -e "CREATE TABLE bk_db.t (v VARCHAR(20)); INSERT INTO bk_db.t VALUES (
 x systemctl start hostashi-backup.service || fail "backup run failed: $(x cat /var/lib/hostashi-agent/backup/status.json)"
 x grep -q '"ok": true' /var/lib/hostashi-agent/backup/status.json || fail "status: $(x cat /var/lib/hostashi-agent/backup/status.json)"
 x grep -q '"initialized": true' /var/lib/hostashi-agent/backup/status.json || fail "first run did not create the repository"
+bk_test ready
 x /usr/bin/hostashi backup status | grep '"ok": true' >/dev/null || fail "backup status through the API"
 if [ "$(api GET /api/v1/sites/bk/backups)" != 200 ] || ! x grep -q '"kind":"db","database":"bk_db"' /tmp/api.out; then
   fail "site snapshots through the API: $(x cat /tmp/api.out)"

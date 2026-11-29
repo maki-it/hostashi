@@ -321,6 +321,8 @@ var routeAccess = map[string]authz.Action{
 	"POST /api/v1/backups/hostkey/scan":                      "backups.server:write",
 	"PUT /api/v1/backups/hostkey":                            "backups.server:write",
 	"POST /api/v1/backups/run":                               "backups.server:write",
+	"POST /api/v1/backups/test":                              "backups.server:write",
+	"GET /api/v1/backups/test":                               "backups.server:read",
 	"GET /api/v1/sites/{name}/backups":                       "backups:read",
 	"GET /api/v1/backups/panel":                              "backups.server:read",
 	"GET /api/v1/backups/deleted":                            "backups.server:read",

@@ -36,6 +36,10 @@ type Backups interface {
 	// Forget marks or unmarks the snapshots of a deleted site for removal
 	// by the next run.
 	Forget(ctx context.Context, req agentapi.BackupForgetRequest) ([]agentapi.BackupForgetMark, error)
+	// StartTest starts a connection test of t, or of the saved target
+	// when t is nil; TestResult reads the last one (ADR-0081).
+	StartTest(ctx context.Context, t *agentapi.BackupTarget) (agentapi.BackupTest, error)
+	TestResult(ctx context.Context) (agentapi.BackupTest, error)
 	// ScanHostKey connects to the target and returns its host key, for
 	// the administrator to confirm.
 	ScanHostKey(ctx context.Context, t agentapi.BackupTarget) (ssh.PublicKey, error)
@@ -93,6 +97,16 @@ func (b RPCBackups) Run(ctx context.Context) error {
 	_, err := agentapi.BackupRun.Call(ctx, b.C, agentapi.BackupRunRequest{})
 
 	return err
+}
+
+// StartTest implements Backups.
+func (b RPCBackups) StartTest(ctx context.Context, t *agentapi.BackupTarget) (agentapi.BackupTest, error) {
+	return agentapi.BackupTestStart.Call(ctx, b.C, agentapi.BackupTestRequest{Target: t})
+}
+
+// TestResult implements Backups.
+func (b RPCBackups) TestResult(ctx context.Context) (agentapi.BackupTest, error) {
+	return agentapi.BackupTestGet.Call(ctx, b.C, agentapi.BackupTestGetRequest{})
 }
 
 // Status implements Backups.
@@ -248,6 +262,8 @@ func backupFail(log *slog.Logger, w http.ResponseWriter, err error, what string)
 		writeError(w, http.StatusConflict, "not_ready", "set a backup target and confirm its host key first")
 	case errors.Is(err, backup.ErrRunning):
 		writeError(w, http.StatusConflict, "running", "a backup run is in progress")
+	case errors.Is(err, backup.ErrTestRunning):
+		writeError(w, http.StatusConflict, "test_running", "a connection test is in progress")
 	default:
 		siteFail(log, w, err, what)
 	}
@@ -432,6 +448,47 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 		}
 
 		info(w, r, http.StatusOK, i)
+	}))
+
+	// The test reads the target's repository config with restic in its own
+	// unit, so the web process never handles the secret beyond passing it
+	// on, and the answer comes later through GET (ADR-0081).
+	mux.Op("POST /api/v1/backups/test", openapi.Operation{
+		ID: "startBackupTest", Tag: "backups", Summary: "Test the connection to the backup target", Status: http.StatusAccepted,
+		In: agentapi.BackupTestRequest{}, Out: agentapi.BackupTest{},
+	}, a.allow("backups.server:write", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+		var in agentapi.BackupTestRequest
+		if r.ContentLength != 0 && !decodeJSON(w, r, &in) {
+			return
+		}
+
+		if err := in.Validate(); err != nil {
+			backupFail(log, w, err, "backup test")
+
+			return
+		}
+
+		st, err := b.StartTest(r.Context(), in.Target)
+		if err != nil {
+			backupFail(log, w, err, "backup test")
+
+			return
+		}
+
+		writeJSON(w, http.StatusAccepted, st)
+	}))
+
+	mux.Op("GET /api/v1/backups/test", openapi.Operation{
+		ID: "getBackupTest", Tag: "backups", Summary: "Result of the last connection test", Out: agentapi.BackupTest{},
+	}, a.allow("backups.server:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+		st, err := b.TestResult(r.Context())
+		if err != nil {
+			backupFail(log, w, err, "backup test")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, st)
 	}))
 
 	mux.Op("POST /api/v1/backups/run", openapi.Operation{
