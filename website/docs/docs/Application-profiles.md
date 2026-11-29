@@ -223,3 +223,11 @@ The **Scheduled events** card in the **WordPress** tab switches this to a cron j
 The job appears under [Cron jobs](Cron-jobs.md), marked **WordPress**. There you can run it by hand, see its output or pause it; to change or remove it, switch it off in the **WordPress** tab. The job follows the constant in `wp-config.php`: if you delete `DISABLE_WP_CRON` there yourself, the panel removes the job the next time it reads the site's WordPress, and adds it again when the constant comes back.
 
 ![The WordPress job in the cron list](images/site-cron-wordpress.png)
+
+## The page cache empties itself when content changes
+
+With the **WordPress** or **WooCommerce** rules of the page cache (tab **Cache**), the panel puts a small must-use plugin into the site, `wp-content/mu-plugins/hostashi.php`. When you publish, change or delete a post or page, approve a comment, change menus, widgets, categories or the theme, or update WordPress, a plugin or a theme, the plugin writes the file `~/.hostashi/purge` in the site's home. The server watches that file and empties the site's page cache at once, so visitors see the new content without waiting for the cache time to run out.
+
+The plugin has no password or token and cannot reach the panel: it only writes that file. Many changes in a short time empty the cache once at first and once more after a few seconds. The **Purge** button on the **Cache** tab still empties the cache at once.
+
+Must-use plugins load without being switched on and cannot be switched off in WordPress. With other page cache rules, or with the page cache off, the panel removes the plugin again. If you changed the file yourself, the panel replaces it while the WordPress rules are on, and leaves it alone otherwise.

@@ -658,6 +658,10 @@ func (m *Manager) Status(ctx context.Context, req agentapi.WPStatusRequest) (age
 	out := agentapi.WPInstallStatus{Site: req.Site, State: agentapi.WPNone}
 	out.Installed, out.Empty, out.Database, out.CronOff = inspect(acct.Home, req.WebDir)
 
+	if out.Installed {
+		out.PurgePlugin = purgePluginState(acct.Home, req.WebDir)
+	}
+
 	st, err := m.load()
 	if err != nil {
 		return out, err
@@ -806,4 +810,33 @@ func (m *Manager) Remove(ctx context.Context, site string) error {
 	}
 
 	return m.Ctl.DaemonReload(ctx)
+}
+
+// purgePluginState compares the must-use plugin in the document root with
+// the one Hostashi writes; anything it cannot read counts as changed.
+func purgePluginState(home, webDir string) string {
+	hr, err := os.OpenRoot(home)
+	if err != nil {
+		return ""
+	}
+	defer hr.Close()
+
+	dir := sites.WebRootName
+	if webDir != "" {
+		dir += "/" + webDir
+	}
+
+	// Inside the home: a link cannot lead out of it.
+	root, err := hr.OpenRoot(dir)
+	if err != nil {
+		return ""
+	}
+	defer root.Close()
+
+	st, err := wpcli.MUPluginState(root, home)
+	if err != nil {
+		return "changed"
+	}
+
+	return st
 }

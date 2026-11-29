@@ -39,10 +39,14 @@ const (
 	// wp-config.php (ADR-0080 part 3).
 	WPTaskCronOn  = "cron-on"
 	WPTaskCronOff = "cron-off"
+	// WPTaskPurgeOn and WPTaskPurgeOff put Hostashi's must-use plugin,
+	// which signals page cache purges, into the site or remove it.
+	WPTaskPurgeOn  = "purge-on"
+	WPTaskPurgeOff = "purge-off"
 )
 
 // WPTaskKinds are the tasks the agent starts.
-var WPTaskKinds = []string{WPTaskInspect, WPTaskUpdate, WPTaskRestore, WPTaskAutoUpdates, WPTaskCronOn, WPTaskCronOff}
+var WPTaskKinds = []string{WPTaskInspect, WPTaskUpdate, WPTaskRestore, WPTaskAutoUpdates, WPTaskCronOn, WPTaskCronOff, WPTaskPurgeOn, WPTaskPurgeOff}
 
 // WPTaskRequest starts a task on a site's WordPress.
 type WPTaskRequest struct {

@@ -39,6 +39,10 @@ const (
 	// wp-config.php (ADR-0080 part 3); the panel's cron job follows.
 	TaskCronOn  = "cron-on"
 	TaskCronOff = "cron-off"
+	// TaskPurgeOn and TaskPurgeOff put the must-use plugin that signals
+	// page cache purges into the document root, or remove it.
+	TaskPurgeOn  = "purge-on"
+	TaskPurgeOff = "purge-off"
 )
 
 // UpdateMarker starts the line with the result of an update run; the
@@ -87,9 +91,9 @@ func (j TaskJob) Validate() error {
 		if err := agentapi.ValidateWPDumpName(j.Dump); err != nil {
 			return fmt.Errorf("wpcli: %w", err)
 		}
-	case TaskCronOn, TaskCronOff:
+	case TaskCronOn, TaskCronOff, TaskPurgeOn, TaskPurgeOff:
 		if j.Core || len(j.Plugins)+len(j.Themes) > 0 || j.Dump != "" || j.Enable {
-			return errors.New("wpcli: a cron switch names nothing else")
+			return errors.New("wpcli: a switch names nothing else")
 		}
 	case TaskAutoUpdates:
 		if j.Core || len(j.Plugins)+len(j.Themes) == 0 {
@@ -168,6 +172,8 @@ func (r *Runner) RunTask(ctx context.Context, j TaskJob) error {
 		return autoUpdates(ctx, run, j, out)
 	case TaskCronOn, TaskCronOff:
 		return cronSwitch(ctx, run, j, out)
+	case TaskPurgeOn, TaskPurgeOff:
+		return purgePlugin(j)
 	}
 
 	return inspect(ctx, run, j.Path, out)

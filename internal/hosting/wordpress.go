@@ -7,10 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/profile"
 	"github.com/maki-it/hostashi/internal/store"
 )
@@ -298,7 +301,62 @@ func (s *Service) WordPressStatus(ctx context.Context, name string) (agentapi.WP
 		}
 	}
 
+	if s.wptask != nil && site.State == store.SiteActive && st.Installed && st.State != agentapi.DeployRunning {
+		if err := s.followPurgePlugin(ctx, site, st.PurgePlugin); err != nil {
+			s.log.ErrorContext(ctx, "follow the page cache plugin", "site", site.Name, "err", err)
+		}
+	}
+
 	return st, nil
+}
+
+// purgePresets are the page cache rule sets for WordPress: with them the
+// site gets Hostashi's must-use plugin that signals purges (ADR-0080
+// part 4).
+var purgePresets = []string{agentapi.PageCacheWordPress, agentapi.PageCacheWooCommerce}
+
+// followPurgePlugin puts the must-use plugin into an installed WordPress
+// while its page cache uses a WordPress rule set, and takes it out
+// otherwise. A plugin file that differs from Hostashi's is replaced; one
+// that differs is left alone when the cache is off. A failed run of the
+// same task in the last ten minutes is not repeated on every read.
+func (s *Service) followPurgePlugin(ctx context.Context, site store.Site, have string) error {
+	c, err := s.st.SitePageCache(ctx, site.ID)
+	if err != nil {
+		return err
+	}
+
+	want := c.Enabled && slices.Contains(purgePresets, c.Preset)
+
+	var kind string
+
+	switch {
+	case want && have != "current":
+		kind = agentapi.WPTaskPurgeOn
+	case !want && have == "current":
+		kind = agentapi.WPTaskPurgeOff
+	default:
+		return nil
+	}
+
+	last, err := s.wptask.WPTaskStatus(ctx, agentapi.WPTaskStatusRequest{Site: site.Name})
+	if err != nil {
+		return err
+	}
+
+	if last.State == agentapi.DeployRunning ||
+		last.Kind == kind && last.State == agentapi.DeployFailed && s.now().Sub(last.Started) < 10*time.Minute {
+		return nil
+	}
+
+	_, err = s.wptask.WPTaskStart(ctx, agentapi.WPTaskRequest{Site: site.Name, Kind: kind, PHP: site.PHP, WebDir: site.WebDir})
+
+	var ae *agentrpc.Error
+	if errors.As(err, &ae) && ae.Code == agentrpc.CodeConflict {
+		return nil // another run; the next read tries again
+	}
+
+	return err
 }
 
 // WordPressCronJob returns the managed real cron job of a WordPress site,

@@ -1453,6 +1453,40 @@ wp_wait cron-on
 read -r on wcid <<<"$(wp_cron)"
 [[ $on = True && $wcid != 0 ]] || fail "no cron job for WordPress again: $(x cat /tmp/api.out)"
 
+step "WordPress empties its page cache through the must-use plugin (ADR-0080 part 4)"
+# The WordPress rules put hostashi.php into mu-plugins; publishing a post
+# writes the signal, and the next request is a MISS. Other rules take the
+# plugin out again.
+wqcache() { x curl -sS -o /dev/null -D - -H 'Host: wpq.example.com' "$@" | tr -d '\r' | sed -n 's/^x-cache: //Ip'; }
+mu=/home/wpq/htdocs/wp-content/mu-plugins/hostashi.php
+[ "$(api PUT /api/v1/sites/wpq/page-cache '{"enabled":true,"preset":"wordpress","minutes":10}')" = 200 ] ||
+  fail "page cache with WordPress rules on wpq: $(x cat /tmp/api.out)"
+wp_wait purge-on
+expect_mode "$mu" "644 wpq:wpq"
+x grep -q "'/home/wpq/.hostashi/purge'" "$mu" || fail "must-use plugin names the wrong signal: $(x grep SIGNAL "$mu")"
+expect_mode /home/wpq/.hostashi "700 wpq:wpq"
+x systemctl is-active --quiet hostashi-pagecache-purge@wpq.path || fail "purge path unit of wpq not running"
+[ "$(wqcache http://127.0.0.1/)" = MISS ] || fail "first request on wpq not a MISS"
+[ "$(wqcache http://127.0.0.1/)" = HIT ] || fail "second request on wpq not a HIT"
+# Without --skip-plugins, so that the must-use plugin loads.
+x runuser -u wpq -- env HOME=/home/wpq "php$ver" "$(x sh -c 'ls -d /opt/hostashi/wp-cli/*/wp-cli.phar | tail -n 1')" \
+  --path=/home/wpq/htdocs --skip-themes post create --post_status=publish --post_title=Fresh >/dev/null ||
+  fail "publish a post on wpq"
+x test -f /home/wpq/.hostashi/purge || fail "publishing wrote no purge signal"
+purged=no
+for _ in $(seq 1 20); do
+  [ "$(wqcache http://127.0.0.1/)" = MISS ] && { purged=yes; break; }
+  sleep 0.5
+done
+[ "$purged" = yes ] || { x journalctl --no-pager -u hostashi-pagecache-purge@wpq.service -n 20 || true; fail "publishing did not purge the cache"; }
+[ "$(api PUT /api/v1/sites/wpq/page-cache '{"enabled":true,"preset":"php","minutes":10}')" = 200 ] ||
+  fail "page cache with PHP rules on wpq: $(x cat /tmp/api.out)"
+wp_wait purge-off
+x test ! -e "$mu" || fail "must-use plugin left with other rules"
+! x systemctl is-active --quiet hostashi-pagecache-purge@wpq.path || fail "purge path unit of wpq still running"
+[ "$(api PUT /api/v1/sites/wpq/page-cache '{"enabled":false,"preset":"php","minutes":10}')" = 200 ] ||
+  fail "page cache off on wpq: $(x cat /tmp/api.out)"
+
 step "WordPress staging copy and refresh (ADR-0070)"
 # A staging copy of wpq: files and database copied, WordPress pointed at
 # its own database and domain, password protection and noindex on.

@@ -64,7 +64,7 @@ func (s *Service) SetPageCache(ctx context.Context, actor int64, name string, in
 		in.Exclude = []string{}
 	}
 
-	return s.changePageCache(ctx, actor, name, func(site store.Site, c *store.PageCache) (map[string]string, error) {
+	got, err := s.changePageCache(ctx, actor, name, func(site store.Site, c *store.PageCache) (map[string]string, error) {
 		check := agentapi.WebPageCache{Preset: in.Preset, Minutes: in.Minutes, SizeMB: c.SizeMB, Exclude: in.Exclude}
 		if err := check.Validate(); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
@@ -81,6 +81,19 @@ func (s *Service) SetPageCache(ctx context.Context, actor int64, name string, in
 			"excluded": strconv.Itoa(len(in.Exclude)),
 		}, nil
 	})
+	if err != nil {
+		return got, err
+	}
+
+	// The must-use plugin of a WordPress site follows the rule set
+	// (ADR-0080 part 4); reading the WordPress state puts it right.
+	if s.wp != nil && s.wptask != nil {
+		if _, err := s.WordPressStatus(ctx, name); err != nil && !errors.Is(err, ErrSiteType) {
+			s.log.ErrorContext(ctx, "follow the page cache plugin", "site", name, "err", err)
+		}
+	}
+
+	return got, nil
 }
 
 // SetPageCacheSize changes the most disk space the page cache of a site may

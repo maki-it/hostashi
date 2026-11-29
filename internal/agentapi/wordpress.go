@@ -236,4 +236,7 @@ type WPInstallStatus struct {
 	// CronOff: wp-config.php sets DISABLE_WP_CRON to true, so the site
 	// needs a real cron (ADR-0080 part 3).
 	CronOff bool `json:"cronOff,omitempty"`
+	// PurgePlugin is Hostashi's must-use plugin in the document root
+	// (ADR-0080 part 4): "" when there is none, "current", or "changed".
+	PurgePlugin string `json:"purgePlugin,omitempty"`
 }
