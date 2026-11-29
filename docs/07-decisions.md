@@ -85,6 +85,7 @@ Index of all architecture decision records; the full texts are in [`adr/`](adr/)
 | 0079 | Website and documentation with Zensical, self-hosted on Hostashi | Accepted on 2026-11-28 ([adr/0079](adr/0079-website-and-docs-with-zensical.md)) | |
 | 0080 | WordPress management after the install | Accepted on 2026-11-29 ([adr/0080](adr/0080-wordpress-management-after-install.md)) | |
 | 0081 | S3-compatible object storage as a backup target | Accepted on 2026-11-29 ([adr/0081](adr/0081-s3-object-storage-as-backup-target.md)) | |
+| 0082 | Moving a site between storage pools | Proposed ([adr/0082](adr/0082-moving-a-site-between-storage-pools.md)) | Kim |
 
 ---
 
@@ -525,3 +526,7 @@ These questions were asked before the first line of code. They are all answered:
 ## ADR-0081 S3-compatible object storage as a backup target
 
 **Full text (status Accepted, 2026-11-29, by Kim):** [adr/0081](adr/0081-s3-object-storage-as-backup-target.md). Summary: the backup target gets a kind, SFTP or S3; S3 fields are typed (HTTPS endpoint, bucket, prefix, region, bucket lookup style), the secret key lives write-only in a root-only file next to the restic password, an optional own CA is passed as `--cacert`, and a connection test runs `restic cat config` in a oneshot unit with the same sandbox as the backup. Retention, prune, check and backups of deleted sites stay unchanged. No new `os/exec` exception, no new Go dependency.
+
+## ADR-0082 Moving a site between storage pools
+
+**Full text (status Proposed):** [adr/0082](adr/0082-moving-a-site-between-storage-pools.md). Summary: a typed agent operation moves a site's home to another pool in two passes, a live copy and a final sync while the site shows the maintenance page and its units and SSH sessions are stopped. The copy extends the fd-based routine of ADR-0070 (hard links, sparse files, ACLs, xattrs, deletes). The registry write is the commit point; before it every error leaves the old home untouched, after it the switch is finished or reverted. `usermod --home` is the only new command argument, inside the existing `sysuser` exception. The old copy is kept hidden for 7 days. Admins only.
