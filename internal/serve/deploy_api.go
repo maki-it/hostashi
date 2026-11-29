@@ -37,6 +37,9 @@ type deployJSON struct {
 	CreatedAt  string `json:"createdAt"`
 	StartedAt  string `json:"startedAt"`
 	FinishedAt string `json:"finishedAt"`
+	// ReleaseRemoved: the release directory was deleted when old releases
+	// were cleaned up; the run cannot be rolled back to.
+	ReleaseRemoved bool `json:"releaseRemoved"`
 }
 
 // deployLogJSON is the log of a deploy run; a rollback has none.
@@ -59,6 +62,7 @@ func toDeployJSON(d store.SiteDeploy) deployJSON {
 		ID: d.ID, Release: d.Release, Kind: d.Kind, Source: d.Source,
 		Commit: d.Commit, Author: d.Author, Message: d.Message, State: d.State, Error: d.Error,
 		CreatedAt: rfc3339(d.Created), StartedAt: rfc3339(d.Started), FinishedAt: rfc3339(d.Finished),
+		ReleaseRemoved: d.ReleaseRemoved,
 	}
 }
 
@@ -82,6 +86,8 @@ func deployFail(log *slog.Logger, w http.ResponseWriter, err error, what string)
 		writeError(w, http.StatusConflict, "host_key_unconfirmed", "confirm the host key of the repository first")
 	case errors.Is(err, hosting.ErrNotDeployable):
 		writeError(w, http.StatusConflict, "not_deployable", "only a successful deploy can be rolled back to")
+	case errors.Is(err, hosting.ErrReleaseRemoved):
+		writeError(w, http.StatusConflict, "release_removed", "the release of this deploy was removed, it cannot be rolled back to")
 	case errors.Is(err, hosting.ErrDeployNotFound):
 		writeError(w, http.StatusNotFound, "deploy_not_found", "no such deploy")
 	default:

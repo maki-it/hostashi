@@ -33,6 +33,9 @@ var (
 	ErrDeployNotFound = errors.New("hosting: no such deploy")
 	// ErrNotDeployable: a rollback target that is no successful deploy.
 	ErrNotDeployable = errors.New("hosting: only a successful deploy can be rolled back to")
+	// ErrReleaseRemoved: a rollback target whose release was deleted when
+	// old releases were cleaned up.
+	ErrReleaseRemoved = errors.New("hosting: the release of this deploy was removed")
 )
 
 // DeployAgent is the part of the agent deploys use.
@@ -348,7 +351,8 @@ func (s *Service) goLive(ctx context.Context, site store.Site, dir, release stri
 }
 
 // pruneReleases keeps the releases of the newest successful deploys, the
-// files from before the first deploy and the live one.
+// files from before the first deploy and the live one. The runs whose
+// release is gone are marked, so they are not offered for a rollback.
 func (s *Service) pruneReleases(ctx context.Context, site store.Site, g store.SiteGit) {
 	keep, err := s.st.KeptReleases(ctx, site.ID, g.Keep)
 	if err != nil {
@@ -359,8 +363,15 @@ func (s *Service) pruneReleases(ctx context.Context, site store.Site, g store.Si
 
 	keep = append(keep, agentapi.InitialRelease)
 
-	if _, err := s.deploys.DeployPrune(ctx, agentapi.DeployPruneRequest{Site: site.Name, Dir: g.DeployDir, Keep: keep}); err != nil {
+	res, err := s.deploys.DeployPrune(ctx, agentapi.DeployPruneRequest{Site: site.Name, Dir: g.DeployDir, Keep: keep})
+	if err != nil {
 		s.log.WarnContext(ctx, "prune releases", "site", site.Name, "err", err)
+
+		return
+	}
+
+	if err := s.st.MarkReleasesRemoved(ctx, site.ID, res.Releases); err != nil {
+		s.log.ErrorContext(ctx, "mark removed releases", "site", site.Name, "err", err)
 	}
 }
 
@@ -430,6 +441,10 @@ func (s *Service) Rollback(ctx context.Context, actor int64, name string, id int
 
 	if target.Kind != store.DeployKindDeploy || target.State != store.DeploySucceeded {
 		return store.SiteDeploy{}, ErrNotDeployable
+	}
+
+	if target.ReleaseRemoved {
+		return store.SiteDeploy{}, ErrReleaseRemoved
 	}
 
 	d, err := s.st.CreateSiteDeploy(ctx, store.SiteDeploy{

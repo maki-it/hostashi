@@ -67,6 +67,7 @@ const run = (id: number, o: Partial<Deploy> = {}): Deploy => ({
   createdAt: "2026-11-24T08:00:00Z",
   startedAt: "2026-11-24T08:00:00Z",
   finishedAt: "2026-11-24T08:01:30Z",
+  releaseRemoved: false,
   ...o,
 });
 
@@ -236,6 +237,20 @@ describe("GitSettings", () => {
     await userEvent.click(list.getByRole("button", { name: "Roll back to this release" }));
     await userEvent.click(screen.getByRole("button", { name: "Deploy now" }));
     expect(calls.filter((c) => c.method === "POST").map((c) => c.path)).toEqual([base + "/deploys/1/rollback", base + "/deploys"]);
+  });
+
+  it("offers no rollback to a removed release", async () => {
+    const ready = { ...sshGit, hostKey: "ssh-ed25519 AAAAhost", hostKeyFingerprint: "SHA256:abc" };
+    mockFetch({
+      ["GET " + base + "/git"]: { body: ready },
+      ["GET " + base + "/deploys"]: { body: [run(3), run(2), run(1, { releaseRemoved: true })] },
+    });
+    render(<GitSettings site={site} canEdit={false} />);
+
+    const list = within(await screen.findByLabelText("Deploys of blog"));
+    expect(list.getByText("Kept")).toBeInTheDocument();
+    expect(list.getByText("Removed")).toBeInTheDocument();
+    expect(list.getAllByRole("button", { name: "Roll back to this release" })).toHaveLength(1);
   });
 
   it("shows the webhook secret once", async () => {

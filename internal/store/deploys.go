@@ -51,12 +51,15 @@ type SiteDeploy struct {
 	Created time.Time
 	// Started and Finished are zero until then.
 	Started, Finished time.Time
+	// ReleaseRemoved: the release directory was deleted when old
+	// releases were cleaned up, so it cannot be rolled back to.
+	ReleaseRemoved bool
 }
 
 // Active reports whether the run is queued or running.
 func (d SiteDeploy) Active() bool { return d.State == DeployQueued || d.State == DeployRunning }
 
-const siteDeployColumns = `id, site_id, release_dir, kind, source, actor, commit_sha, author, message, state, error, created_at, started_at, finished_at`
+const siteDeployColumns = `id, site_id, release_dir, kind, source, actor, commit_sha, author, message, state, error, created_at, started_at, finished_at, release_removed`
 
 func scanSiteDeploy(sc interface{ Scan(dest ...any) error }) (SiteDeploy, error) {
 	var (
@@ -67,7 +70,7 @@ func scanSiteDeploy(sc interface{ Scan(dest ...any) error }) (SiteDeploy, error)
 	)
 
 	if err := sc.Scan(&d.ID, &d.SiteID, &d.Release, &d.Kind, &d.Source, &actor, &d.Commit, &d.Author, &d.Message,
-		&d.State, &d.Error, &created, &started, &finished); err != nil {
+		&d.State, &d.Error, &created, &started, &finished, &d.ReleaseRemoved); err != nil {
 		return SiteDeploy{}, err
 	}
 
@@ -242,6 +245,30 @@ func (s *Store) SiteDeploy(ctx context.Context, siteID, id int64) (SiteDeploy, e
 	}
 
 	return d, nil
+}
+
+// MarkReleasesRemoved flags the finished runs of a site whose release is
+// not in existing, the releases the agent still has after a prune. The
+// releases of queued and running runs may not exist yet and are left
+// alone; a flag is never cleared.
+func (s *Store) MarkReleasesRemoved(ctx context.Context, siteID int64, existing []string) error {
+	q := `UPDATE site_deploys SET release_removed = 1
+WHERE site_id = ? AND release_removed = 0 AND state IN ('succeeded', 'failed')`
+	args := []any{siteID}
+
+	if len(existing) > 0 {
+		q += ` AND release_dir NOT IN (?` + strings.Repeat(", ?", len(existing)-1) + `)`
+
+		for _, r := range existing {
+			args = append(args, r)
+		}
+	}
+
+	if _, err := s.w.ExecContext(ctx, q, args...); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	return nil
 }
 
 // KeptReleases lists the releases of the newest n successful deploys of a

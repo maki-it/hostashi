@@ -63,6 +63,8 @@ export type Deploy = {
   createdAt: string;
   startedAt: string;
   finishedAt: string;
+  // The release directory was deleted when old releases were cleaned up.
+  releaseRemoved: boolean;
 };
 
 export type DeployLog = { log: string; truncated: boolean };

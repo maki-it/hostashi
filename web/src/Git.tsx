@@ -166,7 +166,7 @@ function DeploysCard({ site, git, deploys, onChange }: { site: Site; git: GitSet
                 repo={git.url}
                 deploy={d}
                 live={d.state === "succeeded" && d.release === live && deploys.find((x) => x.state === "succeeded") === d}
-                canRollBack={!active && d.kind === "deploy" && d.state === "succeeded" && d.release !== live}
+                canRollBack={!active && d.kind === "deploy" && d.state === "succeeded" && d.release !== live && !d.releaseRemoved}
                 busy={busy}
                 open={open === d.id}
                 onToggle={() => setOpen(open === d.id ? null : d.id)}
@@ -235,7 +235,7 @@ function DeployRow(p: {
     <li className="ui-subsection ui-stack-tight">
       <div className="ui-row">
         <strong>#{d.id}</strong>
-        <Badge tone={p.live ? "ok" : w.tone === "ok" ? "off" : w.tone}>{p.live ? t("git.words.live") : w.tone === "ok" ? (d.kind === "rollback" ? t("git.words.rollback") : t("git.words.kept")) : w.word}</Badge>
+        <Badge tone={p.live ? "ok" : w.tone === "ok" ? "off" : w.tone}>{p.live ? t("git.words.live") : w.tone === "ok" ? (d.kind === "rollback" ? t("git.words.rollback") : d.releaseRemoved ? t("git.words.removed") : t("git.words.kept")) : w.word}</Badge>
         {d.commit && <CommitLink repo={p.repo} sha={d.commit} />}
         {d.message && <span>{d.message}</span>}
       </div>
