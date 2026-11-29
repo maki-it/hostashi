@@ -193,3 +193,42 @@ func TestUpdateAndRestoreWordPress(t *testing.T) {
 		t.Fatalf("%v %+v", err, f.starts)
 	}
 }
+
+func TestSetWordPressAutoUpdates(t *testing.T) {
+	s, _, _ := newService(t)
+	ctx := t.Context()
+
+	f := &fakeWPTask{status: agentapi.WPTaskStatus{
+		Kind: agentapi.WPTaskInspect, State: agentapi.DeploySucceeded, Started: time.Now(),
+		Overview: &agentapi.WPOverview{
+			Version: "7.1.4",
+			Plugins: []agentapi.WPPlugin{{Name: "akismet", Status: "active", AutoUpdate: true}, {Name: "hello", Status: "inactive"}},
+			Themes:  []agentapi.WPPlugin{{Name: "twentytwentyfive", Status: "active"}},
+		},
+	}}
+	s.EnableWordPressTasks(f)
+
+	if _, err := s.Create(ctx, 1, CreateRequest{Name: "blog", PHP: "8.4", Domains: []string{"blog.example.com"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	// The panel learns the overview.
+	if _, err := s.WordPressOverview(ctx, "blog"); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.SetWordPressAutoUpdates(ctx, 1, "blog", WordPressAutoUpdates{Plugins: []string{"all"}, Enable: true}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("all: %v", err)
+	}
+
+	// akismet has them already.
+	if _, err := s.SetWordPressAutoUpdates(ctx, 1, "blog", WordPressAutoUpdates{Plugins: []string{"akismet"}, Enable: true}); !errors.Is(err, ErrInvalid) || len(f.starts) != 0 {
+		t.Fatalf("nothing to change: %v %+v", err, f.starts)
+	}
+
+	_, err := s.SetWordPressAutoUpdates(ctx, 1, "blog", WordPressAutoUpdates{Plugins: []string{"akismet", "hello"}, Themes: []string{"twentytwentyfive"}, Enable: true})
+	if err != nil || len(f.starts) != 1 || f.starts[0].Kind != agentapi.WPTaskAutoUpdates || !f.starts[0].Enable ||
+		!slices.Equal(f.starts[0].Plugins, []string{"hello"}) || !slices.Equal(f.starts[0].Themes, []string{"twentytwentyfive"}) {
+		t.Fatalf("%v %+v", err, f.starts)
+	}
+}

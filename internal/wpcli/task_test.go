@@ -366,9 +366,61 @@ func TestTaskJobValidateUpdate(t *testing.T) {
 		"all and one": {Kind: TaskUpdate, PHP: "8.4", Path: "/home/blog/htdocs", Home: "/home/blog", Themes: []string{"all", "x"}},
 		"bad dump":    {Kind: TaskRestore, PHP: "8.4", Path: "/home/blog/htdocs", Home: "/home/blog", Dump: "../../etc/passwd"},
 		"other dump":  {Kind: TaskRestore, PHP: "8.4", Path: "/home/blog/htdocs", Home: "/home/blog", Dump: "mine.sql"},
+		"auto all":    {Kind: TaskAutoUpdates, PHP: "8.4", Path: "/home/blog/htdocs", Home: "/home/blog", Plugins: []string{"all"}},
+		"auto core":   {Kind: TaskAutoUpdates, PHP: "8.4", Path: "/home/blog/htdocs", Home: "/home/blog", Core: true},
+		"auto none":   {Kind: TaskAutoUpdates, PHP: "8.4", Path: "/home/blog/htdocs", Home: "/home/blog", Enable: true},
 	} {
 		if j.Validate() == nil {
 			t.Errorf("%s: accepted", name)
 		}
+	}
+}
+
+func TestRunTaskAutoUpdates(t *testing.T) {
+	var (
+		calls []call
+		out   bytes.Buffer
+	)
+
+	j := TaskJob{Kind: TaskAutoUpdates, PHP: "8.4", Path: "/home/blog/htdocs", Home: "/home/blog", Plugins: []string{"akismet", "hello"}, Themes: []string{"twentytwentyfive"}, Enable: true}
+
+	r := taskRunner(&calls, []string{"Success.\n", "Success.\n", "7.1.4\n", "[]", plugins, themes}, 0)
+	r.Out = &out
+
+	if err := r.RunTask(t.Context(), j); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(calls) != 6 {
+		t.Fatalf("%d calls", len(calls))
+	}
+
+	if args := strings.Join(calls[0].args, " "); !strings.Contains(args, "plugin auto-updates enable akismet hello --path=/home/blog/htdocs --skip-plugins") {
+		t.Fatalf("call 0: %s", args)
+	}
+
+	if args := strings.Join(calls[1].args, " "); !strings.Contains(args, "theme auto-updates enable twentytwentyfive --path=") {
+		t.Fatalf("call 1: %s", args)
+	}
+
+	if !strings.Contains(out.String(), OverviewMarker) {
+		t.Fatalf("no overview: %s", out.String())
+	}
+
+	// A failed change still reads the overview, and the task fails.
+	calls = nil
+	j.Themes, j.Enable = nil, false
+
+	out.Reset()
+
+	r = taskRunner(&calls, []string{"", "7.1.4\n", "[]", plugins, themes}, 1)
+	r.Out = &out
+
+	if err := r.RunTask(t.Context(), j); err == nil || len(calls) != 5 || !strings.Contains(strings.Join(calls[0].args, " "), "plugin auto-updates disable") {
+		t.Fatalf("%v %d", err, len(calls))
+	}
+
+	if !strings.Contains(out.String(), OverviewMarker) {
+		t.Fatalf("no overview after a failure: %s", out.String())
 	}
 }

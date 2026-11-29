@@ -32,10 +32,13 @@ const (
 	// WPTaskRestore reads a dump back into the database, then reads the
 	// overview.
 	WPTaskRestore = "restore"
+	// WPTaskAutoUpdates turns WordPress's own auto-updates of plugins
+	// or themes on or off, then reads the overview again.
+	WPTaskAutoUpdates = "auto-updates"
 )
 
 // WPTaskKinds are the tasks the agent starts.
-var WPTaskKinds = []string{WPTaskInspect, WPTaskUpdate, WPTaskRestore}
+var WPTaskKinds = []string{WPTaskInspect, WPTaskUpdate, WPTaskRestore, WPTaskAutoUpdates}
 
 // WPTaskRequest starts a task on a site's WordPress.
 type WPTaskRequest struct {
@@ -52,6 +55,9 @@ type WPTaskRequest struct {
 	Themes  []string `json:"themes,omitempty"`
 	// Dump is the dump a restore reads (ValidateWPDumpName).
 	Dump string `json:"dump,omitempty"`
+	// Enable turns the auto-updates of Plugins and Themes on, else off
+	// (WPTaskAutoUpdates).
+	Enable bool `json:"enable,omitempty"`
 }
 
 // Validate checks every field.
@@ -83,10 +89,24 @@ func (r WPTaskRequest) Validate() error {
 		if err := ValidateWPDumpName(r.Dump); err != nil {
 			return err
 		}
+	case WPTaskAutoUpdates:
+		if r.Core || len(r.Plugins)+len(r.Themes) == 0 {
+			return errors.New("wordpress: auto-updates name plugins or themes")
+		}
+
+		for _, l := range [][]string{r.Plugins, r.Themes} {
+			if err := ValidateWPSlugList(l); err != nil {
+				return err
+			}
+		}
 	}
 
-	if r.Kind != WPTaskUpdate && (r.Core || len(r.Plugins) > 0 || len(r.Themes) > 0) {
+	if r.Kind != WPTaskUpdate && r.Kind != WPTaskAutoUpdates && (r.Core || len(r.Plugins) > 0 || len(r.Themes) > 0) {
 		return errors.New("wordpress: only an update names what to update")
+	}
+
+	if r.Kind != WPTaskAutoUpdates && r.Enable {
+		return errors.New("wordpress: only an auto-update change turns something on")
 	}
 
 	if r.Kind != WPTaskRestore && r.Dump != "" {

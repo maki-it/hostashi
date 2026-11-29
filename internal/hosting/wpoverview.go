@@ -5,6 +5,7 @@ package hosting
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -214,6 +215,76 @@ func (s *Service) UpdateWordPress(ctx context.Context, actor int64, name string,
 	})
 
 	return st, nil
+}
+
+// WordPressAutoUpdates turns WordPress's own auto-updates of plugins
+// and themes on or off.
+type WordPressAutoUpdates struct {
+	Plugins []string
+	Themes  []string
+	Enable  bool
+}
+
+// SetWordPressAutoUpdates starts a task that turns WordPress's own
+// auto-updates of the named plugins and themes on or off. Items the last
+// overview already shows in that state are left out, because WP-CLI
+// fails for them; when none is left, nothing starts.
+func (s *Service) SetWordPressAutoUpdates(ctx context.Context, actor int64, name string, a WordPressAutoUpdates) (agentapi.WPTaskStatus, error) {
+	site, err := s.wordPressSite(ctx, name)
+	if err != nil {
+		return agentapi.WPTaskStatus{}, err
+	}
+
+	if site.State != store.SiteActive {
+		return agentapi.WPTaskStatus{}, ErrState
+	}
+
+	req := agentapi.WPTaskRequest{
+		Site: site.Name, Kind: agentapi.WPTaskAutoUpdates, PHP: site.PHP, WebDir: site.WebDir,
+		Plugins: a.Plugins, Themes: a.Themes, Enable: a.Enable,
+	}
+	if err := req.Validate(); err != nil {
+		return agentapi.WPTaskStatus{}, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+
+	s.wpov.mu.Lock()
+	if ov := s.wpov.m[site.Name].Overview; ov != nil {
+		req.Plugins = needAutoUpdate(ov.Plugins, req.Plugins, a.Enable)
+		req.Themes = needAutoUpdate(ov.Themes, req.Themes, a.Enable)
+	}
+	s.wpov.mu.Unlock()
+
+	if len(req.Plugins)+len(req.Themes) == 0 {
+		return agentapi.WPTaskStatus{}, fmt.Errorf("%w: wordpress: the auto-updates are already set that way", ErrInvalid)
+	}
+
+	st, err := s.wptask.WPTaskStart(ctx, req)
+	if err != nil {
+		return st, err
+	}
+
+	s.audit(ctx, actor, "site.wordpress.auto_updates", site.Name, map[string]string{
+		"enable": strconv.FormatBool(a.Enable), "plugins": strings.Join(req.Plugins, " "), "themes": strings.Join(req.Themes, " "),
+	})
+
+	return st, nil
+}
+
+// needAutoUpdate keeps the slugs whose auto-update setting is not yet
+// enable; a slug the overview does not know stays.
+func needAutoUpdate(known []agentapi.WPPlugin, slugs []string, enable bool) []string {
+	var out []string
+
+	for _, sl := range slugs {
+		i := slices.IndexFunc(known, func(p agentapi.WPPlugin) bool { return p.Name == sl })
+		if i >= 0 && known[i].AutoUpdate == enable {
+			continue
+		}
+
+		out = append(out, sl)
+	}
+
+	return out
 }
 
 // WordPressDumps lists the dumps the updates of a site wrote, newest

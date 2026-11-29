@@ -45,7 +45,7 @@ func (m *Manager) StartTask(ctx context.Context, req agentapi.WPTaskRequest) (ag
 
 		job := wpcli.Job{Task: &wpcli.TaskJob{
 			Kind: req.Kind, PHP: req.PHP, Path: docRoot(acct.Home, req.WebDir), Home: acct.Home,
-			Core: req.Core, Plugins: req.Plugins, Themes: req.Themes, Dump: req.Dump,
+			Core: req.Core, Plugins: req.Plugins, Themes: req.Themes, Dump: req.Dump, Enable: req.Enable,
 		}}
 		if err := job.Task.Validate(); err != nil {
 			return nil, err

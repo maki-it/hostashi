@@ -133,6 +133,11 @@ func TestWordPressUpdateOverHTTP(t *testing.T) {
 		t.Fatalf("update: %d %s %+v", rec.Code, rec.Body, stub.last)
 	}
 
+	rec = e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/blog/wordpress/auto-updates", cookie: c, body: `{"plugins":["akismet"],"enable":true}`})
+	if rec.Code != http.StatusAccepted || stub.last.Kind != agentapi.WPTaskAutoUpdates || !stub.last.Enable || stub.last.Plugins[0] != "akismet" {
+		t.Fatalf("auto-updates: %d %s %+v", rec.Code, rec.Body, stub.last)
+	}
+
 	rec = e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/blog/wordpress/dumps", cookie: c})
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"name":"20261129T100000Z-before-update.sql","time":"2026-11-29T10:00:00Z","size":1234`) {
 		t.Fatalf("dumps: %d %s", rec.Code, rec.Body)

@@ -315,6 +315,7 @@ func TestWPTaskRequestValidate(t *testing.T) {
 		taskRequest(),
 		{Site: "blog", Kind: agentapi.WPTaskUpdate, PHP: "8.4", Themes: []string{"all"}},
 		{Site: "blog", Kind: agentapi.WPTaskRestore, PHP: "8.4", Dump: "20261129T100000Z-before-update.sql"},
+		{Site: "blog", Kind: agentapi.WPTaskAutoUpdates, PHP: "8.4", Plugins: []string{"akismet"}, Enable: true},
 	}
 	for _, r := range ok {
 		if err := r.Validate(); err != nil {
@@ -328,6 +329,9 @@ func TestWPTaskRequestValidate(t *testing.T) {
 		{Site: "blog", Kind: agentapi.WPTaskUpdate, PHP: "8.4", Core: true, Dump: "20261129T100000Z-before-update.sql"},
 		{Site: "blog", Kind: agentapi.WPTaskRestore, PHP: "8.4", Dump: "x.sql"},
 		{Site: "blog", Kind: agentapi.WPTaskUpdate, PHP: "8.4", Plugins: []string{"--exec=x"}},
+		{Site: "blog", Kind: agentapi.WPTaskAutoUpdates, PHP: "8.4", Plugins: []string{"all"}},
+		{Site: "blog", Kind: agentapi.WPTaskAutoUpdates, PHP: "8.4"},
+		{Site: "blog", Kind: agentapi.WPTaskUpdate, PHP: "8.4", Core: true, Enable: true},
 	}
 	for _, r := range bad {
 		if r.Validate() == nil {

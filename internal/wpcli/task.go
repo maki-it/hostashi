@@ -32,6 +32,9 @@ const (
 	TaskUpdate = "update"
 	// TaskRestore reads one of the update dumps back into the database.
 	TaskRestore = "restore"
+	// TaskAutoUpdates turns WordPress's auto-updates of plugins or
+	// themes on or off.
+	TaskAutoUpdates = "auto-updates"
 )
 
 // UpdateMarker starts the line with the result of an update run; the
@@ -58,6 +61,8 @@ type TaskJob struct {
 	Themes  []string `json:"themes,omitempty"`
 	// Dump is the dump a restore reads, a name in agentapi.WPDumpDir.
 	Dump string `json:"dump,omitempty"`
+	// Enable turns the auto-updates of Plugins and Themes on, else off.
+	Enable bool `json:"enable,omitempty"`
 }
 
 // Validate checks the job.
@@ -77,6 +82,16 @@ func (j TaskJob) Validate() error {
 	case TaskRestore:
 		if err := agentapi.ValidateWPDumpName(j.Dump); err != nil {
 			return fmt.Errorf("wpcli: %w", err)
+		}
+	case TaskAutoUpdates:
+		if j.Core || len(j.Plugins)+len(j.Themes) == 0 {
+			return errors.New("wpcli: auto-updates name plugins or themes")
+		}
+
+		for _, l := range [][]string{j.Plugins, j.Themes} {
+			if err := agentapi.ValidateWPSlugList(l); err != nil {
+				return fmt.Errorf("wpcli: %w", err)
+			}
 		}
 	default:
 		return fmt.Errorf("wpcli: unknown task %q", j.Kind)
@@ -141,6 +156,8 @@ func (r *Runner) RunTask(ctx context.Context, j TaskJob) error {
 		return r.update(ctx, run, j, out)
 	case TaskRestore:
 		return r.restore(ctx, run, j, out)
+	case TaskAutoUpdates:
+		return autoUpdates(ctx, run, j, out)
 	}
 
 	return inspect(ctx, run, j.Path, out)
@@ -430,6 +447,39 @@ func (r *Runner) restore(ctx context.Context, run stepFunc, j TaskJob, out io.Wr
 	}
 
 	return inspect(ctx, run, j.Path, out)
+}
+
+// autoUpdates turns WordPress's auto-updates of the named plugins and
+// themes on or off, then reads the overview again. The panel names only
+// items whose setting changes: WP-CLI fails for one that already has it.
+func autoUpdates(ctx context.Context, run stepFunc, j TaskJob, out io.Writer) error {
+	verb := "disable"
+	if j.Enable {
+		verb = "enable"
+	}
+
+	var failed error
+
+	for _, k := range []struct {
+		kind  string
+		slugs []string
+	}{{"plugin", j.Plugins}, {"theme", j.Themes}} {
+		if len(k.slugs) == 0 {
+			continue
+		}
+
+		args := slices.Concat([]string{k.kind, "auto-updates", verb}, k.slugs)
+		if _, err := run(ctx, Step{Args: wp(j.Path, args...)}); err != nil && failed == nil {
+			failed = err
+		}
+	}
+
+	// The overview shows what is set now, also after a failure.
+	if err := inspect(ctx, run, j.Path, out); err != nil {
+		return err
+	}
+
+	return failed
 }
 
 // ParseOverviewLog reads the overview from the log of a task: the last

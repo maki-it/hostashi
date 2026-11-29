@@ -89,6 +89,26 @@ func ValidateWPUpdateList(l []string) error {
 	return nil
 }
 
+// ValidateWPSlugList checks the plugins or themes of an auto-update
+// change: slugs only, not WPUpdateAll, at most MaxWPUpdateItems.
+func ValidateWPSlugList(l []string) error {
+	if len(l) > MaxWPUpdateItems {
+		return fmt.Errorf("wordpress: at most %d plugins or themes", MaxWPUpdateItems)
+	}
+
+	for _, s := range l {
+		if s == WPUpdateAll {
+			return fmt.Errorf("wordpress: name the plugins or themes, not %q", WPUpdateAll)
+		}
+
+		if err := ValidateWPSlug(s); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 // Kinds of an updated item.
 const (
 	WPItemCore   = "core"

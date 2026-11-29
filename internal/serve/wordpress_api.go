@@ -239,6 +239,28 @@ func registerWordPress(mux *routeMux, a authn, svc *hosting.Service, log *slog.L
 		writeJSON(w, http.StatusAccepted, toWordPressTaskJSON(st))
 	}))
 
+	mux.Op("POST /api/v1/sites/{name}/wordpress/auto-updates", openapi.Operation{
+		ID: "setSiteWordPressAutoUpdates", Tag: "sites", Summary: "Turn WordPress's own auto-updates of plugins and themes on or off",
+		In: wordPressAutoUpdatesIn{}, Out: wordPressTaskJSON{}, Status: http.StatusAccepted,
+	}, a.allow("sites.wordpress:manage", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		var in wordPressAutoUpdatesIn
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
+		defer cancel()
+
+		st, err := svc.SetWordPressAutoUpdates(ctx, p.User.ID, r.PathValue("name"), hosting.WordPressAutoUpdates{Plugins: in.Plugins, Themes: in.Themes, Enable: in.Enable})
+		if err != nil {
+			wordPressTaskFail(log, w, err, "start WordPress auto-update change")
+
+			return
+		}
+
+		writeJSON(w, http.StatusAccepted, toWordPressTaskJSON(st))
+	}))
+
 	mux.Op("GET /api/v1/sites/{name}/wordpress/dumps", openapi.Operation{
 		ID: "listSiteWordPressDumps", Tag: "sites", Summary: "The database dumps the WordPress updates of the site wrote, newest first",
 		Out: wordPressDumpsJSON{},
@@ -297,6 +319,14 @@ type wordPressUpdateIn struct {
 	Core    bool     `json:"core,omitempty"`
 	Plugins []string `json:"plugins,omitempty"`
 	Themes  []string `json:"themes,omitempty"`
+}
+
+// wordPressAutoUpdatesIn names the plugins and themes by slug whose
+// auto-updates are turned on (enable) or off.
+type wordPressAutoUpdatesIn struct {
+	Plugins []string `json:"plugins,omitempty"`
+	Themes  []string `json:"themes,omitempty"`
+	Enable  bool     `json:"enable"`
 }
 
 // wordPressRestoreIn confirms a restore with the site's name.
