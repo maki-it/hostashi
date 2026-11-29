@@ -83,6 +83,7 @@ Index of all architecture decision records; the full texts are in [`adr/`](adr/)
 | 0077 | Automatic security updates for pinned runtimes | Accepted on 2026-11-26 ([adr/0077](adr/0077-automatic-security-updates-for-pinned-runtimes.md)) | |
 | 0078 | fail2ban bans in the panel | Accepted on 2026-11-26 ([adr/0078](adr/0078-fail2ban-bans-in-the-panel.md)) | |
 | 0079 | Website and documentation with Zensical, self-hosted on Hostashi | Accepted on 2026-11-28 ([adr/0079](adr/0079-website-and-docs-with-zensical.md)) | |
+| 0080 | WordPress management after the install | Accepted on 2026-11-29 ([adr/0080](adr/0080-wordpress-management-after-install.md)) | |
 
 ---
 
@@ -515,3 +516,7 @@ These questions were asked before the first line of code. They are all answered:
 ## ADR-0079 Website and documentation with Zensical, self-hosted on Hostashi
 
 **Full text (status Accepted, 2026-11-28, by Kim):** [adr/0079](adr/0079-website-and-docs-with-zensical.md). Summary: the user documentation moves from the GitHub wiki to a Zensical site; the website and docs are served by a static Hostashi site on a server of the maintainer, which deploys a CI-built branch `website` with Git deploy and a webhook; `get.hostashi.com` stays on GitHub Pages.
+
+## ADR-0080 WordPress management after the install
+
+**Full text (status Accepted, 2026-11-29, by Kim):** [adr/0080](adr/0080-wordpress-management-after-install.md). Summary: Hostashi manages WordPress after the install, narrowly: an overview of core, plugins, themes and waiting updates; updates on request with a database dump before each run (last three kept); real cron instead of WP-Cron (on for new quick installs, a switch for existing sites); an own must-use plugin that purges the page cache through a signal file and a systemd path unit, with no token in WordPress; the object cache connected through the plugin "Redis Object Cache"; and an optional URL rewrite when the domain changes. All steps run as WP-CLI in `hostashi-wp@<site>` as the site user, no new `os/exec` exception. Scope decided by Kim on 2026-11-29.

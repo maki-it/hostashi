@@ -13,6 +13,9 @@ on:
     branches: [main]
     paths:
       - "website/**"
+      # Included into docs/Security.md and docs/Contributing.md.
+      - "SECURITY.md"
+      - "CONTRIBUTING.md"
       - ".github/workflows/website.yml"
   workflow_dispatch:
 

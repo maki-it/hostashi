@@ -48,7 +48,7 @@ jobs:
           echo "$files"
           match() { if grep -qE "$1" <<<"$files"; then echo true; else echo false; fi; }
           echo "docs=$(match '(\.md$|^\.lychee\.toml$|^\.markdownlint-cli2\.jsonc$|^\.github/workflows/docs\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "website=$(match '(^website/|^\.github/workflows/docs\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "website=$(match '(^website/|^SECURITY\.md$|^CONTRIBUTING\.md$|^\.github/workflows/docs\.yml$)')" >> "$GITHUB_OUTPUT"
 
   markdown-lint:
     needs: changes

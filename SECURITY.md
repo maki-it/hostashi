@@ -2,7 +2,7 @@
 
 Hostashi is a hosting control panel. A vulnerability in it can mean full server compromise, so we take reports seriously.
 
-This policy covers the released code and the design documents in `docs/`, for example flaws in the threat model in [`docs/05-security.md`](docs/05-security.md).
+This policy covers the released code and the design documents in `docs/`, for example flaws in the threat model in [`docs/05-security.md`](https://github.com/maki-it/hostashi/blob/main/docs/05-security.md).
 
 ## Reporting a vulnerability
 
@@ -10,10 +10,12 @@ This policy covers the released code and the design documents in `docs/`, for ex
 
 Report privately by one of these routes:
 
-1. GitHub private vulnerability reporting: the **Security** tab of this repository, then **Report a vulnerability**.
-2. Email: `kontakt@maki-it.de`
+1. **GitHub (preferred):** [open a private vulnerability report](https://github.com/maki-it/hostashi/security/advisories/new). You need a GitHub account; only you and the maintainer see the report. GitHub explains the form in [Privately reporting a security vulnerability](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability).
+2. **Email:** <kontakt@maki-it.de>, if you have no GitHub account or prefer mail.
 
 Please include affected version or commit, steps to reproduce, impact, and any proof of concept. If you want to encrypt your report, ask for a PGP key in a first, content-free mail.
+
+Bugs that are not security problems go to the public [issue tracker](https://github.com/maki-it/hostashi/issues/new/choose). Published advisories are listed under [Security advisories](https://github.com/maki-it/hostashi/security/advisories).
 
 ## What to expect
 
