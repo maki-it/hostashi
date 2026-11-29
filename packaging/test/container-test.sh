@@ -1335,6 +1335,52 @@ assert "wordpress overview:" not in o["task"].get("log", ""), o["task"]
 # The finished task left no credentials behind.
 [ ! -e /run/hostashi-wp-task/wpq ] || fail "credentials of the WordPress task left: $(x ls -la /run/hostashi-wp-task/wpq)"
 
+step "WordPress update with a dump before it, and its restore (ADR-0080)"
+# An older akismet, and a marker option that the restore brings back.
+wpq_cli() {
+  x runuser -u wpq -- env HOME=/home/wpq "php$ver" "$(x sh -c 'ls -d /opt/hostashi/wp-cli/*/wp-cli.phar | tail -n 1')" \
+    --path=/home/wpq/htdocs --skip-plugins --skip-themes "$@"
+}
+wpq_cli plugin install akismet --version=5.0 --force >/dev/null 2>&1 || fail "install of an older akismet"
+wpq_cli option update hostashi_marker before >/dev/null || fail "set the marker option"
+wp_wait() {
+  state=running
+  for _ in $(seq 1 90); do
+    [ "$(api GET /api/v1/sites/wpq/wordpress/overview)" = 200 ] || fail "WordPress overview: $(x cat /tmp/api.out)"
+    state=$(x cat /tmp/api.out | python3 -c 'import json,sys; print(json.load(sys.stdin)["task"]["state"])')
+    [ "$state" = running ] || break
+    sleep 2
+  done
+  if [ "$state" != succeeded ]; then
+    x journalctl --no-pager -o short-precise -u hostashi-wp-task@wpq.service -n 60 || true
+    fail "WordPress $1 ended '$state': $(x cat /tmp/api.out)"
+  fi
+}
+[ "$(api POST /api/v1/sites/wpq/wordpress/update '{"plugins":["akismet"]}')" = 202 ] || fail "start WordPress update: $(x cat /tmp/api.out)"
+wp_wait update
+x cat /tmp/api.out | python3 -c '
+import json, sys
+o = json.load(sys.stdin)
+u = o["task"]["update"]
+assert u["dump"].endswith("-before-update.sql"), u
+it = [i for i in u["items"] if i["name"] == "akismet"]
+assert it and not it[0].get("error") and it[0]["oldVersion"] == "5.0" and it[0]["newVersion"] != "5.0", u
+assert [p for p in o["overview"]["plugins"] if p["name"] == "akismet"][0]["version"] != "5.0", o["overview"]
+' || fail "WordPress update: $(x cat /tmp/api.out)"
+[ "$(api GET /api/v1/sites/wpq/wordpress/dumps)" = 200 ] || fail "WordPress dumps: $(x cat /tmp/api.out)"
+dump=$(x cat /tmp/api.out | python3 -c 'import json,sys; print(json.load(sys.stdin)["dumps"][0]["name"])')
+[ "$(x stat -c '%U %a' "/home/wpq/.hostashi/wordpress/dumps/$dump")" = "wpq 600" ] ||
+  fail "dump not private to wpq: $(x stat -c '%U %a' "/home/wpq/.hostashi/wordpress/dumps/$dump")"
+x grep -q hostashi_marker "/home/wpq/.hostashi/wordpress/dumps/$dump" || fail "dump without the marker option"
+wpq_cli option update hostashi_marker after >/dev/null || fail "change the marker option"
+[ "$(api POST "/api/v1/sites/wpq/wordpress/dumps/$dump/restore" '{"confirm":"nope"}')" = 422 ] ||
+  fail "restore without confirmation: $(x cat /tmp/api.out)"
+[ "$(api POST "/api/v1/sites/wpq/wordpress/dumps/$dump/restore" '{"confirm":"wpq"}')" = 202 ] || fail "start restore: $(x cat /tmp/api.out)"
+wp_wait restore
+[ "$(wpq_cli option get hostashi_marker)" = before ] || fail "restore did not bring the database back"
+wpq_cli option delete hostashi_marker >/dev/null || true
+[ ! -e /run/hostashi-wp-task/wpq ] || fail "credentials of the WordPress task left: $(x ls -la /run/hostashi-wp-task/wpq)"
+
 step "WordPress staging copy and refresh (ADR-0070)"
 # A staging copy of wpq: files and database copied, WordPress pointed at
 # its own database and domain, password protection and noindex on.
