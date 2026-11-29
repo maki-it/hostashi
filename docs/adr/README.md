@@ -74,6 +74,7 @@ Full drafts for the decisions that need the project owner's input. The overview 
 | [0077](0077-automatic-security-updates-for-pinned-runtimes.md) | Automatic security updates for pinned runtimes | Accepted |
 | [0078](0078-fail2ban-bans-in-the-panel.md) | fail2ban bans in the panel | Accepted |
 | [0079](0079-website-and-docs-with-zensical.md) | Website and documentation with Zensical, self-hosted on Hostashi | Accepted |
+| [0080](0080-wordpress-management-after-install.md) | WordPress management after the install | Proposed |
 
 Only the project owner sets a status to `Accepted`.
 
