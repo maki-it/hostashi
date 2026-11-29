@@ -102,6 +102,16 @@ func (h *siteOps) registerWordPress(s *agentrpc.Server) {
 		return st, mapWPError(err)
 	})
 
+	agentrpc.Handle(s, agentapi.WPDumpsOp, func(ctx context.Context, _ agentrpc.Caller, req agentapi.WPTaskStatusRequest) (agentapi.WPDumpList, error) {
+		if h.wptask == nil {
+			return agentapi.WPDumpList{}, errNoWordPress
+		}
+
+		l, err := h.wptask.Dumps(ctx, req)
+
+		return l, mapWPError(err)
+	})
+
 	agentrpc.Handle(s, agentapi.WPInstallStatOp, func(ctx context.Context, _ agentrpc.Caller, req agentapi.WPStatusRequest) (agentapi.WPInstallStatus, error) {
 		if h.wp == nil {
 			return agentapi.WPInstallStatus{}, errNoWordPress

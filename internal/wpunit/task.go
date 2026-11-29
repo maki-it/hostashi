@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
@@ -42,7 +43,10 @@ func (m *Manager) StartTask(ctx context.Context, req agentapi.WPTaskRequest) (ag
 			return nil, ErrNoWordPress
 		}
 
-		job := wpcli.Job{Task: &wpcli.TaskJob{Kind: req.Kind, PHP: req.PHP, Path: docRoot(acct.Home, req.WebDir), Home: acct.Home}}
+		job := wpcli.Job{Task: &wpcli.TaskJob{
+			Kind: req.Kind, PHP: req.PHP, Path: docRoot(acct.Home, req.WebDir), Home: acct.Home,
+			Core: req.Core, Plugins: req.Plugins, Themes: req.Themes, Dump: req.Dump,
+		}}
 		if err := job.Task.Validate(); err != nil {
 			return nil, err
 		}
@@ -127,32 +131,106 @@ func (m *Manager) TaskStatus(ctx context.Context, req agentapi.WPTaskStatusReque
 		m.removeCreds(req.Site)
 	}
 
-	// The overview line is data for the panel, not for the person.
-	out.Log = dropLines(tail(m.LogFile(req.Site)), wpcli.OverviewMarker)
+	// The result lines are data for the panel, not for the person.
+	out.Log = dropLines(dropLines(tail(m.LogFile(req.Site)), wpcli.OverviewMarker), wpcli.UpdateMarker)
 
-	if out.State == agentapi.DeploySucceeded && out.Kind == agentapi.WPTaskInspect {
-		o, err := m.readOverview(req.Site)
-		if err != nil {
-			out.State, out.Error = agentapi.DeployFailed, err.Error()
-		} else {
+	if out.State == agentapi.DeployRunning {
+		return out, nil
+	}
+
+	// An update or a restore reads the overview at its end; a failed
+	// one may not have got there.
+	err = m.readLog(req.Site, func(r io.Reader) error {
+		o, err := wpcli.ParseOverviewLog(r)
+		if err == nil {
 			out.Overview = &o
 		}
+
+		return err
+	})
+	if err != nil && out.State == agentapi.DeploySucceeded && out.Kind == agentapi.WPTaskInspect {
+		out.State, out.Error = agentapi.DeployFailed, err.Error()
+	}
+
+	if out.Kind == agentapi.WPTaskUpdate {
+		_ = m.readLog(req.Site, func(r io.Reader) error {
+			res, err := wpcli.ParseUpdateLog(r)
+			if err == nil {
+				out.Update = &res
+			}
+
+			return err
+		})
 	}
 
 	return out, nil
 }
 
-// readOverview reads the overview from the log; systemd opened the log as
-// root, the site user cannot replace it with a link, but writes its
-// content.
-func (m *Manager) readOverview(site string) (agentapi.WPOverview, error) {
+// readLog hands the log to read; systemd opened the log as root, the site
+// user cannot replace it with a link, but writes its content.
+func (m *Manager) readLog(site string, read func(io.Reader) error) error {
 	f, err := os.Open(m.LogFile(site))
 	if err != nil {
-		return agentapi.WPOverview{}, fmt.Errorf("wpunit: %w", err)
+		return fmt.Errorf("wpunit: %w", err)
 	}
 	defer f.Close()
 
-	return wpcli.ParseOverviewLog(io.LimitReader(f, 4*wpcli.MaxOverviewLine))
+	return read(io.LimitReader(f, 4*wpcli.MaxOverviewLine))
+}
+
+// Dumps lists the dumps the updates of a site wrote (site.wordpress.dumps),
+// newest first. The folder is read inside the site's home, which the site
+// user controls: a link cannot lead out of it, and only regular files with
+// a dump's name count.
+func (m *Manager) Dumps(_ context.Context, req agentapi.WPTaskStatusRequest) (agentapi.WPDumpList, error) {
+	out := agentapi.WPDumpList{Dumps: []agentapi.WPDump{}}
+	if err := req.Validate(); err != nil {
+		return out, err
+	}
+
+	acct, err := m.Site(req.Site)
+	if err != nil {
+		return out, err
+	}
+
+	root, err := os.OpenRoot(acct.Home)
+	if err != nil {
+		return out, fmt.Errorf("wpunit: %w", err)
+	}
+	defer root.Close()
+
+	dir, err := root.Open(agentapi.WPDumpDir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return out, nil
+	}
+
+	if err != nil {
+		return out, fmt.Errorf("wpunit: dumps: %w", err)
+	}
+
+	defer dir.Close()
+
+	entries, err := dir.ReadDir(1000)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return out, fmt.Errorf("wpunit: dumps: %w", err)
+	}
+
+	for _, e := range entries {
+		if agentapi.ValidateWPDumpName(e.Name()) != nil {
+			continue
+		}
+
+		fi, err := root.Lstat(agentapi.WPDumpDir + "/" + e.Name())
+		if err != nil || !fi.Mode().IsRegular() {
+			continue
+		}
+
+		out.Dumps = append(out.Dumps, agentapi.WPDump{Name: e.Name(), Time: agentapi.WPDumpTime(e.Name()), Size: fi.Size()})
+	}
+
+	slices.SortFunc(out.Dumps, func(a, b agentapi.WPDump) int { return strings.Compare(b.Name, a.Name) })
+
+	return out, nil
 }
 
 func (m *Manager) loadKinds() (map[string]string, error) {

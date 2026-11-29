@@ -5,6 +5,7 @@ package hosting
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -14,6 +15,11 @@ import (
 type fakeWPTask struct {
 	starts []agentapi.WPTaskRequest
 	status agentapi.WPTaskStatus
+	dumps  []agentapi.WPDump
+}
+
+func (f *fakeWPTask) WPDumps(_ context.Context, _ agentapi.WPTaskStatusRequest) (agentapi.WPDumpList, error) {
+	return agentapi.WPDumpList{Dumps: f.dumps}, nil
 }
 
 func (f *fakeWPTask) WPTaskStart(_ context.Context, req agentapi.WPTaskRequest) (agentapi.WPTaskStatus, error) {
@@ -118,5 +124,72 @@ func TestWordPressOverviewSiteType(t *testing.T) {
 
 	if _, err := s.WordPressOverview(ctx, "missing"); err == nil {
 		t.Fatal("unknown site")
+	}
+}
+
+func TestUpdateAndRestoreWordPress(t *testing.T) {
+	s, ag, _ := newService(t)
+	ctx := t.Context()
+
+	f := &fakeWPTask{status: agentapi.WPTaskStatus{State: agentapi.WPNone}}
+	s.EnableWordPressTasks(f)
+
+	if _, err := s.Create(ctx, 1, CreateRequest{Name: "blog", PHP: "8.4", Domains: []string{"blog.example.com"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.SetPageCache(ctx, 1, "blog", PageCacheSettings{Enabled: true, Preset: agentapi.PageCacheWordPress, Minutes: 10}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.UpdateWordPress(ctx, 1, "blog", WordPressUpdate{}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("nothing to update: %v", err)
+	}
+
+	if _, err := s.UpdateWordPress(ctx, 1, "blog", WordPressUpdate{Plugins: []string{"all", "x"}}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("all and a slug: %v", err)
+	}
+
+	st, err := s.UpdateWordPress(ctx, 1, "blog", WordPressUpdate{Core: true, Plugins: []string{"akismet"}})
+	if err != nil || st.State != agentapi.DeployRunning || len(f.starts) != 1 || f.starts[0].Kind != agentapi.WPTaskUpdate ||
+		!f.starts[0].Core || f.starts[0].Plugins[0] != "akismet" {
+		t.Fatalf("%+v %v %+v", st, err, f.starts)
+	}
+
+	// The finished update brings the overview it read at its end.
+	f.status = agentapi.WPTaskStatus{
+		Kind: agentapi.WPTaskUpdate, State: agentapi.DeployFailed, Started: time.Now(),
+		Overview: &agentapi.WPOverview{Version: "7.1.5", Plugins: []agentapi.WPPlugin{}, Themes: []agentapi.WPPlugin{}},
+		Update:   &agentapi.WPUpdateResult{Dump: "20261129T100000Z-before-update.sql", Items: []agentapi.WPUpdateItem{{Kind: "plugin", Name: "akismet", Error: "x"}}},
+	}
+
+	got, err := s.WordPressOverview(ctx, "blog")
+	if err != nil || got.Overview == nil || got.Overview.Version != "7.1.5" || got.Task.Update == nil {
+		t.Fatalf("%+v %v", got, err)
+	}
+
+	// Its end purged the page cache, once.
+	if _, err := s.WordPressOverview(ctx, "blog"); err != nil || !slices.Equal(ag.purges, []string{"blog"}) {
+		t.Fatalf("purges %v %v", ag.purges, err)
+	}
+
+	f.dumps = []agentapi.WPDump{{Name: "20261129T100000Z-before-update.sql", Size: 10}}
+
+	dumps, err := s.WordPressDumps(ctx, "blog")
+	if err != nil || len(dumps) != 1 {
+		t.Fatalf("%+v %v", dumps, err)
+	}
+
+	if _, err := s.RestoreWordPressDump(ctx, 1, "blog", dumps[0].Name, "Blog"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("wrong confirmation: %v", err)
+	}
+
+	if _, err := s.RestoreWordPressDump(ctx, 1, "blog", "../x.sql", "blog"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("bad dump: %v", err)
+	}
+
+	if _, err := s.RestoreWordPressDump(ctx, 1, "blog", dumps[0].Name, "blog"); err != nil || len(f.starts) != 2 ||
+		f.starts[1].Kind != agentapi.WPTaskRestore || f.starts[1].Dump != dumps[0].Name {
+		t.Fatalf("%v %+v", err, f.starts)
 	}
 }

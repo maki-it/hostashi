@@ -9285,6 +9285,53 @@
         ],
         "type": "object"
       },
+      "WPUpdateItem": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "newVersion": {
+            "type": "string"
+          },
+          "oldVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "type": "object"
+      },
+      "WPUpdateResult": {
+        "additionalProperties": false,
+        "properties": {
+          "dump": {
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WPUpdateItem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "dump",
+          "items"
+        ],
+        "type": "object"
+      },
       "Web": {
         "additionalProperties": false,
         "properties": {
@@ -9566,6 +9613,45 @@
         ],
         "type": "object"
       },
+      "WordPressDump": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "time": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "size",
+          "time"
+        ],
+        "type": "object"
+      },
+      "WordPressDumps": {
+        "additionalProperties": false,
+        "properties": {
+          "dumps": {
+            "items": {
+              "$ref": "#/components/schemas/WordPressDump"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "dumps"
+        ],
+        "type": "object"
+      },
       "WordPressInInput": {
         "additionalProperties": false,
         "properties": {
@@ -9654,6 +9740,15 @@
         },
         "type": "object"
       },
+      "WordPressRestoreInInput": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "WordPressStart": {
         "additionalProperties": false,
         "properties": {
@@ -9703,11 +9798,48 @@
           },
           "state": {
             "type": "string"
+          },
+          "update": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WPUpdateResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "state"
         ],
+        "type": "object"
+      },
+      "WordPressUpdateInInput": {
+        "additionalProperties": false,
+        "properties": {
+          "core": {
+            "type": "boolean"
+          },
+          "plugins": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "themes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "Www": {
@@ -25554,6 +25686,130 @@
         "x-hostashi-action": "sites.wordpress:install"
       }
     },
+    "/api/v1/sites/{name}/wordpress/dumps": {
+      "get": {
+        "operationId": "listSiteWordPressDumps",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WordPressDumps"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:read"
+            ]
+          }
+        ],
+        "summary": "The database dumps the WordPress updates of the site wrote, newest first",
+        "tags": [
+          "sites"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites:read"
+      }
+    },
+    "/api/v1/sites/{name}/wordpress/dumps/{dump}/restore": {
+      "post": {
+        "operationId": "restoreSiteWordPressDump",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "dump",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WordPressRestoreInInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WordPressTask"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:write"
+            ]
+          }
+        ],
+        "summary": "Read a WordPress update dump back into the site's database",
+        "tags": [
+          "sites"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.wordpress:manage"
+      }
+    },
     "/api/v1/sites/{name}/wordpress/overview": {
       "get": {
         "operationId": "getSiteWordPressOverview",
@@ -25721,6 +25977,69 @@
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "sites.wordpress:install"
+      }
+    },
+    "/api/v1/sites/{name}/wordpress/update": {
+      "post": {
+        "operationId": "updateSiteWordPress",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WordPressUpdateInInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WordPressTask"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:write"
+            ]
+          }
+        ],
+        "summary": "Update WordPress, plugins and themes after a database dump",
+        "tags": [
+          "sites"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.wordpress:manage"
       }
     },
     "/api/v1/sites/{name}/www": {

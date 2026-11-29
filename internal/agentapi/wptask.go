@@ -3,6 +3,7 @@
 package agentapi
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -16,16 +17,25 @@ import (
 var (
 	WPTaskStart  = agentrpc.Op[WPTaskRequest, WPTaskStatus]{Name: "site.wordpress.task.start"}
 	WPTaskStatOp = agentrpc.Op[WPTaskStatusRequest, WPTaskStatus]{Name: "site.wordpress.task.status"}
+	// WPDumpsOp lists the dumps the updates of a site wrote (ADR-0080
+	// part 2), newest first.
+	WPDumpsOp = agentrpc.Op[WPTaskStatusRequest, WPDumpList]{Name: "site.wordpress.dumps"}
 )
 
 // Task kinds.
 const (
 	// WPTaskInspect reads the overview (WPOverview).
 	WPTaskInspect = "inspect"
+	// WPTaskUpdate dumps the database and updates what the request
+	// names (WPUpdateResult), then reads the overview.
+	WPTaskUpdate = "update"
+	// WPTaskRestore reads a dump back into the database, then reads the
+	// overview.
+	WPTaskRestore = "restore"
 )
 
 // WPTaskKinds are the tasks the agent starts.
-var WPTaskKinds = []string{WPTaskInspect}
+var WPTaskKinds = []string{WPTaskInspect, WPTaskUpdate, WPTaskRestore}
 
 // WPTaskRequest starts a task on a site's WordPress.
 type WPTaskRequest struct {
@@ -35,6 +45,13 @@ type WPTaskRequest struct {
 	PHP string `json:"php"`
 	// WebDir is the site's document root below htdocs (ValidateWebDir).
 	WebDir string `json:"webDir,omitempty"`
+	// Core, Plugins and Themes are what an update updates; Plugins and
+	// Themes hold slugs or WPUpdateAll alone.
+	Core    bool     `json:"core,omitempty"`
+	Plugins []string `json:"plugins,omitempty"`
+	Themes  []string `json:"themes,omitempty"`
+	// Dump is the dump a restore reads (ValidateWPDumpName).
+	Dump string `json:"dump,omitempty"`
 }
 
 // Validate checks every field.
@@ -49,6 +66,31 @@ func (r WPTaskRequest) Validate() error {
 
 	if err := ValidatePHPVersion(r.PHP); err != nil {
 		return err
+	}
+
+	switch r.Kind {
+	case WPTaskUpdate:
+		if !r.Core && len(r.Plugins) == 0 && len(r.Themes) == 0 {
+			return errors.New("wordpress: the update names nothing to update")
+		}
+
+		for _, l := range [][]string{r.Plugins, r.Themes} {
+			if err := ValidateWPUpdateList(l); err != nil {
+				return err
+			}
+		}
+	case WPTaskRestore:
+		if err := ValidateWPDumpName(r.Dump); err != nil {
+			return err
+		}
+	}
+
+	if r.Kind != WPTaskUpdate && (r.Core || len(r.Plugins) > 0 || len(r.Themes) > 0) {
+		return errors.New("wordpress: only an update names what to update")
+	}
+
+	if r.Kind != WPTaskRestore && r.Dump != "" {
+		return errors.New("wordpress: only a restore names a dump")
 	}
 
 	return ValidateWebDir(r.WebDir)
@@ -71,6 +113,14 @@ type WPTaskStatus struct {
 	Started time.Time `json:"started,omitzero"`
 	Error   string    `json:"error,omitempty"`
 	Log     string    `json:"log,omitempty"`
-	// Overview is the result of a succeeded inspect task.
+	// Overview is what the task read at its end: always for a succeeded
+	// inspect, after an update or a restore when it got that far.
 	Overview *WPOverview `json:"overview,omitempty"`
+	// Update is the result of an update that got past its dump.
+	Update *WPUpdateResult `json:"update,omitempty"`
+}
+
+// WPDumpList holds the dumps of a site, newest first.
+type WPDumpList struct {
+	Dumps []WPDump `json:"dumps"`
 }

@@ -215,3 +215,123 @@ func TestRemoveTasks(t *testing.T) {
 		t.Fatalf("%v %v", k, err)
 	}
 }
+
+func TestTaskStatusUpdate(t *testing.T) {
+	e, _ := taskEnv(t)
+
+	req := taskRequest()
+	req.Kind, req.Core, req.Plugins = agentapi.WPTaskUpdate, true, []string{"akismet"}
+
+	if _, err := e.m.StartTask(t.Context(), req); err != nil {
+		t.Fatal(err)
+	}
+
+	raw, _ := os.ReadFile(filepath.Join(e.base, "creds-tasks", "blog", wpcli.CredJob))
+	if !strings.Contains(string(raw), `"core":true,"plugins":["akismet"]`) {
+		t.Fatalf("job: %s", raw)
+	}
+
+	// A failed update with one failed item still reports its result and
+	// the overview it read at the end.
+	writeTaskLog(t, e, "$ wp db export\n"+
+		wpcli.UpdateMarker+`{"dump":"20261129T100000Z-before-update.sql","items":[{"kind":"plugin","name":"akismet","error":"Download failed."}]}`+"\n"+
+		wpcli.OverviewMarker+`{"version":"7.1.5","plugins":[],"themes":[]}`+"\n")
+
+	e.ctl.props = map[string]string{"ActiveState": "failed", "Result": "exit-code"}
+
+	st, err := e.m.TaskStatus(t.Context(), agentapi.WPTaskStatusRequest{Site: "blog"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if st.State != agentapi.DeployFailed || st.Update == nil || st.Update.Dump != "20261129T100000Z-before-update.sql" ||
+		st.Update.Items[0].Error != "Download failed." || st.Overview == nil || st.Overview.Version != "7.1.5" {
+		t.Fatalf("%+v", st)
+	}
+
+	if strings.Contains(st.Log, wpcli.UpdateMarker) || strings.Contains(st.Log, wpcli.OverviewMarker) {
+		t.Fatalf("log: %q", st.Log)
+	}
+}
+
+func TestDumps(t *testing.T) {
+	e, _ := taskEnv(t)
+
+	l, err := e.m.Dumps(t.Context(), agentapi.WPTaskStatusRequest{Site: "blog"})
+	if err != nil || len(l.Dumps) != 0 {
+		t.Fatalf("%+v %v", l, err)
+	}
+
+	dir := filepath.Join(e.home, agentapi.WPDumpDir)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	for n, body := range map[string]string{
+		"20261128T100000Z-before-update.sql": "ab",
+		"20261129T100000Z-before-update.sql": "abcd",
+		"mine.sql":                           "x",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// A link with a dump's name is not a dump.
+	if err := os.Symlink("/etc/passwd", filepath.Join(dir, "20261127T100000Z-before-update.sql")); err != nil {
+		t.Fatal(err)
+	}
+
+	l, err = e.m.Dumps(t.Context(), agentapi.WPTaskStatusRequest{Site: "blog"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(l.Dumps) != 2 || l.Dumps[0].Name != "20261129T100000Z-before-update.sql" || l.Dumps[0].Size != 4 || l.Dumps[1].Size != 2 ||
+		l.Dumps[0].Time.Day() != 29 {
+		t.Fatalf("%+v", l)
+	}
+
+	// A folder that is a link out of the home is not followed.
+	if err := os.RemoveAll(filepath.Join(e.home, ".hostashi")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.MkdirAll(filepath.Join(e.home, ".hostashi"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Symlink(e.base, filepath.Join(e.home, ".hostashi", "wordpress")); err != nil {
+		t.Fatal(err)
+	}
+
+	if l, err := e.m.Dumps(t.Context(), agentapi.WPTaskStatusRequest{Site: "blog"}); err == nil && len(l.Dumps) != 0 {
+		t.Fatalf("followed a link: %+v", l)
+	}
+}
+
+func TestWPTaskRequestValidate(t *testing.T) {
+	ok := []agentapi.WPTaskRequest{
+		taskRequest(),
+		{Site: "blog", Kind: agentapi.WPTaskUpdate, PHP: "8.4", Themes: []string{"all"}},
+		{Site: "blog", Kind: agentapi.WPTaskRestore, PHP: "8.4", Dump: "20261129T100000Z-before-update.sql"},
+	}
+	for _, r := range ok {
+		if err := r.Validate(); err != nil {
+			t.Errorf("%+v: %v", r, err)
+		}
+	}
+
+	bad := []agentapi.WPTaskRequest{
+		{Site: "blog", Kind: agentapi.WPTaskUpdate, PHP: "8.4"},
+		{Site: "blog", Kind: agentapi.WPTaskInspect, PHP: "8.4", Core: true},
+		{Site: "blog", Kind: agentapi.WPTaskUpdate, PHP: "8.4", Core: true, Dump: "20261129T100000Z-before-update.sql"},
+		{Site: "blog", Kind: agentapi.WPTaskRestore, PHP: "8.4", Dump: "x.sql"},
+		{Site: "blog", Kind: agentapi.WPTaskUpdate, PHP: "8.4", Plugins: []string{"--exec=x"}},
+	}
+	for _, r := range bad {
+		if r.Validate() == nil {
+			t.Errorf("%+v accepted", r)
+		}
+	}
+}

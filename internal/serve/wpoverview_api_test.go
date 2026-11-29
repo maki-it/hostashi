@@ -16,8 +16,14 @@ import (
 
 type stubWPTask struct {
 	starts int
+	last   agentapi.WPTaskRequest
 	err    error
 	status agentapi.WPTaskStatus
+	dumps  []agentapi.WPDump
+}
+
+func (s *stubWPTask) WPDumps(_ context.Context, _ agentapi.WPTaskStatusRequest) (agentapi.WPDumpList, error) {
+	return agentapi.WPDumpList{Dumps: s.dumps}, nil
 }
 
 func (s *stubWPTask) WPTaskStart(_ context.Context, req agentapi.WPTaskRequest) (agentapi.WPTaskStatus, error) {
@@ -26,6 +32,7 @@ func (s *stubWPTask) WPTaskStart(_ context.Context, req agentapi.WPTaskRequest) 
 	}
 
 	s.starts++
+	s.last = req
 
 	return agentapi.WPTaskStatus{Site: req.Site, Kind: req.Kind, State: agentapi.DeployRunning}, nil
 }
@@ -101,5 +108,49 @@ func TestWordPressOverviewOverHTTP(t *testing.T) {
 
 	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/missing/wordpress/overview", cookie: c}); rec.Code != http.StatusNotFound {
 		t.Fatalf("unknown site: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestWordPressUpdateOverHTTP(t *testing.T) {
+	e := newAPIWithAgent(t, &stubAgent{})
+	c := e.adminCookie(t)
+
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites", cookie: c, body: `{"name":"blog","php":"8.4","domains":["blog.example.com"]}`}); rec.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+
+	stub := &stubWPTask{status: agentapi.WPTaskStatus{State: agentapi.WPNone}, dumps: []agentapi.WPDump{
+		{Name: "20261129T100000Z-before-update.sql", Time: time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC), Size: 1234},
+	}}
+	e.sites.EnableWordPressTasks(stub)
+
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/blog/wordpress/update", cookie: c, body: `{}`}); rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("nothing: %d %s", rec.Code, rec.Body)
+	}
+
+	rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/blog/wordpress/update", cookie: c, body: `{"core":true,"plugins":["all"]}`})
+	if rec.Code != http.StatusAccepted || stub.last.Kind != agentapi.WPTaskUpdate || !stub.last.Core || stub.last.Plugins[0] != "all" {
+		t.Fatalf("update: %d %s %+v", rec.Code, rec.Body, stub.last)
+	}
+
+	rec = e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/blog/wordpress/dumps", cookie: c})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"name":"20261129T100000Z-before-update.sql","time":"2026-11-29T10:00:00Z","size":1234`) {
+		t.Fatalf("dumps: %d %s", rec.Code, rec.Body)
+	}
+
+	restore := "/api/v1/sites/blog/wordpress/dumps/20261129T100000Z-before-update.sql/restore"
+	if rec := e.do(t, reqOpts{method: "POST", path: restore, cookie: c, body: `{"confirm":"nope"}`}); rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("unconfirmed: %d %s", rec.Code, rec.Body)
+	}
+
+	// A token needs databases:delete as well.
+	tok := bearerHeader(e.createToken(t, c, `{"name":"w","scopes":["sites:write"]}`).Token)
+	if rec := e.do(t, reqOpts{method: "POST", path: restore, header: tok, body: `{"confirm":"blog"}`}); rec.Code != http.StatusForbidden {
+		t.Fatalf("token without databases:delete: %d %s", rec.Code, rec.Body)
+	}
+
+	rec = e.do(t, reqOpts{method: "POST", path: restore, cookie: c, body: `{"confirm":"blog"}`})
+	if rec.Code != http.StatusAccepted || stub.last.Kind != agentapi.WPTaskRestore || stub.last.Dump != "20261129T100000Z-before-update.sql" {
+		t.Fatalf("restore: %d %s %+v", rec.Code, rec.Body, stub.last)
 	}
 }

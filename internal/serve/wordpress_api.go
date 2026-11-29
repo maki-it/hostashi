@@ -212,6 +212,106 @@ func registerWordPress(mux *routeMux, a authn, svc *hosting.Service, log *slog.L
 
 		writeJSON(w, http.StatusAccepted, toWordPressTaskJSON(st))
 	}))
+
+	// Writes a database dump of the site into its home, keeps the newest
+	// three, then updates what the request names (ADR-0080 part 2). The
+	// result comes with the task in the overview. Refused with 409 while
+	// another WordPress run of the site is going on.
+	mux.Op("POST /api/v1/sites/{name}/wordpress/update", openapi.Operation{
+		ID: "updateSiteWordPress", Tag: "sites", Summary: "Update WordPress, plugins and themes after a database dump",
+		In: wordPressUpdateIn{}, Out: wordPressTaskJSON{}, Status: http.StatusAccepted,
+	}, a.allow("sites.wordpress:manage", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		var in wordPressUpdateIn
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
+		defer cancel()
+
+		st, err := svc.UpdateWordPress(ctx, p.User.ID, r.PathValue("name"), hosting.WordPressUpdate{Core: in.Core, Plugins: in.Plugins, Themes: in.Themes})
+		if err != nil {
+			wordPressTaskFail(log, w, err, "start WordPress update")
+
+			return
+		}
+
+		writeJSON(w, http.StatusAccepted, toWordPressTaskJSON(st))
+	}))
+
+	mux.Op("GET /api/v1/sites/{name}/wordpress/dumps", openapi.Operation{
+		ID: "listSiteWordPressDumps", Tag: "sites", Summary: "The database dumps the WordPress updates of the site wrote, newest first",
+		Out: wordPressDumpsJSON{},
+	}, a.allow("sites:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
+		defer cancel()
+
+		l, err := svc.WordPressDumps(ctx, r.PathValue("name"))
+		if err != nil {
+			wordPressFail(log, w, err, "list WordPress dumps")
+
+			return
+		}
+
+		out := wordPressDumpsJSON{Dumps: make([]wordPressDumpJSON, 0, len(l))}
+		for _, d := range l {
+			out.Dumps = append(out.Dumps, wordPressDumpJSON{Name: d.Name, Time: d.Time.UTC(), Size: d.Size})
+		}
+
+		writeJSON(w, http.StatusOK, out)
+	}))
+
+	// Reads a dump back into the site's database, replacing what is
+	// there; confirm is the site's name. It overwrites a database, so it
+	// also needs databases:delete.
+	mux.Op("POST /api/v1/sites/{name}/wordpress/dumps/{dump}/restore", openapi.Operation{
+		ID: "restoreSiteWordPressDump", Tag: "sites", Summary: "Read a WordPress update dump back into the site's database",
+		In: wordPressRestoreIn{}, Out: wordPressTaskJSON{}, Status: http.StatusAccepted,
+	}, a.allow("sites.wordpress:manage", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		if !alsoAllowed(w, p, "databases:delete") {
+			return
+		}
+
+		var in wordPressRestoreIn
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
+		defer cancel()
+
+		st, err := svc.RestoreWordPressDump(ctx, p.User.ID, r.PathValue("name"), r.PathValue("dump"), in.Confirm)
+		if err != nil {
+			wordPressTaskFail(log, w, err, "start WordPress restore")
+
+			return
+		}
+
+		writeJSON(w, http.StatusAccepted, toWordPressTaskJSON(st))
+	}))
+}
+
+// wordPressUpdateIn names what an update updates: plugins and themes by
+// slug, or ["all"].
+type wordPressUpdateIn struct {
+	Core    bool     `json:"core,omitempty"`
+	Plugins []string `json:"plugins,omitempty"`
+	Themes  []string `json:"themes,omitempty"`
+}
+
+// wordPressRestoreIn confirms a restore with the site's name.
+type wordPressRestoreIn struct {
+	Confirm string `json:"confirm"`
+}
+
+type wordPressDumpJSON struct {
+	Name string    `json:"name"`
+	Time time.Time `json:"time"`
+	Size int64     `json:"size"`
+}
+
+type wordPressDumpsJSON struct {
+	Dumps []wordPressDumpJSON `json:"dumps"`
 }
 
 // wordPressTaskJSON is a site's last WordPress task (ADR-0080). Log is
@@ -222,6 +322,8 @@ type wordPressTaskJSON struct {
 	Started *time.Time `json:"started,omitempty"`
 	Error   string     `json:"error,omitempty"`
 	Log     string     `json:"log,omitempty"`
+	// Update is the result of an update, per item.
+	Update *agentapi.WPUpdateResult `json:"update,omitempty"`
 }
 
 // wordPressOverviewJSON is the last overview the panel read and the
@@ -237,7 +339,7 @@ type wordPressOverviewJSON struct {
 }
 
 func toWordPressTaskJSON(st agentapi.WPTaskStatus) wordPressTaskJSON {
-	out := wordPressTaskJSON{Kind: st.Kind, State: st.State, Error: st.Error, Log: st.Log}
+	out := wordPressTaskJSON{Kind: st.Kind, State: st.State, Error: st.Error, Log: st.Log, Update: st.Update}
 	if !st.Started.IsZero() {
 		t := st.Started.UTC()
 		out.Started = &t
