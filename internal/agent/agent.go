@@ -48,6 +48,7 @@ import (
 	"github.com/maki-it/hostashi/internal/php"
 	"github.com/maki-it/hostashi/internal/phpctl"
 	"github.com/maki-it/hostashi/internal/phpinstall"
+	"github.com/maki-it/hostashi/internal/purgeunit"
 	"github.com/maki-it/hostashi/internal/pythoninstall"
 	"github.com/maki-it/hostashi/internal/resticctl"
 	"github.com/maki-it/hostashi/internal/scanunit"
@@ -211,6 +212,9 @@ type Config struct {
 	// builds it for nginx's worker user; without it a page cache is
 	// refused.
 	PageCache *pagecache.Dirs
+	// PurgeUnits keeps the page cache purge units of WordPress sites
+	// (ADR-0080 part 4). Run builds it; without it no unit is kept.
+	PurgeUnits *purgeunit.Manager
 	// ObjectCache runs the sites' object caches (ADR-0045). Run builds it below
 	// StateDir; without it cache.* answer failed_precondition.
 	ObjectCache *objcache.Manager
@@ -345,7 +349,7 @@ func NewServer(cfg Config, serveUID uint32) *agentrpc.Server {
 			log = slog.New(slog.DiscardHandler)
 		}
 
-		h = &siteOps{m: cfg.Sites, web: cfg.Web, php: cfg.PHP, certs: cfg.Certs, db: cfg.DB, pages: cfg.Pages, cron: cfg.Cron, ssh: cfg.SSH, quota: cfg.Quota, slices: cfg.Slices, phpi: cfg.PHPInstall, cache: cfg.PageCache, objc: cfg.ObjectCache, apps: cfg.Apps, deploy: cfg.Deploy, wp: cfg.WordPress, wptask: cfg.WordPressTasks, scan: cfg.Scan, engine: cfg.Engine, realtime: cfg.Realtime, host: cfg.Host, files: cfg.Files, logs: cfg.Logs, logrotate: cfg.LogRotate, f2b: cfg.ProxyIgnore, auth: cfg.AuthFiles, log: log}
+		h = &siteOps{m: cfg.Sites, web: cfg.Web, php: cfg.PHP, certs: cfg.Certs, db: cfg.DB, pages: cfg.Pages, cron: cfg.Cron, ssh: cfg.SSH, quota: cfg.Quota, slices: cfg.Slices, phpi: cfg.PHPInstall, cache: cfg.PageCache, purge: cfg.PurgeUnits, objc: cfg.ObjectCache, apps: cfg.Apps, deploy: cfg.Deploy, wp: cfg.WordPress, wptask: cfg.WordPressTasks, scan: cfg.Scan, engine: cfg.Engine, realtime: cfg.Realtime, host: cfg.Host, files: cfg.Files, logs: cfg.Logs, logrotate: cfg.LogRotate, f2b: cfg.ProxyIgnore, auth: cfg.AuthFiles, log: log}
 		h.acl = cfg.panelACL
 
 		if cfg.PHP != nil && cfg.PHP.Hidden == nil {
@@ -429,6 +433,7 @@ type siteOps struct {
 	quota    QuotaFS
 	slices   *siteslice.Manager
 	cache    *pagecache.Dirs
+	purge    *purgeunit.Manager
 	objc     *objcache.Manager
 	apps     *appunit.Manager
 	deploy   *deployunit.Manager
@@ -1810,6 +1815,10 @@ func Run(ctx context.Context, cfg Config) error {
 
 	if cfg.PageCache == nil {
 		cfg.PageCache = openPageCache()
+	}
+
+	if cfg.PurgeUnits == nil {
+		cfg.PurgeUnits = &purgeunit.Manager{Ctl: phpctl.PurgeController{}, Log: cfg.Log}
 	}
 
 	s := NewServer(cfg, uid)

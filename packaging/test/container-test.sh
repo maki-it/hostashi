@@ -996,6 +996,43 @@ if x grep -q '"site.pagecache"[^}]*"fail"' /tmp/api.out; then fail "doctor finds
 if x test -e /home/.hostashi-cache/wp; then fail "cache directory left after switching off"; fi
 [ -z "$(xcache http://127.0.0.1/now.php)" ] || fail "X-Cache sent without a page cache"
 
+step "Page cache purge signal of WordPress sites (ADR-0080 part 4)"
+# With the WordPress rules the agent watches ~/.hostashi/purge: a write by
+# the site user empties the cache at once, a flood of writes only every
+# few seconds, and a link or a directory there changes nothing for root.
+[ "$(api PUT /api/v1/sites/wp/page-cache '{"enabled":true,"preset":"wordpress","minutes":10}')" = 200 ] ||
+  fail "page cache with WordPress rules on: $(x cat /tmp/api.out)"
+x systemctl is-active --quiet hostashi-pagecache-purge@wp.path || fail "purge path unit not running"
+x grep -qx 'PathChanged=/home/wp/.hostashi/purge' /etc/systemd/system/hostashi-pagecache-purge@wp.path.d/50-hostashi-purge.conf ||
+  fail "purge path unit watches the wrong file"
+[ "$(xcache http://127.0.0.1/now.php)" = MISS ] || fail "first request not a MISS"
+[ "$(xcache http://127.0.0.1/now.php)" = HIT ] || fail "second request not a HIT"
+x runuser -u wp -- sh -c 'mkdir -p /home/wp/.hostashi && echo 1 >/home/wp/.hostashi/purge'
+purged=no
+for _ in $(seq 1 20); do
+  [ "$(xcache http://127.0.0.1/now.php)" = MISS ] && { purged=yes; break; }
+  sleep 0.5
+done
+[ "$purged" = yes ] || { x journalctl --no-pager -u hostashi-pagecache-purge@wp.service -n 20 || true; fail "signal did not purge the cache"; }
+# A flood: many writes, few purges, and the path unit keeps watching.
+x runuser -u wp -- sh -c 'for i in $(seq 1 50); do echo $i >/home/wp/.hostashi/purge; done'
+sleep 7
+x systemctl is-active --quiet hostashi-pagecache-purge@wp.path || fail "purge path unit stopped after a flood"
+! x systemctl is-failed --quiet hostashi-pagecache-purge@wp.service || fail "purge failed: $(x journalctl --no-pager -u hostashi-pagecache-purge@wp.service -n 20)"
+runs=$(x journalctl --no-pager -o cat -u hostashi-pagecache-purge@wp.service | grep -c "^Starting" || true)
+[ "$runs" -le 12 ] || fail "flood started the purge $runs times"
+# A link to a root file and a directory instead of the file.
+x runuser -u wp -- sh -c 'rm -f /home/wp/.hostashi/purge && ln -s /etc/shadow /home/wp/.hostashi/purge && touch -h /home/wp/.hostashi/purge'
+sleep 6
+x runuser -u wp -- sh -c 'rm -f /home/wp/.hostashi/purge && mkdir /home/wp/.hostashi/purge'
+sleep 6
+x runuser -u wp -- sh -c 'rmdir /home/wp/.hostashi/purge'
+x systemctl is-active --quiet hostashi-pagecache-purge@wp.path || fail "purge path unit stopped after a link or directory"
+[ "$(api PUT /api/v1/sites/wp/page-cache '{"enabled":false,"preset":"wordpress","minutes":10}')" = 200 ] ||
+  fail "page cache off: $(x cat /tmp/api.out)"
+! x systemctl is-active --quiet hostashi-pagecache-purge@wp.path || fail "purge path unit still running without a page cache"
+x test ! -e /etc/systemd/system/hostashi-pagecache-purge@wp.path.d || fail "purge drop-in left"
+
 step "SSH keys through the panel API (ADR-0032)"
 x sh -c 'mkdir -p /run/sshd /root/t && rm -f /root/t/k && ssh-keygen -q -t ed25519 -N "" -C kim@laptop -f /root/t/k'
 pub=$(x cat /root/t/k.pub)

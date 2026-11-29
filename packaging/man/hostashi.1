@@ -168,6 +168,10 @@ download, check and unpack the pinned Node.js build of MAJOR into /opt/hostashi/
 run the WordPress quick install with WP\-CLI from the job in the unit's credentials (site user; started by hostashi\-wp@SITE.service)
 
 .TP
+\fBpagecache\-purge SITE\fP
+purge the page cache of SITE after its WordPress changed, and once more if it changed again within a few seconds (root; started by hostashi\-pagecache\-purge@SITE.service, ADR\-0080)
+
+.TP
 \fBwpcli\-install\fP
 download and check the pinned WP\-CLI phar into /opt/hostashi/wp\-cli/VERSION (root; started by hostashi\-wpcli\-install.service, ADR\-0069)
 

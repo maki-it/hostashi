@@ -273,3 +273,18 @@ func TestDoctorPageCache(t *testing.T) {
 		t.Fatalf("leftover: %+v", got)
 	}
 }
+
+func TestPurgeSites(t *testing.T) {
+	d := web.Desired{Sites: []web.Site{
+		{User: "blog", PageCache: &web.PageCache{Preset: agentapi.PageCacheWordPress}},
+		{User: "shop", PageCache: &web.PageCache{Preset: agentapi.PageCacheWooCommerce}},
+		{User: "app", PageCache: &web.PageCache{Preset: agentapi.PageCachePHP}},
+		{User: "plain"},
+		{User: "lost", PageCache: &web.PageCache{Preset: agentapi.PageCacheWordPress}},
+	}}
+
+	got := purgeSites(d, func(u string) (string, bool) { return "/home/" + u, u != "lost" })
+	if len(got) != 2 || got["blog"] != "/home/blog" || got["shop"] != "/home/shop" {
+		t.Fatalf("%v", got)
+	}
+}

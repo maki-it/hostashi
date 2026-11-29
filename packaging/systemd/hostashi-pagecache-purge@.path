@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Watches the signal file of WordPress site %i (ADR-0080 part 4): the
+# must-use plugin of Hostashi writes ~/.hostashi/purge when the content of
+# the site changes, and this unit starts the purge of the site's page
+# cache. The agent writes the path of the file into a drop-in
+# (PathChanged=) from its own registry, and starts the unit only while the
+# site has a page cache with a WordPress rule set.
+
+[Unit]
+Description=Page cache purge signal of Hostashi site %i
+Documentation=https://github.com/maki-it/hostashi
+
+[Path]
+Unit=hostashi-pagecache-purge@%i.service
+
+[Install]
+WantedBy=paths.target

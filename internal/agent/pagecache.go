@@ -134,6 +134,8 @@ func (h *siteOps) applyCacheChanges(ctx context.Context, prev, next web.Desired)
 		return
 	}
 
+	h.syncPurgeUnits(ctx, next)
+
 	purge, _ := cacheChanges(prev, next)
 
 	for _, u := range purge {
@@ -311,4 +313,35 @@ func (h *siteOps) pageCacheChecks() []agentapi.DoctorCheck {
 	}
 
 	return out
+}
+
+// purgeSites returns the sites of a web state whose WordPress empties the
+// page cache through the purge unit (ADR-0080 part 4): a page cache with
+// the WordPress or WooCommerce rules. The value is the site's home.
+func purgeSites(d web.Desired, home func(user string) (string, bool)) map[string]string {
+	out := map[string]string{}
+
+	for _, s := range d.Sites {
+		if s.PageCache == nil || (s.PageCache.Preset != agentapi.PageCacheWordPress && s.PageCache.Preset != agentapi.PageCacheWooCommerce) {
+			continue
+		}
+
+		if hm, ok := home(s.User); ok {
+			out[s.User] = hm
+		}
+	}
+
+	return out
+}
+
+// syncPurgeUnits starts the purge units of the sites that need one and
+// stops the others. Failures are logged; the next web.apply tries again.
+func (h *siteOps) syncPurgeUnits(ctx context.Context, next web.Desired) {
+	if h.purge == nil {
+		return
+	}
+
+	if err := h.purge.Sync(ctx, purgeSites(next, h.m.Home)); err != nil {
+		h.log.ErrorContext(ctx, "page cache purge units", "err", err)
+	}
 }

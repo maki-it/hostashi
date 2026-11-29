@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Purges the page cache of site %i through the agent (ADR-0080 part 4),
+# started by hostashi-pagecache-purge@%i.path. It purges at once, then
+# waits a few seconds and purges once more only if the signal file changed
+# in that time: many changes in a row empty the cache once every few
+# seconds, not on every save. The file's content is never read, only its
+# modification time; the site name comes from the unit instance.
+
+[Unit]
+Description=Page cache purge of Hostashi site %i
+Documentation=https://github.com/maki-it/hostashi
+After=hostashi-agent.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/hostashi pagecache-purge %i
+TimeoutStartSec=2min
+# No core dumps (ADR-0033).
+LimitCORE=0
+
+# It only talks to the agent socket and looks at one file's time.
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+ProtectProc=invisible

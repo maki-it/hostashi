@@ -87,3 +87,9 @@ Each step is its own small set of PRs with tests; UI changes are shown as screen
 2. ~~Should the panel check all WordPress sites daily and send a mail when updates wait, or only show them on the card (recommended for now, a mail can come later)?~~ Decided (Kim, 2026-11-29): not for now; waiting updates are shown on the card only.
 
 The ADR as a whole, including the order of work, was accepted by Kim on 2026-11-29.
+
+## Addendum 1: purges are bundled, not limited by systemd (2026-11-29)
+
+Decided by Kim on 2026-11-29. Part 4 does not use `TriggerLimitIntervalSec=`/`TriggerLimitBurst=` on the path unit. When systemd reaches that limit, it puts the path unit into a failed state, and the path unit stops watching the file until someone restarts it. After a burst of saves, the cache would then never be purged again, not even after normal changes.
+
+Instead, `hostashi-pagecache-purge@<site>.service` runs `hostashi pagecache-purge <site>`. That command purges at once, so a single change shows without delay. It then waits 5 seconds. If the signal file changed after the first purge began, it purges once more; for this it reads only the file's modification time, with `lstat`, never its content. Many changes in a row thus empty the cache about once every 5 seconds, and no change is lost. The path of the file reaches the path unit (`PathChanged=`) and the service (`HOSTASHI_PURGE_SIGNAL`) through drop-ins that the agent writes from its own registry. The units run for the sites whose page cache uses the WordPress or WooCommerce rule set.
