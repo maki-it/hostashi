@@ -150,4 +150,38 @@ describe("WordPressCard", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("textbox", { name: /to confirm/ })).not.toBeInTheDocument();
   });
+
+  it("shows a failed rewrite with its dump and retries it", async () => {
+    const rewrite = { from: "old.example.com", url: "https://blog.example.com", requestedAt: "2026-11-29T15:00:00Z" };
+    const calls = mockFetch({
+      ["GET " + path]: {
+        body: {
+          state: "none",
+          installed: true,
+          rewrite: { ...rewrite, error: "Table 'wp_posts' is marked as crashed", dump: "20261129T150000Z-before-update.sql", failedAt: "2026-11-29T15:01:00Z" },
+        },
+      },
+      ["POST " + path + "/rewrite/retry"]: { status: 204 },
+      ["DELETE " + path + "/rewrite"]: { status: 204 },
+    });
+    const user = userEvent.setup();
+    render(<WordPressCard site={site} />);
+
+    expect(await screen.findByText("WordPress's addresses were not changed")).toBeInTheDocument();
+    expect(screen.getByText("Table 'wp_posts' is marked as crashed")).toBeInTheDocument();
+    expect(screen.getByText("20261129T150000Z-before-update.sql")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(calls).toContainEqual({ method: "POST", path: path + "/rewrite/retry" });
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(calls).toContainEqual({ method: "DELETE", path: path + "/rewrite" });
+  });
+
+  it("shows a rewrite that runs", async () => {
+    mockFetch({ ["GET " + path]: { body: { state: "none", installed: true, rewrite: { from: "old.example.com", url: "https://blog.example.com", requestedAt: "2026-11-29T15:00:00Z" } } } });
+    render(<WordPressCard site={site} />);
+
+    expect(await screen.findByText("Changing WordPress's addresses to the new domain")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
 });

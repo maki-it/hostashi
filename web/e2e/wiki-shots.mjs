@@ -235,6 +235,41 @@ const shots = [
       await page.getByRole("heading", { name: "Change primary domain" }).evaluate((h) => h.scrollIntoView({ block: "start" }));
     },
   },
+  {
+    name: "site-domain-change-wordpress",
+    hash: "#/sites/shop/domains",
+    ready: "text=Change primary domain",
+    full: true,
+    act: async (page) => {
+      await page.getByRole("button", { name: "Change primary domain" }).click();
+      await page.getByLabel(/New primary domain/).fill("shop.example.org");
+      await page.getByRole("checkbox", { name: /Change WordPress's addresses/ }).waitFor();
+      await page.getByRole("heading", { name: "Change primary domain" }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+    },
+  },
+  {
+    name: "site-wordpress-rewrite-failed",
+    hash: "#/sites/shop/wordpress",
+    ready: "text=WordPress's addresses were not changed",
+    answers: {
+      "**/api/v1/sites/shop/wordpress": {
+        state: "succeeded",
+        installed: true,
+        empty: false,
+        database: "shop_wp",
+        cron: { enabled: true, jobId: 4 },
+        objectCache: { connected: true },
+        rewrite: {
+          from: "shop.example.net",
+          url: "https://shop.example.com",
+          requestedAt: "2026-11-22T17:50:00Z",
+          error: "Table 'shop_wp.wp_posts' is marked as crashed and should be repaired",
+          dump: "20261122T175000Z-before-update.sql",
+          failedAt: "2026-11-22T17:51:00Z",
+        },
+      },
+    },
+  },
   { name: "site-domain-pending", hash: "#/sites/news/domains", ready: "text=Domain change waiting for its certificate", full: true },
   {
     name: "site-permissions",

@@ -24,6 +24,20 @@ export type WordPressStatus = {
   // connected through Redis Object Cache, or another plugin's drop-in
   // that the panel leaves alone.
   objectCache?: WordPressObjectCache;
+  // The rewrite of the addresses after a domain change, while it is due
+  // or after it failed (ADR-0080).
+  rewrite?: WordPressRewrite;
+};
+
+// WordPressRewrite: from, the old primary domain, becomes url. A failed
+// one has the error and the dump written before it.
+export type WordPressRewrite = {
+  from: string;
+  url: string;
+  requestedAt: string;
+  error?: string;
+  dump?: string;
+  failedAt?: string;
 };
 
 export type WordPressObjectCache = { connected: boolean; otherDropIn?: string };
@@ -60,6 +74,16 @@ const path = (site: string) => `/sites/${encodeURIComponent(site)}/wordpress`;
 
 export function getWordPress(site: string): Promise<WordPressStatus> {
   return request<WordPressStatus>("GET", path(site));
+}
+
+// retryWordPressRewrite runs a failed rewrite again.
+export function retryWordPressRewrite(site: string): Promise<void> {
+  return request<void>("POST", path(site) + "/rewrite/retry");
+}
+
+// dismissWordPressRewrite drops it.
+export function dismissWordPressRewrite(site: string): Promise<void> {
+  return request<void>("DELETE", path(site) + "/rewrite");
 }
 
 export function installWordPress(

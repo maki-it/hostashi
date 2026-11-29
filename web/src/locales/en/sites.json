@@ -584,6 +584,15 @@
     "loginAt": "Log in at <a>{{url}}/wp-admin/</a>.",
     "failed": "The install failed.",
     "failedWith": "The install failed: {{error}}.",
+    "rewrite": {
+      "running": "Changing WordPress's addresses to the new domain",
+      "runningText": "Links to <code1>{{from}}</code1> in the database become <code2>{{url}}</code2>. A dump of the database is written first.",
+      "failed": "WordPress's addresses were not changed",
+      "failedText": "Links to <code1>{{from}}</code1> still point there instead of <code2>{{url}}</code2>. WP-CLI said:",
+      "dump": "The dump written before is <code>{{dump}}</code>. If the database looks wrong, restore it under Database dumps.",
+      "retry": "Try again",
+      "dismiss": "Dismiss"
+    },
     "dbStays": "Its database stays.",
     "occupied": "The document root holds files, but no WordPress.",
     "occupiedText": "WordPress installs only into an empty folder. Reinstall replaces the files with a new WordPress.",

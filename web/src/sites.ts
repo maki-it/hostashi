@@ -98,6 +98,9 @@ export type PendingDomains = {
   requestedAt: string;
   error: string; // the last failed attempt, "" for none
   failedAt: string | null;
+  // The site's WordPress gets its addresses rewritten once the change is
+  // live (ADR-0080).
+  rewriteWordPress?: boolean;
 };
 
 export type SiteType = "static" | "php" | "node" | "app" | "python" | "proxy" | "redirect";
@@ -354,8 +357,8 @@ export const setDomains = (name: string, domains: string[]) => request<Site>("PU
  * the change waits for its certificate unless waitForCertificate is false;
  * the answer then has pendingDomains.
  */
-export const changeDomains = (name: string, domains: string[], redirectDomains: string[], waitForCertificate = true) =>
-  request<Site>("PUT", sitePath(name) + "/domains", { domains, redirectDomains, waitForCertificate });
+export const changeDomains = (name: string, domains: string[], redirectDomains: string[], waitForCertificate = true, rewriteWordPress = false) =>
+  request<Site>("PUT", sitePath(name) + "/domains", { domains, redirectDomains, waitForCertificate, ...(rewriteWordPress ? { rewriteWordPress } : {}) });
 
 /** Cancels the domain change that waits for its certificate. */
 export const cancelDomainChange = (name: string) => request<Site>("DELETE", sitePath(name) + "/domains/pending");

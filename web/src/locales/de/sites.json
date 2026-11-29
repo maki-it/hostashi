@@ -584,6 +584,15 @@
     "loginAt": "Anmelden unter <a>{{url}}/wp-admin/</a>.",
     "failed": "Die Installation ist fehlgeschlagen.",
     "failedWith": "Die Installation ist fehlgeschlagen: {{error}}.",
+    "rewrite": {
+      "running": "WordPress-Adressen werden auf die neue Domain umgestellt",
+      "runningText": "Links auf <code1>{{from}}</code1> in der Datenbank werden zu <code2>{{url}}</code2>. Vorher wird ein Dump der Datenbank geschrieben.",
+      "failed": "Die WordPress-Adressen wurden nicht umgestellt",
+      "failedText": "Links auf <code1>{{from}}</code1> zeigen weiter dorthin statt auf <code2>{{url}}</code2>. WP-CLI meldete:",
+      "dump": "Der vorher geschriebene Dump ist <code>{{dump}}</code>. Sieht die Datenbank falsch aus, stell ihn unter Datenbank-Dumps wieder her.",
+      "retry": "Erneut versuchen",
+      "dismiss": "Ausblenden"
+    },
     "dbStays": "Ihre Datenbank bleibt.",
     "occupied": "Im Document Root liegen Dateien, aber kein WordPress.",
     "occupiedText": "WordPress installiert sich nur in einen leeren Ordner. Neu installieren ersetzt die Dateien durch ein neues WordPress.",

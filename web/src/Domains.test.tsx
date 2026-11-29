@@ -162,6 +162,50 @@ describe("change primary domain", () => {
   });
 });
 
+describe("WordPress rewrite", () => {
+  it("rewrites WordPress by default and drops the manual command", async () => {
+    const calls = mockFetch({
+      "GET /api/v1/sites/blog/wordpress": { body: { state: "none", installed: true } },
+      "PUT /api/v1/sites/blog/domains": { status: 202, body: site({ pendingDomains: pending }) },
+    });
+    render(<ChangePrimaryCard site={site()} onClose={() => undefined} onSaved={() => Promise.resolve()} />);
+
+    await userEvent.type(screen.getByLabelText(/New primary domain/), "new.example.com");
+    const box = await screen.findByRole("checkbox", { name: /Change WordPress's addresses/ });
+    expect(box).toBeChecked();
+    expect(box.parentElement).toHaveTextContent("Change WordPress's addresses from old.example.com to https://new.example.com");
+    expect(screen.queryByText(/wp search-replace/)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Change to new.example.com" }));
+    expect(calls).toContainEqual({
+      method: "PUT",
+      path: "/api/v1/sites/blog/domains",
+      body: { domains: ["new.example.com", "www.new.example.com"], redirectDomains: ["old.example.com", "www.old.example.com"], waitForCertificate: true, rewriteWordPress: true },
+    });
+  });
+
+  it("shows the command again when the rewrite is off", async () => {
+    mockFetch({ "GET /api/v1/sites/blog/wordpress": { body: { state: "none", installed: true } } });
+    render(<ChangePrimaryCard site={site()} onClose={() => undefined} onSaved={() => Promise.resolve()} />);
+
+    await userEvent.click(await screen.findByRole("checkbox", { name: /Change WordPress's addresses/ }));
+    expect(screen.getByText(/wp search-replace/)).toBeInTheDocument();
+  });
+
+  it("keeps the rewrite when a pending change is sent again", async () => {
+    const calls = mockFetch({ "PUT /api/v1/sites/blog/domains": { body: site() } });
+    render(<PendingDomainsNotice site={site({ pendingDomains: { ...pending, rewriteWordPress: true } })} onChange={() => Promise.resolve()} />);
+
+    expect(screen.getByText(/WordPress's addresses are changed/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again now" }));
+    expect(calls).toContainEqual({
+      method: "PUT",
+      path: "/api/v1/sites/blog/domains",
+      body: { domains: pending.domains, redirectDomains: pending.redirectDomains, waitForCertificate: true, rewriteWordPress: true },
+    });
+  });
+});
+
 describe("pending notice", () => {
   it("shows the error and cancels", async () => {
     const calls = mockFetch({ "DELETE /api/v1/sites/blog/domains/pending": { body: site() } });

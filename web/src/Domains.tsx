@@ -23,6 +23,7 @@ import {
   type Site,
 } from "./sites";
 import { Button, Card, Field, Notice, RelTime } from "./ui";
+import { getWordPress } from "./wordpress";
 
 type Props = { site: Site; onChange: () => Promise<void> };
 
@@ -195,12 +196,12 @@ export function PendingDomainsNotice({ site, onChange }: { site: Site; onChange:
 
   const retry = () =>
     a.act(async () => {
-      await changeDomains(site.name, p.domains, p.redirectDomains);
+      await changeDomains(site.name, p.domains, p.redirectDomains, true, p.rewriteWordPress);
       return t("siteDomains.pending.retried");
     });
   const now = () =>
     a.act(async () => {
-      await changeDomains(site.name, p.domains, p.redirectDomains, false);
+      await changeDomains(site.name, p.domains, p.redirectDomains, false, p.rewriteWordPress);
       return t("siteDomains.pending.changedNow");
     });
   const cancel = () =>
@@ -234,6 +235,7 @@ export function PendingDomainsNotice({ site, onChange }: { site: Site; onChange:
         ) : (
           <Notice tone="info" title={t("siteDomains.pending.getting")} />
         )}
+        {p.rewriteWordPress && <p className="ui-hint ui-flush">{t("siteDomains.pending.rewrite")}</p>}
         {site.tls.hsts && <p className="ui-hint ui-flush">{t("siteDomains.pending.hsts")}</p>}
         {a.error && <Notice tone="err" title={a.error} />}
         {a.done && <Notice tone="ok" title={a.done} />}
@@ -282,6 +284,21 @@ export function ChangePrimaryCard({ site, onClose, onSaved }: { site: Site; onCl
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
+  // A PHP site with WordPress gets its addresses rewritten (ADR-0080),
+  // on by default.
+  const [wordPress, setWordPress] = useState(false);
+  const [rewrite, setRewrite] = useState(true);
+
+  useEffect(() => {
+    if (!site.php || siteType(site) !== "php") return;
+    let live = true;
+    getWordPress(site.name)
+      .then((st) => live && setWordPress(st.installed === true))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [site]);
 
   const name = primary.trim().toLowerCase();
   const problem = name === "" ? "" : domainProblem(name) || (name === site.domains[0] ? t("siteDomains.change.alreadyPrimary", { domain: name }) : "");
@@ -301,7 +318,7 @@ export function ChangePrimaryCard({ site, onClose, onSaved }: { site: Site; onCl
     setBusy(true);
     setError("");
     try {
-      const s = await changeDomains(site.name, plan.domains, plan.redirectDomains);
+      const s = await changeDomains(site.name, plan.domains, plan.redirectDomains, true, wordPress && rewrite);
       await onSaved(s);
     } catch (err) {
       setError(siteMessage(err));
@@ -359,6 +376,22 @@ export function ChangePrimaryCard({ site, onClose, onSaved }: { site: Site; onCl
           </label>
         )}
 
+        {wordPress && (
+          <div className="ui-stack-tight">
+            <label className="ui-check">
+              <input type="checkbox" checked={rewrite} onChange={(e) => setRewrite(e.target.checked)} />
+              <span>
+                <Trans
+                  i18nKey="siteDomains.change.rewrite"
+                  values={{ old, url: (site.tls.enabled ? "https://" : "http://") + (name || example) }}
+                  components={{ code1: <code />, code2: <code /> }}
+                />
+              </span>
+            </label>
+            {rewrite && <p className="ui-hint ui-flush">{t("siteDomains.change.rewriteHint")}</p>}
+          </div>
+        )}
+
         {plan && (
           <section className="ui-card ui-card-body ui-stack" aria-label={t("siteDomains.change.after")}>
             <strong>{t("siteDomains.change.after")}</strong>
@@ -379,13 +412,17 @@ export function ChangePrimaryCard({ site, onClose, onSaved }: { site: Site; onCl
           <strong>{t("siteDomains.change.notChanged")}</strong>
           <ul className="ui-flush">
             <li>{t("siteDomains.change.dns")}</li>
-            <li>{t("siteDomains.change.appAddress")}</li>
+            {!(wordPress && rewrite) && <li>{t("siteDomains.change.appAddress")}</li>}
           </ul>
-          <pre className="ui-code">{wp}</pre>
-          <div className="ui-row">
-            <Button onClick={() => void copy()}>{t("siteDomains.change.copy")}</Button>
-            {copied && <span className="ui-hint">{copied}</span>}
-          </div>
+          {!(wordPress && rewrite) && (
+            <>
+              <pre className="ui-code">{wp}</pre>
+              <div className="ui-row">
+                <Button onClick={() => void copy()}>{t("siteDomains.change.copy")}</Button>
+                {copied && <span className="ui-hint">{copied}</span>}
+              </div>
+            </>
+          )}
           <ul className="ui-flush">
             <li>{t("siteDomains.change.appConfig")}</li>
           </ul>
