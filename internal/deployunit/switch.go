@@ -11,6 +11,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"syscall"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 )
@@ -210,4 +211,82 @@ func releases(root *os.Root) ([]string, error) {
 	slices.Sort(out)
 
 	return out, nil
+}
+
+// Usage is the disk use of a release: bytes in allocated blocks and the
+// number of entries (inodes), as the site's project quota counts them.
+type Usage struct {
+	Bytes   uint64
+	Entries uint64
+}
+
+// LiveUsage measures what the live release of the deploy directory dir
+// takes, the room a new release needs as an estimate. Before the first
+// deploy that is the directory's own files; without either it is zero.
+// Links are not followed, so shared paths count where they live.
+func (m *Manager) LiveUsage(ctx context.Context, site, dir string) (Usage, error) {
+	if err := agentapi.ValidateGitDeployDir(dir); err != nil {
+		return Usage{}, err
+	}
+
+	acct, err := m.Site(site)
+	if err != nil {
+		return Usage{}, err
+	}
+
+	root, err := os.OpenRoot(acct.Home)
+	if err != nil {
+		return Usage{}, fmt.Errorf("deployunit: %w", err)
+	}
+	defer root.Close()
+
+	fi, err := root.Lstat(dir)
+
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return Usage{}, nil
+	case err != nil:
+		return Usage{}, fmt.Errorf("deployunit: %w", err)
+	case fi.Mode()&fs.ModeSymlink != 0:
+		r := liveRelease(root, dir)
+		if r == "" {
+			return Usage{}, nil
+		}
+
+		dir = agentapi.DeployReleasesDir + "/" + r
+	case !fi.IsDir():
+		return Usage{}, nil
+	}
+
+	var u Usage
+
+	err = fs.WalkDir(root.FS(), dir, func(_ string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+
+		u.Entries++
+
+		if st, ok := info.Sys().(*syscall.Stat_t); ok && st.Blocks >= 0 {
+			u.Bytes += uint64(st.Blocks) * 512
+		} else if info.Size() > 0 {
+			u.Bytes += uint64(info.Size()) //nolint:gosec // positive, checked above
+		}
+
+		return nil
+	})
+	if err != nil {
+		return Usage{}, fmt.Errorf("deployunit: measure the live release: %w", err)
+	}
+
+	return u, nil
 }

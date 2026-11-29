@@ -74,6 +74,10 @@ type DeployStartRequest struct {
 	Python string `json:"python,omitempty"`
 	// TimeoutSeconds bounds the build commands.
 	TimeoutSeconds int `json:"timeoutSeconds"`
+	// Dir is the deploy directory below the home. When set, the agent
+	// refuses the run if the site's disk limits leave less room than its
+	// live release takes; empty skips that check.
+	Dir string `json:"dir,omitempty"`
 }
 
 // Validate implements agentrpc's request check.
@@ -85,6 +89,10 @@ func (r DeployStartRequest) Validate() error {
 
 	if r.ID < 1 {
 		checks = append(checks, errors.New("deploy id must be positive"))
+	}
+
+	if r.Dir != "" {
+		checks = append(checks, ValidateGitDeployDir(r.Dir))
 	}
 
 	switch {

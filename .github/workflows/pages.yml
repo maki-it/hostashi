@@ -122,6 +122,7 @@ jobs:
         # it, so the page loads nothing from another host (ADR-0079).
         run: |
           cp packaging/get/index.html site/index.html
+          cp packaging/get/robots.txt packaging/get/sitemap.xml site/
           cp web/public/favicon.svg site/favicon.svg
           mkdir site/fonts
           cp website/docs/assets/fonts/*.woff2 website/docs/assets/fonts/LICENSE.txt site/fonts/

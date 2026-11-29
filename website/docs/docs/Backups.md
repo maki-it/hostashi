@@ -16,7 +16,7 @@ Any SSH server that offers SFTP and accepts key login works: a Hetzner Storage B
 ## Set up the target
 
 1. Create an account on the SFTP server for the backups. On a Hetzner Storage Box, turn on SSH access in its settings (a sub-account limited to one directory works well).
-2. Open **Server → Backups → Target and schedule** and enter the user, the host (DNS name or IP address), the port and a directory. The port is usually 22; a Storage Box uses 23. The directory is relative to the login directory, or absolute when it starts with `/`. It is created on the first run.
+2. Open **Server → Backups**; until the first setup the page shows only the status and the setup. Once backups are set up, it has two tabs: **Status and snapshots**, and **Configuration** with the target, the schedule and the host key. Under **Target and schedule**, enter the user, the host (DNS name or IP address), the port and a directory. The port is usually 22; a Storage Box uses 23. The directory is relative to the login directory, or absolute when it starts with `/`. It is created on the first run.
 3. The panel shows a **public key**. Add it to `~/.ssh/authorized_keys` of that account (on a Storage Box also possible in Hetzner's console).
 4. Under **Host key**, fetch the server's SSH host key and compare the fingerprint with the server's own, for example `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on that server, or the fingerprints your provider publishes. Backups start only after you confirm it.
    ![The target form for an SFTP server](images/backups-target.png)
@@ -40,11 +40,11 @@ Without them, the backups are useless if the server is lost. They are never show
 
 ## Data check
 
-Once a month Hostashi reads part of the stored data back and checks it, a different part each month. **Data check parts** sets how much: each month 1 of that many parts is read; `0` turns it off. **Status** shows the last backup and the last data check.
+Once a month Hostashi reads part of the stored data back and checks it, a different part each month. **Data check parts** on the **Configuration** tab sets how much: each month 1 of that many parts is read; `0` turns it off. **Status** shows the last backup and the last data check.
 
 ## Restore files
 
-1. Under **Snapshots**, choose the site.
+1. Under **Snapshots**, choose the site. **Size** shows how large the files or the dump were when the backup ran; snapshots share unchanged data, so they take far less space in the repository together.
 2. Pick a snapshot and choose restore.
 3. Hostashi writes it into a new folder `restore-<time>` in the site's home. Nothing in the live site changes.
 4. Copy what you need from there into place, with [SFTP](SSH-and-SFTP.md) or the [file manager](File-manager.md), and delete the folder afterwards. It counts against the site's disk limit.

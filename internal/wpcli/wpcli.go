@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Package wpcli runs WP-CLI for the WordPress quick install (ADR-0069)
-// and the configuration of a cloned WordPress site (ADR-0070); the .env
+// Package wpcli runs WP-CLI for the WordPress quick install (ADR-0069),
+// the configuration of a cloned WordPress site (ADR-0070) and the
+// management tasks on an installed WordPress (ADR-0080); the .env
 // step of a cloned Laravel or Symfony site runs here too, without a
 // process.
 //
@@ -52,6 +53,9 @@ type Job struct {
 	DotEnv *DotEnvJob `json:"dotEnv,omitempty"`
 	// Clear empties Path before the install (a reinstall).
 	Clear bool `json:"clear,omitempty"`
+	// Task, when set, makes the run a management task on an installed
+	// WordPress (ADR-0080); it needs no password credential.
+	Task *TaskJob `json:"task,omitempty"`
 }
 
 // Fixed places.
@@ -112,6 +116,9 @@ type Step struct {
 	Password string
 	// Capture returns the step's output to the runner.
 	Capture bool
+	// Quiet keeps a captured output out of the log unless the step
+	// fails (machine-readable output of the overview).
+	Quiet bool
 }
 
 func (s Step) input(secrets map[string]string) string {
@@ -236,7 +243,7 @@ func clearDir(dir string) error {
 	}
 
 	names, err := f.Readdirnames(-1)
-	f.Close()
+	_ = f.Close()
 
 	if err != nil {
 		return fmt.Errorf("wpcli: empty the document root: %w", err)
@@ -279,7 +286,11 @@ func (r *Runner) stepper(php, home string, out io.Writer, secrets ...string) fun
 		var captured bytes.Buffer
 
 		dst := out
-		if s.Capture {
+
+		switch {
+		case s.Capture && s.Quiet:
+			dst = &captured
+		case s.Capture:
 			dst = io.MultiWriter(out, &captured)
 		}
 
@@ -292,6 +303,10 @@ func (r *Runner) stepper(php, home string, out io.Writer, secrets ...string) fun
 		w.Flush()
 
 		if err != nil {
+			if s.Capture && s.Quiet {
+				_, _ = out.Write(captured.Bytes())
+			}
+
 			return "", fmt.Errorf("wpcli: wp %s %s: %w", s.Args[0], s.Args[1], err)
 		}
 
@@ -405,6 +420,10 @@ func Main(ctx context.Context, args []string, euid int, out io.Writer) error {
 
 	if err := dec.Decode(&j); err != nil {
 		return fmt.Errorf("wpcli: job: %w", err)
+	}
+
+	if j.Task != nil {
+		return (&Runner{Euid: euid, Phar: args[0], Out: out}).RunTask(ctx, *j.Task)
 	}
 
 	if j.Clone != nil || j.DotEnv != nil {

@@ -88,6 +88,48 @@ nav = [
       { "Email notifications" = "docs/Email-notifications.md" },
     ] },
   ] },
+  { "API" = [
+    { "Overview" = [
+      { "Overview" = "docs/api/index.md" },
+      { "Schemas" = "docs/api/schemas.md" },
+    ] },
+    { "Account and access" = [
+      { "Login and session" = "docs/api/auth.md" },
+      { "Your account" = "docs/api/account.md" },
+      { "Passkeys" = "docs/api/passkeys.md" },
+      { "API tokens" = "docs/api/tokens.md" },
+      { "Users" = "docs/api/users.md" },
+    ] },
+    { "Sites" = [
+      { "Sites" = "docs/api/sites.md" },
+      { "Files" = "docs/api/files.md" },
+      { "Git deploy" = "docs/api/git.md" },
+      { "Cron jobs" = "docs/api/cron.md" },
+      { "SSH and SFTP" = "docs/api/ssh.md" },
+      { "PHP" = "docs/api/php.md" },
+      { "Node.js" = "docs/api/node.md" },
+      { "Python" = "docs/api/python.md" },
+      { "Parked domains" = "docs/api/parked.md" },
+      { "DNS accounts" = "docs/api/dns-accounts.md" },
+      { "Virus scan" = "docs/api/malware.md" },
+      { "Limits" = "docs/api/limits.md" },
+    ] },
+    { "Data" = [
+      { "Databases" = "docs/api/databases.md" },
+      { "Database servers" = "docs/api/db-servers.md" },
+      { "Backups" = "docs/api/backups.md" },
+      { "Migrations" = "docs/api/migrations.md" },
+    ] },
+    { "Server" = [
+      { "Maintenance and error pages" = "docs/api/pages.md" },
+      { "Services" = "docs/api/services.md" },
+      { "Firewall" = "docs/api/firewall.md" },
+      { "Audit log" = "docs/api/audit.md" },
+      { "Settings" = "docs/api/settings.md" },
+      { "System" = "docs/api/system.md" },
+      { "Panel" = "docs/api/panel.md" },
+    ] },
+  ] },
   { "Reference" = [
     { "Command line and files" = [
       { "Command line" = "docs/Command-line.md" },

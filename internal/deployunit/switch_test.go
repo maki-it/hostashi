@@ -212,3 +212,71 @@ func TestReleaseTarget(t *testing.T) {
 		}
 	}
 }
+
+func TestLiveUsage(t *testing.T) {
+	e := newEnv(t)
+	ctx := t.Context()
+
+	usage := func() Usage {
+		t.Helper()
+
+		u, err := e.m.LiveUsage(ctx, "blog", "htdocs")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return u
+	}
+
+	// Nothing there yet.
+	if u := usage(); u != (Usage{}) {
+		t.Fatalf("empty %+v", u)
+	}
+
+	// Before the first deploy: the directory's own files.
+	if err := os.MkdirAll(filepath.Join(e.home, "htdocs/sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(e.home, "htdocs/sub/big"), make([]byte, 64<<10), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if u := usage(); u.Entries != 3 || u.Bytes < 64<<10 {
+		t.Fatalf("own files %+v", u)
+	}
+
+	// After a switch: the live release, not the others, and links are
+	// not followed.
+	mkRelease(t, e.home, "1", "one")
+	mkRelease(t, e.home, "2", "two")
+
+	if err := os.WriteFile(filepath.Join(e.home, ".deploy/releases/1/big"), make([]byte, 256<<10), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Symlink("/etc", filepath.Join(e.home, ".deploy/releases/2/etc")); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := e.m.Switch(ctx, agentapi.DeploySwitchRequest{Site: "blog", Release: "2", Dir: "htdocs"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if u := usage(); u.Entries != 3 || u.Bytes >= 64<<10 {
+		t.Fatalf("release 2 %+v", u)
+	}
+
+	if _, err := e.m.Switch(ctx, agentapi.DeploySwitchRequest{Site: "blog", Release: "1", Dir: "htdocs"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if u := usage(); u.Entries != 3 || u.Bytes < 256<<10 {
+		t.Fatalf("release 1 %+v", u)
+	}
+
+	// A bad directory is refused before anything is read.
+	if _, err := e.m.LiveUsage(ctx, "blog", "../other"); err == nil {
+		t.Fatal("escape accepted")
+	}
+}

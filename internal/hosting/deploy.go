@@ -128,7 +128,7 @@ func (s *Service) Deploy(ctx context.Context, actor int64, name, source string) 
 
 	req := agentapi.DeployStartRequest{
 		Site: site.Name, URL: g.URL, Branch: g.Branch, Auth: g.Auth, TokenUser: g.TokenUser, HostKey: g.HostKey,
-		Shared: g.Shared, Commands: g.Commands, TimeoutSeconds: int(g.BuildTimeout / time.Second),
+		Shared: g.Shared, Commands: g.Commands, TimeoutSeconds: int(g.BuildTimeout / time.Second), Dir: g.DeployDir,
 	}
 
 	if site.App != nil {
