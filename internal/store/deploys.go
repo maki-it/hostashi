@@ -5,6 +5,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -252,19 +253,18 @@ func (s *Store) SiteDeploy(ctx context.Context, siteID, id int64) (SiteDeploy, e
 // releases of queued and running runs may not exist yet and are left
 // alone; a flag is never cleared.
 func (s *Store) MarkReleasesRemoved(ctx context.Context, siteID int64, existing []string) error {
-	q := `UPDATE site_deploys SET release_removed = 1
-WHERE site_id = ? AND release_removed = 0 AND state IN ('succeeded', 'failed')`
-	args := []any{siteID}
-
-	if len(existing) > 0 {
-		q += ` AND release_dir NOT IN (?` + strings.Repeat(", ?", len(existing)-1) + `)`
-
-		for _, r := range existing {
-			args = append(args, r)
-		}
+	if existing == nil {
+		existing = []string{}
 	}
 
-	if _, err := s.w.ExecContext(ctx, q, args...); err != nil {
+	list, err := json.Marshal(existing)
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	if _, err := s.w.ExecContext(ctx, `UPDATE site_deploys SET release_removed = 1
+WHERE site_id = ? AND release_removed = 0 AND state IN ('succeeded', 'failed')
+AND release_dir NOT IN (SELECT value FROM json_each(?))`, siteID, string(list)); err != nil {
 		return fmt.Errorf("store: %w", err)
 	}
 
