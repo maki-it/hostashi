@@ -38,6 +38,8 @@ Um zu sehen, welche Seiten gelesen werden und wo die Dokumentation fehlt, verwen
 
 get.hostashi.com stellt das Installationsskript, das apt-Repository und einen WP-CLI-Spiegel bereit. Die Seite wird über **GitHub Pages** ausgeliefert, einen Dienst der GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA. Beim Aufruf, auch durch `curl` oder `apt` auf Ihrem Server, verarbeitet GitHub Ihre IP-Adresse und technische Angaben zum Abruf, um die Dateien auszuliefern und den Dienst zu schützen. Dabei können Daten in die USA übertragen werden. GitHub ist unter dem EU-US Data Privacy Framework zertifiziert. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; unser berechtigtes Interesse ist eine schnelle und ausfallsichere Verteilung der Installationsdateien. Einzelheiten: [GitHub General Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
+Auf der Startseite von get.hostashi.com messen wir die Reichweite ebenfalls mit Rybbit, wie oben für hostashi.com beschrieben. Abrufe der Dateien durch `curl` oder `apt` werden dabei nicht erfasst, denn dabei läuft kein Skript.
+
 ### Ihre Rechte
 
 Sie haben das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch gegen die Verarbeitung (Art. 21). Schreiben Sie dazu an <kontakt@maki-it.de>. Sie können sich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel beim Bayerischen Landesamt für Datenschutzaufsicht (BayLDA), Promenade 18, 91522 Ansbach.
@@ -67,6 +69,8 @@ To see which pages are read and where the documentation falls short, we use [Ryb
 ### get.hostashi.com
 
 get.hostashi.com serves the install script, the apt repository and a WP-CLI mirror. It is delivered by **GitHub Pages**, a service of GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA. When you or your server (`curl`, `apt`) fetch a file, GitHub processes your IP address and technical details of the request to deliver the file and protect the service. Data may be transferred to the USA. GitHub is certified under the EU-US Data Privacy Framework. The legal basis is Art. 6(1)(f) GDPR; our legitimate interest is fast and reliable distribution of the install files. Details: [GitHub General Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+On the start page of get.hostashi.com we also count visits with Rybbit, as described above for hostashi.com. Downloads by `curl` or `apt` are not counted, because no script runs there.
 
 ### Your rights
 

@@ -3,8 +3,9 @@
 <!--
   Start page of get.hostashi.com (ADR-0050, look of hostashi.com per
   ADR-0079). The Pages workflow publishes it next to install.sh, the apt
-  repository and the WP-CLI mirror. Self-contained: the fonts sit next to
-  it, nothing is loaded from another host.
+  repository and the WP-CLI mirror. The fonts sit next to it; the only
+  other host is Maki IT's own Rybbit server for page statistics (same site
+  as hostashi.com, see hostashi.com/privacy/).
 -->
 <html lang="en">
 <head>
@@ -13,6 +14,7 @@
 <title>Install Hostashi</title>
 <meta name="description" content="Install script and signed apt repository of Hostashi, the open-source control panel for a single Linux server.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script src="https://tracking.maki-it.de/api/script.js?siteId=e54d6542c501" defer></script>
 <style>
 @font-face { font-family: "Sora"; font-weight: 700; font-display: swap; src: url("fonts/sora-latin-700-normal.woff2") format("woff2"); }
 @font-face { font-family: "Sora"; font-weight: 600; font-display: swap; src: url("fonts/sora-latin-600-normal.woff2") format("woff2"); }
