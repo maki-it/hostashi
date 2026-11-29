@@ -266,7 +266,7 @@ func (w *sftpUsageWalk) dir(p string, depth int) error {
 			return err
 		}
 
-		return nil //nolint:nilerr // removed or unreadable while we walk, as in the local walk
+		return nil // removed or unreadable while we walk, as in the local walk
 	}
 
 	for _, e := range ents {

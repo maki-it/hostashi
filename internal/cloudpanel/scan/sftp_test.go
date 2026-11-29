@@ -58,11 +58,11 @@ func runSFTP(t *testing.T, dir string) *scan.Report {
 	return rep
 }
 
-// comparable drops what SFTP cannot measure the same way: the bytes of a
+// comparableJSON drops what SFTP cannot measure the same way: the bytes of a
 // home (sizes instead of blocks) and the estimate flag, and the messages of
 // findings, which quote the reader's own error text. Codes, sources and
 // lines must match.
-func comparable(t *testing.T, rep *scan.Report) string {
+func comparableJSON(t *testing.T, rep *scan.Report) string {
 	t.Helper()
 
 	noMsg := func(fs []scan.Finding) {
@@ -98,7 +98,7 @@ func sameAsLocal(t *testing.T, dir string) (*scan.Report, *scan.Report) {
 
 	local, remote := run(t, dir), runSFTP(t, dir)
 
-	l, r := comparable(t, local), comparable(t, remote)
+	l, r := comparableJSON(t, local), comparableJSON(t, remote)
 	if l != r {
 		t.Fatalf("SFTP scan differs from the local scan\nlocal:\n%s\nsftp:\n%s", l, r)
 	}
@@ -134,7 +134,7 @@ func TestSFTPMatchesLocalOnFixture(t *testing.T) {
 		t.Fatal("no home measured over SFTP")
 	}
 
-	if l, r := comparable(t, local), comparable(t, remote); l != r {
+	if l, r := comparableJSON(t, local), comparableJSON(t, remote); l != r {
 		t.Fatalf("SFTP scan differs from the local scan\nlocal:\n%s\nsftp:\n%s", l, r)
 	}
 }
@@ -152,6 +152,7 @@ func TestSFTPHostileTrees(t *testing.T) {
 		must(t, os.Mkdir(filepath.Join(en, "dir.conf"), 0o755))
 
 		done := make(chan *scan.Report, 1)
+
 		go func() { _, r := sameAsLocal(t, dir); done <- r }()
 
 		select {
