@@ -4,21 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { ApiError } from "./api";
 import { formatBytes } from "./format";
-import {
-  Badge,
-  Button,
-  Card,
-  Field,
-  Notice,
-  RelTime,
-  Table,
-  type Column,
-} from "./ui";
+import { Badge, Button, Card, Field, Notice, RelTime, Table, type Column } from "./ui";
 import {
   getWordPressOverview,
   listWordPressDumps,
   refreshWordPressOverview,
   restoreWordPressDump,
+  setWordPressAutoUpdates,
   updateWordPress,
   wordPressMessage,
   type WordPressOverviewStatus,
@@ -52,10 +44,7 @@ export function WordPressOverviewCard({ site }: { site: string }) {
 
   // start begins a task of the site: a read, an update or a restore.
   const start = useCallback(
-    async (
-      run: () => Promise<WordPressTask>,
-      auto = false,
-    ): Promise<boolean> => {
+    async (run: () => Promise<WordPressTask>, auto = false): Promise<boolean> => {
       setBusy(true);
       try {
         const task = await run();
@@ -66,11 +55,7 @@ export function WordPressOverviewCard({ site }: { site: string }) {
         // A reader without the right to refresh, or a run already going
         // on, is no error when the card refreshed by itself.
         if (!auto)
-          setError(
-            err instanceof ApiError && err.code === "wordpress_busy"
-              ? t("sites.wordpress.overview.errors.wordpress_busy")
-              : wordPressMessage(err),
-          );
+          setError(err instanceof ApiError && err.code === "wordpress_busy" ? t("sites.wordpress.overview.errors.wordpress_busy") : wordPressMessage(err));
         return false;
       } finally {
         setBusy(false);
@@ -78,12 +63,8 @@ export function WordPressOverviewCard({ site }: { site: string }) {
     },
     [t],
   );
-  const refresh = useCallback(
-    (auto: boolean) => start(() => refreshWordPressOverview(site), auto),
-    [site, start],
-  );
-  const update = (u: WordPressUpdate) =>
-    void start(() => updateWordPress(site, u));
+  const refresh = useCallback((auto: boolean) => start(() => refreshWordPressOverview(site), auto), [site, start]);
+  const update = (u: WordPressUpdate) => void start(() => updateWordPress(site, u));
 
   useEffect(() => {
     void load();
@@ -104,15 +85,7 @@ export function WordPressOverviewCard({ site }: { site: string }) {
 
   const title = t("sites.wordpress.overview.title");
   if (!status) {
-    return (
-      <Card title={title}>
-        {error ? (
-          <Notice tone="err" title={error} />
-        ) : (
-          <p aria-busy="true">{t("common.status.loading")}</p>
-        )}
-      </Card>
-    );
+    return <Card title={title}>{error ? <Notice tone="err" title={error} /> : <p aria-busy="true">{t("common.status.loading")}</p>}</Card>;
   }
 
   const o = status.overview;
@@ -143,30 +116,19 @@ export function WordPressOverviewCard({ site }: { site: string }) {
                           version: o.coreUpdate,
                         })}
                       </Badge>{" "}
-                      <Button
-                        small
-                        disabled={locked}
-                        onClick={() => update({ core: true })}
-                      >
+                      <Button small disabled={locked} onClick={() => update({ core: true })}>
                         {t("sites.wordpress.updates.core", {
                           version: o.coreUpdate,
                         })}
                       </Button>
                     </>
                   ) : (
-                    <Badge tone="ok">
-                      {t("sites.wordpress.overview.upToDate")}
-                    </Badge>
+                    <Badge tone="ok">{t("sites.wordpress.overview.upToDate")}</Badge>
                   )}
                 </dd>
                 <dt>{t("sites.wordpress.overview.checked")}</dt>
                 <dd>
-                  {status.checked ? (
-                    <RelTime iso={status.checked} />
-                  ) : (
-                    t("sites.wordpress.overview.never")
-                  )}{" "}
-                  ·{" "}
+                  {status.checked ? <RelTime iso={status.checked} /> : t("sites.wordpress.overview.never")} ·{" "}
                   {status.updates > 0
                     ? t("sites.wordpress.overview.updates", {
                         count: status.updates,
@@ -175,16 +137,10 @@ export function WordPressOverviewCard({ site }: { site: string }) {
                 </dd>
               </dl>
             )}
-            {!o && !running && (
-              <p className="ui-flush">{t("sites.wordpress.overview.never")}</p>
-            )}
+            {!o && !running && <p className="ui-flush">{t("sites.wordpress.overview.never")}</p>}
             <div className="ui-row">
               {status.updates > 0 && (
-                <Button
-                  variant="primary"
-                  onClick={() => update(all)}
-                  disabled={locked}
-                >
+                <Button variant="primary" onClick={() => update(all)} disabled={locked}>
                   {t("sites.wordpress.updates.all", { count: status.updates })}
                 </Button>
               )}
@@ -201,29 +157,35 @@ export function WordPressOverviewCard({ site }: { site: string }) {
                   ? "sites.wordpress.updates.running"
                   : task.kind === "restore"
                     ? "sites.wordpress.dumps.running"
-                    : "sites.wordpress.overview.checking",
+                    : task.kind === "auto-updates"
+                      ? "sites.wordpress.select.autoRunning"
+                      : "sites.wordpress.overview.checking",
               )}
             />
           )}
           {error && <Notice tone="err" title={error} />}
           {!running && task.kind === "update" && <UpdateResult task={task} />}
           {!running && task.kind === "restore" && <RestoreResult task={task} />}
-          {failed && (
+          {!running && task.kind === "auto-updates" && task.state === "failed" && (
             <Notice
               tone="err"
               title={
                 task.error
-                  ? t("sites.wordpress.overview.failed", { error: task.error })
-                  : t("sites.wordpress.overview.failedPlain")
+                  ? t("sites.wordpress.select.autoFailed", {
+                      error: task.error,
+                    })
+                  : t("sites.wordpress.select.autoFailedPlain")
               }
             >
+              <TaskLog log={task.log} />
+            </Notice>
+          )}
+          {failed && (
+            <Notice tone="err" title={task.error ? t("sites.wordpress.overview.failed", { error: task.error }) : t("sites.wordpress.overview.failedPlain")}>
               {task.log && (
                 <details className="ui-job-log">
                   <summary>{t("sites.wordpress.overview.log")}</summary>
-                  <pre
-                    className="ui-code"
-                    aria-label={t("sites.wordpress.overview.logLabel")}
-                  >
+                  <pre className="ui-code" aria-label={t("sites.wordpress.overview.logLabel")}>
                     {task.log}
                   </pre>
                 </details>
@@ -237,36 +199,25 @@ export function WordPressOverviewCard({ site }: { site: string }) {
                 rows={o.plugins}
                 empty={t("sites.wordpress.overview.noPlugins")}
                 locked={locked}
-                onUpdate={(names) => update({ plugins: names })}
-                allLabel={t("sites.wordpress.updates.allPlugins")}
+                onUpdate={(names) => start(() => updateWordPress(site, { plugins: names }))}
+                onAutoUpdates={(names, enable) => start(() => setWordPressAutoUpdates(site, { plugins: names, enable }))}
               />
               <ItemTable
                 label={t("sites.wordpress.overview.themes")}
                 rows={o.themes}
                 empty={t("sites.wordpress.overview.noThemes")}
                 locked={locked}
-                onUpdate={(names) => update({ themes: names })}
-                allLabel={t("sites.wordpress.updates.allThemes")}
+                onUpdate={(names) => start(() => updateWordPress(site, { themes: names }))}
+                onAutoUpdates={(names, enable) => start(() => setWordPressAutoUpdates(site, { themes: names, enable }))}
               />
-              {(o.skipped ?? 0) > 0 && (
-                <p className="ui-hint">
-                  {t("sites.wordpress.overview.skipped", { count: o.skipped })}
-                </p>
-              )}
+              {(o.skipped ?? 0) > 0 && <p className="ui-hint">{t("sites.wordpress.overview.skipped", { count: o.skipped })}</p>}
             </>
           )}
           <p className="ui-hint">{t("sites.wordpress.overview.hint")}</p>
           <p className="ui-hint">{t("sites.wordpress.updates.hint")}</p>
         </div>
       </Card>
-      <DumpsCard
-        site={site}
-        running={running}
-        locked={locked}
-        onRestore={(dump, confirm) =>
-          start(() => restoreWordPressDump(site, dump, confirm))
-        }
-      />
+      <DumpsCard site={site} running={running} locked={locked} onRestore={(dump, confirm) => start(() => restoreWordPressDump(site, dump, confirm))} />
     </>
   );
 }
@@ -278,10 +229,7 @@ function TaskLog({ log }: { log?: string | undefined }) {
   return (
     <details className="ui-job-log">
       <summary>{t("sites.wordpress.overview.log")}</summary>
-      <pre
-        className="ui-code"
-        aria-label={t("sites.wordpress.overview.logLabel")}
-      >
+      <pre className="ui-code" aria-label={t("sites.wordpress.overview.logLabel")}>
         {log}
       </pre>
     </details>
@@ -295,14 +243,7 @@ function UpdateResult({ task }: { task: WordPressTask }) {
   const failed = items.filter((i) => i.error);
   if (task.state === "failed" && items.length === 0) {
     return (
-      <Notice
-        tone="err"
-        title={
-          task.error
-            ? t("sites.wordpress.updates.failed", { error: task.error })
-            : t("sites.wordpress.updates.failedPlain")
-        }
-      >
+      <Notice tone="err" title={task.error ? t("sites.wordpress.updates.failed", { error: task.error }) : t("sites.wordpress.updates.failedPlain")}>
         <TaskLog log={task.log} />
       </Notice>
     );
@@ -322,28 +263,19 @@ function UpdateResult({ task }: { task: WordPressTask }) {
         <ul className="ui-flush">
           {items.map((i) => (
             <li key={i.kind + ":" + i.name}>
-              <strong>
-                {i.kind === "core"
-                  ? t("sites.wordpress.updates.coreName")
-                  : i.name}
-              </strong>{" "}
+              <strong>{i.kind === "core" ? t("sites.wordpress.updates.coreName") : i.name}</strong>{" "}
               {i.error ? (
-                <span>
-                  {t("sites.wordpress.updates.itemFailed", { error: i.error })}
-                </span>
+                <span>{t("sites.wordpress.updates.itemFailed", { error: i.error })}</span>
               ) : (
                 <span>
-                  <code>{i.oldVersion ?? "?"}</code> →{" "}
-                  <code>{i.newVersion ?? "?"}</code>
+                  <code>{i.oldVersion ?? "?"}</code> → <code>{i.newVersion ?? "?"}</code>
                 </span>
               )}
             </li>
           ))}
         </ul>
       )}
-      {task.update?.dump && (
-        <p className="ui-hint">{t("sites.wordpress.updates.dumpWritten")}</p>
-      )}
+      {task.update?.dump && <p className="ui-hint">{t("sites.wordpress.updates.dumpWritten")}</p>}
       <TaskLog log={task.log} />
     </Notice>
   );
@@ -351,18 +283,10 @@ function UpdateResult({ task }: { task: WordPressTask }) {
 
 function RestoreResult({ task }: { task: WordPressTask }) {
   const { t } = useTranslation();
-  if (task.state === "succeeded")
-    return <Notice tone="ok" title={t("sites.wordpress.dumps.restored")} />;
+  if (task.state === "succeeded") return <Notice tone="ok" title={t("sites.wordpress.dumps.restored")} />;
   if (task.state !== "failed") return null;
   return (
-    <Notice
-      tone="err"
-      title={
-        task.error
-          ? t("sites.wordpress.dumps.failed", { error: task.error })
-          : t("sites.wordpress.dumps.failedPlain")
-      }
-    >
+    <Notice tone="err" title={task.error ? t("sites.wordpress.dumps.failed", { error: task.error }) : t("sites.wordpress.dumps.failedPlain")}>
       <TaskLog log={task.log} />
     </Notice>
   );
@@ -439,13 +363,7 @@ function DumpsCard({
       <div className="ui-stack">
         {error && <Notice tone="err" title={error} />}
         {dumps && (
-          <Table
-            label={t("sites.wordpress.dumps.title")}
-            columns={columns}
-            rows={dumps}
-            rowKey={(d) => d.name}
-            empty={t("sites.wordpress.dumps.empty")}
-          />
+          <Table label={t("sites.wordpress.dumps.title")} columns={columns} rows={dumps} rowKey={(d) => d.name} empty={t("sites.wordpress.dumps.empty")} />
         )}
         {picked && (
           <form
@@ -453,17 +371,12 @@ function DumpsCard({
             data-unsaved="ignore"
             onSubmit={(e) => {
               e.preventDefault();
-              void onRestore(picked.name, typed).then(
-                (ok) => ok && setPicked(null),
-              );
+              void onRestore(picked.name, typed).then((ok) => ok && setPicked(null));
             }}
           >
             <Notice tone="warn" title={t("sites.wordpress.dumps.warnTitle")}>
               <p className="ui-flush">
-                <Trans
-                  i18nKey="sites.wordpress.dumps.warn"
-                  components={{ time: <RelTime iso={picked.time} /> }}
-                />
+                <Trans i18nKey="sites.wordpress.dumps.warn" components={{ time: <RelTime iso={picked.time} /> }} />
               </p>
             </Notice>
             <div className="ui-narrow">
@@ -478,67 +391,89 @@ function DumpsCard({
                   />
                 }
               >
-                <input
-                  className="ui-input"
-                  value={typed}
-                  onChange={(e) => setTyped(e.target.value)}
-                  autoComplete="off"
-                  spellCheck={false}
-                />
+                <input className="ui-input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
               </Field>
             </div>
             <div className="ui-row">
-              <Button
-                variant="destroy"
-                type="submit"
-                disabled={locked || typed !== site}
-              >
+              <Button variant="destroy" type="submit" disabled={locked || typed !== site}>
                 {t("sites.wordpress.dumps.submit")}
               </Button>
-              <Button onClick={() => setPicked(null)}>
-                {t("common.actions.cancel")}
-              </Button>
+              <Button onClick={() => setPicked(null)}>{t("common.actions.cancel")}</Button>
             </div>
           </form>
         )}
-        <p className="ui-hint">
-          {t("sites.wordpress.dumps.hint", { count: 3 })}
-        </p>
+        <p className="ui-hint">{t("sites.wordpress.dumps.hint", { count: 3 })}</p>
       </div>
     </Card>
   );
 }
 
-const activeStatuses = [
-  "active",
-  "active-network",
-  "must-use",
-  "dropin",
-  "parent",
-];
+const activeStatuses = ["active", "active-network", "must-use", "dropin", "parent"];
 
-// ItemTable lists plugins or themes, those with an update first.
+// ItemTable lists plugins or themes, those with an update first. The
+// boxes select rows for an update or for turning WordPress's own
+// auto-updates on or off.
 function ItemTable({
   label,
   rows,
   empty,
   locked,
   onUpdate,
-  allLabel,
+  onAutoUpdates,
 }: {
   label: string;
   rows: WPItem[];
   empty: string;
   locked: boolean;
-  onUpdate: (names: string[]) => void;
-  allLabel: string;
+  onUpdate: (names: string[]) => Promise<boolean>;
+  onAutoUpdates: (names: string[], enable: boolean) => Promise<boolean>;
 }) {
   const { t } = useTranslation();
-  const waiting = rows.filter((p) => p.update).length;
-  const sorted = [...rows].sort(
-    (a, b) => Number(!!b.update) - Number(!!a.update),
-  );
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const sorted = [...rows].sort((a, b) => Number(!!b.update) - Number(!!a.update));
+  // Only rows that still exist count, after the overview was read again.
+  const picked = rows.filter((p) => selected.has(p.name));
+  const allSelected = rows.length > 0 && picked.length === rows.length;
+  const toUpdate = picked.filter((p) => p.update).map((p) => p.name);
+  const toggle = (name: string) =>
+    setSelected((s) => {
+      const n = new Set(s);
+      if (!n.delete(name)) n.add(name);
+      return n;
+    });
+  const act = (run: Promise<boolean>) => void run.then((ok) => ok && setSelected(new Set()));
+
   const columns: Column<WPItem>[] = [
+    {
+      key: "select",
+      header: t("sites.wordpress.select.column"),
+      srHeader: true,
+      headerCell: (
+        <label className="ui-check-cell">
+          <input
+            type="checkbox"
+            className="ui-check"
+            aria-label={t("sites.wordpress.select.all", { what: label })}
+            checked={allSelected}
+            disabled={rows.length === 0}
+            onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((p) => p.name)))}
+          />
+        </label>
+      ),
+      cell: (p) => (
+        <label className="ui-check-cell">
+          <input
+            type="checkbox"
+            className="ui-check"
+            aria-label={t("sites.wordpress.select.one", {
+              name: p.title || p.name,
+            })}
+            checked={selected.has(p.name)}
+            onChange={() => toggle(p.name)}
+          />
+        </label>
+      ),
+    },
     {
       key: "name",
       header: t("sites.wordpress.overview.name"),
@@ -569,64 +504,67 @@ function ItemTable({
     {
       key: "update",
       header: t("sites.wordpress.overview.update"),
-      cell: (p) => (
-        <span className="ui-row">
-          {p.update ? (
-            <Badge tone="warn">{p.update}</Badge>
-          ) : (
-            <span
-              className="ui-hint"
-              aria-label={t("sites.wordpress.overview.none")}
-            >
-              —
-            </span>
-          )}
-          {p.autoUpdate && (
-            <span className="ui-hint">
-              {t("sites.wordpress.overview.autoUpdate")}
-            </span>
-          )}
-        </span>
-      ),
-    },
-    {
-      key: "actions",
-      header: t("sites.wordpress.updates.actions"),
-      srHeader: true,
       cell: (p) =>
         p.update ? (
-          <Button
-            small
-            disabled={locked}
-            onClick={() => onUpdate([p.name])}
-            aria-label={t("sites.wordpress.updates.oneLabel", {
-              name: p.title || p.name,
-            })}
-          >
-            {t("sites.wordpress.updates.one")}
-          </Button>
-        ) : null,
+          <Badge tone="warn">{p.update}</Badge>
+        ) : (
+          <span className="ui-hint" aria-label={t("sites.wordpress.overview.none")}>
+            —
+          </span>
+        ),
+    },
+    {
+      key: "auto",
+      header: t("sites.wordpress.overview.autoUpdates"),
+      cell: (p) =>
+        p.autoUpdate ? <Badge tone="ok">{t("sites.wordpress.overview.on")}</Badge> : <span className="ui-hint">{t("sites.wordpress.overview.off")}</span>,
     },
   ];
   return (
     <section className="ui-stack">
-      <div className="ui-wp-head">
-        <h3 className="ui-flush">
-          {label} <span className="ui-hint">({rows.length})</span>
-        </h3>
-        {waiting > 1 && (
-          <Button small disabled={locked} onClick={() => onUpdate(["all"])}>
-            {allLabel}
+      <h3 className="ui-flush">
+        {label} <span className="ui-hint">({rows.length})</span>
+      </h3>
+      {picked.length > 0 && (
+        <div className="ui-wp-selection" role="region" aria-label={t("sites.wordpress.select.bar", { what: label })}>
+          <strong>{t("sites.wordpress.select.count", { count: picked.length })}</strong>
+          <Button small variant="primary" disabled={locked || toUpdate.length === 0} onClick={() => act(onUpdate(toUpdate))}>
+            {t("sites.wordpress.select.update", { count: toUpdate.length })}
           </Button>
-        )}
-      </div>
-      <Table
-        label={label}
-        columns={columns}
-        rows={sorted}
-        rowKey={(p) => p.name}
-        empty={empty}
-      />
+          <Button
+            small
+            disabled={locked || picked.every((p) => p.autoUpdate)}
+            onClick={() =>
+              act(
+                onAutoUpdates(
+                  picked.filter((p) => !p.autoUpdate).map((p) => p.name),
+                  true,
+                ),
+              )
+            }
+          >
+            {t("sites.wordpress.select.autoOn")}
+          </Button>
+          <Button
+            small
+            disabled={locked || picked.every((p) => !p.autoUpdate)}
+            onClick={() =>
+              act(
+                onAutoUpdates(
+                  picked.filter((p) => p.autoUpdate).map((p) => p.name),
+                  false,
+                ),
+              )
+            }
+          >
+            {t("sites.wordpress.select.autoOff")}
+          </Button>
+          <Button small onClick={() => setSelected(new Set())}>
+            {t("sites.wordpress.select.clear")}
+          </Button>
+        </div>
+      )}
+      <Table label={label} columns={columns} rows={sorted} rowKey={(p) => p.name} empty={empty} />
     </section>
   );
 }

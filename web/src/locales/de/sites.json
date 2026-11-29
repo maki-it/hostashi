@@ -646,7 +646,6 @@
       "installedVersion": "Version",
       "update": "Update",
       "none": "Keins",
-      "autoUpdate": "Auto-Updates an",
       "noPlugins": "Keine Plugins.",
       "noThemes": "Keine Themes.",
       "skipped_one": "{{count}} Eintrag fehlt, weil WordPress ihn in unerwarteter Form gemeldet hat.",
@@ -662,17 +661,15 @@
       },
       "errors": {
         "wordpress_busy": "Gerade läuft ein anderer WordPress-Vorgang dieser Site. Versuch es erneut, wenn er fertig ist."
-      }
+      },
+      "autoUpdates": "Auto-Updates",
+      "on": "An",
+      "off": "Aus"
     },
     "updates": {
       "core": "WordPress aktualisieren",
       "all_one": "{{count}} aktualisieren",
       "all_other": "Alle {{count}} aktualisieren",
-      "allPlugins": "Alle Plugins aktualisieren",
-      "allThemes": "Alle Themes aktualisieren",
-      "one": "Aktualisieren",
-      "oneLabel": "{{name}} aktualisieren",
-      "actions": "Aktionen",
       "running": "Datenbank-Dump wird geschrieben, dann wird aktualisiert …",
       "done_one": "{{count}} Eintrag aktualisiert.",
       "done_other": "{{count}} Einträge aktualisiert.",
@@ -704,6 +701,22 @@
       "submit": "Datenbank wiederherstellen",
       "hint_one": "Updates behalten den neuesten {{count}} Dump im Home der Site unter .hostashi/wordpress/dumps. Site-Backups enthalten sie.",
       "hint_other": "Updates behalten die neuesten {{count}} Dumps im Home der Site unter .hostashi/wordpress/dumps. Site-Backups enthalten sie."
+    },
+    "select": {
+      "column": "Auswahl",
+      "all": "Alle {{what}} auswählen",
+      "one": "{{name}} auswählen",
+      "bar": "Ausgewählte {{what}}",
+      "count_one": "{{count}} ausgewählt",
+      "count_other": "{{count}} ausgewählt",
+      "update_one": "{{count}} aktualisieren",
+      "update_other": "{{count}} aktualisieren",
+      "autoOn": "Auto-Updates an",
+      "autoOff": "Auto-Updates aus",
+      "clear": "Auswahl aufheben",
+      "autoRunning": "Auto-Updates werden geändert …",
+      "autoFailed": "Die Auto-Updates konnten nicht geändert werden: {{error}}.",
+      "autoFailedPlain": "Die Auto-Updates konnten nicht geändert werden."
     }
   }
 }

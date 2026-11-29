@@ -646,7 +646,6 @@
       "installedVersion": "Version",
       "update": "Update",
       "none": "None",
-      "autoUpdate": "Auto-updates on",
       "noPlugins": "No plugins.",
       "noThemes": "No themes.",
       "skipped_one": "{{count}} entry was left out because WordPress reported it in an unexpected form.",
@@ -662,17 +661,15 @@
       },
       "errors": {
         "wordpress_busy": "Another WordPress run of this site is going on. Try again when it has finished."
-      }
+      },
+      "autoUpdates": "Auto-updates",
+      "on": "On",
+      "off": "Off"
     },
     "updates": {
       "core": "Update WordPress",
       "all_one": "Update {{count}}",
       "all_other": "Update all {{count}}",
-      "allPlugins": "Update all plugins",
-      "allThemes": "Update all themes",
-      "one": "Update",
-      "oneLabel": "Update {{name}}",
-      "actions": "Actions",
       "running": "Writing a dump of the database, then updating …",
       "done_one": "{{count}} item updated.",
       "done_other": "{{count}} items updated.",
@@ -704,6 +701,22 @@
       "submit": "Restore database",
       "hint_one": "Updates keep the newest {{count}} dump in the site's home under .hostashi/wordpress/dumps. Site backups include them.",
       "hint_other": "Updates keep the newest {{count}} dumps in the site's home under .hostashi/wordpress/dumps. Site backups include them."
+    },
+    "select": {
+      "column": "Select",
+      "all": "Select all {{what}}",
+      "one": "Select {{name}}",
+      "bar": "Selected {{what}}",
+      "count_one": "{{count}} selected",
+      "count_other": "{{count}} selected",
+      "update_one": "Update {{count}}",
+      "update_other": "Update {{count}}",
+      "autoOn": "Turn auto-updates on",
+      "autoOff": "Turn auto-updates off",
+      "clear": "Clear selection",
+      "autoRunning": "Changing the auto-updates …",
+      "autoFailed": "The auto-updates could not be changed: {{error}}.",
+      "autoFailedPlain": "The auto-updates could not be changed."
     }
   }
 }

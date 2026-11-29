@@ -160,6 +160,19 @@ const shots = [
     },
   },
   {
+    name: "site-wordpress-select",
+    hash: "#/sites/shop/wordpress",
+    ready: "text=WordPress overview",
+    act: async (page) => {
+      await page.getByRole("checkbox", { name: "Select WooCommerce" }).check();
+      await page.getByRole("checkbox", { name: "Select Contact Form 7" }).check();
+      await page.getByRole("heading", { name: "WordPress overview" }).evaluate((h) => {
+        h.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -110);
+      });
+    },
+  },
+  {
     name: "site-wordpress-update-result",
     hash: "#/sites/shop/wordpress",
     ready: "text=WordPress overview",
