@@ -178,7 +178,7 @@ Once WordPress is installed, quick install or not, the **App › WordPress** tab
 
 - the WordPress version, and the newer version WordPress offers, if any;
 - when the panel last checked and how many updates are waiting;
-- the plugins and themes with their status, their version and an offered update, those with an update first. **Auto-updates on** marks the ones WordPress updates in the background by itself.
+- the plugins and themes with their status, their version and an offered update, those with an update first. The **Auto-updates** column shows whether WordPress updates one in the background by itself.
 
 ![The WordPress overview](images/site-wordpress-overview.png)
 
@@ -187,3 +187,27 @@ The panel reads the overview with WP-CLI as the site's user, in its own run next
 The run does not load the site's plugins and themes, so a broken plugin cannot stop it. Plugins that update through their own servers instead of wordpress.org, such as some paid ones, may therefore not show their updates here.
 
 If WordPress cannot be read, for example because its database is not reachable, the card shows WP-CLI's error and its output.
+
+## Updating WordPress, plugins and themes
+
+The overview updates WordPress itself, plugins and themes:
+
+- **Update WordPress** next to the version updates the core.
+- **Update all** at the top updates everything that has an update waiting.
+- The boxes in front of the plugins and themes select single ones. The bar above the table then offers **Update** for the selected ones that have an update, and **Turn auto-updates on** or **off** for WordPress's own background updates of them.
+
+![Plugins selected for an update](images/site-wordpress-select.png)
+
+Every update first writes a dump of the site's database. Without that dump nothing is updated. Then WP-CLI updates as the site's user, without loading the site's plugins, and the panel reads the overview again and empties the site's page cache. The card lists what changed, item by item, with WP-CLI's message for an item that could not be updated and the whole output under **Show log**.
+
+![The result of an update](images/site-wordpress-update-result.png)
+
+### Database dumps and restore
+
+The dumps are kept in the site's home under `.hostashi/wordpress/dumps`, readable only by the site's user; updates keep the newest three. Site backups include them. The **Database dumps** card lists them.
+
+**Restore** loads one back into the site's database after you typed the site's name. This replaces the whole database: posts, comments, orders and settings since the dump are lost. Files, plugins and themes stay as they are, so a plugin that changed its tables in an update may need its old version too. After the restore the panel flushes WordPress's object cache, reads the overview again and empties the page cache.
+
+![Restoring a database dump](images/site-wordpress-restore.png)
+
+An API token needs the scope `databases:delete` as well as `sites:write` to restore a dump.
