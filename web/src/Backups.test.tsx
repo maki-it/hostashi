@@ -466,4 +466,74 @@ describe("Backups", () => {
     await user.click(screen.getByRole("button", { name: "Jetzt sichern" }));
     expect(await screen.findByText("Ein Backup-Lauf ist im Gange.")).toBeInTheDocument();
   });
+
+  it("sets an S3 target from a preset, tests it before saving and keeps the secret write-only", async () => {
+    const user = userEvent.setup();
+    const s3 = { endpoint: "fsn1.your-objectstorage.com", bucket: "maki-backups", prefix: "hostashi", region: "fsn1", accessKeyId: "AKIAEXAMPLE01", secretAccessKey: "s3cr3t-value" };
+    const target = { kind: "s3", user: "", host: "", port: 0, path: "", s3 };
+    const saved: BackupInfo = {
+      ...fresh,
+      settings: { ...defaults, target: { ...target, kind: "s3", s3: { ...s3, secretAccessKey: "" } } },
+      s3SecretSet: true,
+      ready: true,
+    };
+    const calls = mockFetch({
+      "GET /api/v1/backups": { body: fresh },
+      "POST /api/v1/backups/test": { status: 202, body: { running: true } },
+      "GET /api/v1/backups/test": { body: { running: false, result: "empty", repository: "s3:https://fsn1.your-objectstorage.com/maki-backups/hostashi" } },
+      "PUT /api/v1/backups/settings": { body: saved },
+      "GET /api/v1/sites": { body: { sites: [] } },
+      "GET /api/v1/backups/deleted": { body: { sites: [] } },
+    });
+    render(<Harness />);
+    expect(await screen.findByText(/Not set up yet/)).toBeInTheDocument();
+    await user.click(screen.getByLabelText("S3-compatible object storage"));
+    expect(screen.getByLabelText("Provider")).toHaveValue("hetzner");
+    expect(screen.getByLabelText("Endpoint")).toHaveValue("fsn1.your-objectstorage.com");
+    await user.type(screen.getByLabelText("Bucket"), "maki-backups");
+    await user.type(screen.getByLabelText("Access key ID"), "AKIAEXAMPLE01");
+    await user.type(screen.getByLabelText("Secret access key"), "s3cr3t-value");
+    await user.click(screen.getByRole("button", { name: "Test connection" }));
+    expect(await screen.findByText(/the first backup run creates the repository/)).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "POST" && c.path === "/api/v1/backups/test")?.body).toEqual({ target });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("tab", { name: "Configuration" })).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ ...defaults, target });
+    // S3 has neither an SSH key to add nor a host key.
+    expect(screen.queryByLabelText("Public key")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Host key" })).not.toBeInTheDocument();
+  });
+
+  it("asks to type the new bucket before it moves to another repository", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch({
+      "GET /api/v1/backups": { body: ready },
+      "PUT /api/v1/backups/settings": { body: ready },
+      "GET /api/v1/sites": { body: { sites: [] } },
+      "GET /api/v1/backups/deleted": { body: { sites: [] } },
+    });
+    render(<Harness initial="tab=config" />);
+    await user.click(await screen.findByLabelText("S3-compatible object storage"));
+    await user.selectOptions(screen.getByLabelText("Provider"), "aws");
+    expect(screen.getByLabelText("Region")).toHaveValue("eu-central-1");
+    await user.type(screen.getByLabelText("Bucket"), "web3-backups");
+    await user.type(screen.getByLabelText("Access key ID"), "AKIAEXAMPLE02");
+    await user.type(screen.getByLabelText("Secret access key"), "other-secret");
+    expect(screen.getByText("This starts a new, empty repository")).toBeInTheDocument();
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+    const confirm = screen.getByLabelText(/Type the new bucket/);
+    expect(within(confirm.closest(".ui-field")!).getByText("web3-backups")).toHaveClass("ui-confirm-phrase");
+    await user.type(confirm, "web3-backups");
+    expect(save).toBeEnabled();
+    await user.click(save);
+    expect((calls.find((c) => c.method === "PUT")?.body as { target: { s3: { bucket: string } } }).target.s3.bucket).toBe("web3-backups");
+  });
+
+  it("tests a saved SFTP target only once its host key is trusted", async () => {
+    mockFetch({ "GET /api/v1/backups": { body: withTarget } });
+    render(<Harness />);
+    expect(await screen.findByRole("button", { name: "Test connection" })).toBeDisabled();
+    expect(screen.getByText("Trust the host key first.")).toBeInTheDocument();
+  });
 });

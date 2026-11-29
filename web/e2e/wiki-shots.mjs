@@ -495,6 +495,53 @@ const shots = [
       await page.getByRole("group", { name: "Keep snapshots" }).evaluate((h) => h.scrollIntoView({ block: "start" }));
     },
   },
+  {
+    // An S3 target (ADR-0081), tested with "Test connection".
+    name: "backups-s3",
+    hash: "#/backups?tab=config",
+    ready: "input[name=backup-kind][value=s3]:checked",
+    height: 1500,
+    answers: {
+      "**/api/v1/backups": {
+        settings: {
+          version: 3,
+          target: { kind: "s3", user: "", host: "", port: 0, path: "", s3: { endpoint: "fsn1.your-objectstorage.com", bucket: "maki-backups", prefix: "web1", region: "fsn1", accessKeyId: "EXAMPLEKEYID0123ABCD" } },
+          retention: { hourly: 0, daily: 7, weekly: 4, monthly: 6, yearly: 0 },
+          intervalHours: 24,
+          windowStart: 2,
+          windowEnd: 5,
+          readParts: 12,
+          deletedSiteDays: 0,
+        },
+        publicKey: "",
+        hostKey: "",
+        ready: true,
+        s3SecretSet: true,
+        status: { running: false, ok: true, items: [], maintenanceOk: true },
+      },
+    },
+    act: async (page) => {
+      await page.getByRole("button", { name: /Test connection|Verbindung testen/ }).click();
+      await page.locator(".ui-notice.ui-tone-ok").first().waitFor();
+      await page.getByRole("group").first().evaluate((h) => h.scrollIntoView({ block: "start" }));
+    },
+  },
+  {
+    // Moving from SFTP to S3 starts a new repository: type the bucket.
+    name: "backups-s3-move",
+    hash: "#/backups?tab=config",
+    ready: "input[name=backup-kind][value=s3]",
+    act: async (page) => {
+      await page.locator("input[name=backup-kind][value=s3]").check();
+      await page.locator("form select").first().selectOption("hetzner");
+      const inputs = page.locator("form fieldset").first().locator("input.ui-input");
+      // endpoint, region, bucket, prefix, key ID, secret
+      await inputs.nth(2).fill("maki-backups");
+      await inputs.nth(4).fill("EXAMPLEKEYID0123ABCD");
+      await inputs.nth(5).fill("example-secret");
+      await page.locator(".ui-notice.ui-tone-warn").first().evaluate((n) => n.scrollIntoView({ block: "center" }));
+    },
+  },
   { name: "firewall", hash: "#/firewall", ready: "text=Allowlists" },
   {
     name: "firewall-bans",
