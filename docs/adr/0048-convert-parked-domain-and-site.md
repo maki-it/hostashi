@@ -1,6 +1,6 @@
 # ADR-0048 Convert a parked domain into a site and back
 
-**Status:** Accepted (Kim, 2026-11-21). **Date drafted:** 2026-11-21. **Decides:** Kim. **Related:** ADR-0006 (state store and reconciler), ADR-0018 (API), ADR-0023 (panel certificate names), ADR-0027 (maintenance and parking pages), ADR-0035 (roles), ADR-0037 (UI redesign), ADR-0039 (certificate management).
+**Status:** Accepted (Kim, 2026-11-21); Addendum 1 Proposed (2026-11-29). **Date drafted:** 2026-11-21. **Decides:** Kim. **Related:** ADR-0006 (state store and reconciler), ADR-0018 (API), ADR-0023 (panel certificate names), ADR-0027 (maintenance and parking pages), ADR-0035 (roles), ADR-0037 (UI redesign), ADR-0039 (certificate management).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
@@ -10,7 +10,7 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 - ADR-0027 says only: "A domain is either parked or belongs to a site, never both; turning a parked domain into a site removes the parking." There is no conversion flow in the panel [V: ADR-0027, `web/src/Parked.tsx`].
 - Today a site that is created with a parked domain silently deletes the parking in the same transaction that stores the site's domains [V: `store.insertDomains`]. If the new site then fails to go live, `removeAfterFailure` removes the site, but the parking is not restored: the domain is then neither parked nor a site [V: `hosting.Create`, `hosting.removeAfterFailure`].
 - The other direction does not exist. Parking a domain of a site is refused with `ErrDomainTaken` [V: `store.PutParked`]. Today it takes two steps: delete the site, then park its domains one by one. Between the two steps the domains are served by nothing [V: code].
-- A parked domain's certificate is stored under the agent name `_park-<n>`, a site's under the site's name [V: `agentapi.ParkName`]. The certificate cannot simply move, because a site usually has more names (for example `www.`) [A].
+- A parked domain's certificate is stored under the agent name `_park-<n>`, a site's under the site's name [V: `agentapi.ParkName`]. The certificate cannot simply move, because a site usually has more names (for example `www.`) [A]. Superseded by Addendum 1: a copy works, because the agent only checks that a certificate covers the domain [V: `certs.Covers`].
 - Deleting a site removes its files, databases, cron jobs and SSH logins (agent) and cannot be undone. Server backups (restic) keep their snapshots after a site is deleted [V: `hosting.Delete`, ADR-0008].
 - Scopes: creating a site is `sites:create`, deleting `sites:delete`, parking `parked:write` [V: `internal/authz`].
 - "Show a status page when a site is disabled" is a separate v1 thread and keeps the site's files [V: project memory]. It is not part of this ADR.
@@ -57,3 +57,29 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 None left.
 
 1. ~~Site → parked: park all domains of the site?~~ Decided (Kim, 2026-11-21): the dialog lists the domains with checkboxes, all checked by default; unchecked ones become free.
+
+## Addendum 1: keep the site's certificate when parking (2026-11-29)
+
+**Status:** Proposed. Kim asked why "Delete and park domains" gets a new Let's Encrypt certificate instead of keeping the site's (Kim, 2026-11-29).
+
+**Context**
+
+- Today the parked rows start without a certificate (`tls_not_after` empty), `renewParked` gets a new one in the background, and the site's certificate is removed with the site [V: `store.ParkSiteDomains`, `hosting.renewParked`, agent `site.delete`].
+- Until the new certificate is there, the parked domain is served over HTTP only [V: `hosting.applyWeb`, `tls := p.TLS && s.parkCovers(p, 0)`]. If the site sent HSTS (ADR-0056), browsers refuse the HTTP answer in that gap [U]. If the ACME order fails (DNS moved, rate limit), the gap lasts until the next retry [V: `SetParkedTLSError`].
+- The reason given in the context above does not hold: the agent serves a parked domain with any live pair that covers it [V: `agent.parkedFor`, `certs.Covers`]. A site certificate for `example.com` and `www.example.com` covers the parked `example.com`, and a wildcard certificate (ADR-0075) covers a parked `shop.example.com`.
+- Let's Encrypt limits (50 certificates per registered domain per week, 5 per identical name set) are rarely reached on one server [U, E]; they are a minor reason here.
+
+**Decision**
+
+- New typed agent operation `tls.copy {from, to, domains}`: it copies the live key and certificate of `from` (a site) to `to` (a `_park-<n>` name), only if the certificate is valid now and covers every name in `domains`. Files stay root `0600` below the agent's certificate folder; the key never leaves the agent and is not returned. It returns the certificate info (`notAfter`, trusted). No `os/exec`, no new exception.
+- `DeleteAndPark` with HTTPS: after `ParkSiteDomains` and before the `web.apply`, each chosen domain whose site certificate covers it gets a copy under its `_park-<n>`. The parked row stores the certificate's end date and the site's certificate source: Let's Encrypt stays `letsencrypt`, an own certificate (ADR-0039) stays `custom` with its trusted flag. The same `web.apply` then serves the parked domains over HTTPS, so there is no HTTP-only gap.
+- If the copy fails or the site has no valid certificate for a domain, that domain is parked as today (certificate in the background). The failure is logged, the action does not fail.
+- Renewal does not change: a `letsencrypt` parked domain is renewed before it expires with its own certificate for just that domain (HTTP-01, as every parked domain). A `custom` one is not renewed and shows the expiry warnings of ADR-0039.
+- If the `web.apply` fails, the parked rows are removed as today; the copied files are removed by the next web state (`pruneParkCerts`).
+- Parked domain → site stays as it is: the new site usually adds `www.`, which the parked certificate does not cover.
+
+**Consequences**
+
+- Agent: `tls.copy` in `internal/agentapi` and `internal/certs` (`Store.Copy`) with tests: a copy that covers the domains, a certificate that does not cover them, an expired one, a missing source, invalid names (including copying onto a site or the panel name), and the file modes.
+- Hosting: copy step in `DeleteAndPark`, tests for a covered domain (served over HTTPS in the first web state), an uncovered one (no copy) and a failing copy (parked without certificate).
+- No API change, no migration (the parked row has the certificate columns since ADR-0039), no UI change. The wiki line "until then HTTP only" changes to say the site's certificate is kept when it covers the domain.
