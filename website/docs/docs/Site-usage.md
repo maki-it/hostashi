@@ -1,3 +1,9 @@
+---
+tags:
+  - Monitoring
+  - Performance
+---
+
 # Site usage
 
 **For:** a site's own usage, everyone who may see the site. The ranking of all sites, admins only.

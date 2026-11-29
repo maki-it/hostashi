@@ -1,3 +1,12 @@
+---
+tags:
+  - Sites
+  - PHP
+  - Node.js
+  - Python
+  - WordPress
+---
+
 # Site types
 
 **For:** panel admins and managers. Users see the type of their sites and can switch a site between static and PHP.

@@ -1,3 +1,9 @@
+---
+tags:
+  - Logs
+  - Troubleshooting
+---
+
 # Site logs
 
 **For:** admins and managers for every site, users for their own sites.

@@ -1,3 +1,10 @@
+---
+tags:
+  - Files
+  - Git
+  - Automation
+---
+
 # Git deploy
 
 **For:** admins and managers of a site set up the repository; everybody who can open the site, users too, can deploy and roll back.

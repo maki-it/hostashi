@@ -1,3 +1,10 @@
+---
+tags:
+  - Domains
+  - HTTPS
+  - DNS
+---
+
 # DNS accounts
 
 **For:** admins. Managers and users see which check a site uses but cannot switch it to DNS, because DNS can get certificates for names that do not point to this server.

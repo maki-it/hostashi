@@ -1,3 +1,9 @@
+---
+tags:
+  - Files
+  - Troubleshooting
+---
+
 # Reset file permissions
 
 Files of a site belong to the site's own Linux user (the site's name). When files were copied in as root, unpacked from an archive or set to modes that are too open or too tight, the site can stop working: PHP cannot write its uploads, or nginx answers 403 for a file that exists. **Reset file permissions** puts everything back in one step.

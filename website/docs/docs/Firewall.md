@@ -1,3 +1,9 @@
+---
+tags:
+  - Security
+  - Server admin
+---
+
 # Firewall
 
 **For:** panel admins.

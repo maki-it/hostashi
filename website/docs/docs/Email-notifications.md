@@ -1,3 +1,9 @@
+---
+tags:
+  - Monitoring
+  - Panel admin
+---
+
 # Email notifications
 
 Hostashi can send invitations, security notes and notifications by email. It does not run a mail server: it hands every message to an SMTP relay you already have, such as your own mail server or a sending service.

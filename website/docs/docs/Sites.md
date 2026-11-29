@@ -1,3 +1,8 @@
+---
+tags:
+  - Sites
+---
+
 # Sites
 
 **For:** panel admins and managers. Users see and change only the sites they were given.

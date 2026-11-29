@@ -1,3 +1,9 @@
+---
+tags:
+  - Security
+  - Files
+---
+
 # Virus scan
 
 **For:** admins switch the scan on for the server. Everybody who can open a site, users too, can scan it and quarantine flagged files. Admins and managers of the site change its schedule, mark false positives and restore files from the quarantine.

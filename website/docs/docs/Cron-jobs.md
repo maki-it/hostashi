@@ -1,3 +1,9 @@
+---
+tags:
+  - Sites
+  - Automation
+---
+
 # Cron jobs
 
 **For:** everybody who can open a site, including users.

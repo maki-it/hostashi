@@ -1,3 +1,9 @@
+---
+tags:
+  - Getting started
+  - Panel admin
+---
+
 # First steps
 
 **For:** the first panel admin, right after the [install](Install.md).

@@ -1,3 +1,9 @@
+---
+tags:
+  - Install
+  - Security
+---
+
 # Releases
 
 **For:** maintainers of Hostashi.

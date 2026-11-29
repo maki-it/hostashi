@@ -1,3 +1,10 @@
+---
+tags:
+  - Sites
+  - WordPress
+  - Databases
+---
+
 # Staging and copies
 
 **For:** panel admins and managers.

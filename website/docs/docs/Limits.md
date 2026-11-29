@@ -1,3 +1,9 @@
+---
+tags:
+  - Sites
+  - Performance
+---
+
 # Limits
 
 **For:** panel admins and managers set limits; users can see them.

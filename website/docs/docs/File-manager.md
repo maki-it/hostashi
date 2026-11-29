@@ -1,3 +1,8 @@
+---
+tags:
+  - Files
+---
+
 # File manager
 
 Every site has a **Files › File manager** tab between "Domains & HTTPS" and "PHP". It shows the site's home folder (`/home/<site>`); the web root is `htdocs`.

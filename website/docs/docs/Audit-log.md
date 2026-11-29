@@ -1,3 +1,9 @@
+---
+tags:
+  - Security
+  - Logs
+---
+
 # Audit log
 
 **For:** admins. Managers and users do not see the audit log.

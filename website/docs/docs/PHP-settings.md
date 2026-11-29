@@ -1,3 +1,9 @@
+---
+tags:
+  - PHP
+  - Performance
+---
+
 # PHP settings
 
 **For:** everyone who can change the site.

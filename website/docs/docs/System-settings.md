@@ -1,3 +1,9 @@
+---
+tags:
+  - Server admin
+  - Panel admin
+---
+
 # System settings
 
 **For:** admins. Managers and users do not see the page.

@@ -1,3 +1,9 @@
+---
+tags:
+  - Migration
+  - Server admin
+---
+
 # Moving from CloudPanel
 
 **For:** panel admins.

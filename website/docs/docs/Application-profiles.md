@@ -1,3 +1,10 @@
+---
+tags:
+  - Security
+  - WordPress
+  - PHP
+---
+
 # Application profiles and hardening
 
 **For:** everyone who can change the site.

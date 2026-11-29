@@ -1,3 +1,10 @@
+---
+tags:
+  - Users
+  - Security
+  - Panel admin
+---
+
 # Users and roles
 
 **For:** panel admins.

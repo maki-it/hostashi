@@ -1,3 +1,8 @@
+---
+tags:
+  - Databases
+---
+
 # Databases
 
 **For:** everybody who can open a site, including users.

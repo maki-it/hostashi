@@ -1,3 +1,8 @@
+---
+tags:
+  - Domains
+---
+
 # Parked domains
 
 A parked domain is a domain without a site. The web server answers every request for it with a parking page and status 200, over HTTPS once its certificate is there. Use it for a domain you own but do not use yet, or for an old domain you want to keep answering.

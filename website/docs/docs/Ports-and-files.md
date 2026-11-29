@@ -1,3 +1,9 @@
+---
+tags:
+  - Server admin
+  - Security
+---
+
 # Ports and files
 
 **For:** server admin.

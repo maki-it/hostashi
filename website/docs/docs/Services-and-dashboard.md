@@ -1,3 +1,9 @@
+---
+tags:
+  - Monitoring
+  - Server admin
+---
+
 # Services and dashboard
 
 **For:** admins. Managers and users see neither the services nor the dashboard.

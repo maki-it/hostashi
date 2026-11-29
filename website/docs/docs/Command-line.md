@@ -1,3 +1,10 @@
+---
+tags:
+  - CLI
+  - API
+  - Server admin
+---
+
 # Command line
 
 **For:** server admin. Every command runs on the server as root, for example with `sudo`, unless it says otherwise.

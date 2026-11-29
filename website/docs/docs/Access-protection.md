@@ -1,3 +1,9 @@
+---
+tags:
+  - Security
+  - Sites
+---
+
 # Access protection
 
 **For:** everyone who can change the site.

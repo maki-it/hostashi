@@ -1,3 +1,10 @@
+---
+tags:
+  - Performance
+  - PHP
+  - WordPress
+---
+
 # Object cache
 
 An object cache keeps the results of expensive work, such as database queries, in memory between requests. WordPress and many other PHP apps can use one through a plugin. Hostashi gives every site that wants one its own cache: a Valkey server (an open-source fork of Redis that speaks the same protocol) that runs as the site's own user.

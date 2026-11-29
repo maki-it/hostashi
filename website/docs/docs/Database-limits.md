@@ -1,3 +1,9 @@
+---
+tags:
+  - Databases
+  - Monitoring
+---
+
 # Database limits
 
 **For:** administrators, who edit the presets, and managers, who change the limits of a site. Everyone who can open a site sees its values.

@@ -1,3 +1,10 @@
+---
+tags:
+  - Files
+  - SSH
+  - Security
+---
+
 # SSH and SFTP
 
 **For:** everybody who can open a site, including users.

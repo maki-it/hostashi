@@ -1,3 +1,9 @@
+---
+tags:
+  - Troubleshooting
+  - Server admin
+---
+
 # Recovery
 
 What to do when you cannot get into the panel any more.

@@ -1,3 +1,10 @@
+---
+tags:
+  - API
+  - Users
+  - Security
+---
+
 # API tokens
 
 **For:** everyone with a panel account.

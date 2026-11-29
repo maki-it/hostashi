@@ -1,3 +1,9 @@
+---
+tags:
+  - Domains
+  - Security
+---
+
 # Real visitor address
 
 **For:** everyone who can change the site; own proxy addresses only admins.

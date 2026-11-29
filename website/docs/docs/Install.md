@@ -1,3 +1,10 @@
+---
+tags:
+  - Getting started
+  - Install
+  - Server admin
+---
+
 # Install
 
 **For:** server admin (needs root on the server).

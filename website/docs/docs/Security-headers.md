@@ -1,3 +1,9 @@
+---
+tags:
+  - Security
+  - HTTPS
+---
+
 # Security headers
 
 **For:** everyone who can change the site.
