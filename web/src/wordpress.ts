@@ -46,13 +46,20 @@ export function getWordPress(site: string): Promise<WordPressStatus> {
   return request<WordPressStatus>("GET", path(site));
 }
 
-export function installWordPress(site: string, input: WordPressInput): Promise<WordPressStart> {
+export function installWordPress(
+  site: string,
+  input: WordPressInput,
+): Promise<WordPressStart> {
   return request<WordPressStart>("POST", path(site), input);
 }
 
 // reinstallWordPress empties the document root and installs a new
 // WordPress; confirm is the site's name.
-export function reinstallWordPress(site: string, input: WordPressInput, confirm: string): Promise<WordPressStart> {
+export function reinstallWordPress(
+  site: string,
+  input: WordPressInput,
+  confirm: string,
+): Promise<WordPressStart> {
   return request<WordPressStart>("POST", path(site) + "/reinstall", {
     ...input,
     confirm,
@@ -61,14 +68,18 @@ export function reinstallWordPress(site: string, input: WordPressInput, confirm:
 
 export function wordPressMessage(err: unknown): string {
   if (err instanceof ApiError) {
-    if (err.code === "wordpress_unavailable" || err.code === "not_found") return i18n.t(`sites.wordpress.errors.${err.code}`);
+    if (err.code === "wordpress_unavailable" || err.code === "not_found")
+      return i18n.t(`sites.wordpress.errors.${err.code}`);
     if (err.code === "invalid_argument")
       return err.message
         .replace(/^hosting: invalid input: (wordpress: )?/, "")
         .replace(/^./, (c) => c.toUpperCase())
         .replace(/\.?$/, ".");
-    if (/not empty/.test(err.message)) return i18n.t("sites.wordpress.errors.notEmpty");
-    return err.message.replace(/^wpunit: /, "").replace(/^./, (c) => c.toUpperCase());
+    if (/not empty/.test(err.message))
+      return i18n.t("sites.wordpress.errors.notEmpty");
+    return err.message
+      .replace(/^wpunit: /, "")
+      .replace(/^./, (c) => c.toUpperCase());
   }
   return i18n.t("sites.wordpress.errors.generic");
 }
@@ -94,12 +105,28 @@ export type WPOverview = {
   skipped?: number;
 };
 
+// What an update did to one item; core is named "wordpress".
+export type WPUpdateItem = {
+  kind: "core" | "plugin" | "theme";
+  name: string;
+  oldVersion?: string;
+  newVersion?: string;
+  error?: string;
+};
+
+export type WPUpdateResult = {
+  // The dump written before the update.
+  dump: string;
+  items: WPUpdateItem[];
+};
+
 export type WordPressTask = {
-  kind?: string;
+  kind?: "inspect" | "update" | "restore" | string;
   state: WordPressState;
   started?: string;
   error?: string;
   log?: string;
+  update?: WPUpdateResult;
 };
 
 export type WordPressOverviewStatus = {
@@ -111,10 +138,50 @@ export type WordPressOverviewStatus = {
   task: WordPressTask;
 };
 
-export function getWordPressOverview(site: string): Promise<WordPressOverviewStatus> {
+export function getWordPressOverview(
+  site: string,
+): Promise<WordPressOverviewStatus> {
   return request<WordPressOverviewStatus>("GET", path(site) + "/overview");
 }
 
 export function refreshWordPressOverview(site: string): Promise<WordPressTask> {
   return request<WordPressTask>("POST", path(site) + "/overview/refresh");
+}
+
+// What an update updates: plugins and themes by slug, or ["all"].
+export type WordPressUpdate = {
+  core?: boolean;
+  plugins?: string[];
+  themes?: string[];
+};
+
+// updateWordPress writes a dump of the site's database first, then
+// updates; the overview's task follows it.
+export function updateWordPress(
+  site: string,
+  u: WordPressUpdate,
+): Promise<WordPressTask> {
+  return request<WordPressTask>("POST", path(site) + "/update", u);
+}
+
+// A dump an update wrote, newest first.
+export type WPDump = { name: string; time: string; size: number };
+
+export async function listWordPressDumps(site: string): Promise<WPDump[]> {
+  return (await request<{ dumps: WPDump[] }>("GET", path(site) + "/dumps"))
+    .dumps;
+}
+
+// restoreWordPressDump loads a dump back into the site's database;
+// confirm is the site's name.
+export function restoreWordPressDump(
+  site: string,
+  dump: string,
+  confirm: string,
+): Promise<WordPressTask> {
+  return request<WordPressTask>(
+    "POST",
+    path(site) + "/dumps/" + encodeURIComponent(dump) + "/restore",
+    { confirm },
+  );
 }

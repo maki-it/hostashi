@@ -14,7 +14,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
-import { answer } from "./wiki-fixtures.mjs";
+import { answer, updatedOverview } from "./wiki-fixtures.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 // SHOTS_OUT, SHOTS_SCHEME (light, dark), SHOTS_WIDTH and SHOTS_LOCALE
@@ -154,6 +154,33 @@ const shots = [
     act: async (page) => {
       await page.getByRole("table", { name: "Plugins" }).waitFor();
       await page.getByRole("heading", { name: "WordPress overview" }).evaluate((h) => {
+        h.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -110);
+      });
+    },
+  },
+  {
+    name: "site-wordpress-update-result",
+    hash: "#/sites/shop/wordpress",
+    ready: "text=WordPress overview",
+    answers: { "**/api/v1/sites/shop/wordpress/overview": updatedOverview },
+    act: async (page) => {
+      await page.getByText("1 of 3 updates failed.").waitFor();
+      await page.getByRole("heading", { name: "WordPress overview" }).evaluate((h) => {
+        h.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -110);
+      });
+    },
+  },
+  {
+    name: "site-wordpress-restore",
+    hash: "#/sites/shop/wordpress",
+    ready: "text=WordPress overview",
+    act: async (page) => {
+      const table = page.getByRole("table", { name: "Database dumps" });
+      await table.getByRole("button", { name: "Restore" }).first().click();
+      await page.getByLabel(/to confirm/).fill("shop");
+      await page.getByRole("heading", { name: "Database dumps" }).evaluate((h) => {
         h.scrollIntoView({ block: "start" });
         window.scrollBy(0, -110);
       });
@@ -485,6 +512,11 @@ try {
     if (only.length && !only.includes(s.name)) continue;
     const page = await context.newPage();
     if (s.height) await page.setViewportSize({ width, height: s.height });
+    // A shot can answer some calls itself, for a state the sample data
+    // does not have.
+    for (const [glob, body] of Object.entries(s.answers ?? {})) {
+      await page.route(glob, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(body) }));
+    }
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     await page.clock.setFixedTime(new Date("2026-11-22T18:00:00Z"));

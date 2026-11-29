@@ -663,6 +663,47 @@
       "errors": {
         "wordpress_busy": "Another WordPress run of this site is going on. Try again when it has finished."
       }
+    },
+    "updates": {
+      "core": "Update WordPress",
+      "all_one": "Update {{count}}",
+      "all_other": "Update all {{count}}",
+      "allPlugins": "Update all plugins",
+      "allThemes": "Update all themes",
+      "one": "Update",
+      "oneLabel": "Update {{name}}",
+      "actions": "Actions",
+      "running": "Writing a dump of the database, then updating …",
+      "done_one": "{{count}} item updated.",
+      "done_other": "{{count}} items updated.",
+      "someFailed_one": "{{failed}} of {{count}} update failed.",
+      "someFailed_other": "{{failed}} of {{count}} updates failed.",
+      "nothing": "The update found nothing to update.",
+      "itemFailed": "not updated: {{error}}",
+      "failed": "The update failed: {{error}}.",
+      "failedPlain": "The update failed.",
+      "dumpWritten": "A dump of the database was written before the update. You find it under Database dumps.",
+      "hint": "Every update writes a dump of the site's database first. Without that dump nothing is updated.",
+      "coreName": "WordPress"
+    },
+    "dumps": {
+      "title": "Database dumps",
+      "time": "Written",
+      "size": "Size",
+      "file": "File",
+      "actions": "Actions",
+      "restore": "Restore",
+      "empty": "No dumps yet. The first update writes one.",
+      "running": "Restoring the database …",
+      "restored": "Database restored. WordPress was read again.",
+      "failed": "The restore failed: {{error}}.",
+      "failedPlain": "The restore failed.",
+      "warnTitle": "The whole database is replaced",
+      "warn": "The site's database goes back to its state from <time></time>. Posts, comments, orders and settings since then are lost. Files, plugins and themes stay as they are now.",
+      "confirm": "Type <phrase>{{name}}</phrase> to confirm",
+      "submit": "Restore database",
+      "hint_one": "Updates keep the newest {{count}} dump in the site's home under .hostashi/wordpress/dumps. Site backups include them.",
+      "hint_other": "Updates keep the newest {{count}} dumps in the site's home under .hostashi/wordpress/dumps. Site backups include them."
     }
   }
 }

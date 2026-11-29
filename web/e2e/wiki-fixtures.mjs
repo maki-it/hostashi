@@ -675,6 +675,13 @@ const routes = [
   ["POST", /^\/sites\/[^/]+\/profile\/preview$/, () => ({ config: serverBlock })],
   ["GET", /^\/profiles$/, () => allProfiles],
   // shop has WordPress already, for the reinstall.
+  ["GET", /^\/sites\/shop\/wordpress\/dumps$/, () => ({
+    dumps: [
+      { name: "20261122T173905Z-before-update.sql", time: "2026-11-22T17:39:05Z", size: 18874368 },
+      { name: "20261115T091210Z-before-update.sql", time: "2026-11-15T09:12:10Z", size: 18350080 },
+      { name: "20261102T201544Z-before-update.sql", time: "2026-11-02T20:15:44Z", size: 17825792 },
+    ],
+  })],
   ["GET", /^\/sites\/shop\/wordpress\/overview$/, () => ({
     overview: {
       version: "7.1.4",
@@ -797,3 +804,38 @@ export function answer(method, path, query) {
   }
   return undefined;
 }
+
+// The shop's overview after an update of which one item failed.
+export const updatedOverview = {
+  overview: {
+    version: "7.1.5",
+    plugins: [
+      { name: "akismet", title: "Akismet Anti-spam: Spam Protection", status: "active", version: "5.6", autoUpdate: true },
+      { name: "woocommerce", title: "WooCommerce", status: "active", version: "10.3.4", update: "10.3.5" },
+      { name: "contact-form-7", title: "Contact Form 7", status: "active", version: "6.1.3" },
+      { name: "hello", title: "Hello Dolly", status: "inactive", version: "1.7.2" },
+    ],
+    themes: [
+      { name: "storefront", title: "Storefront", status: "active", version: "4.6.1" },
+      { name: "twentytwentyfive", title: "Twenty Twenty-Five", status: "inactive", version: "1.3", update: "1.4" },
+    ],
+  },
+  checked: "2026-11-22T17:41:30Z",
+  updates: 2,
+  stale: false,
+  task: {
+    kind: "update",
+    state: "failed",
+    started: "2026-11-22T17:39:00Z",
+    error: "1 of 3 updates failed",
+    log: "Success: WordPress updated successfully.\nWarning: woocommerce: Download failed. Not Found\nError: 1 of 3 updates failed\n",
+    update: {
+      dump: "20261122T173905Z-before-update.sql",
+      items: [
+        { kind: "core", name: "wordpress", oldVersion: "7.1.4", newVersion: "7.1.5" },
+        { kind: "plugin", name: "akismet", oldVersion: "5.5", newVersion: "5.6" },
+        { kind: "plugin", name: "woocommerce", error: "Download failed. Not Found" },
+      ],
+    },
+  },
+};
