@@ -99,43 +99,45 @@ export function WordPressCard({ site }: { site: Site }) {
   return (
     <>
       <Card title={title}>
-        {secret && <PasswordBox secret={secret} onClose={() => setSecret(null)} />}
-        {status.state === "running" && <Notice tone="info" title={t("sites.wordpress.running")} />}
-        {finished && status.installed && (
-          <Notice tone="ok" title={t("sites.wordpress.installed")}>
-            <Trans i18nKey="sites.wordpress.loginAt" values={{ url }} components={{ a: <a href={url + "/wp-admin/"} target="_blank" rel="noreferrer noopener" /> }} />
-          </Notice>
-        )}
-        {finished && status.installed && status.rewrite && <RewriteNotice site={site.name} rewrite={status.rewrite} reload={load} />}
-        {status.state === "failed" && (
-          <Notice tone="err" title={status.error ? t("sites.wordpress.failedWith", { error: status.error }) : t("sites.wordpress.failed")}>
-            {t("sites.wordpress.dbStays")}
-          </Notice>
-        )}
-        {finished && !status.installed && status.empty === false && (
-          <Notice tone="info" title={t("sites.wordpress.occupied")}>
-            {t("sites.wordpress.occupiedText")}
-          </Notice>
-        )}
-        {status.log && status.state !== "none" && (
-          <details className="ui-job-log" open={status.state === "failed"}>
-            <summary>{running ? t("sites.wordpress.progress") : t("sites.wordpress.log")}</summary>
-            <pre className="ui-code" aria-label={t("sites.wordpress.logLabel")}>
-              {status.log}
-            </pre>
-          </details>
-        )}
-        {finished && !occupied && <InstallForm site={site} onStarted={started} />}
-        {occupied && !reinstalling && (
-          <div className="ui-row">
-            <Button variant="danger" onClick={() => setReinstalling(true)}>
-              {t("sites.wordpress.reinstall")}
-            </Button>
-          </div>
-        )}
-        {occupied && reinstalling && (
-          <InstallForm site={site} reinstall={{ database: status.database }} onStarted={started} onCancel={() => setReinstalling(false)} />
-        )}
+        <div className="ui-stack">
+          {secret && <PasswordBox secret={secret} onClose={() => setSecret(null)} />}
+          {status.state === "running" && <Notice tone="info" title={t("sites.wordpress.running")} />}
+          {finished && status.installed && (
+            <Notice tone="ok" title={t("sites.wordpress.installed")}>
+              <Trans i18nKey="sites.wordpress.loginAt" values={{ url }} components={{ a: <a href={url + "/wp-admin/"} target="_blank" rel="noreferrer noopener" /> }} />
+            </Notice>
+          )}
+          {finished && status.installed && status.rewrite && <RewriteNotice site={site.name} rewrite={status.rewrite} reload={load} />}
+          {status.state === "failed" && (
+            <Notice tone="err" title={status.error ? t("sites.wordpress.failedWith", { error: status.error }) : t("sites.wordpress.failed")}>
+              {t("sites.wordpress.dbStays")}
+            </Notice>
+          )}
+          {finished && !status.installed && status.empty === false && (
+            <Notice tone="info" title={t("sites.wordpress.occupied")}>
+              {t("sites.wordpress.occupiedText")}
+            </Notice>
+          )}
+          {status.log && status.state !== "none" && (
+            <details className="ui-job-log" open={status.state === "failed"}>
+              <summary>{running ? t("sites.wordpress.progress") : t("sites.wordpress.log")}</summary>
+              <pre className="ui-code" aria-label={t("sites.wordpress.logLabel")}>
+                {status.log}
+              </pre>
+            </details>
+          )}
+          {finished && !occupied && <InstallForm site={site} onStarted={started} />}
+          {occupied && !reinstalling && (
+            <div className="ui-row">
+              <Button variant="danger" onClick={() => setReinstalling(true)}>
+                {t("sites.wordpress.reinstall")}
+              </Button>
+            </div>
+          )}
+          {occupied && reinstalling && (
+            <InstallForm site={site} reinstall={{ database: status.database }} onStarted={started} onCancel={() => setReinstalling(false)} />
+          )}
+        </div>
       </Card>
       {finished && status.installed && status.cron && <WordPressCronCard site={site} cron={status.cron} reload={load} />}
       {finished && status.installed && <WordPressOverviewCard site={site.name} />}
