@@ -225,7 +225,7 @@ export function TestConnection({ candidate, blocked }: TestProps) {
     setTest(null);
     try {
       await startTest(candidate);
-      const done = await poll(getTest, (v) => !alive.current || !v.running, 2000, 60);
+      const done = await poll(getTest, (v) => !alive.current || !v.running, 2000, 75);
       if (alive.current) setTest(done);
     } catch (err) {
       if (alive.current) setError(backupMessage(err));
