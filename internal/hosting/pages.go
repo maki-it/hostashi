@@ -216,10 +216,12 @@ func (s *Service) CreatePage(ctx context.Context, actor int64, name, kind string
 	return s.Page(ctx, pageAgentID(id))
 }
 
-// UpdatePage renames a page and/or replaces its files. Sites in
-// maintenance with it get the new files at once; if that fails, the old
-// files stay.
-func (s *Service) UpdatePage(ctx context.Context, actor int64, id, name string, u *PageUpload) (Page, error) {
+// UpdatePage renames a page, changes its kind and/or replaces its files
+// (empty name or kind, nil u: unchanged). A new kind needs a page that no
+// site or parked domain names (ErrPageInUse), since each of them accepts
+// only one kind. Sites in maintenance with it get the new files at once;
+// if that fails, the old files stay.
+func (s *Service) UpdatePage(ctx context.Context, actor int64, id, name, kind string, u *PageUpload) (Page, error) {
 	if _, _, ok := builtinPage(id); ok {
 		return Page{}, ErrPageBuiltin
 	}
@@ -234,6 +236,10 @@ func (s *Service) UpdatePage(ctx context.Context, actor int64, id, name string, 
 		if name, err = checkPageName(name); err != nil {
 			return Page{}, err
 		}
+	}
+
+	if kind != "" && kind != statuspage.KindMaintenance && kind != statuspage.KindParking {
+		return Page{}, fmt.Errorf("%w: kind must be %q or %q", ErrInvalid, statuspage.KindMaintenance, statuspage.KindParking)
 	}
 
 	var (
@@ -267,13 +273,22 @@ func (s *Service) UpdatePage(ctx context.Context, actor int64, id, name string, 
 		}
 	}
 
-	if err := s.st.UpdateStatusPage(ctx, n, name, digest, files, s.now()); err != nil {
+	if kind == old.Kind {
+		kind = ""
+	}
+
+	switch err := s.st.UpdateStatusPage(ctx, n, name, kind, digest, files, s.now()); {
+	case errors.Is(err, store.ErrNotFound):
+		return Page{}, ErrPageNotFound
+	case errors.Is(err, store.ErrPageInUse):
+		return Page{}, ErrPageInUse
+	case err != nil:
 		return Page{}, err
 	}
 
 	if files != nil && digest != old.Digest && len(old.Sites)+len(old.Parked) > 0 {
 		if err := s.applyWeb(ctx); err != nil {
-			if rerr := s.st.UpdateStatusPage(context.WithoutCancel(ctx), n, old.Name, old.Digest, oldFiles, s.now()); rerr != nil {
+			if rerr := s.st.UpdateStatusPage(context.WithoutCancel(ctx), n, old.Name, "", old.Digest, oldFiles, s.now()); rerr != nil {
 				s.log.ErrorContext(ctx, "restore page after failed change", "page", id, "err", rerr)
 			}
 
@@ -286,13 +301,21 @@ func (s *Service) UpdatePage(ctx context.Context, actor int64, id, name string, 
 		detail["name"] = name
 	}
 
+	if kind != "" {
+		detail["kind"] = kind
+	}
+
 	if files != nil {
 		detail["sha256"], detail["files"] = digest, strconv.Itoa(len(files))
 	}
 
-	was, now := map[string]string{"name": old.Name}, map[string]string{"name": old.Name}
+	was, now := map[string]string{"name": old.Name, "kind": old.Kind}, map[string]string{"name": old.Name, "kind": old.Kind}
 	if name != "" {
 		now["name"] = name
+	}
+
+	if kind != "" {
+		now["kind"] = kind
 	}
 
 	if files != nil {

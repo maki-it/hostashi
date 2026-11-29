@@ -61,7 +61,7 @@ func TestStatusPagesAndMaintenance(t *testing.T) {
 	}
 
 	newDigest := strings.Repeat("b", 64)
-	if err := s.UpdateStatusPage(ctx, id, "", newDigest, map[string][]byte{"index.html": []byte("new")}, now.Add(time.Hour)); err != nil {
+	if err := s.UpdateStatusPage(ctx, id, "", "", newDigest, map[string][]byte{"index.html": []byte("new")}, now.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -70,8 +70,22 @@ func TestStatusPagesAndMaintenance(t *testing.T) {
 		t.Fatalf("%v %v", files, err)
 	}
 
-	if err := s.UpdateStatusPage(ctx, id, "Renamed", "", nil, now); err != nil {
+	if err := s.UpdateStatusPage(ctx, id, "Renamed", "", "", nil, now); err != nil {
 		t.Fatal(err)
+	}
+
+	// The kind changes only while nothing names the page; the same kind is
+	// no change.
+	if err := s.UpdateStatusPage(ctx, id, "", "parking", "", nil, now); !errors.Is(err, ErrPageInUse) {
+		t.Fatalf("kind of a page in use: %v", err)
+	}
+
+	if err := s.UpdateStatusPage(ctx, id, "", "maintenance", "", nil, now); err != nil {
+		t.Fatalf("same kind: %v", err)
+	}
+
+	if err := s.UpdateStatusPage(ctx, id+100, "x", "", "", nil, now); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown page: %v", err)
 	}
 
 	if p, _ := s.StatusPageByID(ctx, id); p.Name != "Renamed" || p.Digest != newDigest || len(p.Files) != 1 {
@@ -80,6 +94,14 @@ func TestStatusPagesAndMaintenance(t *testing.T) {
 
 	if err := s.SetSiteMaintenance(ctx, "blog", false, 0, nil, now); err != nil {
 		t.Fatal(err)
+	}
+
+	if err := s.UpdateStatusPage(ctx, id, "", "parking", "", nil, now); err != nil {
+		t.Fatal(err)
+	}
+
+	if p, _ := s.StatusPageByID(ctx, id); p.Kind != "parking" || p.Name != "Renamed" {
+		t.Fatalf("%+v", p)
 	}
 
 	if err := s.DeleteStatusPage(ctx, id); err != nil {

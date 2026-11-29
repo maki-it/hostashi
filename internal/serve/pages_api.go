@@ -44,7 +44,7 @@ type pageListJSON struct {
 // pageFormRequest is the multipart form of a page upload (pageForm).
 type pageFormRequest struct {
 	Name string       `json:"name"`
-	Kind string       `json:"kind"` // only on create
+	Kind string       `json:"kind"` // on update: only for a page nothing uses
 	File openapi.File `json:"file"`
 }
 
@@ -241,23 +241,19 @@ func registerPages(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 		writeJSON(w, http.StatusCreated, toPageJSON(page))
 	}))
 
-	// Renames a page (field name) and/or replaces its files (field file).
+	// Renames a page (field name), changes its kind (field kind, only while
+	// no site or parked domain uses it) and/or replaces its files (field
+	// file).
 	mux.Op("PUT /api/v1/status-pages/{id}", openapi.Operation{
-		ID: "updateStatusPage", Tag: "pages", Summary: "Rename a page or replace its file", In: pageFormRequest{}, InContentType: "multipart/form-data", Out: pageJSON{},
+		ID: "updateStatusPage", Tag: "pages", Summary: "Rename a page, change its kind or replace its file", In: pageFormRequest{}, InContentType: "multipart/form-data", Out: pageJSON{},
 	}, a.allow("pages:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 		name, kind, upload, ok := pageForm(w, r)
 		if !ok {
 			return
 		}
 
-		if kind != "" {
-			writeError(w, http.StatusUnprocessableEntity, "invalid_argument", "the kind of a page cannot be changed")
-
-			return
-		}
-
-		if name == "" && upload == nil {
-			writeError(w, http.StatusUnprocessableEntity, "invalid_argument", `send "name", "file" or both`)
+		if name == "" && kind == "" && upload == nil {
+			writeError(w, http.StatusUnprocessableEntity, "invalid_argument", `send "name", "kind", "file" or several`)
 
 			return
 		}
@@ -265,7 +261,7 @@ func registerPages(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
 		defer cancel()
 
-		page, err := svc.UpdatePage(ctx, p.User.ID, r.PathValue("id"), name, upload)
+		page, err := svc.UpdatePage(ctx, p.User.ID, r.PathValue("id"), name, kind, upload)
 		if err != nil {
 			pageFail(log, w, err, "update page")
 

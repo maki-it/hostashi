@@ -143,7 +143,7 @@ func TestUploadedPages(t *testing.T) {
 	// New files go live at once.
 	before := ag.web.Sites[0].Maintenance.Digest
 
-	p, err = s.UpdatePage(ctx, 1, p.ID, "", &PageUpload{Filename: "page.html", Data: []byte("<h1>Back in September</h1>")})
+	p, err = s.UpdatePage(ctx, 1, p.ID, "", "", &PageUpload{Filename: "page.html", Data: []byte("<h1>Back in September</h1>")})
 	if err != nil || p.Digest == before || ag.web.Sites[0].Maintenance.Digest != p.Digest {
 		t.Fatalf("%+v %v", p, err)
 	}
@@ -151,7 +151,7 @@ func TestUploadedPages(t *testing.T) {
 	// If that fails, the old files stay.
 	ag.webErr = &agentrpc.Error{Code: agentrpc.CodeInternal, Message: "nginx down"}
 
-	if _, err := s.UpdatePage(ctx, 1, p.ID, "", &PageUpload{Filename: "page.html", Data: []byte("broken")}); err == nil {
+	if _, err := s.UpdatePage(ctx, 1, p.ID, "", "", &PageUpload{Filename: "page.html", Data: []byte("broken")}); err == nil {
 		t.Fatal("update succeeded although the agent refused")
 	}
 
@@ -163,6 +163,32 @@ func TestUploadedPages(t *testing.T) {
 
 	if err := s.DeletePage(ctx, 1, p.ID); !errors.Is(err, ErrPageInUse) {
 		t.Fatalf("delete in use: %v", err)
+	}
+
+	// A page in use keeps its kind; the same kind or a rename is fine.
+	if _, err := s.UpdatePage(ctx, 1, p.ID, "", statuspage.KindParking, nil); !errors.Is(err, ErrPageInUse) {
+		t.Fatalf("kind in use: %v", err)
+	}
+
+	if got, err := s.UpdatePage(ctx, 1, p.ID, "Summer", statuspage.KindMaintenance, nil); err != nil || got.Name != "Summer" || got.Kind != statuspage.KindMaintenance {
+		t.Fatalf("same kind: %+v %v", got, err)
+	}
+
+	if _, err := s.UpdatePage(ctx, 1, p.ID, "", "other", nil); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("bad kind: %v", err)
+	}
+
+	if _, err := s.UpdatePage(ctx, 1, statuspage.BuiltinParking, "", statuspage.KindMaintenance, nil); !errors.Is(err, ErrPageBuiltin) {
+		t.Fatalf("built-in kind: %v", err)
+	}
+
+	// An unused page changes its kind, and back.
+	if got, err := s.UpdatePage(ctx, 1, parking.ID, "", statuspage.KindMaintenance, nil); err != nil || got.Kind != statuspage.KindMaintenance {
+		t.Fatalf("change kind: %+v %v", got, err)
+	}
+
+	if _, err := s.UpdatePage(ctx, 1, parking.ID, "", statuspage.KindParking, nil); err != nil {
+		t.Fatal(err)
 	}
 
 	for _, id := range []string{statuspage.BuiltinMaintenance, statuspage.BuiltinParking} {
@@ -199,7 +225,7 @@ func TestUploadedPages(t *testing.T) {
 	}
 
 	var n int
-	if err := st.RawCount(ctx, `SELECT count(*) FROM audit_log WHERE action LIKE ?`, "page.%", &n); err != nil || n != 4 {
+	if err := st.RawCount(ctx, `SELECT count(*) FROM audit_log WHERE action LIKE ?`, "page.%", &n); err != nil || n != 7 { // create 2, update 4, delete 1
 		t.Fatalf("audit entries %d %v", n, err)
 	}
 }

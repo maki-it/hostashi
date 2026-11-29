@@ -64,6 +64,8 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 - 2026-11-19: switching maintenance uses the scope `sites.maintenance:write`, which the scope catalog already had for this purpose (ADR-0018), instead of `sites:write`. Reading pages has its own scope `pages:read`. Agent chunks are 40 KiB, so a chunk with base64 and the envelope stays below the 64 KiB frame.
 - 2026-11-19: during maintenance nginx answers any URL with the page's `index.html`, so a relative link like `css/site.css` would resolve below that URL. The agent therefore inserts `<base href="/.hostashi/page/<id>/">` at the start of the head of `index.html` when it commits a page, and the CSP allows `base-uri 'self'` instead of `'none'`. The digest still covers the uploaded files.
 
+- 2026-11-29: the kind of an uploaded page can change (`PUT /api/v1/status-pages/{id}` with the field `kind`) while no site and no parked domain names the page; otherwise the answer is `409 page_in_use`. A site accepts only maintenance pages and a parked domain only parking pages, so a page in use keeps its kind (Kim, 2026-11-29: a page uploaded with the wrong kind could not be fixed). Built-in pages keep their kind.
+
 ## Open questions for Kim
 
 None left.

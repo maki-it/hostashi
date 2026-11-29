@@ -80,9 +80,11 @@ func insertPageFiles(ctx context.Context, tx *sql.Tx, id int64, files map[string
 	return nil
 }
 
-// UpdateStatusPage renames a page (name != "") and replaces its files
-// (files != nil). The kind does not change: sites rely on it.
-func (s *Store) UpdateStatusPage(ctx context.Context, id int64, name, digest string, files map[string][]byte, now time.Time) error {
+// UpdateStatusPage renames a page (name != ""), changes its kind
+// (kind != "") and replaces its files (files != nil). Sites and parked
+// domains rely on the kind, so a new kind needs a page nothing names:
+// ErrPageInUse otherwise.
+func (s *Store) UpdateStatusPage(ctx context.Context, id int64, name, kind, digest string, files map[string][]byte, now time.Time) error {
 	tx, err := s.w.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store: %w", err)
@@ -90,14 +92,24 @@ func (s *Store) UpdateStatusPage(ctx context.Context, id int64, name, digest str
 
 	defer func() { _ = tx.Rollback() }()
 
-	res, err := tx.ExecContext(ctx, `UPDATE status_pages SET name = coalesce(nullif(?, ''), name), digest = coalesce(nullif(?, ''), digest), updated_at = ? WHERE id = ?`,
-		name, digest, now.Unix(), id)
-	if err != nil {
+	var cur string
+	if err := tx.QueryRowContext(ctx, `SELECT kind FROM status_pages WHERE id = ?`, id).Scan(&cur); errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	} else if err != nil {
 		return fmt.Errorf("store: %w", err)
 	}
 
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
+	if kind != "" && kind != cur {
+		if n, err := pageUses(ctx, tx, id); err != nil {
+			return err
+		} else if n > 0 {
+			return ErrPageInUse
+		}
+	}
+
+	if _, err := tx.ExecContext(ctx, `UPDATE status_pages SET name = coalesce(nullif(?, ''), name), kind = coalesce(nullif(?, ''), kind), digest = coalesce(nullif(?, ''), digest), updated_at = ? WHERE id = ?`,
+		name, kind, digest, now.Unix(), id); err != nil {
+		return fmt.Errorf("store: %w", err)
 	}
 
 	if files != nil {
@@ -126,9 +138,9 @@ func (s *Store) DeleteStatusPage(ctx context.Context, id int64) error {
 
 	defer func() { _ = tx.Rollback() }()
 
-	var n int
-	if err := tx.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM sites WHERE maintenance_page = ? OR disabled_page = ?) + (SELECT count(*) FROM parked_domains WHERE page = ?)`, id, id, id).Scan(&n); err != nil {
-		return fmt.Errorf("store: %w", err)
+	n, err := pageUses(ctx, tx, id)
+	if err != nil {
+		return err
 	}
 
 	if n > 0 {
@@ -149,6 +161,16 @@ func (s *Store) DeleteStatusPage(ctx context.Context, id int64) error {
 	}
 
 	return nil
+}
+
+// pageUses counts the sites and parked domains that name page id.
+func pageUses(ctx context.Context, tx *sql.Tx, id int64) (int, error) {
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM sites WHERE maintenance_page = ? OR disabled_page = ?) + (SELECT count(*) FROM parked_domains WHERE page = ?)`, id, id, id).Scan(&n); err != nil {
+		return 0, fmt.Errorf("store: %w", err)
+	}
+
+	return n, nil
 }
 
 // StatusPages returns all uploaded pages sorted by name.

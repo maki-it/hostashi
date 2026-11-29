@@ -27044,7 +27044,7 @@
             ]
           }
         ],
-        "summary": "Rename a page or replace its file",
+        "summary": "Rename a page, change its kind or replace its file",
         "tags": [
           "pages"
         ],

@@ -125,8 +125,29 @@ func TestStatusPagesOverHTTP(t *testing.T) {
 		t.Errorf("rename: %d %s", rec.Code, rec.Body)
 	}
 
+	// The kind changes only while nothing uses the page.
+	body, ct = form(t, map[string]string{"kind": "parking"}, "")
+	if rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/status-pages/p1", cookie: c, body: body, header: map[string]string{"Content-Type": ct}}); rec.Code != http.StatusConflict || errCode(t, rec) != "page_in_use" {
+		t.Errorf("kind in use: %d %s", rec.Code, rec.Body)
+	}
+
 	if rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/sites/blog/maintenance", cookie: c, body: `{"enabled":false}`}); rec.Code != http.StatusOK {
 		t.Fatalf("off: %d %s", rec.Code, rec.Body)
+	}
+
+	body, ct = form(t, map[string]string{"kind": "other"}, "")
+	if rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/status-pages/p1", cookie: c, body: body, header: map[string]string{"Content-Type": ct}}); rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("bad kind: %d %s", rec.Code, rec.Body)
+	}
+
+	body, ct = form(t, map[string]string{"kind": "parking"}, "")
+	if rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/status-pages/p1", cookie: c, body: body, header: map[string]string{"Content-Type": ct}}); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `"kind":"parking"`) || !strings.Contains(rec.Body.String(), `"name":"Renamed"`) {
+		t.Errorf("kind: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/sites/blog/maintenance", cookie: c, body: `{"enabled":true,"page":"p1"}`}); rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("parking page for maintenance: %d %s", rec.Code, rec.Body)
 	}
 
 	if rec := e.do(t, reqOpts{method: "DELETE", path: "/api/v1/status-pages/p1", cookie: c}); rec.Code != http.StatusNoContent {
