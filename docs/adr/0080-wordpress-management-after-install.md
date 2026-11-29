@@ -1,6 +1,6 @@
 # ADR-0080 WordPress management after the install
 
-**Status:** Proposed. **Date drafted:** 2026-11-29. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0025 (database import and export), ADR-0028 (cron), ADR-0045 (object cache), ADR-0046 (page cache), ADR-0068 (change the domain of a site), ADR-0069 (application profiles and WordPress quick install), ADR-0070 (staging and cloning), ADR-0073 (MCP server, starts after this one).
+**Status:** Accepted (Kim, 2026-11-29). **Date drafted:** 2026-11-29. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0025 (database import and export), ADR-0028 (cron), ADR-0045 (object cache), ADR-0046 (page cache), ADR-0068 (change the domain of a site), ADR-0069 (application profiles and WordPress quick install), ADR-0070 (staging and cloning), ADR-0073 (MCP server, starts after this one).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
@@ -85,3 +85,5 @@ Each step is its own small set of PRs with tests; UI changes are shown as screen
 
 1. ~~License of the must-use plugin file: `GPL-2.0-or-later` (recommended, like WordPress) or AGPL-3.0 like the rest of Hostashi?~~ Decided (Kim, 2026-11-29): `GPL-2.0-or-later`; `REUSE.toml` gets an override for that one file.
 2. ~~Should the panel check all WordPress sites daily and send a mail when updates wait, or only show them on the card (recommended for now, a mail can come later)?~~ Decided (Kim, 2026-11-29): not for now; waiting updates are shown on the card only.
+
+The ADR as a whole, including the order of work, was accepted by Kim on 2026-11-29.
