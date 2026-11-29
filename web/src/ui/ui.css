@@ -1677,7 +1677,6 @@ html:has(.ui-files) {
 /* A value shown once (a generated password) inside the card it belongs to */
 .ui-secret-box {
   padding: var(--space-5);
-  margin-bottom: var(--space-5);
   border: 2px solid var(--accent);
   border-radius: var(--radius);
   background: var(--sunken);

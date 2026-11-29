@@ -19,6 +19,7 @@ import {
   getScan,
   listScans,
   resumableScan,
+  type ScanProgress,
   collectScan,
   startScan,
   listLoads,
@@ -60,6 +61,7 @@ import {
   IconLink,
   Notice,
   PageHead,
+  Progress,
   RelTime,
   RowActions,
   Table,
@@ -501,13 +503,16 @@ function ScanOld({ ready, onOpen }: { ready: boolean; onOpen: (id: string) => vo
   if (!ready) return <Notice tone="info" title={t("migrate.scan.notReady")} />;
 
   const running = busy || active || collecting;
+  const step = job?.state === "running" ? job.progress?.step : undefined;
   const label = collecting
     ? t("migrate.scan.collecting")
     : job?.state === "queued"
       ? t("migrate.scan.queued")
-      : job?.state === "running"
-        ? t("migrate.scan.running")
-        : t("migrate.scan.starting");
+      : step
+        ? t(`migrate.scan.step.${step}`)
+        : job?.state === "running"
+          ? t("migrate.scan.running")
+          : t("migrate.scan.starting");
 
   return (
     <section className="ui-stack" aria-label={t("migrate.scan.title")}>
@@ -525,10 +530,38 @@ function ScanOld({ ready, onOpen }: { ready: boolean; onOpen: (id: string) => vo
         {running && (
           <span className="ui-row" role="status" aria-busy="true">
             <Badge tone="off">{label}</Badge>
+            {job?.started && !collecting && (
+              <span className="ui-hint">
+                <Trans i18nKey="migrate.scan.since" components={{ time: <RelTime iso={job.started} /> }} />
+              </span>
+            )}
           </span>
         )}
       </div>
+      {job?.state === "running" && !collecting && job.progress && <ScanSteps p={job.progress} />}
     </section>
+  );
+}
+
+// ScanSteps shows how far a running scan got: a bar of the vhosts read
+// or the homes measured, and the count of the home being measured.
+function ScanSteps({ p }: { p: ScanProgress }) {
+  const { t } = useTranslation();
+  if (p.step === "connect" || p.total === 0) return null;
+  const detail = t(`migrate.scan.of.${p.step}`, { done: formatCount(p.done), total: formatCount(p.total), count: p.total });
+  return (
+    <div className="ui-stack">
+      <Progress label={t(`migrate.scan.bar.${p.step}`)} value={p.done} max={p.total} detail={detail} />
+      {p.step === "usage" && p.item && (
+        <p className="ui-flush ui-hint">
+          <Trans
+            i18nKey="migrate.scan.home"
+            values={{ user: p.item, files: formatCount(p.files ?? 0), size: formatBytes(p.bytes ?? 0) }}
+            components={{ code: <code /> }}
+          />
+        </p>
+      )}
+    </div>
   );
 }
 

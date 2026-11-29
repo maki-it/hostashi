@@ -18,6 +18,7 @@ import (
 
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/sys/unix"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/cloudpanel/fixture"
@@ -181,6 +182,14 @@ func TestScanLifecycle(t *testing.T) {
 		t.Fatalf("after run: %+v %v", got, err)
 	}
 
+	if got.Progress != nil {
+		t.Fatalf("a finished scan has no progress: %+v", got.Progress)
+	}
+
+	if _, err := os.Stat(filepath.Join(a.Dir, "scan-"+s.ID+".progress")); err != nil {
+		t.Fatalf("the job must have written its progress: %v", err)
+	}
+
 	st, err := os.Stat(filepath.Join(a.Dir, cpscan.ReportFile(s.ID)))
 	if err != nil || st.Mode().Perm() != 0o600 {
 		t.Fatalf("report file: %v %v", st, err)
@@ -212,6 +221,10 @@ func TestScanLifecycle(t *testing.T) {
 
 	if _, err := os.Lstat(filepath.Join(a.Dir, cpscan.ReportFile(s.ID))); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("report still there: %v", err)
+	}
+
+	if _, err := os.Lstat(filepath.Join(a.Dir, "scan-"+s.ID+".progress")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("progress still there: %v", err)
 	}
 
 	if _, err := a.Read(s.ID, 0); !errors.Is(err, cpscan.ErrNoReport) {
@@ -309,6 +322,83 @@ func TestList(t *testing.T) {
 
 	if all, err := a.List(); err != nil || len(all) != 1 {
 		t.Fatalf("broken record: %+v %v", all, err)
+	}
+}
+
+func TestRunningScanProgress(t *testing.T) {
+	needRoot(t)
+
+	a, _ := newAgent(t)
+
+	s, err := a.Start(t.Context(), agentapi.CloudPanelScanRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The job holds the lock and has marked the scan running.
+	rec := filepath.Join(a.Dir, "scan-"+s.ID+".json")
+
+	b, err := os.ReadFile(rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(rec, bytes.Replace(b, []byte(`"queued"`), []byte(`"running"`), 1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	lk, err := os.OpenFile(filepath.Join(a.Dir, "scan.lock"), os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lk.Close()
+
+	if err := unix.Flock(int(lk.Fd()), unix.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+
+	prog := filepath.Join(a.Dir, "scan-"+s.ID+".progress")
+
+	// No progress file yet: running, without progress.
+	if got, err := a.Get(s.ID); err != nil || got.State != agentapi.ImportRunning || got.Progress != nil {
+		t.Fatalf("before the first progress: %+v %v", got, err)
+	}
+
+	for _, c := range []struct {
+		name, body string
+		want       bool
+	}{
+		{"usage", `{"step":"usage","done":2,"total":5,"item":"shop","bytes":4096,"files":12}` + strings.Repeat(" ", 100), true},
+		{"half written", `{"step":"usage","do`, false},
+		{"unknown step", `{"step":"rm","done":0,"total":0}`, false},
+		{"done beyond total", `{"step":"config","done":9,"total":5}`, false},
+		{"unknown field", `{"step":"config","done":1,"total":5,"x":1}`, false},
+	} {
+		if err := os.WriteFile(prog, []byte(c.body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		got, err := a.Get(s.ID)
+		if err != nil || got.State != agentapi.ImportRunning || (got.Progress != nil) != c.want {
+			t.Fatalf("%s: %+v %v", c.name, got, err)
+		}
+
+		if c.want && (got.Progress.Item != "shop" || got.Progress.Done != 2 || got.Progress.Files != 12) {
+			t.Fatalf("%s: progress %+v", c.name, got.Progress)
+		}
+	}
+
+	// Others than root must not be able to plant progress.
+	if err := os.WriteFile(prog, []byte(`{"step":"config","done":1,"total":5}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Chown(prog, 65534, 65534); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, _ := a.Get(s.ID); got.Progress != nil {
+		t.Fatalf("progress file of another owner was read: %+v", got.Progress)
 	}
 }
 

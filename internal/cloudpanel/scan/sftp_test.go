@@ -274,3 +274,16 @@ func TestSFTPUsageDoesNotFollowSymlinks(t *testing.T) {
 		t.Fatalf("bytes %d: want the file, not the linked tree", s.Usage.Bytes)
 	}
 }
+
+func TestSFTPProgress(t *testing.T) {
+	dir, _ := build(t)
+
+	var got []scan.Progress
+
+	rep, err := scan.RunSFTP(sftpClient(t), scan.Options{Root: dir, RequireRootOwned: os.Geteuid() == 0, Now: now, Progress: func(p scan.Progress) { got = append(got, p) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	checkProgress(t, got, homesOf(rep))
+}

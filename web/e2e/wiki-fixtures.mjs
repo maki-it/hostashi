@@ -246,6 +246,8 @@ const deploys = {
     { id: 13, release: "13", kind: "deploy", source: "webhook", commit: "4d2a9e1c7b3f5a8e6d0c2b4a6e8f1a3c5e7b9d02", author: "Alex", message: "Update dependencies", state: "failed", error: "a step of the deploy failed", createdAt: at(1, 16, 5), startedAt: at(1, 16, 5), finishedAt: at(1, 16, 7) },
     { id: 12, release: "12", kind: "deploy", source: "panel", commit: "e7c3b1a9d5f2e8c4a6b0d2f4e6a8c1b3d5f7e9a3", author: "Kim", message: "New start page", state: "succeeded", error: "", createdAt: at(4, 11, 20), startedAt: at(4, 11, 20), finishedAt: at(4, 11, 22) },
     { id: 11, release: "11", kind: "deploy", source: "api", commit: "1a3c5e7b9d2f4a6c8e0b2d4f6a8c0e2b4d6f8a04", author: "Kim", message: "First version", state: "succeeded", error: "", createdAt: at(9, 8, 2), startedAt: at(9, 8, 2), finishedAt: at(9, 8, 5) },
+    // Cleaned up: more releases than the site keeps.
+    { id: 10, release: "10", kind: "deploy", source: "api", commit: "c5e7b9d2f4a6c8e0b2d4f6a8c0e2b4d6f8a01a35", author: "Kim", message: "Prototype", state: "succeeded", error: "", createdAt: at(12, 14, 30), startedAt: at(12, 14, 30), finishedAt: at(12, 14, 33), releaseRemoved: true },
   ],
 };
 

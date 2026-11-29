@@ -338,6 +338,31 @@ describe("Migrate", () => {
     expect(calls.some((c) => c.method === "POST" && c.path === `${base}/scans`)).toBe(false);
   }, 15000);
 
+  it("shows how far a running scan got", async () => {
+    const scan = { id: "0123456789abcdef", created: "2026-11-29T21:40:00Z", started: "2026-11-29T21:40:02Z", state: "running" };
+    let polls = 0;
+    mockFetch({
+      [`GET ${base}/source`]: { body: readySource },
+      [`GET ${base}/reports`]: { body: { reports: [] } },
+      [`GET ${base}/scans`]: { body: { scans: [{ ...scan, progress: { step: "config", done: 12, total: 40 } }] } },
+      [`GET ${base}/scans/${scan.id}`]: () => ({
+        body: { ...scan, progress: { step: "usage", done: 2, total: 5, item: "shop", files: 12345, bytes: 3 * 1024 ** 3 }, poll: ++polls },
+      }),
+    });
+    render(<Harness />);
+    const card = within(await screen.findByRole("region", { name: "Scan reports" }));
+    expect(await card.findByRole("status")).toHaveTextContent("Reading the configuration");
+    expect(card.getByRole("progressbar", { name: "Configuration" })).toHaveAttribute("aria-valuetext", "12 of 40 vhosts");
+    expect(card.getByRole("status")).toHaveTextContent(/started/);
+
+    const bar = await card.findByRole("progressbar", { name: "Space of the sites" }, { timeout: 5000 });
+    expect(bar).toHaveAttribute("aria-valuetext", "2 of 5 site users");
+    expect(bar).toHaveAttribute("aria-valuenow", "40");
+    expect(card.getByRole("status")).toHaveTextContent("Measuring the space of the sites");
+    expect(card.getByText(/12,345 files, 3 GiB so far/)).toBeInTheDocument();
+    expect(card.getByText("/home/shop")).toBeInTheDocument();
+  }, 10000);
+
   it("shows the running scan when another one is refused", async () => {
     const user = userEvent.setup();
     const scan = { id: "0123456789abcdef", created: "2026-11-29T09:59:00Z", state: "running" };

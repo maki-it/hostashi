@@ -651,3 +651,87 @@ func TestSiteUsage(t *testing.T) {
 		}
 	}
 }
+
+// checkProgress checks the steps a scan reported: every vhost of the
+// config step, then each home with a growing count.
+func checkProgress(t *testing.T, got []scan.Progress, homes int) {
+	t.Helper()
+
+	if len(got) == 0 || got[0].Step != scan.StepConfig {
+		t.Fatalf("the first step must be config: %+v", got)
+	}
+
+	vhosts, measured := 0, map[string]bool{}
+	last := scan.Progress{}
+
+	for _, p := range got {
+		switch p.Step {
+		case scan.StepConfig:
+			if last.Step == scan.StepUsage {
+				t.Fatal("config after usage")
+			}
+
+			if p.Done > p.Total {
+				t.Fatalf("config %d of %d", p.Done, p.Total)
+			}
+
+			vhosts = p.Total
+		case scan.StepUsage:
+			if p.Item == "" || p.Done >= p.Total || p.Total != homes {
+				t.Fatalf("usage step %+v, want %d homes", p, homes)
+			}
+
+			if p.Item == last.Item && p.Files < last.Files {
+				t.Fatalf("the count of %s went back: %+v after %+v", p.Item, p, last)
+			}
+
+			measured[p.Item] = true
+		default:
+			t.Fatalf("unknown step %q", p.Step)
+		}
+
+		last = p
+	}
+
+	if vhosts == 0 || len(measured) != homes {
+		t.Fatalf("vhosts %d, homes measured %d of %d", vhosts, len(measured), homes)
+	}
+}
+
+func homesOf(rep *scan.Report) int {
+	users := map[string]bool{}
+
+	for _, s := range rep.Sites {
+		if s.User != "" {
+			users[s.User] = true
+		}
+	}
+
+	return len(users)
+}
+
+func TestProgress(t *testing.T) {
+	dir, _ := build(t)
+
+	var got []scan.Progress
+
+	rep, err := scan.Run(scan.Options{Root: dir, RequireRootOwned: os.Geteuid() == 0, Now: now, Progress: func(p scan.Progress) { got = append(got, p) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	checkProgress(t, got, homesOf(rep))
+
+	// Without measuring, no usage step.
+	got = nil
+
+	if _, err := scan.Run(scan.Options{Root: dir, RequireRootOwned: os.Geteuid() == 0, Now: now, SkipUsage: true, Progress: func(p scan.Progress) { got = append(got, p) }}); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, p := range got {
+		if p.Step != scan.StepConfig {
+			t.Fatalf("step %q with SkipUsage", p.Step)
+		}
+	}
+}

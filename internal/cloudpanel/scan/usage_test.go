@@ -60,7 +60,7 @@ func TestUsage(t *testing.T) {
 	}
 	defer r.Close()
 
-	u, err := r.Usage("/home/shop")
+	u, err := r.Usage("/home/shop", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,11 +69,11 @@ func TestUsage(t *testing.T) {
 		t.Fatalf("usage %+v, want 6 inodes and %d bytes", u, want)
 	}
 
-	if _, err := r.Usage("/home/shop/big"); err == nil {
+	if _, err := r.Usage("/home/shop/big", nil); err == nil {
 		t.Fatal("a symlinked home was followed")
 	}
 
-	if _, err := r.Usage("/home/none"); err == nil {
+	if _, err := r.Usage("/home/none", nil); err == nil {
 		t.Fatal("missing home measured")
 	}
 }
@@ -96,7 +96,7 @@ func TestUsageDepthLimit(t *testing.T) {
 	}
 	defer r.Close()
 
-	u, err := r.Usage("/home/deep")
+	u, err := r.Usage("/home/deep", nil)
 	if err != nil || !u.Partial || u.Inodes < maxUsageDepth {
 		t.Fatalf("usage %+v %v", u, err)
 	}

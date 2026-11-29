@@ -100,3 +100,59 @@ func TestSiteDeploys(t *testing.T) {
 		t.Fatalf("history %d %v", len(all), err)
 	}
 }
+
+func TestMarkReleasesRemoved(t *testing.T) {
+	s := open(t, dbPath(t))
+	ctx := t.Context()
+	now := time.Unix(2_000_000, 0).UTC()
+
+	site, err := s.CreateSite(ctx, "blog", "default", "8.4", []string{"blog.example.com"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	run := func(state string) SiteDeploy {
+		t.Helper()
+
+		d, err := s.CreateSiteDeploy(ctx, SiteDeploy{SiteID: site.ID, Kind: DeployKindDeploy, Source: DeploySourcePanel}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if state != DeployQueued {
+			if err := s.FinishSiteDeploy(ctx, SiteDeploy{ID: d.ID, State: state}, now); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		return d
+	}
+
+	gone, failed, kept, queued := run(DeploySucceeded), run(DeployFailed), run(DeploySucceeded), run(DeployQueued)
+
+	if err := s.MarkReleasesRemoved(ctx, site.ID, []string{kept.Release, "0-initial"}); err != nil {
+		t.Fatal(err)
+	}
+
+	want := map[int64]bool{gone.ID: true, failed.ID: true, kept.ID: false, queued.ID: false}
+
+	for id, removed := range want {
+		d, err := s.SiteDeploy(ctx, site.ID, id)
+		if err != nil || d.ReleaseRemoved != removed {
+			t.Fatalf("deploy %d %+v %v, want removed %v", id, d, err, removed)
+		}
+	}
+
+	// No release left: every finished run is marked, the flag stays.
+	if err := s.MarkReleasesRemoved(ctx, site.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	if d, _ := s.SiteDeploy(ctx, site.ID, kept.ID); !d.ReleaseRemoved {
+		t.Fatalf("kept %+v", d)
+	}
+
+	if d, _ := s.SiteDeploy(ctx, site.ID, queued.ID); d.ReleaseRemoved {
+		t.Fatalf("queued %+v", d)
+	}
+}

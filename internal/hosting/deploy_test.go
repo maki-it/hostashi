@@ -71,7 +71,8 @@ func (f *fakeDeploys) DeployPrune(_ context.Context, req agentapi.DeployPruneReq
 
 	f.pruned = append(f.pruned, req)
 
-	return agentapi.DeployReleases{}, nil
+	// The agent keeps what it is told to keep.
+	return agentapi.DeployReleases{Releases: slices.Clone(req.Keep)}, nil
 }
 
 func (f *fakeDeploys) DeployLog(_ context.Context, req agentapi.DeployStatusRequest) (agentapi.DeployLog, error) {
@@ -229,6 +230,53 @@ func TestDeploy(t *testing.T) {
 
 	if len(failed) != 1 {
 		t.Fatalf("rollback observed %v", failed)
+	}
+}
+
+// A deploy whose release was cleaned up is marked and refused as a
+// rollback target; the kept ones are not.
+func TestRollbackRemovedRelease(t *testing.T) {
+	s, f, _ := deployService(t)
+	ctx := t.Context()
+
+	in := gitInput("https://git.example.com/acme/blog.git", agentapi.GitAuthNone)
+	in.Keep = 2
+
+	if _, err := s.SetGit(ctx, 1, "blog", in); err != nil {
+		t.Fatal(err)
+	}
+
+	var ids []int64
+
+	for range 3 {
+		d, err := s.Deploy(ctx, 1, "blog", store.DeploySourcePanel)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		f.finish(d.ID, agentapi.DeployStatus{State: agentapi.DeploySucceeded, Commit: strings.Repeat("cd", 20)})
+		s.pollDeploys(ctx)
+
+		ids = append(ids, d.ID)
+	}
+
+	list, err := s.Deploys(ctx, "blog", 10)
+	if err != nil || len(list) != 3 {
+		t.Fatalf("history %+v %v", list, err)
+	}
+
+	for _, d := range list {
+		if want := d.ID == ids[0]; d.ReleaseRemoved != want {
+			t.Fatalf("deploy %d removed %v, want %v", d.ID, d.ReleaseRemoved, want)
+		}
+	}
+
+	if _, err := s.Rollback(ctx, 1, "blog", ids[0], store.DeploySourcePanel); !errors.Is(err, ErrReleaseRemoved) {
+		t.Fatalf("rollback to removed: %v", err)
+	}
+
+	if _, err := s.Rollback(ctx, 1, "blog", ids[1], store.DeploySourcePanel); err != nil {
+		t.Fatalf("rollback to kept: %v", err)
 	}
 }
 

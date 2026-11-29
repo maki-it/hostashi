@@ -259,6 +259,23 @@
     "running": "Scanning the old server…",
     "collecting": "Saving the report…",
     "failed": "The scan failed",
-    "again": "Scan again"
+    "again": "Scan again",
+    "step": {
+      "connect": "Connecting to the old server…",
+      "config": "Reading the configuration…",
+      "usage": "Measuring the space of the sites…"
+    },
+    "since": "started <time></time>",
+    "bar": {
+      "config": "Configuration",
+      "usage": "Space of the sites"
+    },
+    "of": {
+      "config_one": "{{done}} of {{total}} vhost",
+      "config_other": "{{done}} of {{total}} vhosts",
+      "usage_one": "{{done}} of {{total}} site user",
+      "usage_other": "{{done}} of {{total}} site users"
+    },
+    "home": "Now: <code>/home/{{user}}</code>, {{files}} files, {{size}} so far"
   }
 }

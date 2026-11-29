@@ -213,7 +213,7 @@ func (r *sftpReader) readOwned(abs string, uid int, limit int64, nofollow bool) 
 // hard links count once per name, the bytes are file sizes rather than
 // allocated blocks, and other file systems mounted below the home are
 // counted too: the result is an estimate (Usage.Apparent).
-func (r *sftpReader) Usage(abs string) (Usage, error) {
+func (r *sftpReader) Usage(abs string, tick func(Usage)) (Usage, error) {
 	p, err := r.remote(abs)
 	if err != nil {
 		return Usage{}, err
@@ -228,7 +228,7 @@ func (r *sftpReader) Usage(abs string) (Usage, error) {
 		return Usage{}, fmt.Errorf("%s: not a directory", abs)
 	}
 
-	w := sftpUsageWalk{c: r.c}
+	w := sftpUsageWalk{c: r.c, tick: tick}
 	w.add(st)
 
 	err = w.dir(p, 0)
@@ -245,6 +245,7 @@ func (r *sftpReader) Usage(abs string) (Usage, error) {
 type sftpUsageWalk struct {
 	c             *sftp.Client
 	bytes, inodes int64
+	tick          func(Usage)
 }
 
 func (w *sftpUsageWalk) add(st fs.FileInfo) {
@@ -283,6 +284,10 @@ func (w *sftpUsageWalk) dir(p string, depth int) error {
 		if err := w.dir(path.Join(p, e.Name()), depth+1); err != nil {
 			return err
 		}
+	}
+
+	if w.tick != nil {
+		w.tick(Usage{Bytes: w.bytes, Inodes: w.inodes, Apparent: true})
 	}
 
 	return nil

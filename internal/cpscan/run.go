@@ -101,10 +101,18 @@ func RunOnce(ctx context.Context, cfg RunConfig, id string) error {
 	}
 	defer out.Close()
 
+	pf, err := openFile(filepath.Join(cfg.Dir, progressFile(id)), unix.O_WRONLY|unix.O_CREAT|unix.O_TRUNC)
+	if err != nil {
+		return err
+	}
+	defer pf.Close()
+
+	prog := &progressWriter{f: pf}
+
 	ctx, cancel := context.WithTimeout(ctx, MaxDuration)
 	defer cancel()
 
-	size, err := run(ctx, cfg, r, out)
+	size, err := run(ctx, cfg, r, out, prog)
 
 	r.Finished, r.State, r.Size = time.Now().UTC(), agentapi.ImportDone, size
 
@@ -126,7 +134,9 @@ func RunOnce(ctx context.Context, cfg RunConfig, id string) error {
 	return nil
 }
 
-func run(ctx context.Context, cfg RunConfig, r Scan, out *os.File) (int64, error) {
+func run(ctx context.Context, cfg RunConfig, r Scan, out *os.File, prog *progressWriter) (int64, error) {
+	prog.set(scan.Progress{Step: scan.StepConnect})
+
 	connect := cfg.Connect
 	if connect == nil {
 		connect = func(ctx context.Context) (*sftp.Client, io.Closer, error) { return dial(ctx, cfg.Source) }
@@ -149,7 +159,7 @@ func run(ctx context.Context, cfg RunConfig, r Scan, out *os.File) (int64, error
 		return 0, err
 	}
 
-	rep, err := scan.RunSFTP(c, scan.Options{Root: cfg.Root, RequireRootOwned: true, SkipUsage: r.SkipUsage})
+	rep, err := scan.RunSFTP(c, scan.Options{Root: cfg.Root, RequireRootOwned: true, SkipUsage: r.SkipUsage, Progress: prog.set})
 	if err != nil {
 		if ctx.Err() != nil {
 			return 0, fmt.Errorf("the scan took longer than %s", MaxDuration)
@@ -251,4 +261,58 @@ func rewrite(f *os.File, r Scan) error {
 	}
 
 	return f.Sync()
+}
+
+// progressSize is the fixed size of a progress file: every write replaces
+// all of it in one pwrite, padded with spaces, so the agent never reads a
+// shorter, truncated file.
+const progressSize = 512
+
+// progressWriter keeps the scan's progress file current. It writes when
+// the step or the count changes, and the running byte count of a home at
+// most every progressEvery. Errors are ignored: progress is only shown.
+type progressWriter struct {
+	f    *os.File
+	last agentapi.CloudPanelScanProgress
+	at   time.Time
+	now  func() time.Time
+}
+
+const progressEvery = time.Second
+
+func (w *progressWriter) set(p scan.Progress) {
+	now := time.Now
+	if w.now != nil {
+		now = w.now
+	}
+
+	next := agentapi.CloudPanelScanProgress{
+		Step: p.Step, Done: p.Done, Total: p.Total, Item: clip(p.Item, maxProgressItem),
+		Bytes: p.Bytes, Files: p.Files,
+	}
+
+	t := now()
+	moved := next.Step != w.last.Step || next.Done != w.last.Done || next.Total != w.last.Total || next.Item != w.last.Item
+
+	if !moved && t.Sub(w.at) < progressEvery {
+		return
+	}
+
+	b, err := json.Marshal(next)
+	if err != nil || len(b) > progressSize {
+		return
+	}
+
+	buf := make([]byte, progressSize)
+	copy(buf, b)
+
+	for i := len(b); i < progressSize; i++ {
+		buf[i] = ' '
+	}
+
+	if _, err := w.f.WriteAt(buf, 0); err != nil {
+		return
+	}
+
+	w.last, w.at = next, t
 }

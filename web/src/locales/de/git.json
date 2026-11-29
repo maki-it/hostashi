@@ -9,7 +9,8 @@
     "running": "Läuft",
     "queued": "Wartet",
     "rollback": "Rollback",
-    "kept": "Behalten"
+    "kept": "Behalten",
+    "removed": "Entfernt"
   },
   "sources": {
     "panel": "Panel",

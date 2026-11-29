@@ -62,6 +62,11 @@ var scanFileRe = regexp.MustCompile(`^scan-([0-9a-f]{16})\.json$`)
 
 func recordFile(id string) string { return "scan-" + id + ".json" }
 
+func progressFile(id string) string { return "scan-" + id + ".progress" }
+
+// maxProgressItem bounds the site user shown with the progress.
+const maxProgressItem = 64
+
 // ReportFile is the name of a scan's full report in the scans directory.
 func ReportFile(id string) string { return "scan-" + id + ".report" }
 
@@ -171,9 +176,14 @@ func (a *Agent) List() ([]Scan, error) {
 // settle shows a scan whose job is gone without a result as failed: a
 // running record without the lock, or a queued one the job never took.
 func (a *Agent) settle(r Scan) Scan {
+	if r.State == agentapi.ImportRunning {
+		r.Progress = readProgress(a.Dir, r.ID)
+	}
+
 	stale := (r.State == agentapi.ImportRunning && !held(filepath.Join(a.Dir, lockFile))) ||
 		(r.State == agentapi.ImportQueued && time.Since(r.Created) >= staleQueued)
 	if stale {
+		r.Progress = nil
 		r.State, r.Error = agentapi.ImportFailed, "the scan job ended without a result, see journalctl -u hostashi-cpscan@"+r.ID
 	}
 
@@ -235,6 +245,8 @@ func (a *Agent) Remove(id string) (Scan, error) {
 	if r = a.settle(r); r.State == agentapi.ImportQueued || r.State == agentapi.ImportRunning {
 		return Scan{}, ErrBusy
 	}
+
+	_ = os.Remove(filepath.Join(a.Dir, progressFile(id)))
 
 	if err := os.Remove(filepath.Join(a.Dir, ReportFile(id))); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return Scan{}, fmt.Errorf("cpscan: %w", err)
@@ -314,6 +326,10 @@ func (a *Agent) scans() ([]Scan, error) {
 // passwords. Errors only leave files behind.
 func (a *Agent) prune(all []Scan) {
 	for i, r := range all {
+		if r.State != agentapi.ImportQueued && r.State != agentapi.ImportRunning {
+			_ = os.Remove(filepath.Join(a.Dir, progressFile(r.ID)))
+		}
+
 		if i >= keepScans-1 {
 			_ = os.Remove(filepath.Join(a.Dir, recordFile(r.ID)))
 			_ = os.Remove(filepath.Join(a.Dir, ReportFile(r.ID)))
@@ -325,6 +341,53 @@ func (a *Agent) prune(all []Scan) {
 			_ = os.Remove(filepath.Join(a.Dir, ReportFile(r.ID)))
 		}
 	}
+}
+
+// readProgress reads what the job last wrote about a running scan. It is
+// only shown, so a missing, half-written or odd file gives no progress
+// rather than an error.
+func readProgress(dir, id string) *agentapi.CloudPanelScanProgress {
+	raw, err := statefile.Read(dir, progressFile(id), owner(), progressSize)
+	if err != nil {
+		return nil
+	}
+
+	var p agentapi.CloudPanelScanProgress
+
+	dec := json.NewDecoder(strings.NewReader(string(raw)))
+	dec.DisallowUnknownFields()
+
+	if err := dec.Decode(&p); err != nil {
+		return nil
+	}
+
+	switch p.Step {
+	case agentapi.ScanStepConnect, agentapi.ScanStepConfig, agentapi.ScanStepUsage:
+	default:
+		return nil
+	}
+
+	if p.Done < 0 || p.Total < 0 || p.Done > p.Total || p.Bytes < 0 || p.Files < 0 {
+		return nil
+	}
+
+	p.Item = clip(p.Item, maxProgressItem)
+
+	return &p
+}
+
+// clip keeps at most n bytes of printable ASCII: the item is a user name
+// from the old server.
+func clip(s string, n int) string {
+	b := make([]byte, 0, min(len(s), n))
+
+	for i := 0; i < len(s) && len(b) < n; i++ {
+		if c := s[i]; c > ' ' && c < 0x7f {
+			b = append(b, c)
+		}
+	}
+
+	return string(b)
 }
 
 func readRecord(dir, id string, ownerUID uint32) (Scan, error) {

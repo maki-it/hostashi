@@ -259,6 +259,23 @@
     "running": "Scannt den alten Server…",
     "collecting": "Bericht wird gespeichert…",
     "failed": "Der Scan ist fehlgeschlagen",
-    "again": "Erneut scannen"
+    "again": "Erneut scannen",
+    "step": {
+      "connect": "Verbindet mit dem alten Server…",
+      "config": "Liest die Konfiguration…",
+      "usage": "Misst den Platz der Sites…"
+    },
+    "since": "gestartet <time></time>",
+    "bar": {
+      "config": "Konfiguration",
+      "usage": "Platz der Sites"
+    },
+    "of": {
+      "config_one": "{{done}} von {{total}} vHost",
+      "config_other": "{{done}} von {{total}} vHosts",
+      "usage_one": "{{done}} von {{total}} Site-Benutzer",
+      "usage_other": "{{done}} von {{total}} Site-Benutzern"
+    },
+    "home": "Gerade: <code>/home/{{user}}</code>, bisher {{files}} Dateien, {{size}}"
   }
 }
