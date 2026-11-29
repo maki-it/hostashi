@@ -199,7 +199,7 @@ func isDotfileLocation(a []string) bool {
 // includer resolves include directives inside server blocks. Only plain
 // file names below /etc/nginx are followed; globs and other paths are custom.
 type includer struct {
-	r *reader
+	r source
 }
 
 const maxIncludeDepth = 3

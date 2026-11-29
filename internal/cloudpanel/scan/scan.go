@@ -51,6 +51,28 @@ type poolRef struct {
 	used bool
 }
 
+// source is how the scanner reads the old system: the local reader (a
+// directory standing for "/") or the SFTP reader (ADR-0026 Addendum 1).
+// Both apply the same checks; neither ever writes.
+type source interface {
+	// ReadFile reads a root-trusted configuration file (symlinks followed).
+	ReadFile(abs string, limit int64) ([]byte, error)
+	// Exists reports whether the path exists, without following a final
+	// symlink.
+	Exists(abs string) bool
+	// Mode returns the mode of the path without following a final symlink.
+	Mode(abs string) (fs.FileMode, error)
+	// ReadDir lists the sorted names of a directory, at most limit.
+	ReadDir(abs string, limit int) ([]string, error)
+	// ReadOwned reads a regular file that must belong to uid (with -strict).
+	ReadOwned(abs string, uid int, limit int64) ([]byte, error)
+	// ReadUserFile reads a regular file in a site user's tree: never a
+	// final symlink, always owned by uid.
+	ReadUserFile(abs string, uid int, limit int64) ([]byte, error)
+	// Usage measures the tree below abs.
+	Usage(abs string) (Usage, error)
+}
+
 // Run scans the tree. It never writes anything.
 func Run(o Options) (*Report, error) {
 	r, err := newReader(o.Root, o.RequireRootOwned)
@@ -59,6 +81,10 @@ func Run(o Options) (*Report, error) {
 	}
 	defer r.Close()
 
+	return run(r, o)
+}
+
+func run(r source, o Options) (*Report, error) {
 	now := o.Now
 	if now.IsZero() {
 		now = time.Now()
@@ -174,7 +200,7 @@ func statusOf(fs []Finding) Status {
 }
 
 type scanner struct {
-	r      *reader
+	r      source
 	now    time.Time
 	rep    *Report
 	inc    includer

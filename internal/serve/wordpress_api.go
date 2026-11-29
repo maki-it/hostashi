@@ -7,8 +7,10 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/auth"
 	"github.com/maki-it/hostashi/internal/hosting"
 	"github.com/maki-it/hostashi/internal/openapi"
@@ -174,4 +176,96 @@ func registerWordPress(mux *routeMux, a authn, svc *hosting.Service, log *slog.L
 
 		writeWordPressStart(w, got)
 	}))
+
+	mux.Op("GET /api/v1/sites/{name}/wordpress/overview", openapi.Operation{
+		ID: "getSiteWordPressOverview", Tag: "sites", Summary: "Core, plugins, themes and offered updates of the site's WordPress",
+		Out: wordPressOverviewJSON{},
+	}, a.allow("sites:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
+		defer cancel()
+
+		got, err := svc.WordPressOverview(ctx, r.PathValue("name"))
+		if err != nil {
+			wordPressFail(log, w, err, "read WordPress overview")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, toWordPressOverviewJSON(got))
+	}))
+
+	// Reads the overview again with WP-CLI as the site user. Refused with
+	// 409 while another WordPress run of the site is going on.
+	mux.Op("POST /api/v1/sites/{name}/wordpress/overview/refresh", openapi.Operation{
+		ID: "refreshSiteWordPressOverview", Tag: "sites", Summary: "Read the WordPress overview again",
+		Out: wordPressTaskJSON{}, Status: http.StatusAccepted,
+	}, a.allow("sites.wordpress:manage", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
+		defer cancel()
+
+		st, err := svc.RefreshWordPressOverview(ctx, r.PathValue("name"))
+		if err != nil {
+			wordPressTaskFail(log, w, err, "start WordPress overview")
+
+			return
+		}
+
+		writeJSON(w, http.StatusAccepted, toWordPressTaskJSON(st))
+	}))
+}
+
+// wordPressTaskJSON is a site's last WordPress task (ADR-0080). Log is
+// its output, which the site user can change.
+type wordPressTaskJSON struct {
+	Kind    string     `json:"kind,omitempty"`
+	State   string     `json:"state"`
+	Started *time.Time `json:"started,omitempty"`
+	Error   string     `json:"error,omitempty"`
+	Log     string     `json:"log,omitempty"`
+}
+
+// wordPressOverviewJSON is the last overview the panel read and the
+// site's current task. Overview is missing until a first read succeeded;
+// stale asks the client to read it again (no overview, or older than six
+// hours). All values come from the site's WordPress and wordpress.org.
+type wordPressOverviewJSON struct {
+	Overview *agentapi.WPOverview `json:"overview,omitempty"`
+	Checked  *time.Time           `json:"checked,omitempty"`
+	Updates  int                  `json:"updates"`
+	Stale    bool                 `json:"stale"`
+	Task     wordPressTaskJSON    `json:"task"`
+}
+
+func toWordPressTaskJSON(st agentapi.WPTaskStatus) wordPressTaskJSON {
+	out := wordPressTaskJSON{Kind: st.Kind, State: st.State, Error: st.Error, Log: st.Log}
+	if !st.Started.IsZero() {
+		t := st.Started.UTC()
+		out.Started = &t
+	}
+
+	return out
+}
+
+func toWordPressOverviewJSON(o hosting.WordPressOverview) wordPressOverviewJSON {
+	out := wordPressOverviewJSON{Overview: o.Overview, Stale: o.Stale, Task: toWordPressTaskJSON(o.Task)}
+	if o.Overview != nil {
+		t := o.Checked.UTC()
+		out.Checked, out.Updates = &t, o.Overview.Updates()
+	}
+
+	return out
+}
+
+// wordPressTaskFail answers the errors of starting a task: another run
+// of the site is going on (409), or the site holds no WordPress (412 from
+// the agent, through dbFail).
+func wordPressTaskFail(log *slog.Logger, w http.ResponseWriter, err error, what string) {
+	var ae *agentrpc.Error
+	if errors.As(err, &ae) && ae.Code == agentrpc.CodeConflict {
+		writeError(w, http.StatusConflict, "wordpress_busy", "another WordPress run of this site is going on; try again when it has finished")
+
+		return
+	}
+
+	wordPressFail(log, w, err, what)
 }

@@ -1305,6 +1305,36 @@ if x journalctl --no-pager -o cat | grep -F -- "$wppass" >/dev/null; then fail "
 x grep -q 'not empty' /tmp/api.out || fail "second install refusal: $(x cat /tmp/api.out)"
 [ "$(x mariadb -Nse "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME LIKE 'wpq\\_wp_'")" = 0 ] || fail "a refused install left a database"
 
+step "WordPress overview through the panel API (ADR-0080)"
+# WP-CLI reads core, plugins and themes as the site user in
+# hostashi-wp-task@wpq; the panel keeps the result.
+[ "$(api GET /api/v1/sites/wpq/wordpress/overview)" = 200 ] || fail "WordPress overview: $(x cat /tmp/api.out)"
+x grep -q '"stale":true' /tmp/api.out || fail "first overview not stale: $(x cat /tmp/api.out)"
+[ "$(api POST /api/v1/sites/wpq/wordpress/overview/refresh)" = 202 ] || fail "read WordPress overview: $(x cat /tmp/api.out)"
+state=running
+for _ in $(seq 1 60); do
+  [ "$(api GET /api/v1/sites/wpq/wordpress/overview)" = 200 ] || fail "WordPress overview: $(x cat /tmp/api.out)"
+  state=$(x cat /tmp/api.out | python3 -c 'import json,sys; print(json.load(sys.stdin)["task"]["state"])')
+  [ "$state" = running ] || break
+  sleep 2
+done
+if [ "$state" != succeeded ]; then
+  x journalctl --no-pager -o short-precise -u hostashi-wp-task@wpq.service -n 60 || true
+  fail "WordPress overview ended '$state': $(x cat /tmp/api.out)"
+fi
+x cat /tmp/api.out | python3 -c '
+import json, sys
+o = json.load(sys.stdin)
+ov = o["overview"]
+assert not o["stale"], o
+assert ov["version"].split(".")[0].isdigit(), ov
+assert any(p["name"] == "akismet" for p in ov["plugins"]), ov["plugins"]
+assert any(t["status"] == "active" for t in ov["themes"]), ov["themes"]
+assert "wordpress overview:" not in o["task"].get("log", ""), o["task"]
+' || fail "WordPress overview: $(x cat /tmp/api.out)"
+# The finished task left no credentials behind.
+[ ! -e /run/hostashi-wp-task/wpq ] || fail "credentials of the WordPress task left: $(x ls -la /run/hostashi-wp-task/wpq)"
+
 step "WordPress staging copy and refresh (ADR-0070)"
 # A staging copy of wpq: files and database copied, WordPress pointed at
 # its own database and domain, password protection and noindex on.

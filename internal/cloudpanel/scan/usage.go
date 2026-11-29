@@ -20,6 +20,11 @@ type Usage struct {
 	// Partial is set when the walk stopped early; the numbers are then a
 	// lower bound.
 	Partial bool `json:"partial,omitempty"`
+	// Apparent is set when the scan ran over SFTP (ADR-0026 Addendum 1):
+	// Bytes is then the sum of file sizes, hard links count once per name
+	// and file systems mounted below the home are included, so the numbers
+	// are an estimate.
+	Apparent bool `json:"apparent,omitempty"`
 }
 
 const (

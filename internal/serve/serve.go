@@ -634,6 +634,7 @@ func Run(ctx context.Context, cfg Config) error {
 	deps.Sites.EnableGit(box)
 	deps.Sites.EnableDeploys(hosting.RPCAgent{C: client})
 	deps.Sites.EnableWordPress(hosting.RPCAgent{C: client})
+	deps.Sites.EnableWordPressTasks(hosting.RPCAgent{C: client})
 	deps.Sites.EnableClones(hosting.RPCAgent{C: client})
 	deps.Sites.EnableScans(hosting.RPCAgent{C: client})
 
