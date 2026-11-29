@@ -31,8 +31,23 @@ if [ ! -f "$OPTIONS" ]; then
 fi
 
 touch "$LOG" && chmod 0600 "$LOG"
+start=$(date +%s)
 echo "=== $(date -u +%FT%TZ) hostashi ${2:+$2 -> }$(/usr/bin/hostashi version)" >>"$LOG"
-if ! "$INSTALLER" upgrade >>"$LOG" 2>&1; then
+echo "hostashi: setting up ${2:+$2 -> }$(/usr/bin/hostashi version), log: $LOG"
+# The log gets everything; the terminal gets the steps that change
+# something, with their time, and every warning or failure, so the admin
+# sees what runs instead of a still progress bar. A step that hangs ends
+# the run after UPGRADE_TIMEOUT seconds instead of holding dpkg.
+UPGRADE_TIMEOUT=${HOSTASHI_UPGRADE_TIMEOUT:-900}
+set +e
+timeout --kill-after=30 "$UPGRADE_TIMEOUT" "$INSTALLER" upgrade 2>&1 | tee -a "$LOG" |
+  grep --line-buffered -E '^  \[(apply|done|steps)\]|FAILED|REFUSED|WARNING|ERROR|REBOOT|background' |
+  sed -u -e 's/^  \[\(apply\|done\|steps\)\] */  /' -e 's/^install: //' -e 's/^/hostashi: /'
+rc=${PIPESTATUS[0]}
+set -e
+if [ "$rc" != 0 ]; then
+  [ "$rc" != 124 ] && [ "$rc" != 137 ] ||
+    echo "hostashi: the installer did not finish within $UPGRADE_TIMEOUT s and was stopped; the last step above is the one that hung." >&2
   # preinst stopped the panel; run it with what is there, so the server
   # keeps working while the cause gets fixed.
   systemctl start hostashi-agent.service hostashi-panel.socket hostashi.service >/dev/null 2>&1 || true
@@ -40,6 +55,7 @@ if ! "$INSTALLER" upgrade >>"$LOG" 2>&1; then
   echo "hostashi: fix the cause, then run: sudo dpkg --configure -a" >&2
   exit 1
 fi
+echo "hostashi: waiting for the panel"
 
 # Wait until the panel answers on its own address (--listen).
 listen=$(sed -n 's/^--listen //p' "$OPTIONS" | tail -n 1)
@@ -53,7 +69,7 @@ for _ in $(seq 1 60); do
     read -r -t 5 _ status _ <&3 || true
     exec 3<&-
     if [ "$status" = 200 ]; then
-      echo "hostashi: $(/usr/bin/hostashi version) is up" | tee -a "$LOG"
+      echo "hostashi: $(/usr/bin/hostashi version) is up, upgrade took $(($(date +%s) - start)) s" | tee -a "$LOG"
       exit 0
     fi
   fi
