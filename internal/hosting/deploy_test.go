@@ -464,3 +464,46 @@ func TestWebhookDeploy(t *testing.T) {
 		t.Fatalf("audit %d %v", len(es), err)
 	}
 }
+
+// Removing the Git setting deletes the Git cache and the releases no
+// rollback can reach any more; the live files stay with the agent.
+func TestDeleteGitDropsDeployFiles(t *testing.T) {
+	s, f, _ := deployService(t)
+	ctx := t.Context()
+
+	in := gitInput("https://git.example.com/acme/blog.git", agentapi.GitAuthNone)
+	in.DeployDir = "public"
+
+	if _, err := s.SetGit(ctx, 1, "blog", in); err != nil {
+		t.Fatal(err)
+	}
+
+	d, err := s.Deploy(ctx, 1, "blog", store.DeploySourcePanel)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	f.finish(d.ID, agentapi.DeployStatus{State: agentapi.DeploySucceeded, Commit: strings.Repeat("cd", 20)})
+	s.pollDeploys(ctx)
+
+	if err := s.DeleteGit(ctx, 1, "blog"); err != nil {
+		t.Fatal(err)
+	}
+
+	last := f.pruned[len(f.pruned)-1]
+	if !last.Cache || last.Dir != "public" || !slices.Equal(last.Keep, []string{agentapi.InitialRelease}) {
+		t.Fatalf("prune on delete %+v", last)
+	}
+
+	// The fake agent kept only 0-initial: the run's release is marked.
+	if list, _ := s.Deploys(ctx, "blog", 10); len(list) != 1 || !list[0].ReleaseRemoved {
+		t.Fatalf("history %+v", list)
+	}
+
+	// Deploy runs prune without the cache.
+	for _, p := range f.pruned[:len(f.pruned)-1] {
+		if p.Cache {
+			t.Fatalf("deploy prune drops the cache: %+v", p)
+		}
+	}
+}

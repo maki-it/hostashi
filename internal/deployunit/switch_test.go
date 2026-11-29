@@ -193,6 +193,44 @@ func TestPrune(t *testing.T) {
 		t.Fatal("other directory deleted")
 	}
 
+	// The Git cache goes only when asked, and not while a deploy runs.
+	cache := filepath.Join(e.home, agentapi.DeployCacheDir)
+	if err := os.MkdirAll(filepath.Join(cache, "objects/pack"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := e.m.Prune(ctx, req); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Stat(cache); err != nil {
+		t.Fatalf("cache deleted without Cache: %v", err)
+	}
+
+	gone := agentapi.DeployPruneRequest{Site: "blog", Dir: "htdocs", Keep: []string{agentapi.InitialRelease}, Cache: true}
+
+	e.ctl.props = map[string]string{"ActiveState": "activating"}
+
+	if res, err := e.m.Prune(ctx, gone); err != nil || len(res.Releases) != 3 {
+		t.Fatalf("prune with cache while running %+v %v", res, err)
+	}
+
+	if _, err := os.Stat(cache); err != nil {
+		t.Fatalf("cache deleted while running: %v", err)
+	}
+
+	e.ctl.props = map[string]string{"ActiveState": "inactive"}
+
+	// Removing the Git setting: only the live release stays.
+	res, err = e.m.Prune(ctx, gone)
+	if err != nil || res.Live != "4" || !slices.Equal(res.Releases, []string{"4"}) {
+		t.Fatalf("prune with cache %+v %v", res, err)
+	}
+
+	if _, err := os.Stat(cache); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("cache kept: %v", err)
+	}
+
 	// A site without releases.
 	e2 := newEnv(t)
 	if res, err := e2.m.Prune(ctx, agentapi.DeployPruneRequest{Site: "blog", Dir: "htdocs"}); err != nil || len(res.Releases) != 0 || res.Live != "" {

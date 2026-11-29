@@ -131,8 +131,8 @@ func (m *Manager) Switch(_ context.Context, req agentapi.DeploySwitchRequest) (a
 }
 
 // Prune deletes the releases of a site that are neither in Keep nor live,
-// with their results (site.deploy.prune). While a deploy runs it deletes
-// nothing: its new release is not live yet.
+// with their results, and with Cache the Git cache (site.deploy.prune).
+// While a deploy runs it deletes nothing: its new release is not live yet.
 func (m *Manager) Prune(ctx context.Context, req agentapi.DeployPruneRequest) (agentapi.DeployReleases, error) {
 	if err := req.Validate(); err != nil {
 		return agentapi.DeployReleases{}, err
@@ -177,6 +177,14 @@ func (m *Manager) Prune(ctx context.Context, req agentapi.DeployPruneRequest) (a
 
 		_ = root.Remove(agentapi.DeployResultsDir + "/" + r + ".json")
 		m.log().InfoContext(ctx, "deploy release deleted", "site", req.Site, "release", r)
+	}
+
+	if req.Cache && !busy {
+		if err := root.RemoveAll(agentapi.DeployCacheDir); err != nil {
+			return out, fmt.Errorf("deployunit: Git cache: %w", err)
+		}
+
+		m.log().InfoContext(ctx, "deploy cache deleted", "site", req.Site)
 	}
 
 	return out, nil

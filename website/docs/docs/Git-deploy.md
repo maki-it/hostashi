@@ -121,7 +121,7 @@ Every user who can see the site can get an email when a deploy fails: switch on 
 
 ## Remove the repository
 
-**Remove Git setting** on the repository card deletes the setting, the token, the deploy key and the webhook. The live files stay where they are.
+**Remove Git setting** on the repository card deletes the setting, the token, the deploy key and the webhook. The live files stay where they are. The Git cache and the older releases are deleted, as no rollback can reach them without the setting; the deploy history and its logs stay.
 
 ## API and command line
 

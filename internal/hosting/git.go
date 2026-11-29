@@ -315,8 +315,32 @@ func (s *Service) DeleteGit(ctx context.Context, actor int64, name string) error
 	}
 
 	s.auditChange(ctx, actor, "site.git.delete", site.Name, nil, gitAudit(toGitView(old)), nil)
+	s.dropDeployFiles(ctx, site, old)
 
 	return nil
+}
+
+// dropDeployFiles deletes what a removed Git setting leaves behind: the Git
+// cache and the releases other than the live one and 0-initial, which no
+// rollback can reach without the setting. The live files stay. A failure
+// is logged; the setting is gone either way.
+func (s *Service) dropDeployFiles(ctx context.Context, site store.Site, g store.SiteGit) {
+	if s.deploys == nil {
+		return
+	}
+
+	res, err := s.deploys.DeployPrune(ctx, agentapi.DeployPruneRequest{
+		Site: site.Name, Dir: g.DeployDir, Keep: []string{agentapi.InitialRelease}, Cache: true,
+	})
+	if err != nil {
+		s.log.WarnContext(ctx, "delete deploy files", "site", site.Name, "err", err)
+
+		return
+	}
+
+	if err := s.st.MarkReleasesRemoved(ctx, site.ID, res.Releases); err != nil {
+		s.log.ErrorContext(ctx, "mark removed releases", "site", site.Name, "err", err)
+	}
 }
 
 // NewGitKey replaces the deploy key of a site that deploys over SSH. The

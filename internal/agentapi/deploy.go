@@ -194,11 +194,13 @@ type DeploySwitchResult struct {
 }
 
 // DeployPruneRequest deletes the releases of a site that are not in Keep,
-// and the live one never.
+// and the live one never. Cache also deletes the Git cache, when the Git
+// setting of the site is removed.
 type DeployPruneRequest struct {
-	Site string   `json:"site"`
-	Dir  string   `json:"dir"`
-	Keep []string `json:"keep"`
+	Site  string   `json:"site"`
+	Dir   string   `json:"dir"`
+	Keep  []string `json:"keep"`
+	Cache bool     `json:"cache,omitempty"`
 }
 
 // Validate implements agentrpc's request check.
