@@ -36,7 +36,7 @@ sudo bash install.sh --yes --panel-domain panel.example.com
 </div>
 
 <figure class="hs-shot hs-shot--hero">
-  <img src="docs/images/sites.png" alt="The Sites page of the Hostashi panel: a list of PHP, static, Node.js, Python and proxy sites, each with HTTPS" width="1280" height="820">
+  <img src="assets/home/sites-650.png" srcset="assets/home/sites-650.png 650w, assets/home/sites-1300.png 1300w" sizes="(max-width: 60em) 92vw, 650px" data-full="docs/images/sites.png" alt="The Sites page of the Hostashi panel: a list of PHP, static, Node.js, Python and proxy sites, each with HTTPS" width="1300" height="812">
 </figure>
 
 </section>
@@ -94,7 +94,7 @@ Connect a repository from GitHub, GitLab, Gitea, Forgejo or Bitbucket. Every dep
 </div>
 
 <figure class="hs-shot">
-  <img src="docs/images/site-git.png" alt="The Git tab of a site with repository, branch, build commands and the deploy history" loading="lazy" width="1280" height="820">
+  <img src="assets/home/site-git-650.png" srcset="assets/home/site-git-650.png 650w, assets/home/site-git-1300.png 1300w" sizes="(max-width: 60em) 92vw, 650px" data-full="docs/images/site-git.png" alt="The Git tab of a site with repository, branch, build commands and the deploy history" loading="lazy" width="1300" height="812">
 </figure>
 
 </section>
@@ -112,7 +112,7 @@ Choose a schedule and how many daily, weekly and monthly snapshots to keep. Rest
 </div>
 
 <figure class="hs-shot">
-  <img src="docs/images/backups.png" alt="The Backups page with the backup target, the schedule and the list of snapshots" loading="lazy" width="1280" height="820">
+  <img src="assets/home/backups-650.png" srcset="assets/home/backups-650.png 650w, assets/home/backups-1300.png 1300w" sizes="(max-width: 60em) 92vw, 650px" data-full="docs/images/backups.png" alt="The Backups page with the backup target, the schedule and the list of snapshots" loading="lazy" width="1300" height="812">
 </figure>
 
 </section>
@@ -130,7 +130,7 @@ The firewall rolls back changes you do not confirm, so you cannot lock yourself 
 </div>
 
 <figure class="hs-shot">
-  <img src="docs/images/firewall-bans.png" alt="The Firewall page with open ports and the list of addresses fail2ban has blocked" loading="lazy" width="1280" height="820">
+  <img src="assets/home/firewall-bans-650.png" srcset="assets/home/firewall-bans-650.png 650w, assets/home/firewall-bans-1300.png 1300w" sizes="(max-width: 60em) 92vw, 650px" data-full="docs/images/firewall-bans.png" alt="The Firewall page with open ports and the list of addresses fail2ban has blocked" loading="lazy" width="1300" height="812">
 </figure>
 
 </section>

@@ -121,7 +121,6 @@ code, kbd, pre { font-family: var(--md-code-font-family); }
   object-fit: cover;
   object-position: left top;
 }
-.hs-shot--hero img { transform: perspective(1600px) rotateY(-4deg); transform-origin: left center; }
 
 .md-typeset .hs-band h2,
 .md-typeset .hs-feature h2,
@@ -184,7 +183,6 @@ code, kbd, pre { font-family: var(--md-code-font-family); }
   object-fit: cover;
   object-position: left top;
 }
-.hs-shot--hero img { transform: none; }
 }
 @media screen and (max-width: 38em) {
   .hs-grid { grid-template-columns: minmax(0, 1fr); }
