@@ -69,7 +69,7 @@ describe("Migrate", () => {
     });
     render(<Migrate />);
     const card = within(await screen.findByRole("region", { name: "Old server" }));
-    expect(await screen.findByText("No report is uploaded.")).toBeInTheDocument();
+    expect(await screen.findByText("No report yet.")).toBeInTheDocument();
 
     await user.type(card.getByRole("textbox", { name: /^Address/ }), "web2 .example");
     await user.click(card.getByRole("button", { name: "Connect old server" }));
@@ -273,6 +273,57 @@ describe("Migrate", () => {
     await user.click(card.getByRole("button", { name: "Upload report" }));
     await waitFor(() => expect(window.location.hash).toBe("#/import?report=r1"));
     expect(calls).toContainEqual({ method: "POST", path: `${base}/reports`, body: JSON.parse(text) });
+  });
+
+  it("scans the old server from the panel and opens the plan", async () => {
+    const user = userEvent.setup();
+    const report = { id: "r9", sites: 3, createdAt: "2026-11-29T10:00:00Z" };
+    const scan = { id: "0123456789abcdef", created: "2026-11-29T09:59:00Z" };
+    let polls = 0;
+    const calls = mockFetch({
+      [`GET ${base}/source`]: { body: readySource },
+      [`GET ${base}/reports`]: { body: { reports: [] } },
+      [`POST ${base}/scans`]: { status: 202, body: { ...scan, state: "queued" } },
+      [`GET ${base}/scans/${scan.id}`]: () => ({ body: { ...scan, state: ++polls > 1 ? "done" : "running", size: 1234 } }),
+      [`POST ${base}/scans/${scan.id}/report`]: { status: 201, body: report },
+    });
+    window.location.hash = "";
+    render(<Harness />);
+    const card = within(await screen.findByRole("region", { name: "Scan reports" }));
+    await user.click(card.getByRole("checkbox", { name: /Measure the space of each site/ }));
+    await user.click(card.getByRole("button", { name: "Scan old server" }));
+    expect(await card.findByRole("status")).toHaveTextContent(/Waiting|Scanning/);
+    await waitFor(() => expect(window.location.hash).toBe("#/import?report=r9"), { timeout: 8000 });
+    expect(calls).toContainEqual({ method: "POST", path: `${base}/scans`, body: { skipUsage: true } });
+    expect(calls.filter((c) => c.path === `${base}/scans/${scan.id}/report`)).toHaveLength(1);
+  }, 15000);
+
+  it("shows why a scan failed and offers another", async () => {
+    const user = userEvent.setup();
+    mockFetch({
+      [`GET ${base}/source`]: { body: readySource },
+      [`GET ${base}/reports`]: { body: { reports: [] } },
+      [`POST ${base}/scans`]: { status: 202, body: { id: "0123456789abcdef", state: "queued", created: "2026-11-29T09:59:00Z" } },
+      [`GET ${base}/scans/0123456789abcdef`]: {
+        body: { id: "0123456789abcdef", state: "failed", created: "2026-11-29T09:59:00Z", error: "connect to 203.0.113.7:22: i/o timeout" },
+      },
+    });
+    render(<Harness />);
+    const card = within(await screen.findByRole("region", { name: "Scan reports" }));
+    await user.click(card.getByRole("button", { name: "Scan old server" }));
+    expect(await card.findByText("connect to 203.0.113.7:22: i/o timeout", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(card.getByRole("button", { name: "Scan again" })).toBeEnabled();
+  }, 10000);
+
+  it("asks for the host key before the panel can scan", async () => {
+    mockFetch({
+      [`GET ${base}/source`]: { body: { ...readySource, hostKey: "", ready: false } },
+      [`GET ${base}/reports`]: { body: { reports: [] } },
+    });
+    render(<Harness />);
+    const card = within(await screen.findByRole("region", { name: "Scan reports" }));
+    expect(card.getByText(/Trust the old server's host key first/)).toBeInTheDocument();
+    expect(card.queryByRole("button", { name: "Scan old server" })).toBeNull();
   });
 
   it("shows the last import of a created site", async () => {

@@ -175,9 +175,10 @@ These commands go through the panel's API and need `hostashi login`, except `bac
 
 | Command | What it does |
 |---------|--------------|
-| `hostashi cloudpanel scan` | Run on the **old** CloudPanel server. Shows which sites can be moved, changes nothing. |
+| `hostashi cloudpanel scan-remote` | Run on the **new** server as root. Scans the old server over the locked SSH key, as **Scan old server** in the panel does; `hostashi cloudpanel scan-status ID` shows how it went. The panel saves the report. |
+| `hostashi cloudpanel scan` | Run on the **old** CloudPanel server, when the new one cannot reach it. Shows which sites can be moved, changes nothing. |
 
-The rest of the move is done in the panel. A full guide follows.
+The rest of the move is done in the panel, see [Moving from CloudPanel](CloudPanel-import.md).
 
 ## All commands
 

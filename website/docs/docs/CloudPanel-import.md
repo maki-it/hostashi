@@ -27,6 +27,10 @@ A new password replaces the old one. If you make a new one, run the new SQL on t
 
 ## 3. Scan the old server
 
+Under **Scan reports**, choose **Scan old server**. Hostashi reads the CloudPanel configuration over the locked key from step 1; nothing runs on the old server and nothing there changes. With **Measure the space of each site** on, the scan also adds up each site's files, which takes longer; the result is an estimate and only sets the default disk limits. When the scan is done, the panel saves the report and opens its plan.
+
+If the new server cannot reach the old one, create the report by hand instead (**Create and upload the report yourself**):
+
 1. Download the `hostashi` archive for the old server's architecture (`linux_amd64` or `linux_arm64`) from the [releases](https://github.com/maki-it/hostashi/releases), check it against `SHA256SUMS` and unpack it on the old server.
 2. Run the **scan command** shown on the page as root:
 
@@ -34,7 +38,7 @@ A new password replaces the old one. If you make a new one, run the new SQL on t
    ./hostashi cloudpanel scan -json -full > hostashi-scan.json
    ```
 
-   It only reads the CloudPanel configuration and changes nothing.
+   It only reads the CloudPanel configuration and changes nothing. The report can contain passwords from nginx snippets and cron commands: keep it private and delete it from the old server afterwards.
 3. Upload `hostashi-scan.json` under **Scan reports**.
 
 The report lists every site and what can be taken over. **Show plan** shows what Hostashi would create for a site and which entries it skips.

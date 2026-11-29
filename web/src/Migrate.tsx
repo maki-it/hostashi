@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ArrowLeft, Copy, ListChecks, Trash, UploadSimple } from "@phosphor-icons/react";
+import { ArrowLeft, Copy, ListChecks, MagnifyingGlass, Trash, UploadSimple } from "@phosphor-icons/react";
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import i18n from "./i18n";
@@ -15,6 +15,9 @@ import {
   deleteSource,
   existsHere,
   getImport,
+  getScan,
+  collectScan,
+  startScan,
   listLoads,
   startLoads,
   getReport,
@@ -33,6 +36,7 @@ import {
   type DBCredentials,
   type DumpLoad,
   type ImportJob,
+  type ScanJob,
   type PlanSite,
   type Report,
   type SourceInfo,
@@ -122,6 +126,7 @@ export function Migrate({ query = new URLSearchParams(), onQuery = () => undefin
       {source.source && <HostKeyCard info={source} onChange={setInfo} />}
       {source.source && <DumpUserCard info={source} onChange={setInfo} />}
       <ReportsCard
+        ready={source.ready}
         onOpen={(id) => {
           window.location.hash = importHash({ report: id });
         }}
@@ -417,7 +422,87 @@ function DumpUserCard({ info, onChange }: { info: SourceInfo; onChange: (i: Sour
   );
 }
 
-function ReportsCard({ onOpen }: { onOpen: (id: string) => void }) {
+// ScanOld lets the panel scan the old server itself over the locked key
+// (ADR-0026 Addendum 1) and opens the plan of the stored report.
+function ScanOld({ ready, onOpen }: { ready: boolean; onOpen: (id: string) => void }) {
+  const [job, setJob] = useState<ScanJob | null>(null);
+  const [usage, setUsage] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [collecting, setCollecting] = useState(false);
+  const [error, setError] = useState("");
+  const { t } = useTranslation();
+
+  const active = job?.state === "queued" || job?.state === "running";
+
+  useEffect(() => {
+    if (!job || !active) return;
+    const timer = setInterval(() => {
+      getScan(job.id)
+        .then(setJob)
+        .catch((err: unknown) => setError(migrationMessage(err)));
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [job, active]);
+
+  useEffect(() => {
+    if (job?.state !== "done" || job.collected || collecting) return;
+    setCollecting(true);
+    collectScan(job.id)
+      .then((r) => onOpen(r.id))
+      .catch((err: unknown) => {
+        setError(migrationMessage(err));
+        setCollecting(false);
+        setJob(null);
+      });
+  }, [job, collecting, onOpen]);
+
+  async function start() {
+    setBusy(true);
+    setError("");
+    try {
+      setJob(await startScan(!usage));
+    } catch (err) {
+      setError(migrationMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!ready) return <Notice tone="info" title={t("migrate.scan.notReady")} />;
+
+  const running = busy || active || collecting;
+  const label = collecting
+    ? t("migrate.scan.collecting")
+    : job?.state === "queued"
+      ? t("migrate.scan.queued")
+      : job?.state === "running"
+        ? t("migrate.scan.running")
+        : t("migrate.scan.starting");
+
+  return (
+    <section className="ui-stack" aria-label={t("migrate.scan.title")}>
+      <p className="ui-flush">{t("migrate.scan.intro")}</p>
+      <label className="ui-check">
+        <input type="checkbox" checked={usage} disabled={running} onChange={(e) => setUsage(e.target.checked)} />
+        {t("migrate.scan.usage")}
+      </label>
+      {job?.state === "failed" && <Notice tone="err" title={t("migrate.scan.failed")}>{job.error}</Notice>}
+      {error && <Notice tone="err" title={error} />}
+      <div className="ui-row">
+        <Button variant="primary" icon={<MagnifyingGlass size={16} aria-hidden="true" />} disabled={running} onClick={() => void start()}>
+          {job?.state === "failed" ? t("migrate.scan.again") : t("migrate.scan.start")}
+        </Button>
+        {running && (
+          <span className="ui-row" role="status" aria-busy="true">
+            <Badge tone="off">{label}</Badge>
+          </span>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function ReportsCard({ ready, onOpen }: { ready: boolean; onOpen: (id: string) => void }) {
   const [reports, setReports] = useState<Report[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -494,21 +579,27 @@ function ReportsCard({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <Card title={t("migrate.reports.title")} padded={false}>
       <div className="ui-card-body ui-stack">
-        <p className="ui-flush">{t("migrate.reports.intro")}</p>
-        <pre className="ui-code" aria-label={t("migrate.reports.commandLabel")}>
-          {scanCommand}
-        </pre>
-        <form className="ui-stack" onSubmit={(e) => void upload(e)} noValidate>
-          <Field label={t("migrate.reports.file")}>
-            <input className="ui-file" ref={file} type="file" accept="application/json,.json" />
-          </Field>
-          {error && <Notice tone="err" title={error} />}
-          <div className="ui-row">
-            <Button type="submit" variant="primary" icon={<UploadSimple size={16} aria-hidden="true" />} disabled={busy}>
-              {busy ? t("migrate.reports.uploading") : t("migrate.reports.upload")}
-            </Button>
+        <ScanOld ready={ready} onOpen={onOpen} />
+        <details>
+          <summary>{t("migrate.reports.manual")}</summary>
+          <div className="ui-stack">
+            <p className="ui-flush">{t("migrate.reports.manualIntro")}</p>
+            <pre className="ui-code" aria-label={t("migrate.reports.commandLabel")}>
+              {scanCommand}
+            </pre>
+            <form className="ui-stack" onSubmit={(e) => void upload(e)} noValidate>
+              <Field label={t("migrate.reports.file")}>
+                <input className="ui-file" ref={file} type="file" accept="application/json,.json" />
+              </Field>
+              <div className="ui-row">
+                <Button type="submit" icon={<UploadSimple size={16} aria-hidden="true" />} disabled={busy}>
+                  {busy ? t("migrate.reports.uploading") : t("migrate.reports.upload")}
+                </Button>
+              </div>
+            </form>
           </div>
-        </form>
+        </details>
+        {error && <Notice tone="err" title={error} />}
         {confirmDelete && (
           <div className="ui-stack-tight" role="alertdialog" aria-label={t("migrate.reports.deleteReport")}>
             <p className="ui-flush">{t("migrate.reports.deleteText")}</p>

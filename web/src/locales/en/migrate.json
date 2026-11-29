@@ -58,20 +58,22 @@
   },
   "reports": {
     "title": "Scan reports",
-    "uploaded": "Uploaded",
+    "uploaded": "Created",
     "sites": "Sites",
     "actions": "Actions",
     "showPlan": "Show plan",
     "deleteReport": "Delete report",
     "delete": "Delete",
-    "intro": "Run the scan on the old server as root. It only reads the CloudPanel configuration.",
+    "intro": "Create the report here with Scan old server, or run the scan on the old server yourself.",
     "commandLabel": "Scan command",
     "file": "Report file",
     "chooseFile": "Choose the report file.",
     "uploading": "Uploading…",
     "upload": "Upload report",
     "deleteText": "Delete this report? Sites created from it stay.",
-    "empty": "No report is uploaded."
+    "empty": "No report yet.",
+    "manual": "Create and upload the report yourself",
+    "manualIntro": "Run the scan on the old server as root. It only reads the CloudPanel configuration. The program is in the linux_amd64 and linux_arm64 archives of the releases."
   },
   "tls": {
     "none": "None on the old server",
@@ -237,11 +239,26 @@
     "domain_taken": "A domain of this site belongs to another site here.",
     "forbidden": "Only administrators can import sites.",
     "agent_timeout": "The server did not answer in time. Reload the page to see whether the change was made.",
-    "agent_unavailable": "The change could not be completed. Try again."
+    "agent_unavailable": "The change could not be completed. Try again.",
+    "scan_not_done": "The scan has not finished, or its report was already saved.",
+    "scan_running": "A scan is already running."
   },
   "cutoverErrors": {
     "cutover_running": "A DNS check of this site is running already. Reload the page.",
     "site_state": "The site does not exist here or is disabled. Enable it first.",
     "not_found": "The DNS check is not available on this panel."
+  },
+  "scan": {
+    "title": "Scan old server",
+    "intro": "Hostashi reads the CloudPanel configuration over the locked SSH key, read-only. No program runs on the old server.",
+    "notReady": "Trust the old server's host key first, then Hostashi can scan it itself.",
+    "usage": "Measure the space of each site (takes longer, the result is an estimate)",
+    "start": "Scan old server",
+    "starting": "Starting the scan…",
+    "queued": "Waiting",
+    "running": "Scanning the old server…",
+    "collecting": "Saving the report…",
+    "failed": "The scan failed",
+    "again": "Scan again"
   }
 }

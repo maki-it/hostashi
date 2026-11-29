@@ -58,20 +58,22 @@
   },
   "reports": {
     "title": "Scan-Berichte",
-    "uploaded": "Hochgeladen",
+    "uploaded": "Erstellt",
     "sites": "Sites",
     "actions": "Aktionen",
     "showPlan": "Plan zeigen",
     "deleteReport": "Bericht löschen",
     "delete": "Löschen",
-    "intro": "Führ den Scan auf dem alten Server als root aus. Er liest nur die CloudPanel-Konfiguration.",
+    "intro": "Erstell den Bericht hier mit Alten Server scannen oder führ den Scan selbst auf dem alten Server aus.",
     "commandLabel": "Scan-Befehl",
     "file": "Berichtsdatei",
     "chooseFile": "Wähl die Berichtsdatei aus.",
     "uploading": "Wird hochgeladen…",
     "upload": "Bericht hochladen",
     "deleteText": "Diesen Bericht löschen? Daraus angelegte Sites bleiben.",
-    "empty": "Kein Bericht hochgeladen."
+    "empty": "Noch kein Bericht.",
+    "manual": "Bericht selbst erstellen und hochladen",
+    "manualIntro": "Führ den Scan auf dem alten Server als root aus. Er liest nur die CloudPanel-Konfiguration. Das Programm gibt es als Archiv für linux_amd64 und linux_arm64 bei den Releases."
   },
   "tls": {
     "none": "Keins auf dem alten Server",
@@ -237,11 +239,26 @@
     "domain_taken": "Eine Domain dieser Site gehört hier zu einer anderen Site.",
     "forbidden": "Nur Admins können Sites importieren.",
     "agent_timeout": "Der Server hat nicht rechtzeitig geantwortet. Lade die Seite neu, um zu sehen, ob die Änderung durchgeführt wurde.",
-    "agent_unavailable": "Die Änderung konnte nicht abgeschlossen werden. Versuch es noch einmal."
+    "agent_unavailable": "Die Änderung konnte nicht abgeschlossen werden. Versuch es noch einmal.",
+    "scan_not_done": "Der Scan ist noch nicht fertig, oder sein Bericht wurde schon gespeichert.",
+    "scan_running": "Es läuft schon ein Scan."
   },
   "cutoverErrors": {
     "cutover_running": "Für diese Site läuft schon eine DNS-Prüfung. Lade die Seite neu.",
     "site_state": "Die Site gibt es hier nicht, oder sie ist deaktiviert. Aktiviere sie zuerst.",
     "not_found": "Die DNS-Prüfung ist auf diesem Panel nicht verfügbar."
+  },
+  "scan": {
+    "title": "Alten Server scannen",
+    "intro": "Hostashi liest die CloudPanel-Konfiguration über den gesperrten SSH-Schlüssel, nur lesend. Auf dem alten Server läuft dabei kein Programm.",
+    "notReady": "Vertrau zuerst dem Host-Key des alten Servers, dann kann Hostashi ihn selbst scannen.",
+    "usage": "Platz jeder Site messen (dauert länger, Ergebnis ist eine Schätzung)",
+    "start": "Alten Server scannen",
+    "starting": "Scan startet…",
+    "queued": "Wartet",
+    "running": "Scannt den alten Server…",
+    "collecting": "Bericht wird gespeichert…",
+    "failed": "Der Scan ist fehlgeschlagen",
+    "again": "Erneut scannen"
   }
 }

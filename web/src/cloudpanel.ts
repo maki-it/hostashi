@@ -85,6 +85,26 @@ export const listReports = async () => (await request<{ reports: Report[] }>("GE
 export const getReport = (id: string) => request<Report>("GET", reportPath(id));
 export const deleteReport = (id: string) => request<void>("DELETE", reportPath(id));
 
+// A scan of the old server that the panel runs itself over the locked
+// SSH key (ADR-0026 Addendum 1). Once done, collectScan stores its report
+// like an upload.
+export type ScanJob = {
+  id: string;
+  state: "queued" | "running" | "done" | "failed";
+  created: string;
+  started?: string;
+  finished?: string;
+  skipUsage?: boolean;
+  size?: number;
+  collected?: boolean;
+  error?: string;
+};
+
+const scans = "/migrations/cloudpanel/scans";
+export const startScan = (skipUsage: boolean) => request<ScanJob>("POST", scans, skipUsage ? { skipUsage } : {});
+export const getScan = (id: string) => request<ScanJob>("GET", scans + "/" + encodeURIComponent(id));
+export const collectScan = (id: string) => request<Report>("POST", scans + "/" + encodeURIComponent(id) + "/report");
+
 export const createFromPlan = (id: string, name: string, reviewed: boolean, php: string, pageCache?: boolean, pool = "", node = "", python = "") =>
   request<PlanSite>("POST", sitePath(id, name), {
     reviewed,
