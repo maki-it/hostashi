@@ -26,7 +26,8 @@ const width = Number(process.env.SHOTS_WIDTH) || 1280;
 const locale = process.env.SHOTS_LOCALE || "en-GB";
 
 // Each shot opens a hash route, optionally does something, and takes the
-// page (or one element) as it is then; full takes the whole page.
+// page (or one element) as it is then; full takes the whole page, height
+// a taller window for one shot.
 const shots = [
   { name: "sites", hash: "#/sites", ready: "table" },
   { name: "services", hash: "#/services", ready: "text=Real-time virus scan (clamonacc)", full: true },
@@ -162,13 +163,16 @@ const shots = [
     name: "site-wordpress-reinstall",
     hash: "#/sites/shop/wordpress",
     ready: "text=WordPress is installed.",
-    full: true,
+    height: 1060,
     act: async (page) => {
       await page.getByRole("button", { name: "Reinstall WordPress" }).click();
       await page.getByLabel(/Admin user/).fill("kim");
       await page.getByLabel("Admin email").fill("kim@example.com");
       await page.getByLabel(/to confirm/).fill("shop");
-      await page.getByRole("heading", { name: "WordPress", exact: true }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+      await page.getByRole("heading", { name: "WordPress", exact: true }).evaluate((h) => {
+        h.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -110);
+      });
     },
   },
   {
@@ -480,6 +484,7 @@ try {
   for (const s of shots) {
     if (only.length && !only.includes(s.name)) continue;
     const page = await context.newPage();
+    if (s.height) await page.setViewportSize({ width, height: s.height });
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     await page.clock.setFixedTime(new Date("2026-11-22T18:00:00Z"));

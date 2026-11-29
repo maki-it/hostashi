@@ -135,7 +135,7 @@ Own profiles do not carry nginx snippets. For extra nginx rules, an admin adds a
 
 Any active PHP site can get WordPress in one step. The panel creates a database and its user, then WP-CLI downloads and installs WordPress as the site's user. The PHP site's own PHP version runs it.
 
-1. Open the site and go to the **App › Web** tab.
+1. Open the site and go to the **App › WordPress** tab. The tab is there for active PHP sites whose web root is empty or holds WordPress.
 2. Under **WordPress**, fill in the site title, the language, the admin user and the admin email. Do not call the admin user `admin`: bots try that name first.
 3. Leave **Generate a strong admin password** on, or set your own of 12 to 128 characters.
 4. Click **Install WordPress**.
@@ -158,7 +158,7 @@ The card shows the error and the log. The database stays. If the web root is emp
 
 ### Reinstall WordPress
 
-The card looks at the web root itself. It says **WordPress is installed** when it finds `wp-config.php` or `wp-includes/version.php`, also for a WordPress you installed by hand. If you delete WordPress in the file manager, the install form comes back.
+The **App › WordPress** tab looks at the web root itself. It says **WordPress is installed** when it finds `wp-config.php` or `wp-includes/version.php`, also for a WordPress you installed by hand. If you delete WordPress in the file manager, the install form comes back.
 
 ![WordPress is installed](images/site-wordpress-installed.png)
 
@@ -171,3 +171,19 @@ The card looks at the web root itself. It says **WordPress is installed** when i
 ![The reinstall form](images/site-wordpress-reinstall.png)
 
 The install run empties the web root first, as the site's user, then installs WordPress into a new database (`<site>_wp2` if `<site>_wp` is taken). Themes, plugins, uploads and every other file in the web root are gone. The old WordPress database, the one `wp-config.php` names, is deleted once the install started, but only if it belongs to the site and has a quick install's name (`<site>_wp` to `<site>_wp9`). Any other database stays; delete it on the **Databases** tab if you no longer need it.
+
+## WordPress overview
+
+Once WordPress is installed, quick install or not, the **App › WordPress** tab also shows a **WordPress overview**:
+
+- the WordPress version, and the newer version WordPress offers, if any;
+- when the panel last checked and how many updates are waiting;
+- the plugins and themes with their status, their version and an offered update, those with an update first. **Auto-updates on** marks the ones WordPress updates in the background by itself.
+
+![The WordPress overview](images/site-wordpress-overview.png)
+
+The panel reads the overview with WP-CLI as the site's user, in its own run next to the install. It reads it again by itself when you open the tab and the last check is older than six hours; **Check now** reads it at once. Only one WordPress run of a site goes at a time: while another one is going on, **Check now** says so.
+
+The run does not load the site's plugins and themes, so a broken plugin cannot stop it. Plugins that update through their own servers instead of wordpress.org, such as some paid ones, may therefore not show their updates here.
+
+If WordPress cannot be read, for example because its database is not reachable, the card shows WP-CLI's error and its output.
