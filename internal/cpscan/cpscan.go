@@ -148,6 +148,26 @@ func (a *Agent) Get(id string) (Scan, error) {
 	return a.settle(r), nil
 }
 
+// List returns the recorded scans, newest first, so that the panel finds
+// a scan that is still running after the page was reloaded.
+func (a *Agent) List() ([]Scan, error) {
+	all, err := a.scans()
+	if errors.Is(err, os.ErrNotExist) {
+		return []Scan{}, nil
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]Scan, 0, len(all))
+	for _, r := range all {
+		out = append(out, a.settle(r))
+	}
+
+	return out, nil
+}
+
 // settle shows a scan whose job is gone without a result as failed: a
 // running record without the lock, or a queued one the job never took.
 func (a *Agent) settle(r Scan) Scan {

@@ -78,6 +78,24 @@ func registerCloudPanelScans(mux *routeMux, a authn, svc *cpmigrate.Service, log
 		writeJSON(w, http.StatusAccepted, sc)
 	}))
 
+	// The import page asks for the scans when it opens, so that a scan
+	// started before a reload shows its progress again.
+	mux.Op("GET "+base, openapi.Operation{
+		ID: "listCloudPanelScans", Tag: "migrations", Summary: "List the scans of the old server, newest first", Out: agentapi.CloudPanelScans{},
+	}, a.allow("migrations:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
+		defer cancel()
+
+		all, err := svc.Scans(ctx)
+		if err != nil {
+			cpScanFail(log, w, err, "list cloudpanel scans")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, agentapi.CloudPanelScans{Scans: all})
+	}))
+
 	mux.Op("GET "+base+"/{id}", openapi.Operation{
 		ID: "getCloudPanelScan", Tag: "migrations", Summary: "Get a scan of the old server", Out: agentapi.CloudPanelScan{},
 	}, a.allow("migrations:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
@@ -129,6 +147,13 @@ func (c RPCCloudPanelScans) Get(ctx context.Context, id string) (agentapi.CloudP
 // Read implements cpmigrate.Scanner.
 func (c RPCCloudPanelScans) Read(ctx context.Context, id string, off int64) (agentapi.CloudPanelScanChunk, error) {
 	return agentapi.CloudPanelScanRead.Call(ctx, c.C, agentapi.CloudPanelScanReadRequest{ID: id, Offset: off})
+}
+
+// List implements cpmigrate.Scanner.
+func (c RPCCloudPanelScans) List(ctx context.Context) ([]agentapi.CloudPanelScan, error) {
+	l, err := agentapi.CloudPanelScanList.Call(ctx, c.C, agentapi.CloudPanelScanListRequest{})
+
+	return l.Scans, err
 }
 
 // Remove implements cpmigrate.Scanner.

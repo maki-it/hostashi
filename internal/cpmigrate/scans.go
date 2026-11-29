@@ -19,6 +19,7 @@ type Scanner interface {
 	Get(ctx context.Context, id string) (agentapi.CloudPanelScan, error)
 	Read(ctx context.Context, id string, off int64) (agentapi.CloudPanelScanChunk, error)
 	Remove(ctx context.Context, id string) (agentapi.CloudPanelScan, error)
+	List(ctx context.Context) ([]agentapi.CloudPanelScan, error)
 }
 
 // Errors of the scan.
@@ -58,6 +59,24 @@ func (s *Service) Scan(ctx context.Context, id string) (agentapi.CloudPanelScan,
 	}
 
 	return s.scanner.Get(ctx, id)
+}
+
+// Scans returns the recorded scans, newest first.
+func (s *Service) Scans(ctx context.Context) ([]agentapi.CloudPanelScan, error) {
+	if s.scanner == nil {
+		return nil, ErrNoScanner
+	}
+
+	all, err := s.scanner.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if all == nil {
+		all = []agentapi.CloudPanelScan{}
+	}
+
+	return all, nil
 }
 
 // CollectScan stores the report of a finished scan like an upload and

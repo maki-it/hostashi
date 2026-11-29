@@ -80,6 +80,17 @@ type CloudPanelScanChunk struct {
 	EOF  bool   `json:"eof"`
 }
 
+// CloudPanelScanListRequest has no parameters.
+type CloudPanelScanListRequest struct{}
+
+// Validate accepts the empty request.
+func (CloudPanelScanListRequest) Validate() error { return nil }
+
+// CloudPanelScans holds the recorded scans, newest first.
+type CloudPanelScans struct {
+	Scans []CloudPanelScan `json:"scans"`
+}
+
 // Scan operations. The scan runs in hostashi-cpscan@<id>.service, because
 // the agent has no network access.
 var (
@@ -87,4 +98,5 @@ var (
 	CloudPanelScanGet    = agentrpc.Op[CloudPanelScanGetRequest, CloudPanelScan]{Name: "cloudpanel.scan.get"}
 	CloudPanelScanRead   = agentrpc.Op[CloudPanelScanReadRequest, CloudPanelScanChunk]{Name: "cloudpanel.scan.read"}
 	CloudPanelScanRemove = agentrpc.Op[CloudPanelScanGetRequest, CloudPanelScan]{Name: "cloudpanel.scan.remove"}
+	CloudPanelScanList   = agentrpc.Op[CloudPanelScanListRequest, CloudPanelScans]{Name: "cloudpanel.scan.list"}
 )

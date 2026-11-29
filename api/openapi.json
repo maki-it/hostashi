@@ -1745,6 +1745,24 @@
         },
         "type": "object"
       },
+      "CloudPanelScans": {
+        "additionalProperties": false,
+        "properties": {
+          "scans": {
+            "items": {
+              "$ref": "#/components/schemas/CloudPanelScan"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "scans"
+        ],
+        "type": "object"
+      },
       "CloudPanelSiteRequest": {
         "additionalProperties": false,
         "properties": {
@@ -15341,6 +15359,47 @@
       }
     },
     "/api/v1/migrations/cloudpanel/scans": {
+      "get": {
+        "operationId": "listCloudPanelScans",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudPanelScans"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "migrations:read"
+            ]
+          }
+        ],
+        "summary": "List the scans of the old server, newest first",
+        "tags": [
+          "migrations"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "migrations:read"
+      },
       "post": {
         "operationId": "startCloudPanelScan",
         "requestBody": {

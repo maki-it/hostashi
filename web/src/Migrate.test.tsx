@@ -283,6 +283,7 @@ describe("Migrate", () => {
     const calls = mockFetch({
       [`GET ${base}/source`]: { body: readySource },
       [`GET ${base}/reports`]: { body: { reports: [] } },
+      [`GET ${base}/scans`]: { body: { scans: [] } },
       [`POST ${base}/scans`]: { status: 202, body: { ...scan, state: "queued" } },
       [`GET ${base}/scans/${scan.id}`]: () => ({ body: { ...scan, state: ++polls > 1 ? "done" : "running", size: 1234 } }),
       [`POST ${base}/scans/${scan.id}/report`]: { status: 201, body: report },
@@ -303,6 +304,7 @@ describe("Migrate", () => {
     mockFetch({
       [`GET ${base}/source`]: { body: readySource },
       [`GET ${base}/reports`]: { body: { reports: [] } },
+      [`GET ${base}/scans`]: { body: { scans: [] } },
       [`POST ${base}/scans`]: { status: 202, body: { id: "0123456789abcdef", state: "queued", created: "2026-11-29T09:59:00Z" } },
       [`GET ${base}/scans/0123456789abcdef`]: {
         body: { id: "0123456789abcdef", state: "failed", created: "2026-11-29T09:59:00Z", error: "connect to 203.0.113.7:22: i/o timeout" },
@@ -314,6 +316,66 @@ describe("Migrate", () => {
     expect(await card.findByText("connect to 203.0.113.7:22: i/o timeout", {}, { timeout: 5000 })).toBeInTheDocument();
     expect(card.getByRole("button", { name: "Scan again" })).toBeEnabled();
   }, 10000);
+
+  it("shows a scan that is still running after a reload and opens its plan", async () => {
+    const report = { id: "r9", sites: 3, createdAt: "2026-11-29T10:00:00Z" };
+    const scan = { id: "0123456789abcdef", created: "2026-11-29T09:59:00Z" };
+    let polls = 0;
+    const calls = mockFetch({
+      [`GET ${base}/source`]: { body: readySource },
+      [`GET ${base}/reports`]: { body: { reports: [] } },
+      [`GET ${base}/scans`]: { body: { scans: [{ ...scan, state: "running", skipUsage: true }] } },
+      [`GET ${base}/scans/${scan.id}`]: () => ({ body: { ...scan, state: ++polls > 1 ? "done" : "running", finished: new Date().toISOString(), size: 1234 } }),
+      [`POST ${base}/scans/${scan.id}/report`]: { status: 201, body: report },
+    });
+    window.location.hash = "";
+    render(<Harness />);
+    const card = within(await screen.findByRole("region", { name: "Scan reports" }));
+    expect(await card.findByRole("status")).toHaveTextContent("Scanning");
+    expect(card.getByRole("button", { name: "Scan old server" })).toBeDisabled();
+    expect(card.getByRole("checkbox", { name: /Measure the space of each site/ })).not.toBeChecked();
+    await waitFor(() => expect(window.location.hash).toBe("#/import?report=r9"), { timeout: 8000 });
+    expect(calls.some((c) => c.method === "POST" && c.path === `${base}/scans`)).toBe(false);
+  }, 15000);
+
+  it("shows the running scan when another one is refused", async () => {
+    const user = userEvent.setup();
+    const scan = { id: "0123456789abcdef", created: "2026-11-29T09:59:00Z", state: "running" };
+    let listed = 0;
+    mockFetch({
+      [`GET ${base}/source`]: { body: readySource },
+      [`GET ${base}/reports`]: { body: { reports: [] } },
+      // Started from another tab after this page loaded.
+      [`GET ${base}/scans`]: () => ({ body: { scans: listed++ ? [scan] : [] } }),
+      [`POST ${base}/scans`]: { status: 409, body: { error: { code: "scan_running", message: "a scan is in progress" } } },
+      [`GET ${base}/scans/${scan.id}`]: { body: scan },
+    });
+    render(<Harness />);
+    const card = within(await screen.findByRole("region", { name: "Scan reports" }));
+    await waitFor(() => expect(listed).toBe(1));
+    await user.click(card.getByRole("button", { name: "Scan old server" }));
+    expect(await card.findByRole("status")).toHaveTextContent("Scanning");
+    expect(card.queryByRole("alert")).toBeNull();
+  });
+
+  it("does not pick up an old or collected scan after a reload", async () => {
+    mockFetch({
+      [`GET ${base}/source`]: { body: readySource },
+      [`GET ${base}/reports`]: { body: { reports: [] } },
+      [`GET ${base}/scans`]: {
+        body: {
+          scans: [
+            { id: "0123456789abcdef", created: "2026-11-27T09:59:00Z", finished: "2026-11-27T10:00:00Z", state: "done", size: 10 },
+          ],
+        },
+      },
+    });
+    render(<Harness />);
+    const card = within(await screen.findByRole("region", { name: "Scan reports" }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(card.queryByRole("status")).toBeNull();
+    expect(card.getByRole("button", { name: "Scan old server" })).toBeEnabled();
+  });
 
   it("asks for the host key before the panel can scan", async () => {
     mockFetch({

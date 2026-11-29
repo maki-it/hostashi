@@ -102,8 +102,23 @@ export type ScanJob = {
 
 const scans = "/migrations/cloudpanel/scans";
 export const startScan = (skipUsage: boolean) => request<ScanJob>("POST", scans, skipUsage ? { skipUsage } : {});
+export const listScans = () => request<{ scans: ScanJob[] }>("GET", scans).then((r) => r.scans);
 export const getScan = (id: string) => request<ScanJob>("GET", scans + "/" + encodeURIComponent(id));
 export const collectScan = (id: string) => request<Report>("POST", scans + "/" + encodeURIComponent(id) + "/report");
+
+// The agent removes a report nobody collected after a day.
+const reportKeptMs = 24 * 60 * 60 * 1000;
+
+// resumableScan picks the scan the import page should show again after a
+// reload: the newest one, if it is still waiting or running, or finished
+// with a report the panel has not stored yet.
+export function resumableScan(all: ScanJob[], now = Date.now()): ScanJob | null {
+  const s = all[0];
+  if (!s) return null;
+  if (s.state === "queued" || s.state === "running") return s;
+  if (s.state === "done" && !s.collected && s.finished && now - Date.parse(s.finished) < reportKeptMs) return s;
+  return null;
+}
 
 export const createFromPlan = (id: string, name: string, reviewed: boolean, php: string, pageCache?: boolean, pool = "", node = "", python = "") =>
   request<PlanSite>("POST", sitePath(id, name), {

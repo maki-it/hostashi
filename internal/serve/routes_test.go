@@ -343,6 +343,7 @@ var routeAccess = map[string]authz.Action{
 	"POST /api/v1/migrations/cloudpanel/sites/{name}/activate":                   "migrations:write",
 	"GET /api/v1/migrations/cloudpanel/imports":                                  "migrations:read",
 	"POST /api/v1/migrations/cloudpanel/scans":                                   "migrations:write",
+	"GET /api/v1/migrations/cloudpanel/scans":                                    "migrations:read",
 	"GET /api/v1/migrations/cloudpanel/scans/{id}":                               "migrations:read",
 	"POST /api/v1/migrations/cloudpanel/scans/{id}/report":                       "migrations:write",
 	"GET /api/v1/migrations/cloudpanel/imports/{id}":                             "migrations:read",

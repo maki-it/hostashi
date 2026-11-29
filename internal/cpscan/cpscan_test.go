@@ -281,6 +281,37 @@ func TestScanFailureLeavesNoReport(t *testing.T) {
 	}
 }
 
+func TestList(t *testing.T) {
+	needRoot(t)
+
+	a, _ := newAgent(t)
+
+	// Before the first scan the directory may not exist yet.
+	all, err := a.List()
+	if err != nil || all == nil || len(all) != 0 {
+		t.Fatalf("no scans: %#v %v", all, err)
+	}
+
+	first, err := a.Start(t.Context(), agentapi.CloudPanelScanRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	all, err = a.List()
+	if err != nil || len(all) != 1 || all[0].ID != first.ID || all[0].State != agentapi.ImportQueued {
+		t.Fatalf("one queued scan: %+v %v", all, err)
+	}
+
+	// A record that is not the agent's own is left out, as in Get.
+	if err := os.WriteFile(filepath.Join(a.Dir, "scan-ffffffffffffffff.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if all, err := a.List(); err != nil || len(all) != 1 {
+		t.Fatalf("broken record: %+v %v", all, err)
+	}
+}
+
 func TestStaleRunningScan(t *testing.T) {
 	needRoot(t)
 
@@ -307,6 +338,13 @@ func TestStaleRunningScan(t *testing.T) {
 	got, err := a.Get(s.ID)
 	if err != nil || got.State != agentapi.ImportFailed || !strings.Contains(got.Error, "hostashi-cpscan@"+s.ID) {
 		t.Fatalf("stale scan: %+v %v", got, err)
+	}
+
+	// The list settles a killed scan the same way, so that the import
+	// page does not wait for it after a reload.
+	all, err := a.List()
+	if err != nil || len(all) != 1 || all[0].State != agentapi.ImportFailed {
+		t.Fatalf("list of a stale scan: %+v %v", all, err)
 	}
 
 	if _, err := a.Start(t.Context(), agentapi.CloudPanelScanRequest{}); err != nil {

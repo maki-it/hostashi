@@ -191,6 +191,16 @@ func registerCloudPanelScan(s *agentrpc.Server, sc *cpscan.Agent) {
 
 		return r, mapCloudPanelScanError(err)
 	})
+
+	agentrpc.Handle(s, agentapi.CloudPanelScanList, func(_ context.Context, _ agentrpc.Caller, _ agentapi.CloudPanelScanListRequest) (agentapi.CloudPanelScans, error) {
+		if sc == nil {
+			return agentapi.CloudPanelScans{}, errNoCloudPanel
+		}
+
+		all, err := sc.List()
+
+		return agentapi.CloudPanelScans{Scans: all}, mapCloudPanelScanError(err)
+	})
 }
 
 func mapCloudPanelScanError(err error) error {

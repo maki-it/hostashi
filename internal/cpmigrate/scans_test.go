@@ -52,6 +52,14 @@ func (f *fakeScanner) Remove(_ context.Context, _ string) (agentapi.CloudPanelSc
 	return f.scan, nil
 }
 
+func (f *fakeScanner) List(_ context.Context) ([]agentapi.CloudPanelScan, error) {
+	if f.scan.ID == "" {
+		return nil, nil
+	}
+
+	return []agentapi.CloudPanelScan{f.scan}, nil
+}
+
 func doneScanner(b []byte) *fakeScanner {
 	return &fakeScanner{
 		scan:   agentapi.CloudPanelScan{ID: "0123456789abcdef", State: agentapi.ImportDone, Size: int64(len(b))},
@@ -88,6 +96,34 @@ func TestCollectScan(t *testing.T) {
 	// Collected once: a second collect is refused.
 	if _, err := svc.CollectScan(ctx, 1, f.scan.ID); !errors.Is(err, cpmigrate.ErrScanState) {
 		t.Fatalf("second collect: %v", err)
+	}
+}
+
+func TestScans(t *testing.T) {
+	svc, _ := newService(t, nil)
+	ctx := t.Context()
+
+	if _, err := svc.Scans(ctx); !errors.Is(err, cpmigrate.ErrNoScanner) {
+		t.Fatalf("without scanner: %v", err)
+	}
+
+	f := &fakeScanner{}
+	svc.ConnectScanner(f)
+
+	// No scan yet: an empty list, not null in JSON.
+	all, err := svc.Scans(ctx)
+	if err != nil || all == nil || len(all) != 0 {
+		t.Fatalf("no scans: %#v %v", all, err)
+	}
+
+	s, err := svc.StartScan(ctx, 1, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	all, err = svc.Scans(ctx)
+	if err != nil || len(all) != 1 || all[0].ID != s.ID || all[0].State != agentapi.ImportQueued {
+		t.Fatalf("after start: %+v %v", all, err)
 	}
 }
 

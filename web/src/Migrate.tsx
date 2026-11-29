@@ -3,6 +3,7 @@
 import { ArrowLeft, Copy, ListChecks, MagnifyingGlass, Trash, UploadSimple } from "@phosphor-icons/react";
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { ApiError } from "./api";
 import i18n from "./i18n";
 import { Cutover } from "./Cutover";
 import { SnippetField } from "./Snippets";
@@ -16,6 +17,8 @@ import {
   existsHere,
   getImport,
   getScan,
+  listScans,
+  resumableScan,
   collectScan,
   startScan,
   listLoads,
@@ -434,6 +437,24 @@ function ScanOld({ ready, onOpen }: { ready: boolean; onOpen: (id: string) => vo
 
   const active = job?.state === "queued" || job?.state === "running";
 
+  // A scan keeps running in its own job when the page is reloaded or
+  // left: pick it up again instead of offering a new one.
+  useEffect(() => {
+    if (!ready) return;
+    let live = true;
+    listScans()
+      .then((all) => {
+        const s = resumableScan(all);
+        if (!live || !s) return;
+        setJob((cur) => cur ?? s);
+        setUsage(!s.skipUsage);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [ready]);
+
   useEffect(() => {
     if (!job || !active) return;
     const timer = setInterval(() => {
@@ -462,6 +483,15 @@ function ScanOld({ ready, onOpen }: { ready: boolean; onOpen: (id: string) => vo
     try {
       setJob(await startScan(!usage));
     } catch (err) {
+      // Started elsewhere (another tab, the CLI): show that scan instead.
+      if (err instanceof ApiError && err.code === "scan_running") {
+        const s = resumableScan(await listScans().catch(() => []));
+        if (s) {
+          setJob(s);
+          setUsage(!s.skipUsage);
+          return;
+        }
+      }
       setError(migrationMessage(err));
     } finally {
       setBusy(false);
