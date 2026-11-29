@@ -17,7 +17,9 @@ import (
 )
 
 type fakeCtl struct {
-	props   map[string]string
+	props map[string]string
+	// units overrides props for single units.
+	units   map[string]map[string]string
 	started []string
 }
 
@@ -31,10 +33,15 @@ func (f *fakeCtl) StartNoBlock(_ context.Context, u string) error {
 	return nil
 }
 
-func (f *fakeCtl) Show(_ context.Context, _ string, props ...string) (map[string]string, error) {
+func (f *fakeCtl) Show(_ context.Context, unit string, props ...string) (map[string]string, error) {
+	src := f.props
+	if u, ok := f.units[unit]; ok {
+		src = u
+	}
+
 	out := map[string]string{}
 	for _, p := range props {
-		out[p] = f.props[p]
+		out[p] = src[p]
 	}
 
 	return out, nil

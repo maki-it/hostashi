@@ -26,9 +26,9 @@ func wpSite(m *sites.Manager) func(string) (wpunit.Site, error) {
 }
 
 // registerWordPress serves site.wordpress.* (ADR-0069, the clone
-// configuration of ADR-0070). Start holds h.mu
-// like site.deploy.start, so a site cannot be deleted meanwhile; the run
-// goes on in its unit.
+// configuration of ADR-0070, the management tasks of ADR-0080). Start
+// holds h.mu like site.deploy.start, so a site cannot be deleted
+// meanwhile; the run goes on in its unit.
 func (h *siteOps) registerWordPress(s *agentrpc.Server) {
 	agentrpc.Handle(s, agentapi.WPInstallStart, func(ctx context.Context, _ agentrpc.Caller, req agentapi.WPInstallRequest) (agentapi.WPInstallStatus, error) {
 		if h.wp == nil {
@@ -76,6 +76,32 @@ func (h *siteOps) registerWordPress(s *agentrpc.Server) {
 		return st, mapWPError(err)
 	})
 
+	agentrpc.Handle(s, agentapi.WPTaskStart, func(ctx context.Context, _ agentrpc.Caller, req agentapi.WPTaskRequest) (agentapi.WPTaskStatus, error) {
+		if h.wptask == nil {
+			return agentapi.WPTaskStatus{}, errNoWordPress
+		}
+
+		h.mu.Lock()
+		defer h.mu.Unlock()
+
+		st, err := h.wptask.StartTask(ctx, req)
+		if errors.Is(err, wpunit.ErrBusy) {
+			return st, &agentrpc.Error{Code: agentrpc.CodeConflict, Message: err.Error()}
+		}
+
+		return st, mapWPError(err)
+	})
+
+	agentrpc.Handle(s, agentapi.WPTaskStatOp, func(ctx context.Context, _ agentrpc.Caller, req agentapi.WPTaskStatusRequest) (agentapi.WPTaskStatus, error) {
+		if h.wptask == nil {
+			return agentapi.WPTaskStatus{}, errNoWordPress
+		}
+
+		st, err := h.wptask.TaskStatus(ctx, req)
+
+		return st, mapWPError(err)
+	})
+
 	agentrpc.Handle(s, agentapi.WPInstallStatOp, func(ctx context.Context, _ agentrpc.Caller, req agentapi.WPStatusRequest) (agentapi.WPInstallStatus, error) {
 		if h.wp == nil {
 			return agentapi.WPInstallStatus{}, errNoWordPress
@@ -93,7 +119,7 @@ func mapWPError(err error) error {
 		return nil
 	case errors.Is(err, sites.ErrNotFound):
 		return &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "unknown site"}
-	case errors.Is(err, wpunit.ErrBusy), errors.Is(err, wpunit.ErrNotEmpty):
+	case errors.Is(err, wpunit.ErrBusy), errors.Is(err, wpunit.ErrNotEmpty), errors.Is(err, wpunit.ErrNoWordPress):
 		return &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: err.Error()}
 	}
 
