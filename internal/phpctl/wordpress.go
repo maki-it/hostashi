@@ -9,13 +9,14 @@ import (
 	"regexp"
 )
 
-// The WordPress quick install (ADR-0069) goes through the same exception
+// The WordPress quick install (ADR-0069) and the management tasks
+// (ADR-0080, hostashi-wp-task@<site>) go through the same exception
 // as the deploys: systemctl by absolute path, fixed verbs, and only unit
 // names that match wpUnitRe. The agent never runs WP-CLI or PHP itself;
 // systemd runs `hostashi wp-run` as the site user from the fixed template
 // and the agent's drop-in.
 var (
-	wpUnitRe = regexp.MustCompile(`^hostashi-wp@[a-z][a-z0-9_-]{1,31}\.service$`)
+	wpUnitRe = regexp.MustCompile(`^hostashi-wp(?:-task)?@[a-z][a-z0-9_-]{1,31}\.service$`)
 	wpPropRe = regexp.MustCompile(`^(?:ActiveState|SubState|Result)$`)
 )
 
