@@ -48,7 +48,7 @@ jobs:
           echo "$files"
           match() { if grep -qE "$1" <<<"$files"; then echo true; else echo false; fi; }
           echo "docs=$(match '(\.md$|^\.lychee\.toml$|^\.markdownlint-cli2\.jsonc$|^\.github/workflows/docs\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "website=$(match '(^website/|^SECURITY\.md$|^CONTRIBUTING\.md$|^\.github/workflows/docs\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "website=$(match '(^website/|^SECURITY\.md$|^CONTRIBUTING\.md$|^api/openapi\.json$|^\.github/workflows/docs\.yml$)')" >> "$GITHUB_OUTPUT"
 
   markdown-lint:
     needs: changes
@@ -70,6 +70,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Generate the API reference (its overview page links the generated pages)
+        run: python3 website/tools/api_reference.py
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           # Links to files of this repository are checked against the
@@ -98,6 +100,8 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes --no-deps -r website/requirements.txt
+      - name: Generate the API reference from api/openapi.json
+        run: python3 website/tools/api_reference.py
       - name: Build
         working-directory: website
         run: '"$RUNNER_TEMP/venv/bin/zensical" build --strict'

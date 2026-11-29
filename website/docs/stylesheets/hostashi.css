@@ -251,3 +251,12 @@ code, kbd, pre { font-family: var(--md-code-font-family); }
   border-radius: 8px;
   box-shadow: 0 24px 60px -20px rgb(0 0 0 / 60%);
 }
+
+/* API reference: method badge and path of an operation. */
+.md-typeset .hs-endpoint { display: flex; align-items: center; gap: .6em; flex-wrap: wrap; }
+.md-typeset .hs-endpoint code { font-size: .85em; }
+.md-typeset .hs-method { display: inline-block; min-width: 4.2em; padding: .1em .5em; border-radius: .3em; font: 700 .7rem/1.6 var(--md-code-font-family, monospace); text-align: center; color: #fff; }
+.md-typeset .hs-method-get { background: #2f7d63; }
+.md-typeset .hs-method-post { background: #2b62a8; }
+.md-typeset .hs-method-put, .md-typeset .hs-method-patch { background: #9a6412; }
+.md-typeset .hs-method-delete { background: #b3372d; }
