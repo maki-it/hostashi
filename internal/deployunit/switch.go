@@ -277,7 +277,7 @@ func (m *Manager) LiveUsage(ctx context.Context, site, dir string) (Usage, error
 		u.Entries++
 
 		if st, ok := info.Sys().(*syscall.Stat_t); ok && st.Blocks >= 0 {
-			u.Bytes += uint64(st.Blocks) * 512 //nolint:gosec // not negative, checked above
+			u.Bytes += uint64(st.Blocks) * 512
 		} else if info.Size() > 0 {
 			u.Bytes += uint64(info.Size()) //nolint:gosec // positive, checked above
 		}
