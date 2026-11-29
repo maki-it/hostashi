@@ -142,6 +142,9 @@ func Steps(j Job) []Step {
 		}, Stdin: CredDBPass},
 		{Args: []string{"config", "set", "DISALLOW_FILE_EDIT", "true", "--raw", "--type=constant", path}},
 		{Args: []string{"config", "set", "WP_ENVIRONMENT_TYPE", "production", "--type=constant", path}},
+		// Real cron instead of WP-Cron (ADR-0080 part 3): the panel adds
+		// the cron job once it sees the constant.
+		{Args: []string{"config", "set", "DISABLE_WP_CRON", "true", "--raw", "--type=constant", path}},
 		{Args: []string{
 			"core", "install", path, "--url=" + j.URL, "--title=" + j.Title, "--admin_user=" + j.AdminUser,
 			"--admin_email=" + j.AdminEmail, "--skip-email", "--prompt=admin_password",

@@ -39,7 +39,7 @@ func (m *Manager) StartTask(ctx context.Context, req agentapi.WPTaskRequest) (ag
 	}
 
 	st, err := m.start(ctx, req.Site, func(acct Site) (map[string][]byte, error) {
-		if installed, _, _ := inspect(acct.Home, req.WebDir); !installed {
+		if installed, _, _, _ := inspect(acct.Home, req.WebDir); !installed {
 			return nil, ErrNoWordPress
 		}
 

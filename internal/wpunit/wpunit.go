@@ -446,21 +446,25 @@ func (m *Manager) start(ctx context.Context, site string, creds func(Site) (map[
 // maxConfig bounds the wp-config.php that inspect reads.
 const maxConfig = 256 << 10
 
+// cronOffRe finds DISABLE_WP_CRON set to true, as WP-CLI's config set
+// --raw writes it (ADR-0080 part 3).
+var cronOffRe = regexp.MustCompile(`(?mi)^\s*define\(\s*['"]DISABLE_WP_CRON['"]\s*,\s*true\s*\)`)
+
 // dbNameRe finds DB_NAME in wp-config.php as WP-CLI writes it.
 var dbNameRe = regexp.MustCompile(`define\(\s*['"]DB_NAME['"]\s*,\s*['"]([A-Za-z0-9_]{1,64})['"]\s*\)`)
 
 // inspect looks at the site's document root: whether it holds WordPress,
 // whether it is empty, and the database its wp-config.php names. Links
 // are never followed; anything it cannot read counts as not there.
-func inspect(home, webDir string) (installed, empty bool, db string) {
+func inspect(home, webDir string) (installed, empty bool, db string, cronOff bool) {
 	empty = checkEmpty(home, webDir) == nil
 	if empty {
-		return false, true, ""
+		return false, true, "", false
 	}
 
 	root, err := os.OpenRoot(home)
 	if err != nil {
-		return false, false, ""
+		return false, false, "", false
 	}
 	defer root.Close()
 
@@ -477,25 +481,25 @@ func inspect(home, webDir string) (installed, empty bool, db string) {
 
 	installed = regular("wp-config.php") || regular("wp-includes/version.php")
 	if !regular("wp-config.php") {
-		return installed, false, ""
+		return installed, false, "", false
 	}
 
 	f, err := root.OpenFile(dir+"/wp-config.php", os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		return installed, false, ""
+		return installed, false, "", false
 	}
 	defer f.Close()
 
 	b, err := io.ReadAll(io.LimitReader(f, maxConfig))
 	if err != nil {
-		return installed, false, ""
+		return installed, false, "", false
 	}
 
 	if m := dbNameRe.FindSubmatch(b); m != nil && agentapi.ValidateDBName(string(m[1])) == nil {
 		db = string(m[1])
 	}
 
-	return installed, false, db
+	return installed, false, db, cronOffRe.Match(b)
 }
 
 // checkEmpty refuses a document root with anything in it. A missing one
@@ -652,7 +656,7 @@ func (m *Manager) Status(ctx context.Context, req agentapi.WPStatusRequest) (age
 	defer m.mu.Unlock()
 
 	out := agentapi.WPInstallStatus{Site: req.Site, State: agentapi.WPNone}
-	out.Installed, out.Empty, out.Database = inspect(acct.Home, req.WebDir)
+	out.Installed, out.Empty, out.Database, out.CronOff = inspect(acct.Home, req.WebDir)
 
 	st, err := m.load()
 	if err != nil {

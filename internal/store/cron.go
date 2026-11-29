@@ -22,11 +22,17 @@ type CronJob struct {
 	TimeoutSec int64 // 0: the default
 	Nice       *int  // nil: the default
 	Paused     bool
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	// Managed names what manages the job (CronManagedWordPress), empty
+	// for a job of the person.
+	Managed   string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
-const cronColumns = `id, site_id, schedule, command, timeout_sec, nice, paused, created_at, updated_at`
+// CronManagedWordPress marks the real cron of a WordPress site (ADR-0080).
+const CronManagedWordPress = "wordpress"
+
+const cronColumns = `id, site_id, schedule, command, timeout_sec, nice, paused, managed, created_at, updated_at`
 
 func scanCronJob(r scanner) (CronJob, error) {
 	var (
@@ -36,7 +42,7 @@ func scanCronJob(r scanner) (CronJob, error) {
 		cre, upd int64
 	)
 
-	if err := r.Scan(&j.ID, &j.SiteID, &j.Schedule, &j.Command, &j.TimeoutSec, &nice, &paused, &cre, &upd); err != nil {
+	if err := r.Scan(&j.ID, &j.SiteID, &j.Schedule, &j.Command, &j.TimeoutSec, &nice, &paused, &j.Managed, &cre, &upd); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return CronJob{}, ErrNotFound
 		}
@@ -122,8 +128,8 @@ func (s *Store) InsertCronJob(ctx context.Context, j CronJob, maxJobs int, now t
 	}
 
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO cron_jobs (site_id, schedule, command, timeout_sec, nice, paused, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		j.SiteID, j.Schedule, j.Command, j.TimeoutSec, niceArg(j.Nice), boolInt(j.Paused), now.Unix(), now.Unix())
+		`INSERT INTO cron_jobs (site_id, schedule, command, timeout_sec, nice, paused, managed, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		j.SiteID, j.Schedule, j.Command, j.TimeoutSec, niceArg(j.Nice), boolInt(j.Paused), j.Managed, now.Unix(), now.Unix())
 	if err != nil {
 		return CronJob{}, fmt.Errorf("store: %w", err)
 	}
@@ -202,14 +208,20 @@ func (s *Store) DeleteCronJob(ctx context.Context, siteID, id int64) (CronJob, e
 // change the agent refused.
 func (s *Store) RestoreCronJob(ctx context.Context, j CronJob) error {
 	_, err := s.w.ExecContext(ctx,
-		`INSERT INTO cron_jobs (id, site_id, schedule, command, timeout_sec, nice, paused, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`INSERT INTO cron_jobs (id, site_id, schedule, command, timeout_sec, nice, paused, managed, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (id) DO UPDATE SET schedule = excluded.schedule, command = excluded.command,
 		   timeout_sec = excluded.timeout_sec, nice = excluded.nice, paused = excluded.paused, updated_at = excluded.updated_at`,
-		j.ID, j.SiteID, j.Schedule, j.Command, j.TimeoutSec, niceArg(j.Nice), boolInt(j.Paused), j.CreatedAt.Unix(), j.UpdatedAt.Unix())
+		j.ID, j.SiteID, j.Schedule, j.Command, j.TimeoutSec, niceArg(j.Nice), boolInt(j.Paused), j.Managed, j.CreatedAt.Unix(), j.UpdatedAt.Unix())
 	if err != nil {
 		return fmt.Errorf("store: %w", err)
 	}
 
 	return nil
+}
+
+// ManagedCronJob returns the job of a site that what manages, or
+// ErrNotFound.
+func (s *Store) ManagedCronJob(ctx context.Context, siteID int64, what string) (CronJob, error) {
+	return scanCronJob(s.db.QueryRowContext(ctx, `SELECT `+cronColumns+` FROM cron_jobs WHERE site_id = ? AND managed = ?`, siteID, what))
 }

@@ -347,8 +347,24 @@ func TestStatusInspectsDocumentRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if st := status(); !st.Installed || st.Database != "blog_wp2" {
+	if st := status(); !st.Installed || st.Database != "blog_wp2" || st.CronOff {
 		t.Fatalf("config: %+v", st)
+	}
+
+	// DISABLE_WP_CRON as WP-CLI writes it; a commented one does not count.
+	for cfg, want := range map[string]bool{
+		config + "define( 'DISABLE_WP_CRON', true );\n":    true,
+		config + "// define( 'DISABLE_WP_CRON', true );\n": false,
+		config + "define( 'DISABLE_WP_CRON', false );\n":   false,
+		config + "  define('DISABLE_WP_CRON',TRUE);\n":     true,
+	} {
+		if err := os.WriteFile(filepath.Join(htdocs, "wp-config.php"), []byte(cfg), 0o640); err != nil {
+			t.Fatal(err)
+		}
+
+		if st := status(); st.CronOff != want {
+			t.Fatalf("%q: %+v", cfg, st)
+		}
 	}
 
 	// A name that is no plain database name is not reported.

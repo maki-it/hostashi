@@ -275,8 +275,8 @@ func (s *Store) CopySiteSettings(ctx context.Context, src, dst int64, o CloneSet
 		{`INSERT OR REPLACE INTO site_realip (site_id, realip, updated_by, updated_at) SELECT ?, realip, NULL, ? FROM site_realip WHERE site_id = ?`, []any{dst, t, src}},
 		{`INSERT OR REPLACE INTO site_access (site_id, settings, updated_by, updated_at) SELECT ?, settings, NULL, ? FROM site_access WHERE site_id = ?`, []any{dst, t, src}},
 		{`INSERT OR REPLACE INTO site_profiles (site_id, profile, overrides, updated_by, updated_at) SELECT ?, profile, overrides, NULL, ? FROM site_profiles WHERE site_id = ?`, []any{dst, t, src}},
-		{`INSERT INTO cron_jobs (site_id, schedule, command, timeout_sec, nice, paused, created_at, updated_at)
-			SELECT ?, schedule, command, timeout_sec, nice, CASE WHEN ? THEN 1 ELSE paused END, ?, ? FROM cron_jobs WHERE site_id = ? ORDER BY id`, []any{dst, boolInt(o.PauseCron), t, t, src}},
+		{`INSERT INTO cron_jobs (site_id, schedule, command, timeout_sec, nice, paused, managed, created_at, updated_at)
+			SELECT ?, schedule, command, timeout_sec, nice, CASE WHEN ? THEN 1 ELSE paused END, managed, ?, ? FROM cron_jobs WHERE site_id = ? ORDER BY id`, []any{dst, boolInt(o.PauseCron), t, t, src}},
 		{`INSERT OR IGNORE INTO site_grants (user_id, site_id, created_at) SELECT user_id, ?, ? FROM site_grants WHERE site_id = ?`, []any{dst, t, src}},
 	}
 

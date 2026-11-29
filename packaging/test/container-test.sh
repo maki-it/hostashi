@@ -1381,6 +1381,40 @@ wp_wait restore
 wpq_cli option delete hostashi_marker >/dev/null || true
 [ ! -e /run/hostashi-wp-task/wpq ] || fail "credentials of the WordPress task left: $(x ls -la /run/hostashi-wp-task/wpq)"
 
+step "WordPress real cron (ADR-0080 part 3)"
+# The quick install turned WP-Cron off; a cron job of the panel runs the
+# due events instead, and follows the constant in wp-config.php.
+wp_cron() {
+  [ "$(api GET /api/v1/sites/wpq/wordpress)" = 200 ] || fail "WordPress state: $(x cat /tmp/api.out)"
+  x cat /tmp/api.out | python3 -c 'import json,sys; c=json.load(sys.stdin)["cron"]; print(c["enabled"], c.get("jobId", 0))'
+}
+x grep -q "DISABLE_WP_CRON', true" /home/wpq/htdocs/wp-config.php || fail "quick install left WP-Cron on"
+read -r on wcid <<<"$(wp_cron)"
+[[ $on = True && $wcid != 0 ]] || fail "no cron job for WordPress: $(x cat /tmp/api.out)"
+x systemctl is-active --quiet "hostashi-cron-wpq-$wcid.timer" || fail "WordPress cron timer not running"
+[ "$(api DELETE "/api/v1/sites/wpq/cron/$wcid")" = 409 ] || fail "deleted the WordPress cron job: $(x cat /tmp/api.out)"
+x grep -q cron_managed /tmp/api.out || fail "delete of the WordPress cron job: $(x cat /tmp/api.out)"
+[ "$(api POST "/api/v1/sites/wpq/cron/$wcid/run")" = 202 ] || fail "run WordPress cron job: $(x cat /tmp/api.out)"
+for _ in $(seq 1 30); do
+  sleep 1
+  x systemctl is-active --quiet "hostashi-cron-wpq-$wcid.service" && continue
+  [ "$(api GET /api/v1/sites/wpq/cron)" = 200 ] && x grep -q '"result":"success"' /tmp/api.out && break
+done
+x grep -q '"result":"success"' /tmp/api.out || {
+  x journalctl --no-pager -u "hostashi-cron-wpq-$wcid.service" -n 30 || true
+  fail "WordPress cron job failed: $(x cat /tmp/api.out)"
+}
+[ "$(api PUT /api/v1/sites/wpq/wordpress/cron '{"enabled":false}')" = 202 ] || fail "turn the WordPress cron off: $(x cat /tmp/api.out)"
+wp_wait cron-off
+! x grep -q DISABLE_WP_CRON /home/wpq/htdocs/wp-config.php || fail "DISABLE_WP_CRON still in wp-config.php"
+read -r on wcid2 <<<"$(wp_cron)"
+[[ $on = False && $wcid2 = 0 ]] || fail "WordPress cron job stayed: $(x cat /tmp/api.out)"
+! x systemctl is-active --quiet "hostashi-cron-wpq-$wcid.timer" || fail "WordPress cron timer still running"
+[ "$(api PUT /api/v1/sites/wpq/wordpress/cron '{"enabled":true}')" = 202 ] || fail "turn the WordPress cron on: $(x cat /tmp/api.out)"
+wp_wait cron-on
+read -r on wcid <<<"$(wp_cron)"
+[[ $on = True && $wcid != 0 ]] || fail "no cron job for WordPress again: $(x cat /tmp/api.out)"
+
 step "WordPress staging copy and refresh (ADR-0070)"
 # A staging copy of wpq: files and database copied, WordPress pointed at
 # its own database and domain, password protection and noindex on.

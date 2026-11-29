@@ -150,6 +150,7 @@ var routeAccess = map[string]authz.Action{
 	"POST /api/v1/sites/{name}/wordpress/overview/refresh":     "sites.wordpress:manage",
 	"POST /api/v1/sites/{name}/wordpress/update":               "sites.wordpress:manage",
 	"POST /api/v1/sites/{name}/wordpress/auto-updates":         "sites.wordpress:manage",
+	"PUT /api/v1/sites/{name}/wordpress/cron":                  "sites.wordpress:manage",
 	"GET /api/v1/sites/{name}/wordpress/dumps":                 "sites:read",
 	"POST /api/v1/sites/{name}/wordpress/dumps/{dump}/restore": "sites.wordpress:manage",
 	"POST /api/v1/sites/{name}/clone":                          "sites:clone",

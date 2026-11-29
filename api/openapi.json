@@ -1764,6 +1764,9 @@
           "id": {
             "type": "integer"
           },
+          "managed": {
+            "type": "string"
+          },
           "nice": {
             "type": [
               "integer",
@@ -9587,6 +9590,16 @@
       "WordPress": {
         "additionalProperties": false,
         "properties": {
+          "cron": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WordPressCron"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "database": {
             "type": "string"
           },
@@ -9636,6 +9649,33 @@
               "array",
               "null"
             ]
+          }
+        },
+        "type": "object"
+      },
+      "WordPressCron": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "jobId": {
+            "type": "integer"
+          },
+          "paused": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "WordPressCronInInput": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -25769,6 +25809,69 @@
           }
         ],
         "summary": "Turn WordPress's own auto-updates of plugins and themes on or off",
+        "tags": [
+          "sites"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.wordpress:manage"
+      }
+    },
+    "/api/v1/sites/{name}/wordpress/cron": {
+      "put": {
+        "operationId": "setSiteWordPressCron",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WordPressCronInInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WordPressTask"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:write"
+            ]
+          }
+        ],
+        "summary": "Run WordPress's scheduled events from a cron job instead of WP-Cron",
         "tags": [
           "sites"
         ],

@@ -63,8 +63,12 @@ func TestRun(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(calls) != 8 {
+	if len(calls) != 9 {
 		t.Fatalf("%d calls", len(calls))
+	}
+
+	if !strings.Contains(strings.Join(calls[5].args, " "), "config set DISABLE_WP_CRON true --raw --type=constant") {
+		t.Fatalf("real cron: %q", calls[5].args)
 	}
 
 	for _, c := range calls {
@@ -80,13 +84,13 @@ func TestRun(t *testing.T) {
 		}
 	}
 
-	if calls[2].stdin != secrets[CredDBPass]+"\n" || calls[5].stdin != secrets[CredAdminPass]+"\n" || calls[0].stdin != "" {
-		t.Fatalf("stdin: %q %q %q", calls[2].stdin, calls[5].stdin, calls[0].stdin)
+	if calls[2].stdin != secrets[CredDBPass]+"\n" || calls[6].stdin != secrets[CredAdminPass]+"\n" || calls[0].stdin != "" {
+		t.Fatalf("stdin: %q %q %q", calls[2].stdin, calls[6].stdin, calls[0].stdin)
 	}
 
 	// The title is one argument, untouched.
-	if !strings.Contains(strings.Join(calls[5].args, "\x00"), "\x00--title=Mein Blog; $(reboot) `id`\x00") {
-		t.Fatalf("title: %q", calls[5].args)
+	if !strings.Contains(strings.Join(calls[6].args, "\x00"), "\x00--title=Mein Blog; $(reboot) `id`\x00") {
+		t.Fatalf("title: %q", calls[6].args)
 	}
 
 	if !strings.HasSuffix(out.String(), DoneMarker+" https://blog.example.com\n") || strings.Contains(out.String(), "kim@example.com") {
@@ -302,7 +306,7 @@ func TestRunClearsForReinstall(t *testing.T) {
 		t.Fatalf("link target: %q %v", b, err)
 	}
 
-	if !strings.HasPrefix(out.String(), "$ empty "+root+"\n") || len(calls) != 8 {
+	if !strings.HasPrefix(out.String(), "$ empty "+root+"\n") || len(calls) != 9 {
 		t.Fatalf("log %q, %d calls", out.String(), len(calls))
 	}
 
@@ -323,5 +327,37 @@ func TestRunClearsForReinstall(t *testing.T) {
 
 	if _, err := os.Stat(filepath.Join(root, "index.php")); err != nil {
 		t.Fatalf("install without Clear removed files: %v", err)
+	}
+}
+
+func TestRunTaskCronSwitch(t *testing.T) {
+	var calls []call
+
+	j := TaskJob{Kind: TaskCronOn, PHP: "8.4", Path: "/home/blog/htdocs", Home: "/home/blog"}
+
+	if err := taskRunner(&calls, []string{"Success.\n", "7.1.4\n", "[]", plugins, themes}, 0).RunTask(t.Context(), j); err != nil || len(calls) != 5 ||
+		!strings.Contains(strings.Join(calls[0].args, " "), "config set DISABLE_WP_CRON true --raw --type=constant --path=/home/blog/htdocs --skip-plugins") {
+		t.Fatalf("on: %v %d", err, len(calls))
+	}
+
+	// Off with the constant there: has, delete, then the overview.
+	calls = nil
+	j.Kind = TaskCronOff
+
+	if err := taskRunner(&calls, []string{"", "Success.\n", "7.1.4\n", "[]", plugins, themes}, 0).RunTask(t.Context(), j); err != nil || len(calls) != 6 ||
+		!strings.Contains(strings.Join(calls[1].args, " "), "config delete DISABLE_WP_CRON --type=constant") {
+		t.Fatalf("off: %v %d", err, len(calls))
+	}
+
+	// Off without it: nothing to delete.
+	calls = nil
+
+	if err := taskRunner(&calls, []string{"", "7.1.4\n", "[]", plugins, themes}, 1).RunTask(t.Context(), j); err != nil || len(calls) != 5 ||
+		strings.Contains(strings.Join(calls[1].args, " "), "delete") {
+		t.Fatalf("off, not set: %v %d", err, len(calls))
+	}
+
+	if (TaskJob{Kind: TaskCronOn, PHP: "8.4", Path: "/home/blog/htdocs", Home: "/home/blog", Enable: true}).Validate() == nil {
+		t.Fatal("cron switch with more accepted")
 	}
 }

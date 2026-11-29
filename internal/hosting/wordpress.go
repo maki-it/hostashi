@@ -283,5 +283,68 @@ func (s *Service) WordPressStatus(ctx context.Context, name string) (agentapi.WP
 		return agentapi.WPInstallStatus{}, ErrSiteType
 	}
 
-	return s.wp.WPInstallStatus(ctx, agentapi.WPStatusRequest{Site: site.Name, WebDir: site.WebDir})
+	st, err := s.wp.WPInstallStatus(ctx, agentapi.WPStatusRequest{Site: site.Name, WebDir: site.WebDir})
+	if err != nil {
+		return st, err
+	}
+
+	// The real cron job follows DISABLE_WP_CRON in wp-config.php (ADR-0080
+	// part 3): the quick install and the cron switch set or delete the
+	// constant, and the job comes and goes with it. An install that is
+	// still running leaves it alone.
+	if s.cron != nil && site.State == store.SiteActive && st.State != agentapi.DeployRunning {
+		if err := s.setWordPressCron(ctx, 0, site.Name, st.Installed && st.CronOff); err != nil {
+			s.log.ErrorContext(ctx, "follow the WordPress cron", "site", site.Name, "err", err)
+		}
+	}
+
+	return st, nil
+}
+
+// WordPressCronJob returns the managed real cron job of a WordPress site,
+// and whether there is one.
+func (s *Service) WordPressCronJob(ctx context.Context, name string) (store.CronJob, bool, error) {
+	site, err := s.Get(ctx, name)
+	if err != nil {
+		return store.CronJob{}, false, err
+	}
+
+	j, err := s.st.ManagedCronJob(ctx, site.ID, store.CronManagedWordPress)
+	if errors.Is(err, store.ErrNotFound) {
+		return store.CronJob{}, false, nil
+	}
+
+	return j, err == nil, err
+}
+
+// SetWordPressCron turns the real cron of a WordPress site on or off: a
+// task sets or deletes DISABLE_WP_CRON in wp-config.php, and the cron job
+// follows once the panel reads the WordPress state again.
+func (s *Service) SetWordPressCron(ctx context.Context, actor int64, name string, on bool) (agentapi.WPTaskStatus, error) {
+	if s.cron == nil {
+		return agentapi.WPTaskStatus{}, ErrNoCron
+	}
+
+	site, err := s.wordPressSite(ctx, name)
+	if err != nil {
+		return agentapi.WPTaskStatus{}, err
+	}
+
+	if site.State != store.SiteActive {
+		return agentapi.WPTaskStatus{}, ErrState
+	}
+
+	kind := agentapi.WPTaskCronOff
+	if on {
+		kind = agentapi.WPTaskCronOn
+	}
+
+	st, err := s.wptask.WPTaskStart(ctx, agentapi.WPTaskRequest{Site: site.Name, Kind: kind, PHP: site.PHP, WebDir: site.WebDir})
+	if err != nil {
+		return st, err
+	}
+
+	s.audit(ctx, actor, "site.wordpress.cron", site.Name, map[string]string{"enabled": strconv.FormatBool(on)})
+
+	return st, nil
 }

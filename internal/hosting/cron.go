@@ -11,6 +11,7 @@ import (
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/cron"
+	"github.com/maki-it/hostashi/internal/sites"
 	"github.com/maki-it/hostashi/internal/store"
 )
 
@@ -20,8 +21,10 @@ var (
 	ErrCronNotFound = errors.New("hosting: no such cron job")
 	// ErrCronRunNotFound: the run is not among the last runs of the job.
 	ErrCronRunNotFound = errors.New("hosting: no such run among the last runs of the cron job")
-	ErrCronLimit       = fmt.Errorf("hosting: a site has at most %d cron jobs", cron.MaxJobsPerSite)
-	errCronNotActive   = fmt.Errorf("%w: the site is not active", ErrState)
+	// ErrCronManaged: Hostashi manages the job; it can only be paused.
+	ErrCronManaged   = errors.New("hosting: Hostashi manages this cron job; it can only be paused or resumed")
+	ErrCronLimit     = fmt.Errorf("hosting: a site has at most %d cron jobs", cron.MaxJobsPerSite)
+	errCronNotActive = fmt.Errorf("%w: the site is not active", ErrState)
 )
 
 // CronAgent is the part of the agent the cron jobs use (ADR-0028).
@@ -166,7 +169,12 @@ func cronFields(j store.CronJob) map[string]string {
 
 func cronAudit(j store.CronJob) map[string]string {
 	// The command is left out: it may carry a token or password.
-	return map[string]string{"id": strconv.FormatInt(j.ID, 10), "schedule": j.Schedule, "paused": strconv.FormatBool(j.Paused)}
+	m := map[string]string{"id": strconv.FormatInt(j.ID, 10), "schedule": j.Schedule, "paused": strconv.FormatBool(j.Paused)}
+	if j.Managed != "" {
+		m["managed"] = j.Managed
+	}
+
+	return m
 }
 
 // CreateCronJob adds a job to a site and sends the site's jobs to the agent.
@@ -221,6 +229,19 @@ func (s *Service) UpdateCronJob(ctx context.Context, actor int64, site string, i
 		return store.CronJob{}, err
 	}
 
+	cur, err := s.st.CronJob(ctx, st.ID, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return store.CronJob{}, ErrCronNotFound
+	}
+
+	if err != nil {
+		return store.CronJob{}, err
+	}
+
+	if cur.Managed != "" && (in.Schedule != cur.Schedule || in.Command != cur.Command || in.TimeoutSec != cur.TimeoutSec || !sameNice(in.Nice, cur.Nice)) {
+		return store.CronJob{}, ErrCronManaged
+	}
+
 	old, err := s.st.UpdateCronJob(ctx, store.CronJob{
 		ID: id, SiteID: st.ID, Schedule: in.Schedule, Command: in.Command, TimeoutSec: in.TimeoutSec, Nice: in.Nice, Paused: in.Paused,
 	}, s.now())
@@ -264,6 +285,10 @@ func (s *Service) DeleteCronJob(ctx context.Context, actor int64, site string, i
 	st, err := s.cronSite(ctx, site)
 	if err != nil {
 		return err
+	}
+
+	if cur, err := s.st.CronJob(ctx, st.ID, id); err == nil && cur.Managed != "" {
+		return ErrCronManaged
 	}
 
 	old, err := s.st.DeleteCronJob(ctx, st.ID, id)
@@ -394,4 +419,104 @@ func (s *Service) SyncCron(ctx context.Context) error {
 	}
 
 	return errors.Join(errs...)
+}
+
+func sameNice(a, b *int) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+
+	return *a == *b
+}
+
+// WordPressCronSchedule is how often the real cron of a WordPress site
+// runs its due events (ADR-0080 part 3).
+const WordPressCronSchedule = "*/5 * * * *"
+
+// WordPressCronCommand runs the due WP-Cron events of the WordPress in
+// the document root, with the site's own wp command (ADR-0069). Cron jobs
+// start in the site's home.
+func WordPressCronCommand(webDir string) string {
+	p := sites.WebRootName
+	if webDir != "" {
+		p += "/" + webDir
+	}
+
+	return "wp cron event run --due-now --quiet --path=" + p
+}
+
+// setWordPressCron adds the managed real cron job of a WordPress site
+// (on) or removes it. Its command follows the document root; a paused
+// job stays paused.
+func (s *Service) setWordPressCron(ctx context.Context, actor int64, name string, on bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	st, err := s.cronSite(ctx, name)
+	if err != nil {
+		return err
+	}
+
+	cur, err := s.st.ManagedCronJob(ctx, st.ID, store.CronManagedWordPress)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+
+	exists := err == nil
+	cmd := WordPressCronCommand(st.WebDir)
+
+	switch {
+	case on && !exists:
+		j, err := s.st.InsertCronJob(ctx, store.CronJob{
+			SiteID: st.ID, Schedule: WordPressCronSchedule, Command: cmd, Managed: store.CronManagedWordPress,
+		}, cron.MaxJobsPerSite, s.now())
+		if errors.Is(err, store.ErrTooMany) {
+			return ErrCronLimit
+		}
+
+		if err != nil {
+			return err
+		}
+
+		if err := s.applyCron(ctx, st); err != nil {
+			if _, rerr := s.st.DeleteCronJob(context.WithoutCancel(ctx), st.ID, j.ID); rerr != nil {
+				s.log.ErrorContext(ctx, "remove cron job after failed apply", "site", name, "err", rerr)
+			}
+
+			return err
+		}
+
+		s.audit(ctx, actor, "cron.create", name, cronAudit(j))
+	case on && cur.Command != cmd:
+		j := cur
+		j.Command = cmd
+
+		if _, err := s.st.UpdateCronJob(ctx, j, s.now()); err != nil {
+			return err
+		}
+
+		if err := s.applyCron(ctx, st); err != nil {
+			if rerr := s.st.RestoreCronJob(context.WithoutCancel(ctx), cur); rerr != nil {
+				s.log.ErrorContext(ctx, "restore cron job after failed apply", "site", name, "err", rerr)
+			}
+
+			return err
+		}
+	case !on && exists:
+		if _, err := s.st.DeleteCronJob(ctx, st.ID, cur.ID); err != nil {
+			return err
+		}
+
+		if err := s.applyCron(ctx, st); err != nil {
+			if rerr := s.st.RestoreCronJob(context.WithoutCancel(ctx), cur); rerr != nil {
+				s.log.ErrorContext(ctx, "restore cron job after failed apply", "site", name, "err", rerr)
+			}
+
+			return err
+		}
+
+		s.audit(ctx, actor, "cron.delete", name, cronAudit(cur))
+	}
+
+	return nil
 }

@@ -35,6 +35,10 @@ const (
 	// TaskAutoUpdates turns WordPress's auto-updates of plugins or
 	// themes on or off.
 	TaskAutoUpdates = "auto-updates"
+	// TaskCronOn and TaskCronOff set or delete DISABLE_WP_CRON in
+	// wp-config.php (ADR-0080 part 3); the panel's cron job follows.
+	TaskCronOn  = "cron-on"
+	TaskCronOff = "cron-off"
 )
 
 // UpdateMarker starts the line with the result of an update run; the
@@ -82,6 +86,10 @@ func (j TaskJob) Validate() error {
 	case TaskRestore:
 		if err := agentapi.ValidateWPDumpName(j.Dump); err != nil {
 			return fmt.Errorf("wpcli: %w", err)
+		}
+	case TaskCronOn, TaskCronOff:
+		if j.Core || len(j.Plugins)+len(j.Themes) > 0 || j.Dump != "" || j.Enable {
+			return errors.New("wpcli: a cron switch names nothing else")
 		}
 	case TaskAutoUpdates:
 		if j.Core || len(j.Plugins)+len(j.Themes) == 0 {
@@ -158,6 +166,8 @@ func (r *Runner) RunTask(ctx context.Context, j TaskJob) error {
 		return r.restore(ctx, run, j, out)
 	case TaskAutoUpdates:
 		return autoUpdates(ctx, run, j, out)
+	case TaskCronOn, TaskCronOff:
+		return cronSwitch(ctx, run, j, out)
 	}
 
 	return inspect(ctx, run, j.Path, out)
@@ -480,6 +490,23 @@ func autoUpdates(ctx context.Context, run stepFunc, j TaskJob, out io.Writer) er
 	}
 
 	return failed
+}
+
+// cronSwitch sets DISABLE_WP_CRON (TaskCronOn) or deletes it, then
+// reads the overview again. Deleting a constant that is not there is no
+// error.
+func cronSwitch(ctx context.Context, run stepFunc, j TaskJob, out io.Writer) error {
+	if j.Kind == TaskCronOn {
+		if _, err := run(ctx, Step{Args: wp(j.Path, "config", "set", "DISABLE_WP_CRON", "true", "--raw", "--type=constant")}); err != nil {
+			return err
+		}
+	} else if _, err := run(ctx, Step{Args: wp(j.Path, "config", "has", "DISABLE_WP_CRON", "--type=constant"), Capture: true, Quiet: true}); err == nil {
+		if _, err := run(ctx, Step{Args: wp(j.Path, "config", "delete", "DISABLE_WP_CRON", "--type=constant")}); err != nil {
+			return err
+		}
+	}
+
+	return inspect(ctx, run, j.Path, out)
 }
 
 // ParseOverviewLog reads the overview from the log of a task: the last

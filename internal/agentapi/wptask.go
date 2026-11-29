@@ -35,10 +35,14 @@ const (
 	// WPTaskAutoUpdates turns WordPress's own auto-updates of plugins
 	// or themes on or off, then reads the overview again.
 	WPTaskAutoUpdates = "auto-updates"
+	// WPTaskCronOn and WPTaskCronOff set or delete DISABLE_WP_CRON in
+	// wp-config.php (ADR-0080 part 3).
+	WPTaskCronOn  = "cron-on"
+	WPTaskCronOff = "cron-off"
 )
 
 // WPTaskKinds are the tasks the agent starts.
-var WPTaskKinds = []string{WPTaskInspect, WPTaskUpdate, WPTaskRestore, WPTaskAutoUpdates}
+var WPTaskKinds = []string{WPTaskInspect, WPTaskUpdate, WPTaskRestore, WPTaskAutoUpdates, WPTaskCronOn, WPTaskCronOff}
 
 // WPTaskRequest starts a task on a site's WordPress.
 type WPTaskRequest struct {

@@ -17,6 +17,8 @@ type fakeWP struct {
 	err  error
 	// db is DB_NAME of the WordPress in the document root.
 	db string
+	// cronOff is DISABLE_WP_CRON in its wp-config.php.
+	cronOff bool
 }
 
 func (f *fakeWP) WPInstallStart(_ context.Context, req agentapi.WPInstallRequest) (agentapi.WPInstallStatus, error) {
@@ -34,7 +36,7 @@ func (f *fakeWP) WPInstallStart(_ context.Context, req agentapi.WPInstallRequest
 }
 
 func (f *fakeWP) WPInstallStatus(_ context.Context, req agentapi.WPStatusRequest) (agentapi.WPInstallStatus, error) {
-	st := agentapi.WPInstallStatus{Site: req.Site, State: agentapi.WPNone, Database: f.db, Installed: f.db != ""}
+	st := agentapi.WPInstallStatus{Site: req.Site, State: agentapi.WPNone, Database: f.db, Installed: f.db != "", CronOff: f.cronOff}
 	if len(f.reqs) > 0 {
 		st.State = "succeeded"
 	}

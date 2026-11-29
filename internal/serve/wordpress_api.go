@@ -48,6 +48,22 @@ type wordPressJSON struct {
 	Installed bool   `json:"installed"`
 	Empty     bool   `json:"empty"`
 	Database  string `json:"database,omitempty"`
+	// Cron is the real cron of an installed WordPress (ADR-0080 part 3).
+	Cron *wordPressCronJSON `json:"cron,omitempty"`
+}
+
+// wordPressCronJSON: Enabled is DISABLE_WP_CRON in wp-config.php, which
+// turns WP-Cron off for a cron job of the panel. JobID is that job, which
+// the panel creates and removes with the constant; it can only be paused.
+type wordPressCronJSON struct {
+	Enabled bool  `json:"enabled"`
+	JobID   int64 `json:"jobId,omitempty"`
+	Paused  bool  `json:"paused,omitempty"`
+}
+
+// wordPressCronIn turns the real cron on or off.
+type wordPressCronIn struct {
+	Enabled bool `json:"enabled"`
 }
 
 // wordPressStartJSON is a started install: the state, the database it
@@ -116,7 +132,55 @@ func registerWordPress(mux *routeMux, a authn, svc *hosting.Service, log *slog.L
 			return
 		}
 
-		writeJSON(w, http.StatusOK, toWordPressJSON(st))
+		out := toWordPressJSON(st)
+
+		if st.Installed {
+			out.Cron = &wordPressCronJSON{Enabled: st.CronOff}
+
+			j, ok, err := svc.WordPressCronJob(ctx, r.PathValue("name"))
+			if err != nil {
+				wordPressFail(log, w, err, "read WordPress cron job")
+
+				return
+			}
+
+			if ok {
+				out.Cron.JobID, out.Cron.Paused = j.ID, j.Paused
+			}
+		}
+
+		writeJSON(w, http.StatusOK, out)
+	}))
+
+	// Sets (enabled) or deletes DISABLE_WP_CRON in wp-config.php as the
+	// site user; the panel's cron job for WordPress follows the constant.
+	// Refused with 409 while another WordPress run of the site is going on.
+	mux.Op("PUT /api/v1/sites/{name}/wordpress/cron", openapi.Operation{
+		ID: "setSiteWordPressCron", Tag: "sites", Summary: "Run WordPress's scheduled events from a cron job instead of WP-Cron",
+		In: wordPressCronIn{}, Out: wordPressTaskJSON{}, Status: http.StatusAccepted,
+	}, a.allow("sites.wordpress:manage", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		var in wordPressCronIn
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
+		defer cancel()
+
+		st, err := svc.SetWordPressCron(ctx, p.User.ID, r.PathValue("name"), in.Enabled)
+		if errors.Is(err, hosting.ErrNoCron) {
+			cronFail(log, w, err, "start WordPress cron change")
+
+			return
+		}
+
+		if err != nil {
+			wordPressTaskFail(log, w, err, "start WordPress cron change")
+
+			return
+		}
+
+		writeJSON(w, http.StatusAccepted, toWordPressTaskJSON(st))
 	}))
 
 	// Creates a database and user for the site, then starts the install as

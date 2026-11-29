@@ -85,3 +85,37 @@ func TestCronJobs(t *testing.T) {
 		t.Fatalf("left %+v", jobs)
 	}
 }
+
+func TestManagedCronJob(t *testing.T) {
+	s := open(t, dbPath(t))
+	ctx := t.Context()
+	now := time.Unix(2_000_000, 0)
+
+	site, err := s.CreateSite(ctx, "blog", "default", "", []string{"blog.example.com"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.ManagedCronJob(ctx, site.ID, CronManagedWordPress); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("none: %v", err)
+	}
+
+	if _, err := s.InsertCronJob(ctx, CronJob{SiteID: site.ID, Schedule: "@hourly", Command: "own"}, 5, now); err != nil {
+		t.Fatal(err)
+	}
+
+	j, err := s.InsertCronJob(ctx, CronJob{SiteID: site.ID, Schedule: "*/5 * * * *", Command: "wp", Managed: CronManagedWordPress}, 5, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := s.ManagedCronJob(ctx, site.ID, CronManagedWordPress)
+	if err != nil || got.ID != j.ID || got.Managed != CronManagedWordPress {
+		t.Fatalf("managed %+v %v", got, err)
+	}
+
+	// One managed job of a kind per site.
+	if _, err := s.InsertCronJob(ctx, CronJob{SiteID: site.ID, Schedule: "@daily", Command: "wp", Managed: CronManagedWordPress}, 5, now); err == nil {
+		t.Fatal("second managed job")
+	}
+}

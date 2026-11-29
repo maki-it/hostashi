@@ -26,8 +26,11 @@ type cronJobJSON struct {
 	TimeoutSec int64  `json:"timeoutSec"` // 0: the default (3600)
 	Nice       *int   `json:"nice"`       // null: the default (10)
 	Paused     bool   `json:"paused"`
-	CreatedAt  int64  `json:"createdAt"`
-	UpdatedAt  int64  `json:"updatedAt"`
+	// Managed names what manages the job ("wordpress", ADR-0080): only
+	// pausing it is up to the person.
+	Managed   string `json:"managed,omitempty"`
+	CreatedAt int64  `json:"createdAt"`
+	UpdatedAt int64  `json:"updatedAt"`
 
 	Status *cronStatusJSON `json:"status,omitempty"`
 }
@@ -43,7 +46,7 @@ type cronStatusJSON struct {
 
 func toCronJSON(j store.CronJob) cronJobJSON {
 	return cronJobJSON{
-		ID: j.ID, Schedule: j.Schedule, Command: j.Command, TimeoutSec: j.TimeoutSec, Nice: j.Nice, Paused: j.Paused,
+		ID: j.ID, Schedule: j.Schedule, Command: j.Command, TimeoutSec: j.TimeoutSec, Nice: j.Nice, Paused: j.Paused, Managed: j.Managed,
 		CreatedAt: j.CreatedAt.Unix(), UpdatedAt: j.UpdatedAt.Unix(),
 	}
 }
@@ -100,6 +103,8 @@ func cronFail(log *slog.Logger, w http.ResponseWriter, err error, what string) {
 		writeError(w, http.StatusNotFound, "not_found", "no such cron job")
 	case errors.Is(err, hosting.ErrCronRunNotFound):
 		writeError(w, http.StatusNotFound, "run_not_found", "no such run among the last runs of the cron job")
+	case errors.Is(err, hosting.ErrCronManaged):
+		writeError(w, http.StatusConflict, "cron_managed", err.Error())
 	case errors.Is(err, hosting.ErrCronLimit):
 		writeError(w, http.StatusConflict, "too_many_cron_jobs", err.Error())
 	default:
