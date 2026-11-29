@@ -31,6 +31,7 @@ func (u *nopUnits) Reload(context.Context) error               { return nil }
 func (u *nopUnits) EnableTimer(context.Context) error          { return nil }
 func (u *nopUnits) DisableTimer(context.Context) error         { return nil }
 func (u *nopUnits) StartRestore(context.Context, string) error { return nil }
+func (u *nopUnits) StartTest(context.Context) error            { return nil }
 
 // localBackups is Backups with the real agent side in a temp directory and
 // a fixed host key for the scan.
@@ -97,6 +98,14 @@ func (l *localBackups) ImportJob(_ context.Context, id string) (agentapi.DBJob, 
 	}
 
 	return agentapi.DBJob{ID: id, State: agentapi.JobDone}, nil
+}
+
+func (l *localBackups) StartTest(ctx context.Context, t *agentapi.BackupTarget) (agentapi.BackupTest, error) {
+	return l.a.StartTest(ctx, t)
+}
+
+func (l *localBackups) TestResult(context.Context) (agentapi.BackupTest, error) {
+	return l.a.TestResult()
 }
 
 func (l *localBackups) ScanHostKey(context.Context, agentapi.BackupTarget) (ssh.PublicKey, error) {
@@ -601,5 +610,50 @@ func TestDeleteDeletedSiteBackupsOverHTTP(t *testing.T) {
 	entries, _, err := e.st.AuditEntries(t.Context(), store.AuditFilter{Action: "backup.delete"}, 0, 5)
 	if err != nil || len(entries) != 3 {
 		t.Errorf("audit: %+v, %v", entries, err)
+	}
+}
+
+func TestBackupTestOverHTTP(t *testing.T) {
+	e, lb, _ := newBackupAPI(t)
+	c := e.adminCookie(t)
+
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/backups/test", cookie: c}); rec.Code != http.StatusConflict {
+		t.Errorf("test without a target: %d %s", rec.Code, rec.Body)
+	}
+
+	sftp := `{"target":{"user":"u1","host":"nas.example.lan","port":22,"path":"x"}}`
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/backups/test", cookie: c, body: sftp}); rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("unsaved SFTP target: %d %s", rec.Code, rec.Body)
+	}
+
+	s3 := `{"target":{"kind":"s3","user":"","host":"","port":0,"path":"","s3":{"endpoint":"fsn1.your-objectstorage.com","bucket":"maki-backups",` +
+		`"accessKeyId":"AKIAEXAMPLE01","secretAccessKey":"s3cr3t-value"}}}`
+
+	rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/backups/test", cookie: c, body: s3})
+	if rec.Code != http.StatusAccepted || !strings.Contains(rec.Body.String(), `"running":true`) || strings.Contains(rec.Body.String(), "s3cr3t") {
+		t.Fatalf("start: %d %s", rec.Code, rec.Body)
+	}
+
+	rec = e.do(t, reqOpts{method: "GET", path: "/api/v1/backups/test", cookie: c})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"repository":"s3:https://fsn1.your-objectstorage.com/maki-backups"`) {
+		t.Fatalf("get: %d %s", rec.Code, rec.Body)
+	}
+
+	// The test saved nothing.
+	if info, _ := lb.a.Get(); info.Settings.Target != nil {
+		t.Fatalf("target saved: %+v", info.Settings.Target)
+	}
+
+	// Saving the S3 target never returns the secret.
+	settings := `{"version":1,"target":{"kind":"s3","user":"","host":"","port":0,"path":"","s3":{"endpoint":"fsn1.your-objectstorage.com","bucket":"maki-backups",` +
+		`"accessKeyId":"AKIAEXAMPLE01","secretAccessKey":"s3cr3t-value"}},"retention":{"daily":7,"weekly":4,"monthly":6},"windowStart":1,"windowEnd":5,"readParts":12}`
+
+	rec = e.do(t, reqOpts{method: "PUT", path: "/api/v1/backups/settings", cookie: c, body: settings})
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "s3cr3t") || !strings.Contains(rec.Body.String(), `"s3SecretSet":true`) || !strings.Contains(rec.Body.String(), `"ready":true`) {
+		t.Fatalf("set S3: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/backups/hostkey/scan", cookie: c}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "no_host_key") {
+		t.Errorf("scan for S3: %d %s", rec.Code, rec.Body)
 	}
 }

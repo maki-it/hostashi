@@ -34,6 +34,11 @@ func (f *fakeUnits) StartRestore(_ context.Context, id string) error {
 	return nil
 }
 
+func (f *fakeUnits) StartTest(context.Context) error {
+	f.calls = append(f.calls, "test")
+	return nil
+}
+
 func (f *fakeUnits) DisableTimer(context.Context) error {
 	f.calls = append(f.calls, "disable")
 	return nil
