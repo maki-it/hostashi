@@ -114,6 +114,7 @@ func run(r source, o Options) (*Report, error) {
 	}
 
 	rep := &Report{Format: Format}
+
 	s := &scanner{r: r, now: now, rep: rep, inc: includer{r: r}, progress: o.Progress}
 	if s.progress == nil {
 		s.progress = func(Progress) {}

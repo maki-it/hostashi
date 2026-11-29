@@ -44,12 +44,14 @@ func TestProgressWriter(t *testing.T) {
 	}
 
 	w.set(scan.Progress{Step: scan.StepUsage, Done: 1, Total: 3, Item: "shop", Files: 10})
+
 	if p := read(); p.Item != "shop" || p.Files != 10 {
 		t.Fatalf("first write: %+v", p)
 	}
 
 	// The same home a moment later: not written yet.
 	clock = clock.Add(100 * time.Millisecond)
+
 	w.set(scan.Progress{Step: scan.StepUsage, Done: 1, Total: 3, Item: "shop", Files: 20})
 
 	if p := read(); p.Files != 10 {
@@ -58,6 +60,7 @@ func TestProgressWriter(t *testing.T) {
 
 	// After a second, the count is written.
 	clock = clock.Add(progressEvery)
+
 	w.set(scan.Progress{Step: scan.StepUsage, Done: 1, Total: 3, Item: "shop", Files: 30})
 
 	if p := read(); p.Files != 30 {
