@@ -232,7 +232,7 @@ code, kbd, pre { font-family: var(--md-code-font-family); }
 .md-header__topic .hs-header-home:hover { opacity: 0.8; }
 
 /* Screenshots open large on click (javascripts/lightbox.js). */
-.md-content .md-typeset img:not(.hs-home img) { cursor: zoom-in; }
+.md-content .md-typeset img { cursor: zoom-in; }
 .hs-lightbox {
   max-width: 96vw;
   max-height: 96vh;

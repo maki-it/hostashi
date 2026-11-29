@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Click a screenshot in the docs to see it large; click again or press Esc
+// Click a screenshot on the start page or in the docs to see it large; click again or press Esc
 // to close. One <dialog> for the whole site, event delegation so it keeps
 // working with the theme's instant navigation. No third-party code.
 (function () {
@@ -23,7 +23,7 @@
   function zoomable(el) {
     return el instanceof HTMLImageElement &&
       el.closest(".md-content .md-typeset") !== null &&
-      el.closest(".hs-home, a") === null;
+      el.closest("a") === null;
   }
 
   document.addEventListener("click", function (ev) {
