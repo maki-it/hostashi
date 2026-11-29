@@ -26,7 +26,7 @@ These are targets, not guarantees, until a team exists:
 
 ## Scope
 
-In scope: the web service, the privileged agent and its RPC interface, the installer, generated configuration, and release artifacts.
+In scope: the web service, the privileged agent and its RPC interface, the installer, generated configuration, and release artifacts, including the install script and the apt repository on [get.hostashi.com](https://get.hostashi.com/). Problems with the website [hostashi.com](https://hostashi.com/) can be reported the same way.
 
 Out of scope: vulnerabilities in third-party software we only configure (Nginx, PHP, MariaDB, ...). Please report those upstream.
 

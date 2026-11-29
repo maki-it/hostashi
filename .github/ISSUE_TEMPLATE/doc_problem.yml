@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 name: Documentation problem
-description: Report an error, contradiction or gap in the documentation or the wiki
+description: Report an error, contradiction or gap in the documentation on hostashi.com or in docs/
 labels: ["documentation"]
 body:
   - type: input
     id: location
     attributes:
       label: Document and section
-      placeholder: docs/04-architecture.md, section 4.2
+      placeholder: https://hostashi.com/docs/Install/, section Requirements
     validations:
       required: true
   - type: textarea

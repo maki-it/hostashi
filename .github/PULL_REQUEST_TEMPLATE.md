@@ -6,7 +6,7 @@
 
 - [ ] Feature
 - [ ] Bug fix
-- [ ] Documentation or wiki
+- [ ] Documentation or website (hostashi.com, get.hostashi.com)
 - [ ] ADR (new or changed decision; status stays `Proposed`)
 - [ ] CI, packaging or repository tooling
 - [ ] Other:
