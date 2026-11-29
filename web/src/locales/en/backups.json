@@ -4,7 +4,7 @@
     "config": "Configuration"
   },
   "title": "Backups",
-  "description": "Scheduled restic backups of all sites and databases to any SFTP server, for example a Hetzner Storage Box, a NAS or another Linux server.",
+  "description": "Scheduled restic backups of all sites and databases to an SFTP server, for example a Hetzner Storage Box, a NAS or another Linux server, or to S3-compatible object storage.",
   "backUpNow": "Back up now",
   "started": "Backup started. It runs in the background; reload this page to see the result.",
   "every_one": "every hour",
@@ -44,7 +44,10 @@
   },
   "target": {
     "title": "Target and schedule",
-    "server": "SFTP server",
+    "where": "Where backups go",
+    "kind": "Kind of target",
+    "kindSftp": "SFTP server (Storage Box, NAS, Linux server)",
+    "kindS3": "S3-compatible object storage",
     "user": "User",
     "userExample": "backup",
     "host": "Host",
@@ -75,10 +78,56 @@
     "readParts": "Data check parts",
     "readPartsHint": "Each month 1 of these parts is read back and checked. 0 turns it off.",
     "saved": "Saved.",
+    "moveTitle": "This starts a new, empty repository",
+    "moveText": "Backups will go to the new target. The snapshots at the old target stay there untouched, but are no longer listed here, also those of deleted sites. Moving snapshots between targets is not possible here.",
+    "moveConfirmBucket": "Type the new bucket <code>{{name}}</code> to confirm",
+    "moveConfirmHost": "Type the new host <code>{{name}}</code> to confirm",
+    "moveCopy": "Copy {{name}}",
     "addKey": "Add this key to <code>~/.ssh/authorized_keys</code> of the SFTP account.",
     "addKeyStorageBox": "On a Hetzner Storage Box you can also add it in Hetzner's console under SSH keys.",
     "publicKey": "Public key",
     "copyKey": "Copy the public key"
+  },
+  "s3": {
+    "provider": "Provider",
+    "presets": {
+      "aws": "Amazon S3",
+      "hetzner": "Hetzner Object Storage",
+      "backblaze": "Backblaze B2",
+      "wasabi": "Wasabi",
+      "r2": "Cloudflare R2",
+      "selfHosted": "Self-hosted (MinIO, Garage …)",
+      "other": "Other S3-compatible service"
+    },
+    "presetHint": {
+      "aws": "Use the endpoint of the bucket's region. The access key needs <code>s3:ListBucket</code>, <code>s3:GetObject</code>, <code>s3:PutObject</code> and <code>s3:DeleteObject</code> on this bucket.",
+      "hetzner": "The endpoint is <code>fsn1</code>, <code>nbg1</code> or <code>hel1.your-objectstorage.com</code>, by the location of the bucket. Create the access key in the Hetzner Console.",
+      "backblaze": "Use the S3 endpoint shown on the bucket's page. The application key needs read and write access to this bucket.",
+      "wasabi": "Wasabi bills every object for at least 90 days: data that a prune deletes earlier is still billed until then.",
+      "r2": "Replace <code>account-id</code> in the endpoint with your Cloudflare account ID. Create an API token with object read and write access to this bucket.",
+      "selfHosted": "Most self-hosted servers need path-style addressing. Add the CA below if the server's certificate is not from a public authority.",
+      "other": "Any service with an S3 API over HTTPS."
+    },
+    "endpoint": "Endpoint",
+    "endpointHint": "Host name of the S3 API, optionally with :port. Always HTTPS.",
+    "region": "Region",
+    "regionHint": "Optional; empty uses the provider's default.",
+    "bucket": "Bucket",
+    "bucketHint": "Create the bucket at the provider first.",
+    "prefix": "Directory in the bucket",
+    "prefixHint": "Optional. Several servers can share a bucket, each in its own directory.",
+    "accessKeyId": "Access key ID",
+    "secret": "Secret access key",
+    "secretHint": "Stored on the server for the backups only; it is never shown again.",
+    "secretKeep": "A secret is stored. Leave this empty to keep it.",
+    "lookup": "Bucket addressing",
+    "lookupHint": "How the bucket is named in requests. Automatic fits most providers.",
+    "lookupAuto": "Automatic",
+    "lookupDns": "Virtual-hosted (bucket.endpoint)",
+    "lookupPath": "Path style (endpoint/bucket)",
+    "ownCA": "The server uses a certificate from its own CA",
+    "caCert": "CA certificate (PEM)",
+    "caCertHint": "The certificate is always verified, against this CA instead of the system's."
   },
   "hostKey": {
     "title": "Host key",
@@ -89,6 +138,24 @@
     "trust": "Trust this key",
     "checkAgain": "Check the host key again",
     "fetch": "Fetch the host key"
+  },
+  "test": {
+    "button": "Test connection",
+    "running": "Testing …",
+    "saveFirst": "Save the target and trust its host key, then test it.",
+    "needHostKey": "Trust the host key first.",
+    "needSecret": "Enter the secret access key first.",
+    "results": {
+      "ready": "Connected. The repository exists and this server's password opens it.",
+      "empty": "Connected. The target is empty; the first backup run creates the repository.",
+      "auth": "The access was refused. Check the key and its permissions.",
+      "notFound": "The bucket or directory does not exist.",
+      "tls": "The certificate of the target is not trusted.",
+      "network": "The target did not answer. Check the endpoint, the port and outgoing connections of this server.",
+      "wrongPassword": "A repository exists there, but this server's restic password does not open it. Use another directory.",
+      "hostKey": "The host key of the target is not the trusted one.",
+      "error": "The test failed."
+    }
   },
   "snapshots": {
     "title": "Snapshots",
@@ -156,6 +223,8 @@
     "forbidden": "You are not allowed to do this.",
     "target_not_found": "The site to restore into does not exist.",
     "confirm_mismatch": "Type the site's name to confirm.",
-    "source_exists": "A site of this name exists. Restore its earlier snapshots into that site."
+    "source_exists": "A site of this name exists. Restore its earlier snapshots into that site.",
+    "test_running": "A connection test is in progress.",
+    "no_host_key": "An S3 target has no host key."
   }
 }

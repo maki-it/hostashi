@@ -1956,6 +1956,11 @@ html:has(.ui-files) {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(0, 1fr);
   max-width: 860px;
 }
+/* Two fields side by side, as endpoint and region of an S3 target */
+.ui-fields-s3 {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  max-width: 860px;
+}
 .ui-fields-num {
   grid-template-columns: repeat(auto-fill, minmax(140px, 160px));
 }
@@ -1963,7 +1968,8 @@ html:has(.ui-files) {
   max-width: 860px;
 }
 @media (max-width: 600px) {
-  .ui-fields-server {
+  .ui-fields-server,
+  .ui-fields-s3 {
     grid-template-columns: minmax(0, 1fr);
   }
 }

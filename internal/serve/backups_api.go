@@ -5,8 +5,10 @@ package serve
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -360,7 +362,7 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 
 	mux.Op("PUT /api/v1/backups/settings", openapi.Operation{
 		ID: "setBackupSettings", Tag: "backups", Summary: "Set the backup target, retention and window", In: agentapi.BackupSettings{}, Out: backupJSON{},
-	}, a.allow("backups.server:write", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+	}, a.allow("backups.server:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 		var s agentapi.BackupSettings
 		if !decodeJSON(w, r, &s) {
 			return
@@ -372,6 +374,11 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 			return
 		}
 
+		var was map[string]string
+		if old, err := b.Get(r.Context()); err == nil {
+			was = backupFields(old.Settings, old.S3SecretSet)
+		}
+
 		i, err := b.Set(r.Context(), s)
 		if err != nil {
 			backupFail(log, w, err, "set backup settings")
@@ -379,6 +386,7 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 			return
 		}
 
+		auditBackupSettings(r, p, aud, log, was, s, i)
 		info(w, r, http.StatusOK, i)
 	}))
 
@@ -1045,4 +1053,70 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 
 		writeJSON(w, http.StatusOK, res)
 	}))
+}
+
+// changeAuditor records a change with the fields it changed; the panel's
+// store does, test doubles may not.
+type changeAuditor interface {
+	AuditChange(ctx context.Context, userID *int64, action, target string, detail map[string]string, diff store.Diff) error
+}
+
+// backupFields describes the settings for the audit log. The S3 secret is
+// never in it, only whether one is stored (ADR-0081, recommendation 3).
+func backupFields(s agentapi.BackupSettings, secretSet bool) map[string]string {
+	f := map[string]string{
+		"retention":       fmt.Sprintf("hourly %d, daily %d, weekly %d, monthly %d, yearly %d", s.Retention.Hourly, s.Retention.Daily, s.Retention.Weekly, s.Retention.Monthly, s.Retention.Yearly),
+		"intervalHours":   strconv.Itoa(s.IntervalHours),
+		"window":          fmt.Sprintf("%d-%d", s.WindowStart, s.WindowEnd),
+		"readParts":       strconv.Itoa(s.ReadParts),
+		"deletedSiteDays": strconv.Itoa(s.DeletedSiteDays),
+	}
+
+	t := s.Target
+	if t == nil {
+		return f
+	}
+
+	f["repository"] = t.Repository()
+
+	if t.IsS3() {
+		f["kind"] = agentapi.BackupKindS3
+		f["region"] = t.S3.Region
+		f["bucketLookup"] = t.S3.BucketLookup
+		f["accessKeyId"] = t.S3.AccessKeyID
+		f["caCert"] = strconv.FormatBool(t.S3.CACert != "")
+		f["secret"] = strconv.FormatBool(secretSet)
+	} else {
+		f["kind"] = agentapi.BackupKindSFTP
+	}
+
+	return f
+}
+
+// auditBackupSettings logs a settings change with what changed. A new S3
+// secret shows as "changed", never with its value.
+func auditBackupSettings(r *http.Request, p auth.Principal, aud auditor, log *slog.Logger, was map[string]string, in agentapi.BackupSettings, now agentapi.BackupInfo) {
+	if aud == nil {
+		return
+	}
+
+	after := backupFields(now.Settings, now.S3SecretSet)
+	if in.Target != nil && in.Target.IsS3() && in.Target.S3.SecretAccessKey != "" {
+		after["secret"] = "changed"
+	}
+
+	target := after["repository"]
+	detail := map[string]string{"kind": after["kind"], "ip": clientIP(r)}
+	uid := p.User.ID
+
+	var err error
+	if ca, ok := aud.(changeAuditor); ok {
+		err = ca.AuditChange(r.Context(), &uid, "backup.settings", target, detail, store.DiffOf(was, after))
+	} else {
+		err = aud.Audit(r.Context(), &uid, "backup.settings", target, detail)
+	}
+
+	if err != nil {
+		log.ErrorContext(r.Context(), "audit log", "action", "backup.settings", "err", err)
+	}
 }

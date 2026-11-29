@@ -656,4 +656,16 @@ func TestBackupTestOverHTTP(t *testing.T) {
 	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/backups/hostkey/scan", cookie: c}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "no_host_key") {
 		t.Errorf("scan for S3: %d %s", rec.Code, rec.Body)
 	}
+
+	// The audit log says that the secret changed, never what it is.
+	entries, _, err := e.st.AuditEntries(t.Context(), store.AuditFilter{Action: "backup.settings"}, 0, 5)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("audit: %+v, %v", entries, err)
+	}
+
+	got := entries[0]
+	if got.Target != "s3:https://fsn1.your-objectstorage.com/maki-backups" || strings.Contains(string(got.Detail)+string(got.Diff), "s3cr3t") ||
+		!strings.Contains(string(got.Diff), `"secret":{"old":null,"new":"changed"}`) {
+		t.Errorf("audit entry: %s %s %s", got.Target, got.Detail, got.Diff)
+	}
 }

@@ -14,6 +14,7 @@ import {
   everyText,
   importDump,
   intervals,
+  isS3,
   overdueHours,
   keepBackups,
   listDeleted,
@@ -32,7 +33,9 @@ import {
   type Settings,
   type Site,
   type Snapshot,
+  type Target,
 } from "./backups";
+import { presetOf, S3Fields, s3Form, s3Target, TestConnection, type Preset, type S3Form } from "./BackupS3";
 import { isPostgres, listServers, type DBServer } from "./databases";
 import { formatBytes, formatCount } from "./format";
 import i18n from "./i18n";
@@ -115,7 +118,7 @@ export function Backups({ query, onQuery }: QueryProps) {
         <>
           <StatusCard info={info} />
           <TargetCard info={info} onSaved={setInfo} />
-          {info.settings.target && <HostKeyCard info={info} onConfirmed={setInfo} />}
+          {info.settings.target && !isS3(info.settings.target) && <HostKeyCard info={info} onConfirmed={setInfo} />}
         </>
       ) : (
         <>
@@ -141,7 +144,7 @@ export function Backups({ query, onQuery }: QueryProps) {
             {/* The settings stay mounted on the other tab: unsaved changes are kept. */}
             <div className="ui-stack" hidden={tab !== "config"}>
               <TargetCard info={info} onSaved={setInfo} />
-              {info.settings.target && <HostKeyCard info={info} onConfirmed={setInfo} />}
+              {info.settings.target && !isS3(info.settings.target) && <HostKeyCard info={info} onConfirmed={setInfo} />}
             </div>
           </div>
         </>
@@ -234,9 +237,21 @@ function num(v: string, fallback: number) {
   return Number.isNaN(n) ? fallback : n;
 }
 
+// targetKey names the repository a target points at: a new key means a
+// new, empty repository (ADR-0081, recommendation 9).
+function targetKey(t?: Target) {
+  if (!t) return "";
+  if (isS3(t)) return ["s3", t.s3?.endpoint, t.s3?.bucket, t.s3?.prefix ?? ""].join("|");
+  return ["sftp", t.user, t.host, t.port, t.path].join("|");
+}
+
 function TargetCard({ info, onSaved }: { info: BackupInfo; onSaved: (i: BackupInfo) => void }) {
   const { t } = useTranslation();
   const s = info.settings;
+  const [kind, setKind] = useState<"sftp" | "s3">(isS3(s.target) ? "s3" : "sftp");
+  const [s3, setS3] = useState<S3Form>(() => s3Form(s.target?.s3));
+  const [preset, setPreset] = useState<Preset>(() => presetOf(s.target?.s3));
+  const [typed, setTyped] = useState("");
   const [user, setUser] = useState(s.target?.user ?? "");
   const [host, setHost] = useState(s.target?.host ?? "");
   const [port, setPort] = useState(String(s.target?.port ?? 22));
@@ -257,14 +272,27 @@ function TargetCard({ info, onSaved }: { info: BackupInfo; onSaved: (i: BackupIn
   const storageBox = isStorageBox(host);
   const savedStorageBox = isStorageBox(s.target?.host ?? "");
 
+  const target: Target =
+    kind === "s3" ? s3Target(s3) : { user: user.trim(), host: host.trim().toLowerCase(), port: num(port, 22), path: path.trim() };
+  // Switching to another repository asks to type the new bucket or host
+  // (ADR-0081, recommendation 9); the first target does not.
+  const moving = !!s.target && targetKey(target) !== targetKey(s.target);
+  const phrase = kind === "s3" ? (target.s3?.bucket ?? "") : target.host;
+  const confirmed = !moving || (phrase !== "" && typed.trim() === phrase);
+  // A saved target is tested as saved; a changed S3 target before saving.
+  // SFTP needs its host key, so it is tested once saved and trusted.
+  const unchanged = !!s.target && !moving && (kind !== "s3" || s3.secret === "");
+  const testBlocked = unchanged ? (info.ready ? "" : t(isS3(s.target) ? "backups.test.needSecret" : "backups.test.needHostKey")) : kind === "s3" ? "" : t("backups.test.saveFirst");
+
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (!confirmed) return;
     setBusy(true);
     setError("");
     setSaved(false);
     const next: Settings = {
       version: s.version,
-      target: { user: user.trim(), host: host.trim().toLowerCase(), port: num(port, 22), path: path.trim() },
+      target,
       retention: { hourly: num(hourly, 0), daily: num(daily, 7), weekly: num(weekly, 4), monthly: num(monthly, 6), yearly: num(yearly, 0) },
       intervalHours: num(interval, 24),
       windowStart: num(start, 1),
@@ -275,6 +303,8 @@ function TargetCard({ info, onSaved }: { info: BackupInfo; onSaved: (i: BackupIn
     try {
       onSaved(await saveSettings(next));
       setSaved(true);
+      setTyped("");
+      setS3((f) => ({ ...f, secret: "" }));
     } catch (err) {
       setError(backupMessage(err));
     } finally {
@@ -286,26 +316,50 @@ function TargetCard({ info, onSaved }: { info: BackupInfo; onSaved: (i: BackupIn
     <Card title={t("backups.target.title")}>
       <form className="ui-stack" onSubmit={(e) => void submit(e)}>
         <fieldset className="ui-fieldset ui-group ui-stack">
-          <legend>{t("backups.target.server")}</legend>
-          <div className="ui-fields ui-fields-server">
-            <Field label={t("backups.target.user")}>
-              <input className="ui-input" value={user} onChange={(e) => setUser(e.target.value)} required placeholder={t("backups.target.userExample")} autoComplete="off" />
-            </Field>
-            <Field label={t("backups.target.host")} hint={t("backups.target.hostHint")}>
-              <input className="ui-input" value={host} onChange={(e) => setHost(e.target.value)} required placeholder="backup.example.com" autoComplete="off" />
-            </Field>
-            <Field
-              label={t("backups.target.port")}
-              {...(storageBox && (port.trim() === "23" ? { hint: t("backups.target.portStorageBox") } : { error: t("backups.target.portStorageBoxWrong") }))}
-            >
-              <input className="ui-input" value={port} onChange={(e) => setPort(e.target.value)} inputMode="numeric" required />
-            </Field>
+          <legend>{t("backups.target.where")}</legend>
+          <div className="ui-stack-tight" role="radiogroup" aria-label={t("backups.target.kind")}>
+            <label className="ui-check">
+              <input type="radio" name="backup-kind" value="sftp" checked={kind === "sftp"} onChange={() => setKind("sftp")} />
+              {t("backups.target.kindSftp")}
+            </label>
+            <label className="ui-check">
+              <input type="radio" name="backup-kind" value="s3" checked={kind === "s3"} onChange={() => setKind("s3")} />
+              {t("backups.target.kindS3")}
+            </label>
           </div>
-          <div className="ui-wide">
-            <Field label={t("backups.target.directory")} hint={t("backups.target.directoryHint")}>
-              <input className="ui-input" value={path} onChange={(e) => setPath(e.target.value)} required />
-            </Field>
-          </div>
+          {kind === "s3" ? (
+            <S3Fields
+              form={s3}
+              onChange={setS3}
+              preset={preset}
+              onPreset={setPreset}
+              secretSet={!!info.s3SecretSet}
+              savedKeyId={isS3(s.target) ? (s.target?.s3?.accessKeyId ?? "") : ""}
+            />
+          ) : (
+            <>
+            <div className="ui-fields ui-fields-server">
+              <Field label={t("backups.target.user")}>
+                <input className="ui-input" value={user} onChange={(e) => setUser(e.target.value)} required placeholder={t("backups.target.userExample")} autoComplete="off" />
+              </Field>
+              <Field label={t("backups.target.host")} hint={t("backups.target.hostHint")}>
+                <input className="ui-input" value={host} onChange={(e) => setHost(e.target.value)} required placeholder="backup.example.com" autoComplete="off" />
+              </Field>
+              <Field
+                label={t("backups.target.port")}
+                {...(storageBox && (port.trim() === "23" ? { hint: t("backups.target.portStorageBox") } : { error: t("backups.target.portStorageBoxWrong") }))}
+              >
+                <input className="ui-input" value={port} onChange={(e) => setPort(e.target.value)} inputMode="numeric" required />
+              </Field>
+            </div>
+            <div className="ui-wide">
+              <Field label={t("backups.target.directory")} hint={t("backups.target.directoryHint")}>
+                <input className="ui-input" value={path} onChange={(e) => setPath(e.target.value)} required />
+              </Field>
+            </div>
+            </>
+          )}
+          <TestConnection candidate={unchanged ? undefined : target} blocked={testBlocked} />
         </fieldset>
         <fieldset className="ui-fieldset ui-group ui-stack">
           <legend>{t("backups.target.keep")}</legend>
@@ -365,14 +419,35 @@ function TargetCard({ info, onSaved }: { info: BackupInfo; onSaved: (i: BackupIn
             </Field>
           </div>
         </fieldset>
+        {moving && (
+          <Notice tone="warn" title={t("backups.target.moveTitle")}>
+            <div className="ui-stack-tight">
+              <p className="ui-flush">{t("backups.target.moveText")}</p>
+              <div className="ui-narrow">
+                <Field
+                  label={
+                    <Trans
+                      i18nKey={kind === "s3" ? "backups.target.moveConfirmBucket" : "backups.target.moveConfirmHost"}
+                      values={{ name: phrase }}
+                      components={{ code: <code className="ui-confirm-phrase" /> }}
+                    />
+                  }
+                >
+                  <input className="ui-input ui-mono" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
+                </Field>
+              </div>
+              {phrase && <CopyButton text={phrase} label={t("backups.target.moveCopy", { name: phrase })} />}
+            </div>
+          </Notice>
+        )}
         {error && <Notice tone="err" title={error} />}
         {saved && <Notice tone="ok" title={t("backups.target.saved")} />}
         <div className="ui-row">
-          <Button variant="primary" type="submit" disabled={busy}>
+          <Button variant="primary" type="submit" disabled={busy || !confirmed}>
             {t("common.actions.save")}
           </Button>
         </div>
-        {info.publicKey && (
+        {info.publicKey && kind === "sftp" && !isS3(s.target) && (
           <div className="ui-stack-tight">
             <p className="ui-flush">
               <Trans i18nKey="backups.target.addKey" components={{ code: <code /> }} />

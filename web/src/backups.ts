@@ -7,7 +7,22 @@
 import { ApiError, request } from "./api";
 import i18n, { areaErrorText } from "./i18n";
 
-export type Target = { user: string; host: string; port: number; path: string };
+/** An S3 target (ADR-0081). The secret is write-only: the agent never returns it, empty keeps the stored one. */
+export type S3Target = {
+  endpoint: string;
+  bucket: string;
+  prefix?: string;
+  region?: string;
+  bucketLookup?: "" | "auto" | "dns" | "path";
+  accessKeyId: string;
+  secretAccessKey?: string;
+  caCert?: string;
+};
+
+/** The one target of the server: SFTP (kind empty or sftp) or S3, whose SFTP fields are empty. */
+export type Target = { kind?: "" | "sftp" | "s3"; user: string; host: string; port: number; path: string; s3?: S3Target };
+
+export const isS3 = (t?: Target) => t?.kind === "s3";
 
 export type Settings = {
   version: number;
@@ -63,6 +78,20 @@ export type BackupInfo = {
   status: Status;
   // No run finished within the interval plus two hours (ADR-0008, 8).
   overdue?: boolean;
+  // An S3 secret is stored; its value never leaves the agent (ADR-0081).
+  s3SecretSet?: boolean;
+};
+
+/** The result of a connection test (ADR-0081, recommendation 6). */
+export type TestResult = "ready" | "empty" | "auth" | "notFound" | "tls" | "network" | "wrongPassword" | "hostKey" | "error";
+
+export type BackupTest = {
+  running: boolean;
+  started?: string;
+  finished?: string;
+  repository?: string;
+  result?: TestResult;
+  message?: string;
 };
 
 // The wording of the interval, as in the form.
@@ -114,6 +143,9 @@ export const getBackups = () => request<BackupInfo>("GET", "/backups");
 export const saveSettings = (s: Settings) => request<BackupInfo>("PUT", "/backups/settings", s);
 export const scanHostKey = () => request<{ key: string; fingerprint: string }>("POST", "/backups/hostkey/scan");
 export const confirmHostKey = (key: string) => request<BackupInfo>("PUT", "/backups/hostkey", { key });
+/** Tests target, an S3 target that is not saved yet, or the saved target when target is missing. */
+export const startTest = (target?: Target) => request<BackupTest>("POST", "/backups/test", target ? { target } : undefined);
+export const getTest = () => request<BackupTest>("GET", "/backups/test");
 export const runBackup = () => request<void>("POST", "/backups/run");
 export const listSites = async () => (await request<{ sites: Site[] }>("GET", "/sites")).sites;
 export const siteSnapshots = async (site: string) =>

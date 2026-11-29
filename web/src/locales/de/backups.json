@@ -4,7 +4,7 @@
     "config": "Konfiguration"
   },
   "title": "Backups",
-  "description": "Geplante restic-Backups aller Sites und Datenbanken auf einen beliebigen SFTP-Server, zum Beispiel eine Hetzner Storage Box, ein NAS oder einen anderen Linux-Server.",
+  "description": "Geplante restic-Backups aller Sites und Datenbanken auf einen SFTP-Server, zum Beispiel eine Hetzner Storage Box, ein NAS oder einen anderen Linux-Server, oder in S3-kompatiblen Objektspeicher.",
   "backUpNow": "Jetzt sichern",
   "started": "Backup gestartet. Es läuft im Hintergrund; lade die Seite neu, um das Ergebnis zu sehen.",
   "every_one": "jede Stunde",
@@ -44,7 +44,10 @@
   },
   "target": {
     "title": "Ziel und Zeitplan",
-    "server": "SFTP-Server",
+    "where": "Wohin die Backups gehen",
+    "kind": "Art des Ziels",
+    "kindSftp": "SFTP-Server (Storage Box, NAS, Linux-Server)",
+    "kindS3": "S3-kompatibler Objektspeicher",
     "user": "Benutzer",
     "userExample": "backup",
     "host": "Host",
@@ -75,10 +78,56 @@
     "readParts": "Teile der Datenprüfung",
     "readPartsHint": "Jeden Monat wird 1 dieser Teile zurückgelesen und geprüft. 0 schaltet das ab.",
     "saved": "Gespeichert.",
+    "moveTitle": "Damit beginnt ein neues, leeres Repository",
+    "moveText": "Die Backups gehen dann an das neue Ziel. Die Snapshots am alten Ziel bleiben dort unverändert, werden hier aber nicht mehr angezeigt, auch die gelöschter Sites. Snapshots zwischen Zielen verschieben geht hier nicht.",
+    "moveConfirmBucket": "Gib zur Bestätigung den neuen Bucket <code>{{name}}</code> ein",
+    "moveConfirmHost": "Gib zur Bestätigung den neuen Host <code>{{name}}</code> ein",
+    "moveCopy": "{{name}} kopieren",
     "addKey": "Trage diesen Schlüssel in <code>~/.ssh/authorized_keys</code> des SFTP-Kontos ein.",
     "addKeyStorageBox": "Bei einer Hetzner Storage Box geht das auch in Hetzners Konsole unter SSH-Keys.",
     "publicKey": "Öffentlicher Schlüssel",
     "copyKey": "Öffentlichen Schlüssel kopieren"
+  },
+  "s3": {
+    "provider": "Anbieter",
+    "presets": {
+      "aws": "Amazon S3",
+      "hetzner": "Hetzner Object Storage",
+      "backblaze": "Backblaze B2",
+      "wasabi": "Wasabi",
+      "r2": "Cloudflare R2",
+      "selfHosted": "Selbst betrieben (MinIO, Garage …)",
+      "other": "Anderer S3-kompatibler Dienst"
+    },
+    "presetHint": {
+      "aws": "Nimm den Endpunkt der Region des Buckets. Der Zugriffsschlüssel braucht <code>s3:ListBucket</code>, <code>s3:GetObject</code>, <code>s3:PutObject</code> und <code>s3:DeleteObject</code> auf diesem Bucket.",
+      "hetzner": "Der Endpunkt ist <code>fsn1</code>, <code>nbg1</code> oder <code>hel1.your-objectstorage.com</code>, je nach Standort des Buckets. Den Zugriffsschlüssel legst du in der Hetzner Console an.",
+      "backblaze": "Nimm den S3-Endpunkt von der Seite des Buckets. Der Application Key braucht Lese- und Schreibzugriff auf diesen Bucket.",
+      "wasabi": "Wasabi berechnet jedes Objekt für mindestens 90 Tage: Daten, die ein Prune früher löscht, kosten bis dahin weiter.",
+      "r2": "Ersetze <code>account-id</code> im Endpunkt durch deine Cloudflare-Account-ID. Lege ein API-Token mit Lese- und Schreibzugriff auf Objekte dieses Buckets an.",
+      "selfHosted": "Die meisten selbst betriebenen Server brauchen Pfad-Adressierung. Füge unten die CA hinzu, wenn das Zertifikat des Servers nicht von einer öffentlichen Stelle stammt.",
+      "other": "Jeder Dienst mit S3-API über HTTPS."
+    },
+    "endpoint": "Endpunkt",
+    "endpointHint": "Hostname der S3-API, optional mit :Port. Immer HTTPS.",
+    "region": "Region",
+    "regionHint": "Optional; leer nimmt den Standard des Anbieters.",
+    "bucket": "Bucket",
+    "bucketHint": "Lege den Bucket vorher beim Anbieter an.",
+    "prefix": "Verzeichnis im Bucket",
+    "prefixHint": "Optional. Mehrere Server können sich einen Bucket teilen, jeder in seinem Verzeichnis.",
+    "accessKeyId": "Access Key ID",
+    "secret": "Secret Access Key",
+    "secretHint": "Wird nur für die Backups auf dem Server gespeichert und nie wieder angezeigt.",
+    "secretKeep": "Ein Secret ist gespeichert. Leer lassen, um es zu behalten.",
+    "lookup": "Bucket-Adressierung",
+    "lookupHint": "Wie der Bucket in Anfragen genannt wird. Automatisch passt für die meisten Anbieter.",
+    "lookupAuto": "Automatisch",
+    "lookupDns": "Virtual-Hosted (bucket.endpunkt)",
+    "lookupPath": "Pfad (endpunkt/bucket)",
+    "ownCA": "Der Server nutzt ein Zertifikat einer eigenen CA",
+    "caCert": "CA-Zertifikat (PEM)",
+    "caCertHint": "Das Zertifikat wird immer geprüft, gegen diese CA statt gegen die des Systems."
   },
   "hostKey": {
     "title": "Host-Key",
@@ -89,6 +138,24 @@
     "trust": "Diesem Schlüssel vertrauen",
     "checkAgain": "Host-Key erneut prüfen",
     "fetch": "Host-Key abrufen"
+  },
+  "test": {
+    "button": "Verbindung testen",
+    "running": "Teste …",
+    "saveFirst": "Speichere das Ziel und vertraue seinem Host-Key, dann teste es.",
+    "needHostKey": "Vertraue zuerst dem Host-Key.",
+    "needSecret": "Gib zuerst den Secret Access Key ein.",
+    "results": {
+      "ready": "Verbunden. Das Repository existiert und das Passwort dieses Servers öffnet es.",
+      "empty": "Verbunden. Das Ziel ist leer; der erste Backup-Lauf legt das Repository an.",
+      "auth": "Der Zugriff wurde abgelehnt. Prüfe den Schlüssel und seine Rechte.",
+      "notFound": "Der Bucket oder das Verzeichnis existiert nicht.",
+      "tls": "Dem Zertifikat des Ziels wird nicht vertraut.",
+      "network": "Das Ziel hat nicht geantwortet. Prüfe Endpunkt, Port und ausgehende Verbindungen dieses Servers.",
+      "wrongPassword": "Dort liegt ein Repository, aber das restic-Passwort dieses Servers öffnet es nicht. Nimm ein anderes Verzeichnis.",
+      "hostKey": "Der Host-Key des Ziels ist nicht der vertraute.",
+      "error": "Der Test ist fehlgeschlagen."
+    }
   },
   "snapshots": {
     "title": "Snapshots",
@@ -156,6 +223,8 @@
     "forbidden": "Das darfst du nicht.",
     "target_not_found": "Die Site, in die wiederhergestellt werden soll, gibt es nicht.",
     "confirm_mismatch": "Tippe zum Bestätigen den Namen der Site ein.",
-    "source_exists": "Es gibt eine Site mit diesem Namen. Stelle ihre früheren Snapshots in dieser Site wieder her."
+    "source_exists": "Es gibt eine Site mit diesem Namen. Stelle ihre früheren Snapshots in dieser Site wieder her.",
+    "test_running": "Ein Verbindungstest läuft gerade.",
+    "no_host_key": "Ein S3-Ziel hat keinen Host-Key."
   }
 }
