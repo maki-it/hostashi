@@ -74,7 +74,13 @@
     "rename": "Rename",
     "newName": "New name for {{name}}",
     "saveName": "Save name",
-    "renamed": "Page renamed."
+    "renamed": "Page renamed.",
+    "kind": "Change kind",
+    "newKind": "Kind of {{name}}",
+    "kindHint": "Sites use only maintenance pages, parked domains only parking pages.",
+    "kindInUse": "{{users}} still use this page, so its kind stays. Choose another page there first.",
+    "saveKind": "Save kind",
+    "kindChanged": "Kind changed to “{{kind}}”."
   },
   "problems": {
     "chooseFile": "Choose an .html or .zip file.",

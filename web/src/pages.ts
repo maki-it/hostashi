@@ -40,9 +40,11 @@ export function createPage(name: string, kind: PageKind, file: File) {
   return request<StatusPage>("POST", "/status-pages", f);
 }
 
-export function updatePage(id: string, change: { name?: string; file?: File }) {
+/** updatePage renames a page, changes its kind (only while nothing uses it) or replaces its files. */
+export function updatePage(id: string, change: { name?: string; kind?: PageKind; file?: File }) {
   const f = new FormData();
   if (change.name) f.append("name", change.name);
+  if (change.kind) f.append("kind", change.kind);
   if (change.file) f.append("file", change.file, change.file.name);
   return request<StatusPage>("PUT", pagePath(id), f);
 }

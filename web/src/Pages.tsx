@@ -358,6 +358,7 @@ type ViewProps = {
 function PageView({ page, back, deleteDialog, onDelete, onChanged, done }: ViewProps) {
   const { t } = useTranslation();
   const [name, setName] = useState(page.name);
+  const [kind, setKind] = useState<PageKind>(page.kind);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -398,6 +399,14 @@ function PageView({ page, back, deleteDialog, onDelete, onChanged, done }: ViewP
     void act(async () => {
       await updatePage(page.id, { name: name.trim() });
       return t("pages.view.renamed");
+    });
+  }
+
+  function changeKind(e: FormEvent) {
+    e.preventDefault();
+    void act(async () => {
+      await updatePage(page.id, { kind });
+      return t("pages.view.kindChanged", { kind: kindLabel(kind) });
     });
   }
 
@@ -478,6 +487,24 @@ function PageView({ page, back, deleteDialog, onDelete, onChanged, done }: ViewP
               <div className="ui-row">
                 <Button type="submit" variant="primary" disabled={busy || name.trim() === page.name}>
                   {t("pages.view.saveName")}
+                </Button>
+              </div>
+            </form>
+          </Card>
+          <Card title={t("pages.view.kind")}>
+            <form className="ui-stack" onSubmit={changeKind} noValidate>
+<div className="ui-narrow">
+              <Field label={t("pages.view.newKind", { name: page.name })} hint={users.length > 0 ? undefined : t("pages.view.kindHint")}>
+                <select className="ui-select" value={kind} disabled={users.length > 0} onChange={(e) => setKind(e.target.value as PageKind)}>
+                  <option value="maintenance">{t("pages.upload.kindMaintenance")}</option>
+                  <option value="parking">{t("pages.upload.kindParking")}</option>
+                </select>
+              </Field>
+              </div>
+              {users.length > 0 && <Notice tone="info" title={t("pages.view.kindInUse", { users: users.join(", ") })} />}
+              <div className="ui-row">
+                <Button type="submit" variant="primary" disabled={busy || users.length > 0 || kind === page.kind}>
+                  {t("pages.view.saveKind")}
                 </Button>
               </div>
             </form>

@@ -74,7 +74,13 @@
     "rename": "Umbenennen",
     "newName": "Neuer Name für {{name}}",
     "saveName": "Name speichern",
-    "renamed": "Seite umbenannt."
+    "renamed": "Seite umbenannt.",
+    "kind": "Art ändern",
+    "newKind": "Art von {{name}}",
+    "kindHint": "Sites nutzen nur Wartungsseiten, geparkte Domains nur Parkseiten.",
+    "kindInUse": "{{users}} nutzen diese Seite noch, daher bleibt die Art. Wähle dort zuerst eine andere Seite.",
+    "saveKind": "Art speichern",
+    "kindChanged": "Art auf „{{kind}}“ geändert."
   },
   "problems": {
     "chooseFile": "Wähle eine .html- oder .zip-Datei.",

@@ -108,6 +108,34 @@ describe("Pages", () => {
     expect(calls.some((c) => c.method === "PUT")).toBe(true);
   });
 
+  it("changes the kind of an unused page, not of one in use", async () => {
+    const user = userEvent.setup();
+    let pages = [builtin, summer];
+    const calls = mockFetch({
+      "GET /api/v1/status-pages": () => ({ body: { pages } }),
+      "PUT /api/v1/status-pages/p1": () => {
+        pages = [builtin, { ...summer, sites: [], kind: "parking" }];
+        return { body: pages[1] };
+      },
+    });
+    const { unmount } = render(<Harness initial="page=p1" />);
+    expect(await screen.findByLabelText("Kind of Summer break")).toBeDisabled();
+    expect(screen.getByText(/blog still use this page, so its kind stays/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save kind" })).toBeDisabled();
+    unmount();
+
+    pages = [builtin, { ...summer, sites: [] }];
+    render(<Harness initial="page=p1" />);
+    const select = await screen.findByLabelText("Kind of Summer break");
+    expect(screen.getByRole("button", { name: "Save kind" })).toBeDisabled();
+    await user.selectOptions(select, "parking");
+    await user.click(screen.getByRole("button", { name: "Save kind" }));
+    expect(await screen.findByText("Kind changed to “Parking”.")).toBeInTheDocument();
+    const put = calls.find((c) => c.method === "PUT");
+    expect(put?.body instanceof FormData && put.body.get("kind")).toBe("parking");
+    expect(put?.body instanceof FormData && put.body.get("name")).toBe(null);
+  });
+
   it("does not delete a page in use, and deletes an unused one", async () => {
     const user = userEvent.setup();
     let pages = [builtin, summer];
