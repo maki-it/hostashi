@@ -181,3 +181,9 @@ minify_inline_css = true
 icon = "fontawesome/brands/github"
 link = "https://github.com/maki-it/hostashi"
 name = "Source on GitHub"
+
+# Preview images for links shared in chats and social networks (og:image),
+# in the panel's dark colours.
+[project.plugins.social]
+cards_layout_options.background_color = "#0d1f1a"
+cards_layout_options.color = "#fdfcfa"
