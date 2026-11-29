@@ -20,7 +20,7 @@ func TestMUPlugin(t *testing.T) {
 		t.Fatalf("signal not rendered:\n%s", got)
 	}
 
-	if !bytes.Contains(got, []byte("SPDX-License-Identifier: GPL-2.0-or-later")) {
+	if !bytes.Contains(got, []byte("SPDX-"+"License-Identifier: GPL-2.0-or-later")) {
 		t.Fatal("license header missing")
 	}
 
