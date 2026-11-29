@@ -75,6 +75,8 @@ Each run shows the commit, its author and message, who started it (the panel, an
 
 ![The log of a deploy](images/site-git-log.png)
 
+When the site has a disk limit, a deploy only starts if the room left under it is at least what the live release takes, as the new release needs about as much; otherwise it fails at once with a message that says how much is free. Old releases count toward the limit too, so fewer **Releases to keep** leave more room.
+
 After a successful build the site switches to the new release. A running Node.js, app or Python site is then restarted, and an enabled page cache is emptied. A failed build, or a release that cannot go live, leaves the site on the release it had.
 
 The first deploy of a site that already has files moves them into the release `0-initial`, so nothing is lost.
