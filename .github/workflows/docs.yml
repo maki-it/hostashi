@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The merge queue tests the queued pull requests on top of main.
+  merge_group:
   schedule:
     # Weekly, to catch links that rot over time
     - cron: "17 5 * * 1"
@@ -19,6 +21,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Merge queue runs filter like pull requests, against the queue base.
   # Pull requests run the checks only when Markdown or its tooling changed.
   # Push to main, the weekly run and manual runs always run everything. A
   # skipped job counts as passed, so required checks do not block merges.
@@ -37,9 +40,9 @@ jobs:
         id: filter
         env:
           EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
-          if [ "$EVENT" != "pull_request" ]; then
+          if [ "$EVENT" != "pull_request" ] && [ "$EVENT" != "merge_group" ]; then
             echo "docs=true" >> "$GITHUB_OUTPUT"
             echo "website=true" >> "$GITHUB_OUTPUT"
             exit 0
