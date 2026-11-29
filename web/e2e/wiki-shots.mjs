@@ -124,7 +124,7 @@ const shots = [
       await page.getByLabel("Site title").fill("Kim's blog");
       await page.getByLabel(/Admin user/).fill("kim");
       await page.getByLabel("Admin email").fill("kim@example.com");
-      await page.getByRole("heading", { name: "WordPress" }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+      await page.getByRole("heading", { name: "WordPress", exact: true }).evaluate((h) => h.scrollIntoView({ block: "start" }));
     },
   },
   {
@@ -143,7 +143,19 @@ const shots = [
     hash: "#/sites/shop/web",
     ready: "text=WordPress is installed.",
     act: async (page) => {
-      await page.getByRole("heading", { name: "WordPress" }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+      await page.getByRole("heading", { name: "WordPress", exact: true }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+    },
+  },
+  {
+    name: "site-wordpress-overview",
+    hash: "#/sites/shop/web",
+    ready: "text=WordPress overview",
+    act: async (page) => {
+      await page.getByRole("table", { name: "Plugins" }).waitFor();
+      await page.getByRole("heading", { name: "WordPress overview" }).evaluate((h) => {
+        h.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -110);
+      });
     },
   },
   {
@@ -156,7 +168,7 @@ const shots = [
       await page.getByLabel(/Admin user/).fill("kim");
       await page.getByLabel("Admin email").fill("kim@example.com");
       await page.getByLabel(/to confirm/).fill("shop");
-      await page.getByRole("heading", { name: "WordPress" }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+      await page.getByRole("heading", { name: "WordPress", exact: true }).evaluate((h) => h.scrollIntoView({ block: "start" }));
     },
   },
   {

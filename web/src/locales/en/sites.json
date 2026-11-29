@@ -621,6 +621,47 @@
       "not_found": "The site does not exist anymore.",
       "notEmpty": "The document root is not empty. WordPress installs only into an empty folder.",
       "generic": "The WordPress install could not be started or read. Try again."
+    },
+    "overview": {
+      "title": "WordPress overview",
+      "version": "WordPress version",
+      "coreUpdate": "Update to {{version}}",
+      "upToDate": "Up to date",
+      "checked": "Checked",
+      "never": "Not checked yet",
+      "check": "Check now",
+      "checking": "Reading WordPress, its plugins and themes …",
+      "failed": "WordPress could not be read: {{error}}.",
+      "failedPlain": "WordPress could not be read.",
+      "log": "Show log",
+      "logLabel": "WP-CLI output",
+      "updates_one": "{{count}} update waiting",
+      "updates_other": "{{count}} updates waiting",
+      "noUpdates": "No updates waiting",
+      "plugins": "Plugins",
+      "themes": "Themes",
+      "name": "Name",
+      "status": "Status",
+      "installedVersion": "Version",
+      "update": "Update",
+      "none": "None",
+      "autoUpdate": "Auto-updates on",
+      "noPlugins": "No plugins.",
+      "noThemes": "No themes.",
+      "skipped_one": "{{count}} entry was left out because WordPress reported it in an unexpected form.",
+      "skipped_other": "{{count}} entries were left out because WordPress reported them in an unexpected form.",
+      "hint": "Read with WP-CLI as the site user, without loading the site's plugins. Plugins that update through their own servers (some paid ones) may not show their updates here.",
+      "statuses": {
+        "active": "Active",
+        "active-network": "Network active",
+        "inactive": "Inactive",
+        "must-use": "Must-use",
+        "dropin": "Drop-in",
+        "parent": "Parent theme"
+      },
+      "errors": {
+        "wordpress_busy": "Another WordPress run of this site is going on. Try again when it has finished."
+      }
     }
   }
 }

@@ -675,6 +675,26 @@ const routes = [
   ["POST", /^\/sites\/[^/]+\/profile\/preview$/, () => ({ config: serverBlock })],
   ["GET", /^\/profiles$/, () => allProfiles],
   // shop has WordPress already, for the reinstall.
+  ["GET", /^\/sites\/shop\/wordpress\/overview$/, () => ({
+    overview: {
+      version: "7.1.4",
+      coreUpdate: "7.1.5",
+      plugins: [
+        { name: "akismet", title: "Akismet Anti-spam: Spam Protection", status: "active", version: "5.5", update: "5.6", autoUpdate: true },
+        { name: "woocommerce", title: "WooCommerce", status: "active", version: "10.3.4", update: "10.3.5" },
+        { name: "contact-form-7", title: "Contact Form 7", status: "active", version: "6.1.3" },
+        { name: "hello", title: "Hello Dolly", status: "inactive", version: "1.7.2" },
+      ],
+      themes: [
+        { name: "storefront", title: "Storefront", status: "active", version: "4.6.1" },
+        { name: "twentytwentyfive", title: "Twenty Twenty-Five", status: "inactive", version: "1.3", update: "1.4" },
+      ],
+    },
+    checked: "2026-11-22T17:40:00Z",
+    updates: 4,
+    stale: false,
+    task: { kind: "inspect", state: "succeeded", started: "2026-11-22T17:39:52Z" },
+  })],
   ["GET", /^\/sites\/shop\/wordpress$/, () => ({ state: "succeeded", installed: true, empty: false, database: "shop_wp", log: "Success: WordPress installed successfully.\nwordpress installed: https://shop.example.com\n" })],
   ["GET", /^\/sites\/[^/]+\/wordpress$/, () => ({ state: "none", installed: false, empty: true })],
   ["POST", /^\/sites\/[^/]+\/wordpress$/, () => ({ state: "running", database: "blog_wp", adminPassword: "Vq7mR2xK9pLt4Wz8Bn3sHc6J" })],
