@@ -70,7 +70,7 @@ The job dumps before it drops to the site user: it listens on a Unix socket in a
 
 ## Addendum 1: the panel scans the old server over SFTP
 
-**Status:** Proposed. **Date drafted:** 2026-11-29. **Decides:** Kim.
+**Status:** Accepted (Kim, 2026-11-29). **Date drafted:** 2026-11-29. **Decides:** Kim.
 
 ### Context
 
@@ -116,4 +116,4 @@ The job dumps before it drops to the site user: it listens on a Unix socket in a
 
 ### Open questions
 
-1. Does Kim want the panel to scan by itself (A) or keep the upload only (B)?
+1. ~~Does Kim want the panel to scan by itself (A) or keep the upload only (B)?~~ Decided by Kim (2026-11-29): A [V: Kim, decision card in the thread].
