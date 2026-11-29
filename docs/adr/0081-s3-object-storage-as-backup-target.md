@@ -49,7 +49,7 @@ B and C are a reasonable later step, as their own ADR, once A works.
 
 ## Recommendation
 
-Options **A, A, A**.
+Options **A, A, A** (number of targets decided by Kim, 2026-11-29: A).
 
 1. **Target kind.** `BackupTarget` gets `kind`: `sftp` (the current fields) or `s3`. A settings file without `kind` is SFTP, so existing servers keep working without a migration. The S3 fields are typed and validated on their own, never a free-form URL:
    - `endpoint`: DNS name or IP address as for SFTP, optional `:port`; always HTTPS. `http://` is refused [A: plain HTTP is not needed for any listed provider].
@@ -81,6 +81,6 @@ Options **A, A, A**.
 
 ## Open questions for Kim
 
-1. One target per server with a kind choice (A), or several targets at once (B)? Recommended: A now, B later as its own ADR.
+1. ~~One target per server with a kind choice, or several at once?~~ Decided by Kim (2026-11-29): A, one target per server with a kind choice; several targets later as their own ADR.
 2. Own CA for self-hosted S3 (recommendation 4) in the first version? Recommended: yes, it is small and mirrors ADR-0041.
 3. Connection test as a unit (recommendation 6), also used for SFTP? Recommended: yes.
