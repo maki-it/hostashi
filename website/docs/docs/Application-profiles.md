@@ -231,3 +231,17 @@ With the **WordPress** or **WooCommerce** rules of the page cache (tab **Cache**
 The plugin has no password or token and cannot reach the panel: it only writes that file. Many changes in a short time empty the cache once at first and once more after a few seconds. The **Purge** button on the **Cache** tab still empties the cache at once.
 
 Must-use plugins load without being switched on and cannot be switched off in WordPress. With other page cache rules, or with the page cache off, the panel removes the plugin again. If you changed the file yourself, the panel replaces it while the WordPress rules are on, and leaves it alone otherwise.
+
+## Moving WordPress to a new domain
+
+WordPress stores its own address, and every link to it, in its database. When you [change the primary domain](Domains-and-HTTPS.md#change-the-primary-domain) of a site with WordPress, the form offers **Change WordPress's addresses** and turns it on by default. The panel then rewrites the database once the new domain is live. When the change waits for its certificate, the panel rewrites WordPress only after that.
+
+The rewrite runs as the site's user, with the site's plugins and themes switched off:
+
+1. A dump of the database is written, as before an update (see [Database dumps and restore](#database-dumps-and-restore)).
+2. Every link to the old primary domain and its `www` name becomes the new domain, written with `//` as well as escaped as `\/\/` (in block attributes). The `guid` column keeps the old addresses, as WordPress wants. Links that still use the other scheme on the new domain get the site's scheme.
+3. The object cache and the page cache are emptied.
+
+Redirect domains and mail addresses are not rewritten. While the rewrite runs, the **WordPress** tab shows it. If it fails, the tab shows WP-CLI's error and the dump that was written before it, with **Try again** and **Dismiss**. The audit log records each rewrite.
+
+![A failed rewrite on the WordPress tab](images/site-wordpress-rewrite-failed.png)

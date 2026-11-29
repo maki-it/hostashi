@@ -57,7 +57,11 @@ Let's Encrypt checks a wildcard only over DNS. Create the site without HTTPS, th
 
 **Change primary domain** does the common move in one step: enter the new domain, choose whether its `www` name is added too, and whether the old domain (and its `www` name) becomes a redirect domain. The form shows the domains after the change before you save.
 
-The panel does not change what the site itself stores: addresses in the database (for WordPress run `wp search-replace 'https://old.example.com' 'https://example.com' --all-tables` over SSH, after a backup), values such as `APP_URL` in the app's environment or config files, and DNS. The form lists these with the command for your domains.
+For a site with WordPress, the form offers **Change WordPress's addresses**, on by default: once the new domain is live, the panel rewrites the addresses in WordPress's database after writing a dump (see [Moving WordPress to a new domain](Application-profiles.md#moving-wordpress-to-a-new-domain)).
+
+Otherwise the panel does not change what the site itself stores: addresses in the database (for WordPress without the option, run `wp search-replace 'https://old.example.com' 'https://example.com' --all-tables` over SSH, after a backup), values such as `APP_URL` in the app's environment or config files, and DNS. The form lists these with the command for your domains.
+
+![Changing the primary domain of a WordPress site](images/site-domain-change-wordpress.png)
 
 ![Changing the primary domain](images/site-domain-change.png)
 
