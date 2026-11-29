@@ -9219,6 +9219,72 @@
         },
         "type": "object"
       },
+      "WPOverview": {
+        "additionalProperties": false,
+        "properties": {
+          "coreUpdate": {
+            "type": "string"
+          },
+          "plugins": {
+            "items": {
+              "$ref": "#/components/schemas/WPPlugin"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "skipped": {
+            "type": "integer"
+          },
+          "themes": {
+            "items": {
+              "$ref": "#/components/schemas/WPPlugin"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugins",
+          "themes",
+          "version"
+        ],
+        "type": "object"
+      },
+      "WPPlugin": {
+        "additionalProperties": false,
+        "properties": {
+          "autoUpdate": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "update": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "status"
+        ],
+        "type": "object"
+      },
       "Web": {
         "additionalProperties": false,
         "properties": {
@@ -9524,6 +9590,43 @@
         },
         "type": "object"
       },
+      "WordPressOverview": {
+        "additionalProperties": false,
+        "properties": {
+          "checked": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WPOverview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "task": {
+            "$ref": "#/components/schemas/WordPressTask"
+          },
+          "updates": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stale",
+          "task",
+          "updates"
+        ],
+        "type": "object"
+      },
       "WordPressReinstallInInput": {
         "additionalProperties": false,
         "properties": {
@@ -9575,6 +9678,34 @@
         },
         "required": [
           "database",
+          "state"
+        ],
+        "type": "object"
+      },
+      "WordPressTask": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "log": {
+            "type": "string"
+          },
+          "started": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
           "state"
         ],
         "type": "object"
@@ -25421,6 +25552,112 @@
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "sites.wordpress:install"
+      }
+    },
+    "/api/v1/sites/{name}/wordpress/overview": {
+      "get": {
+        "operationId": "getSiteWordPressOverview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WordPressOverview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:read"
+            ]
+          }
+        ],
+        "summary": "Core, plugins, themes and offered updates of the site's WordPress",
+        "tags": [
+          "sites"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites:read"
+      }
+    },
+    "/api/v1/sites/{name}/wordpress/overview/refresh": {
+      "post": {
+        "operationId": "refreshSiteWordPressOverview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WordPressTask"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:write"
+            ]
+          }
+        ],
+        "summary": "Read the WordPress overview again",
+        "tags": [
+          "sites"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.wordpress:manage"
       }
     },
     "/api/v1/sites/{name}/wordpress/reinstall": {

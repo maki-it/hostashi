@@ -206,11 +206,13 @@ var table = map[Action]Rule{
 	// and creates a database; the handler also asks for databases:write
 	// (ADR-0069).
 	"sites.wordpress:install": ownSite("sites:write"),
-	"sites.realip:write":      ownSite("sites:write"),
-	"sites.access:write":      ownSite("sites:write"),
-	"sites.web:write":         ownSite("sites:write"),
-	"sites.redirect:write":    ownSite("sites:write"),
-	"sites.proxy:write":       ownSite("sites:write"),
+	// Tasks on an installed WordPress, as the site user (ADR-0080).
+	"sites.wordpress:manage": ownSite("sites:write"),
+	"sites.realip:write":     ownSite("sites:write"),
+	"sites.access:write":     ownSite("sites:write"),
+	"sites.web:write":        ownSite("sites:write"),
+	"sites.redirect:write":   ownSite("sites:write"),
+	"sites.proxy:write":      ownSite("sites:write"),
 	// A proxy target in a private network reaches the server's internal
 	// network; the proxy handler asks for this when a change sets one.
 	"sites.proxy.private:write": mgrSite("sites:write"),
