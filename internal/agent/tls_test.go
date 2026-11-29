@@ -268,3 +268,68 @@ func TestServesTLS(t *testing.T) {
 		t.Fatal("panel")
 	}
 }
+
+func TestTLSCopyOperation(t *testing.T) {
+	store := &certs.Store{Dir: filepath.Join(t.TempDir(), "tls"), Roots: x509.NewCertPool()}
+	rec := &web.Reconciler{Base: filepath.Join(t.TempDir(), "web"), Driver: &web.Nginx{ListenTLS: []string{"443"}}}
+	c, _ := startSiteAgentCfg(t, Config{Web: rec, Certs: store})
+	ctx := context.Background()
+	req := agentapi.TLSCopyRequest{From: "blog", To: "_park-4", Domains: []string{"www.blog.example.com"}}
+
+	// No certificate yet.
+	_, err := agentapi.TLSCopy.Call(ctx, c, req)
+	wantCode(t, err, agentrpc.CodeNotFound)
+
+	if _, err := agentapi.SiteCreate.Call(ctx, c, agentapi.SiteCreateRequest{User: "blog"}); err != nil {
+		t.Fatal(err)
+	}
+
+	chain, key := selfSigned(t, "blog.example.com", "www.blog.example.com")
+	up, err := agentapi.TLSUpload.Call(ctx, c, agentapi.TLSUploadRequest{
+		User: "blog", Chain: chain, Key: key, Domains: []string{"blog.example.com"}, AllowUntrusted: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// A name the certificate does not cover is named in the error.
+	_, err = agentapi.TLSCopy.Call(ctx, c, agentapi.TLSCopyRequest{From: "blog", To: "_park-4", Domains: []string{"shop.example.com"}})
+
+	var rpcErr *agentrpc.Error
+	if !errors.As(err, &rpcErr) || rpcErr.Code != agentrpc.CodePrecondition || !strings.Contains(rpcErr.Message, "shop.example.com") {
+		t.Fatalf("uncovered: %v", err)
+	}
+
+	// Only from a site to a parked domain.
+	_, err = agentapi.TLSCopy.Call(ctx, c, agentapi.TLSCopyRequest{From: "blog", To: agentapi.PanelCert, Domains: req.Domains})
+	wantCode(t, err, agentrpc.CodeInvalidArgument)
+
+	info, err := agentapi.TLSCopy.Call(ctx, c, req)
+	if err != nil || info.Fingerprint != up.Fingerprint || info.Trusted || !info.NotAfter.Equal(up.NotAfter) {
+		t.Fatalf("copy %+v %v", info, err)
+	}
+
+	if ok, err := store.Covers("_park-4", req.Domains); !ok || err != nil {
+		t.Fatalf("covers %v %v", ok, err)
+	}
+
+	// The copy outlives the site.
+	if _, err := agentapi.SiteDelete.Call(ctx, c, agentapi.SiteDeleteRequest{User: "blog"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if ok, _ := store.Covers("_park-4", req.Domains); !ok {
+		t.Fatal("copy removed with the site")
+	}
+
+	if ok, _ := store.Covers("blog", req.Domains); ok {
+		t.Fatal("site certificate kept after delete")
+	}
+}
+
+func TestTLSCopyWithoutHTTPS(t *testing.T) {
+	c, _ := startSiteAgentCfg(t, Config{})
+
+	_, err := agentapi.TLSCopy.Call(context.Background(), c, agentapi.TLSCopyRequest{From: "blog", To: "_park-1", Domains: []string{"blog.example.com"}})
+	wantCode(t, err, agentrpc.CodePrecondition)
+}

@@ -171,6 +171,33 @@ func (r TLSUploadRequest) Validate() error {
 // web.apply. The key is written root 0600 and never returned.
 var TLSUpload = agentrpc.Op[TLSUploadRequest, TLSCertInfo]{Name: "tls.upload"}
 
+// TLSCopyRequest copies the live certificate and key of a site (From) to
+// a parked domain (To), so the parked domain keeps it (ADR-0048 addendum
+// 1). The agent checks that the certificate is valid and covers Domains.
+type TLSCopyRequest struct {
+	From    string   `json:"from"`
+	To      string   `json:"to"`
+	Domains []string `json:"domains"`
+}
+
+// Validate checks the request; the agent checks the certificate itself.
+func (r TLSCopyRequest) Validate() error {
+	if err := ValidateSiteUser(r.From); err != nil {
+		return fmt.Errorf("from: %w", err)
+	}
+
+	if err := ValidateParkName(r.To); err != nil {
+		return fmt.Errorf("to: %w", err)
+	}
+
+	return TLSCSRRequest{User: r.To, Domains: r.Domains}.Validate()
+}
+
+// TLSCopy makes the live pair of a site also the live pair of a parked
+// domain for the next web.apply. The key stays root 0600 and is never
+// returned.
+var TLSCopy = agentrpc.Op[TLSCopyRequest, TLSCertInfo]{Name: "tls.copy"}
+
 // TLSNameRequest names the certificate of a site, a parked domain or the
 // panel.
 type TLSNameRequest struct {

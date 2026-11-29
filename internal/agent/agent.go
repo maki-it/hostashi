@@ -659,6 +659,7 @@ func (h *siteOps) register(s *agentrpc.Server) {
 	agentrpc.Handle(s, agentapi.TLSCSR, h.tlsCSR)
 	agentrpc.Handle(s, agentapi.TLSInstall, h.tlsInstall)
 	agentrpc.Handle(s, agentapi.TLSUpload, h.tlsUpload)
+	agentrpc.Handle(s, agentapi.TLSCopy, h.tlsCopy)
 	agentrpc.Handle(s, agentapi.TLSInfo, h.tlsInfo)
 	agentrpc.Handle(s, agentapi.TLSDelete, h.tlsDelete)
 
@@ -1117,6 +1118,28 @@ func (h *siteOps) tlsUpload(ctx context.Context, _ agentrpc.Caller, req agentapi
 	}
 
 	h.log.InfoContext(ctx, "own certificate installed", "name", req.User, "fingerprint", info.Fingerprint, "trusted", info.Trusted)
+
+	return certInfo(info), nil
+}
+
+func (h *siteOps) tlsCopy(ctx context.Context, _ agentrpc.Caller, req agentapi.TLSCopyRequest) (agentapi.TLSCertInfo, error) {
+	if h.certs == nil {
+		return agentapi.TLSCertInfo{}, &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: "HTTPS is not available on this server"}
+	}
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	info, err := h.certs.Copy(req.From, req.To, req.Domains)
+	if errors.Is(err, certs.ErrNotFound) {
+		return agentapi.TLSCertInfo{}, &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "the site has no certificate"}
+	}
+
+	if err != nil {
+		return agentapi.TLSCertInfo{}, mapCertError(err)
+	}
+
+	h.log.InfoContext(ctx, "certificate copied", "from", req.From, "to", req.To, "fingerprint", info.Fingerprint)
 
 	return certInfo(info), nil
 }
