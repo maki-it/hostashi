@@ -8,6 +8,7 @@
 package cpsource
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
@@ -384,4 +385,40 @@ func (s *Source) remove(name string) error {
 	}
 
 	return nil
+}
+
+// Dial opens the SSH connection to the old server with the key and the
+// pinned host key. Canceling ctx closes the connection, which ends every
+// pending read on it.
+func (s *Source) Dial(ctx context.Context) (*ssh.Client, error) {
+	src, cfg, err := s.ClientConfig()
+	if err != nil {
+		return nil, fmt.Errorf("migration source: %w", err)
+	}
+
+	d := net.Dialer{Timeout: cfg.Timeout}
+
+	nc, err := d.DialContext(ctx, "tcp", src.Addr())
+	if err != nil {
+		return nil, fmt.Errorf("connect to %s: %w", src.Addr(), err)
+	}
+
+	c, chans, reqs, err := ssh.NewClientConn(nc, src.Addr(), cfg)
+	if err != nil {
+		_ = nc.Close()
+
+		return nil, fmt.Errorf("ssh to %s: %w", src.Addr(), err)
+	}
+
+	conn := ssh.NewClient(c, chans, reqs)
+
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+
+	go func() {
+		_ = conn.Wait()
+
+		stop()
+	}()
+
+	return conn, nil
 }

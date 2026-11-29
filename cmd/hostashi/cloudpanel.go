@@ -16,6 +16,7 @@ import (
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/cloudpanel/scan"
 	"github.com/maki-it/hostashi/internal/cpimport"
+	"github.com/maki-it/hostashi/internal/cpscan"
 	"github.com/maki-it/hostashi/internal/cpsource"
 )
 
@@ -122,6 +123,14 @@ func cloudpanelImportRun(ctx context.Context, stateDir, id string, log *slog.Log
 	return cpimport.RunOnce(ctx, cpimport.RunConfig{
 		Dir: filepath.Join(dir, "imports"), StateDir: stateDir, Source: &cpsource.Source{Dir: dir}, Log: log,
 	}, id)
+}
+
+// cloudpanelScanRun is hostashi cloudpanel scan-run ID (ADR-0026
+// Addendum 1).
+func cloudpanelScanRun(ctx context.Context, stateDir, id string, log *slog.Logger) error {
+	dir := filepath.Join(stateDir, "cloudpanel")
+
+	return cpscan.RunOnce(ctx, cpscan.RunConfig{Dir: filepath.Join(dir, "scans"), Source: &cpsource.Source{Dir: dir}, Log: log}, id)
 }
 
 // printJSON prints the answer of an agent call, indented.
