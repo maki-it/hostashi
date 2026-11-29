@@ -99,6 +99,10 @@ nav = [
     { "Maintainers" = [
       { "Releases" = "docs/Releases.md" },
     ] },
+    { "Project" = [
+      { "Security policy" = "docs/Security.md" },
+      { "Contributing" = "docs/Contributing.md" },
+    ] },
     { "Index" = [
       { "Topics" = "docs/tags.md" },
     ] },
@@ -160,6 +164,9 @@ pymdownx.details = {}
 pymdownx.highlight = {}
 pymdownx.inlinehilite = {}
 pymdownx.superfences = {}
+# SECURITY.md and CONTRIBUTING.md stay at the repository root for GitHub;
+# docs/Security.md and docs/Contributing.md include them from there.
+pymdownx.snippets = { base_path = [".."], check_paths = true }
 # Hover previews for every link from one docs page to another.
 "zensical.extensions.preview" = { sources.include = ["docs/*"], targets.include = ["docs/*"] }
 
