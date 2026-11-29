@@ -21,6 +21,9 @@ type fakeWP struct {
 	cronOff bool
 	// purge is the state of Hostashi's must-use plugin.
 	purge string
+	// dropIn is the name of the object cache drop-in.
+	dropIn string
+	socket bool
 }
 
 func (f *fakeWP) WPInstallStart(_ context.Context, req agentapi.WPInstallRequest) (agentapi.WPInstallStatus, error) {
@@ -38,7 +41,7 @@ func (f *fakeWP) WPInstallStart(_ context.Context, req agentapi.WPInstallRequest
 }
 
 func (f *fakeWP) WPInstallStatus(_ context.Context, req agentapi.WPStatusRequest) (agentapi.WPInstallStatus, error) {
-	st := agentapi.WPInstallStatus{Site: req.Site, State: agentapi.WPNone, Database: f.db, Installed: f.db != "", CronOff: f.cronOff, PurgePlugin: f.purge}
+	st := agentapi.WPInstallStatus{Site: req.Site, State: agentapi.WPNone, Database: f.db, Installed: f.db != "", CronOff: f.cronOff, PurgePlugin: f.purge, ObjectCacheDropIn: f.dropIn, ObjectCacheSocket: f.socket}
 	if len(f.reqs) > 0 {
 		st.State = "succeeded"
 	}

@@ -96,3 +96,111 @@ func TestWordPressPurgePlugin(t *testing.T) {
 		t.Fatalf("changed without cache: %v %v", kinds(), err)
 	}
 }
+
+func TestWordPressObjectCachePlugin(t *testing.T) {
+	s, _, _ := newService(t)
+	ctx := t.Context()
+
+	now := time.Date(2026, 11, 29, 14, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return now }
+
+	wp, task := &fakeWP{db: "blog_wp"}, &fakeWPTask{status: agentapi.WPTaskStatus{State: agentapi.WPNone}}
+	s.EnableWordPress(wp)
+	s.EnableWordPressTasks(task)
+	s.EnableObjectCache(&fakeCacheAgent{applied: map[string]int{}})
+
+	if _, err := s.Create(ctx, 1, CreateRequest{Name: "blog", PHP: "8.4", Domains: []string{"blog.example.com"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	last := func() string {
+		if len(task.starts) == 0 {
+			return ""
+		}
+
+		return task.starts[len(task.starts)-1].Kind
+	}
+
+	// Turning the cache on connects WordPress at once.
+	if _, err := s.SetObjectCache(ctx, 1, "blog", true, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(task.starts) != 1 || last() != agentapi.WPTaskObjectCacheOn {
+		t.Fatalf("on: %d %s", len(task.starts), last())
+	}
+
+	// The plugin's drop-in with another socket, as after an import, is
+	// pointed at the site's cache.
+	task.status = agentapi.WPTaskStatus{Kind: agentapi.WPTaskObjectCacheOn, State: agentapi.DeploySucceeded, Started: now}
+	wp.dropIn = agentapi.WPRedisDropIn
+
+	if _, err := s.WordPressStatus(ctx, "blog"); err != nil || len(task.starts) != 2 || last() != agentapi.WPTaskObjectCacheOn {
+		t.Fatalf("other socket: %d %v", len(task.starts), err)
+	}
+
+	// Connected: nothing more.
+	wp.socket = true
+	task.starts = task.starts[:1]
+
+	if _, err := s.WordPressStatus(ctx, "blog"); err != nil || len(task.starts) != 1 {
+		t.Fatalf("connected: %d %v", len(task.starts), err)
+	}
+
+	// Off: the drop-in goes.
+	if _, err := s.SetObjectCache(ctx, 1, "blog", false, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(task.starts) != 2 || last() != agentapi.WPTaskObjectCacheOff {
+		t.Fatalf("off: %d %s", len(task.starts), last())
+	}
+
+	// Another plugin's drop-in is never touched, on or off.
+	wp.dropIn = "W3 Total Cache"
+	task.status = agentapi.WPTaskStatus{Kind: agentapi.WPTaskObjectCacheOff, State: agentapi.DeploySucceeded, Started: now}
+
+	if _, err := s.SetObjectCache(ctx, 1, "blog", true, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.SetObjectCache(ctx, 1, "blog", false, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(task.starts) != 2 {
+		t.Fatalf("other drop-in: %d %s", len(task.starts), last())
+	}
+
+	// Both caches want a change: the page cache plugin first, the object
+	// cache on the next read.
+	wp.dropIn = ""
+
+	if _, err := s.SetObjectCache(ctx, 1, "blog", true, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	if last() != agentapi.WPTaskObjectCacheOn {
+		t.Fatalf("on again: %s", last())
+	}
+
+	task.status = agentapi.WPTaskStatus{Kind: agentapi.WPTaskObjectCacheOn, State: agentapi.DeployFailed, Started: now}
+
+	if _, err := s.SetPageCache(ctx, 1, "blog", PageCacheSettings{Enabled: true, Preset: agentapi.PageCacheWordPress, Minutes: 10}); err != nil {
+		t.Fatal(err)
+	}
+
+	// The object cache task failed just now, so the purge plugin goes
+	// first; the failed one waits its ten minutes.
+	if last() != agentapi.WPTaskPurgeOn {
+		t.Fatalf("both: %s", last())
+	}
+
+	task.status = agentapi.WPTaskStatus{Kind: agentapi.WPTaskPurgeOn, State: agentapi.DeploySucceeded, Started: now}
+	wp.purge = "current"
+	n := len(task.starts)
+
+	if _, err := s.WordPressStatus(ctx, "blog"); err != nil || len(task.starts) != n+1 || last() != agentapi.WPTaskObjectCacheOn {
+		t.Fatalf("object cache after the plugin: %d %s %v", len(task.starts)-n, last(), err)
+	}
+}

@@ -43,6 +43,11 @@ const (
 	// page cache purges into the document root, or remove it.
 	TaskPurgeOn  = "purge-on"
 	TaskPurgeOff = "purge-off"
+	// TaskObjectCacheOn and TaskObjectCacheOff connect WordPress to the
+	// site's object cache through "Redis Object Cache", or disconnect it
+	// (ADR-0080 part 5).
+	TaskObjectCacheOn  = "objectcache-on"
+	TaskObjectCacheOff = "objectcache-off"
 )
 
 // UpdateMarker starts the line with the result of an update run; the
@@ -71,6 +76,10 @@ type TaskJob struct {
 	Dump string `json:"dump,omitempty"`
 	// Enable turns the auto-updates of Plugins and Themes on, else off.
 	Enable bool `json:"enable,omitempty"`
+	// Socket and Prefix are the site's cache socket and key prefix
+	// (TaskObjectCacheOn).
+	Socket string `json:"socket,omitempty"`
+	Prefix string `json:"prefix,omitempty"`
 }
 
 // Validate checks the job.
@@ -91,9 +100,22 @@ func (j TaskJob) Validate() error {
 		if err := agentapi.ValidateWPDumpName(j.Dump); err != nil {
 			return fmt.Errorf("wpcli: %w", err)
 		}
-	case TaskCronOn, TaskCronOff, TaskPurgeOn, TaskPurgeOff:
+	case TaskCronOn, TaskCronOff, TaskPurgeOn, TaskPurgeOff, TaskObjectCacheOff:
 		if j.Core || len(j.Plugins)+len(j.Themes) > 0 || j.Dump != "" || j.Enable {
 			return errors.New("wpcli: a switch names nothing else")
+		}
+	case TaskObjectCacheOn:
+		if j.Core || len(j.Plugins)+len(j.Themes) > 0 || j.Dump != "" || j.Enable {
+			return errors.New("wpcli: a switch names nothing else")
+		}
+
+		if err := agentapi.ValidateSiteUser(j.Prefix); err != nil {
+			return fmt.Errorf("wpcli: prefix: %w", err)
+		}
+
+		if !filepath.IsAbs(j.Socket) || filepath.Clean(j.Socket) != j.Socket || filepath.Base(j.Socket) != "valkey.sock" ||
+			strings.ContainsAny(j.Socket, "'\"\\$\n\x00 ") {
+			return fmt.Errorf("wpcli: invalid socket %q", j.Socket)
 		}
 	case TaskAutoUpdates:
 		if j.Core || len(j.Plugins)+len(j.Themes) == 0 {
@@ -107,6 +129,10 @@ func (j TaskJob) Validate() error {
 		}
 	default:
 		return fmt.Errorf("wpcli: unknown task %q", j.Kind)
+	}
+
+	if j.Kind != TaskObjectCacheOn && (j.Socket != "" || j.Prefix != "") {
+		return errors.New("wpcli: only connecting the object cache names a socket")
 	}
 
 	if err := agentapi.ValidatePHPVersion(j.PHP); err != nil {
@@ -174,6 +200,8 @@ func (r *Runner) RunTask(ctx context.Context, j TaskJob) error {
 		return cronSwitch(ctx, run, j, out)
 	case TaskPurgeOn, TaskPurgeOff:
 		return purgePlugin(j)
+	case TaskObjectCacheOn, TaskObjectCacheOff:
+		return objectCache(ctx, run, j, out)
 	}
 
 	return inspect(ctx, run, j.Path, out)

@@ -367,6 +367,38 @@ func TestStatusInspectsDocumentRoot(t *testing.T) {
 		}
 	}
 
+	// WP_REDIS_PATH and the object cache drop-in (ADR-0080 part 5).
+	for cfg, want := range map[string]bool{
+		config + "define( 'WP_REDIS_PATH', '/run/hostashi-valkey/blog/valkey.sock' );\n":    true,
+		config + "define( 'WP_REDIS_PATH', '/run/hostashi-valkey/other/valkey.sock' );\n":   false,
+		config + "// define( 'WP_REDIS_PATH', '/run/hostashi-valkey/blog/valkey.sock' );\n": false,
+		config: false,
+	} {
+		if err := os.WriteFile(filepath.Join(htdocs, "wp-config.php"), []byte(cfg), 0o640); err != nil {
+			t.Fatal(err)
+		}
+
+		if st := status(); st.ObjectCacheSocket != want {
+			t.Fatalf("%q: %+v", cfg, st)
+		}
+	}
+
+	if err := os.MkdirAll(filepath.Join(htdocs, "wp-content"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(htdocs, "wp-content", "object-cache.php"), []byte("<?php\n/**\n * Plugin Name: Redis Object Cache Drop-In\n */\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if st := status(); st.ObjectCacheDropIn != agentapi.WPRedisDropIn {
+		t.Fatalf("drop-in: %+v", st)
+	}
+
+	if err := os.RemoveAll(filepath.Join(htdocs, "wp-content")); err != nil {
+		t.Fatal(err)
+	}
+
 	// A name that is no plain database name is not reported.
 	if err := os.WriteFile(filepath.Join(htdocs, "wp-config.php"), []byte("<?php define('DB_NAME', getenv('X'));"), 0o640); err != nil {
 		t.Fatal(err)

@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/objcache"
 	"github.com/maki-it/hostashi/internal/statefile"
 	"github.com/maki-it/hostashi/internal/wpcli"
 )
@@ -39,7 +40,7 @@ func (m *Manager) StartTask(ctx context.Context, req agentapi.WPTaskRequest) (ag
 	}
 
 	st, err := m.start(ctx, req.Site, func(acct Site) (map[string][]byte, error) {
-		if installed, _, _, _ := inspect(acct.Home, req.WebDir); !installed {
+		if !inspect(acct.Home, req.WebDir).installed {
 			return nil, ErrNoWordPress
 		}
 
@@ -47,6 +48,10 @@ func (m *Manager) StartTask(ctx context.Context, req agentapi.WPTaskRequest) (ag
 			Kind: req.Kind, PHP: req.PHP, Path: docRoot(acct.Home, req.WebDir), Home: acct.Home,
 			Core: req.Core, Plugins: req.Plugins, Themes: req.Themes, Dump: req.Dump, Enable: req.Enable,
 		}}
+		if req.Kind == agentapi.WPTaskObjectCacheOn {
+			job.Task.Socket, job.Task.Prefix = objcache.DefaultSocketDir+"/"+req.Site+"/valkey.sock", req.Site
+		}
+
 		if err := job.Task.Validate(); err != nil {
 			return nil, err
 		}

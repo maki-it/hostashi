@@ -43,10 +43,15 @@ const (
 	// which signals page cache purges, into the site or remove it.
 	WPTaskPurgeOn  = "purge-on"
 	WPTaskPurgeOff = "purge-off"
+	// WPTaskObjectCacheOn and WPTaskObjectCacheOff connect WordPress to
+	// the site's object cache through "Redis Object Cache", or disconnect
+	// it (ADR-0080 part 5).
+	WPTaskObjectCacheOn  = "objectcache-on"
+	WPTaskObjectCacheOff = "objectcache-off"
 )
 
 // WPTaskKinds are the tasks the agent starts.
-var WPTaskKinds = []string{WPTaskInspect, WPTaskUpdate, WPTaskRestore, WPTaskAutoUpdates, WPTaskCronOn, WPTaskCronOff, WPTaskPurgeOn, WPTaskPurgeOff}
+var WPTaskKinds = []string{WPTaskInspect, WPTaskUpdate, WPTaskRestore, WPTaskAutoUpdates, WPTaskCronOn, WPTaskCronOff, WPTaskPurgeOn, WPTaskPurgeOff, WPTaskObjectCacheOn, WPTaskObjectCacheOff}
 
 // WPTaskRequest starts a task on a site's WordPress.
 type WPTaskRequest struct {

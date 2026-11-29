@@ -96,3 +96,7 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 1. ~~Which apps on web2 use Redis, and for what?~~ **Answered (Kim, 2026-11-21): as far as Kim knows, only as an object cache through a WordPress plugin; no sessions or queues.** So the cache-only design holds; the import warning stays as a check [A: not verified on web2].
 2. ~~Valkey from the distribution, one instance per site as the site user, over a Unix socket only?~~ **Decided (Kim, 2026-11-21): yes.**
 3. ~~May the role `user` switch the cache on and off for granted sites, or only flush it?~~ **Decided (Kim, 2026-11-21): `user` may switch it on and off and flush it on granted sites, within the site's limits; only admin and manager change the size.**
+
+## Addendum 1: WordPress is connected by the panel (2026-11-29)
+
+ADR-0080 part 5 (Accepted by Kim on 2026-11-29) replaces "Hostashi does not install or edit WordPress plugins" for the object cache. On a WordPress site, turning the cache on installs and activates "Redis Object Cache" from wordpress.org with WP-CLI as the site user. It sets `WP_REDIS_SCHEME`, `WP_REDIS_PATH` and `WP_REDIS_PREFIX` and lets the plugin put its drop-in in place. Turning the cache off removes that drop-in and deactivates the plugin. A drop-in of another plugin is never replaced or removed. Other apps still get the connection details to copy.

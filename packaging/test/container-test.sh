@@ -1487,6 +1487,36 @@ x test ! -e "$mu" || fail "must-use plugin left with other rules"
 [ "$(api PUT /api/v1/sites/wpq/page-cache '{"enabled":false,"preset":"php","minutes":10}')" = 200 ] ||
   fail "page cache off on wpq: $(x cat /tmp/api.out)"
 
+step "WordPress uses the object cache through Redis Object Cache (ADR-0080 part 5)"
+# Turning the object cache on installs the plugin from wordpress.org, points
+# it at the site's socket and puts its drop-in in place; off takes the
+# drop-in out and deactivates it. A drop-in of another plugin stays.
+dropin=/home/wpq/htdocs/wp-content/object-cache.php
+wpq_full() {
+  x runuser -u wpq -- env HOME=/home/wpq "php$ver" "$(x sh -c 'ls -d /opt/hostashi/wp-cli/*/wp-cli.phar | tail -n 1')" \
+    --path=/home/wpq/htdocs --skip-themes "$@"
+}
+[ "$(api PUT /api/v1/sites/wpq/object-cache '{"enabled":true}')" = 200 ] || fail "object cache on wpq: $(x cat /tmp/api.out)"
+wp_wait objectcache-on
+expect_mode "$dropin" "644 wpq:wpq"
+x grep -q "Plugin Name: Redis Object Cache Drop-In" "$dropin" || fail "drop-in is not the plugin's: $(x head -n 5 "$dropin")"
+x grep -q "define( 'WP_REDIS_PATH', '/run/hostashi-valkey/wpq/valkey.sock' )" /home/wpq/htdocs/wp-config.php ||
+  fail "WP_REDIS_PATH missing: $(x grep WP_REDIS /home/wpq/htdocs/wp-config.php)"
+out=$(wpq_full redis status 2>&1) || fail "redis status: $out"
+grep -qi '^Status: Connected' <<<"$out" || fail "WordPress not connected to its cache: $out"
+[ "$(api PUT /api/v1/sites/wpq/object-cache '{"enabled":false}')" = 200 ] || fail "object cache off on wpq: $(x cat /tmp/api.out)"
+wp_wait objectcache-off
+x test ! -e "$dropin" || fail "drop-in left with the cache off"
+! wpq_cli plugin is-active redis-cache || fail "Redis Object Cache still active with the cache off"
+# Another plugin's drop-in: turning the cache on leaves it alone.
+x runuser -u wpq -- sh -c "printf '<?php\n// Plugin Name: Other Cache\n' >$dropin"
+[ "$(api PUT /api/v1/sites/wpq/object-cache '{"enabled":true}')" = 200 ] || fail "object cache on wpq again: $(x cat /tmp/api.out)"
+sleep 3
+x grep -q "Other Cache" "$dropin" || fail "another plugin's drop-in was replaced"
+[ "$(api PUT /api/v1/sites/wpq/object-cache '{"enabled":false}')" = 200 ] || fail "object cache off on wpq again: $(x cat /tmp/api.out)"
+x grep -q "Other Cache" "$dropin" || fail "another plugin's drop-in was removed"
+x rm -f "$dropin"
+
 step "WordPress staging copy and refresh (ADR-0070)"
 # A staging copy of wpq: files and database copied, WordPress pointed at
 # its own database and domain, password protection and noindex on.

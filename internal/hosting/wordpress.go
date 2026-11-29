@@ -302,8 +302,8 @@ func (s *Service) WordPressStatus(ctx context.Context, name string) (agentapi.WP
 	}
 
 	if s.wptask != nil && site.State == store.SiteActive && st.Installed && st.State != agentapi.DeployRunning {
-		if err := s.followPurgePlugin(ctx, site, st.PurgePlugin); err != nil {
-			s.log.ErrorContext(ctx, "follow the page cache plugin", "site", site.Name, "err", err)
+		if err := s.followPlugins(ctx, site, st); err != nil {
+			s.log.ErrorContext(ctx, "follow the WordPress plugins", "site", site.Name, "err", err)
 		}
 	}
 
@@ -315,28 +315,39 @@ func (s *Service) WordPressStatus(ctx context.Context, name string) (agentapi.WP
 // part 4).
 var purgePresets = []string{agentapi.PageCacheWordPress, agentapi.PageCacheWooCommerce}
 
-// followPurgePlugin puts the must-use plugin into an installed WordPress
-// while its page cache uses a WordPress rule set, and takes it out
-// otherwise. A plugin file that differs from Hostashi's is replaced; one
-// that differs is left alone when the cache is off. A failed run of the
-// same task in the last ten minutes is not repeated on every read.
-func (s *Service) followPurgePlugin(ctx context.Context, site store.Site, have string) error {
-	c, err := s.st.SitePageCache(ctx, site.ID)
-	if err != nil {
-		return err
+// followWordPress reads the WordPress state of a site after one of its
+// caches changed, which starts the task that puts its plugins right. Not
+// with s.mu held: the cron part takes it.
+func (s *Service) followWordPress(ctx context.Context, name string) {
+	if s.wp == nil || s.wptask == nil {
+		return
 	}
 
-	want := c.Enabled && slices.Contains(purgePresets, c.Preset)
+	if _, err := s.WordPressStatus(ctx, name); err != nil && !errors.Is(err, ErrSiteType) {
+		s.log.ErrorContext(ctx, "follow the WordPress plugins", "site", name, "err", err)
+	}
+}
 
-	var kind string
-
-	switch {
-	case want && have != "current":
-		kind = agentapi.WPTaskPurgeOn
-	case !want && have == "current":
-		kind = agentapi.WPTaskPurgeOff
-	default:
-		return nil
+// followPlugins keeps the plugins Hostashi manages in an installed
+// WordPress in line with the site's caches; one task at a time, the next
+// read starts the next one.
+//
+// The must-use plugin that signals purges is there while the page cache
+// uses a WordPress rule set (ADR-0080 part 4). A plugin file that differs
+// from Hostashi's is replaced; one that differs is left alone when the
+// cache is off.
+//
+// The object cache is connected through "Redis Object Cache" while it is
+// on (part 5), unless another plugin's drop-in is there: that one is
+// never touched. The plugin's own drop-in with another socket, as after
+// an import, is pointed at the site's cache. With the cache off, the plugin's drop-in goes again.
+//
+// A failed run of the same task in the last ten minutes is not repeated
+// on every read.
+func (s *Service) followPlugins(ctx context.Context, site store.Site, st agentapi.WPInstallStatus) error {
+	kinds, err := s.pluginTasks(ctx, site, st)
+	if err != nil || len(kinds) == 0 {
+		return err
 	}
 
 	last, err := s.wptask.WPTaskStatus(ctx, agentapi.WPTaskStatusRequest{Site: site.Name})
@@ -344,19 +355,61 @@ func (s *Service) followPurgePlugin(ctx context.Context, site store.Site, have s
 		return err
 	}
 
-	if last.State == agentapi.DeployRunning ||
-		last.Kind == kind && last.State == agentapi.DeployFailed && s.now().Sub(last.Started) < 10*time.Minute {
+	if last.State == agentapi.DeployRunning {
 		return nil
 	}
 
-	_, err = s.wptask.WPTaskStart(ctx, agentapi.WPTaskRequest{Site: site.Name, Kind: kind, PHP: site.PHP, WebDir: site.WebDir})
+	for _, kind := range kinds {
+		if last.Kind == kind && last.State == agentapi.DeployFailed && s.now().Sub(last.Started) < 10*time.Minute {
+			continue
+		}
 
-	var ae *agentrpc.Error
-	if errors.As(err, &ae) && ae.Code == agentrpc.CodeConflict {
-		return nil // another run; the next read tries again
+		_, err = s.wptask.WPTaskStart(ctx, agentapi.WPTaskRequest{Site: site.Name, Kind: kind, PHP: site.PHP, WebDir: site.WebDir})
+
+		var ae *agentrpc.Error
+		if errors.As(err, &ae) && ae.Code == agentrpc.CodeConflict {
+			return nil // another run; the next read tries again
+		}
+
+		return err
 	}
 
-	return err
+	return nil
+}
+
+// pluginTasks are the tasks followPlugins would start, in order.
+func (s *Service) pluginTasks(ctx context.Context, site store.Site, st agentapi.WPInstallStatus) ([]string, error) {
+	var kinds []string
+
+	pc, err := s.st.SitePageCache(ctx, site.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	switch want := pc.Enabled && slices.Contains(purgePresets, pc.Preset); {
+	case want && st.PurgePlugin != "current":
+		kinds = append(kinds, agentapi.WPTaskPurgeOn)
+	case !want && st.PurgePlugin == "current":
+		kinds = append(kinds, agentapi.WPTaskPurgeOff)
+	}
+
+	if s.cache == nil {
+		return kinds, nil
+	}
+
+	oc, err := s.st.ObjectCache(ctx, site.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	switch {
+	case oc.Enabled && (st.ObjectCacheDropIn == "" || st.ObjectCacheDropIn == agentapi.WPRedisDropIn && !st.ObjectCacheSocket):
+		kinds = append(kinds, agentapi.WPTaskObjectCacheOn)
+	case !oc.Enabled && st.ObjectCacheDropIn == agentapi.WPRedisDropIn:
+		kinds = append(kinds, agentapi.WPTaskObjectCacheOff)
+	}
+
+	return kinds, nil
 }
 
 // WordPressCronJob returns the managed real cron job of a WordPress site,

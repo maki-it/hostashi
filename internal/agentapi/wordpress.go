@@ -239,4 +239,18 @@ type WPInstallStatus struct {
 	// PurgePlugin is Hostashi's must-use plugin in the document root
 	// (ADR-0080 part 4): "" when there is none, "current", or "changed".
 	PurgePlugin string `json:"purgePlugin,omitempty"`
+	// ObjectCacheDropIn is the "Plugin Name" of wp-content/object-cache.php
+	// (ADR-0080 part 5): "" when there is none, WPRedisDropIn for the
+	// drop-in of "Redis Object Cache", WPDropInUnknown for one without a
+	// name. The site user writes it: it is only shown.
+	ObjectCacheDropIn string `json:"objectCacheDropIn,omitempty"`
+	// ObjectCacheSocket: WP_REDIS_PATH in wp-config.php is the site's own
+	// cache socket.
+	ObjectCacheSocket bool `json:"objectCacheSocket,omitempty"`
 }
+
+// Object cache drop-ins (WPInstallStatus.ObjectCacheDropIn).
+const (
+	WPRedisDropIn   = "Redis Object Cache Drop-In"
+	WPDropInUnknown = "unknown"
+)

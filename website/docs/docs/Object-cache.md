@@ -18,18 +18,23 @@ The cache is off until you switch it on. It listens only on a socket that the si
 
 1. Open the site and go to the **App › Cache** tab.
 2. Under **Object cache**, switch it on. It starts with 64 MiB.
-3. Copy the connection details shown there into the app.
+3. For an app other than WordPress, copy the connection details shown there into the app.
 
 ![The Cache tab of a site with the page cache and the object cache](images/site-cache.png)
 
-For WordPress with the *Redis Object Cache* plugin, add these lines to `wp-config.php` above `/* That's all, stop editing! */` (the panel shows them with the site's name filled in):
+### WordPress
+
+On a WordPress site the panel connects WordPress for you. It installs the plugin *Redis Object Cache* from wordpress.org and activates it. It sets these lines in `wp-config.php`, with the site's name filled in:
 
 ```php
 define( 'WP_REDIS_SCHEME', 'unix' );
 define( 'WP_REDIS_PATH', '/run/hostashi-valkey/<site>/valkey.sock' );
+define( 'WP_REDIS_PREFIX', '<site>' );
 ```
 
-Then enable the cache in the plugin's settings. Hostashi does not install or change WordPress plugins.
+Then the plugin puts its drop-in `wp-content/object-cache.php` in place. When you switch the cache off, the panel removes the drop-in and deactivates the plugin. The plugin and the lines in `wp-config.php` stay, so switching the cache on again is quick. The plugin updates like every other plugin, also through the [WordPress overview](Application-profiles.md#wordpress-overview).
+
+If `wp-content/object-cache.php` belongs to another plugin, such as another cache plugin, the panel leaves it alone and does not connect WordPress. Remove that plugin's object cache first if you want to use the site's own cache. A drop-in of *Redis Object Cache* that points somewhere else, as after a move from another server, is pointed at the site's socket.
 
 Other apps connect to the Unix socket `/run/hostashi-valkey/<site>/valkey.sock` without a password, database 0.
 
@@ -59,7 +64,7 @@ Commands that change the server itself (`CONFIG`, `SHUTDOWN`, `DEBUG`, `MODULE` 
 
 ## Moving from CloudPanel
 
-The import notices a WordPress site that used an object cache (a `wp-content/object-cache.php`) and switches the site's own cache on with the default size. On the old server the plugin connected to `127.0.0.1:6379`; that address is not there on Hostashi. After the import, change `wp-config.php` as shown above, otherwise the plugin reports that it cannot connect and the site runs without a cache.
+The import notices a WordPress site that used an object cache (a `wp-content/object-cache.php`) and switches the site's own cache on with the default size. On the old server the plugin connected to `127.0.0.1:6379`; that address is not there on Hostashi. With *Redis Object Cache*, the panel points it at the site's socket the next time it reads the site's WordPress, for example when you open the **WordPress** tab. With another plugin, change its settings yourself, otherwise it cannot connect and the site runs without a cache.
 
 ## Health and metrics
 

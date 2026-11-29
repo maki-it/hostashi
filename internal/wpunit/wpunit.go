@@ -31,6 +31,7 @@ import (
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/appunit"
+	"github.com/maki-it/hostashi/internal/objcache"
 	"github.com/maki-it/hostashi/internal/sites"
 	"github.com/maki-it/hostashi/internal/statefile"
 	"github.com/maki-it/hostashi/internal/wpcli"
@@ -453,18 +454,30 @@ var cronOffRe = regexp.MustCompile(`(?mi)^\s*define\(\s*['"]DISABLE_WP_CRON['"]\
 // dbNameRe finds DB_NAME in wp-config.php as WP-CLI writes it.
 var dbNameRe = regexp.MustCompile(`define\(\s*['"]DB_NAME['"]\s*,\s*['"]([A-Za-z0-9_]{1,64})['"]\s*\)`)
 
+// redisPathRe finds WP_REDIS_PATH in wp-config.php (ADR-0080 part 5).
+var redisPathRe = regexp.MustCompile(`(?m)^\s*define\(\s*['"]WP_REDIS_PATH['"]\s*,\s*['"]([^'"\n]{1,200})['"]\s*\)`)
+
+// configState is what inspect reads.
+type configState struct {
+	installed, empty bool
+	db               string
+	cronOff          bool
+	// redisPath is WP_REDIS_PATH, the socket Redis Object Cache uses.
+	redisPath string
+}
+
 // inspect looks at the site's document root: whether it holds WordPress,
-// whether it is empty, and the database its wp-config.php names. Links
-// are never followed; anything it cannot read counts as not there.
-func inspect(home, webDir string) (installed, empty bool, db string, cronOff bool) {
-	empty = checkEmpty(home, webDir) == nil
-	if empty {
-		return false, true, "", false
+// whether it is empty, and the database and settings its wp-config.php
+// names. Links are never followed; anything it cannot read counts as not
+// there.
+func inspect(home, webDir string) configState {
+	if checkEmpty(home, webDir) == nil {
+		return configState{empty: true}
 	}
 
 	root, err := os.OpenRoot(home)
 	if err != nil {
-		return false, false, "", false
+		return configState{}
 	}
 	defer root.Close()
 
@@ -479,27 +492,33 @@ func inspect(home, webDir string) (installed, empty bool, db string, cronOff boo
 		return err == nil && fi.Mode().IsRegular()
 	}
 
-	installed = regular("wp-config.php") || regular("wp-includes/version.php")
+	c := configState{installed: regular("wp-config.php") || regular("wp-includes/version.php")}
 	if !regular("wp-config.php") {
-		return installed, false, "", false
+		return c
 	}
 
 	f, err := root.OpenFile(dir+"/wp-config.php", os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		return installed, false, "", false
+		return c
 	}
 	defer f.Close()
 
 	b, err := io.ReadAll(io.LimitReader(f, maxConfig))
 	if err != nil {
-		return installed, false, "", false
+		return c
 	}
 
 	if m := dbNameRe.FindSubmatch(b); m != nil && agentapi.ValidateDBName(string(m[1])) == nil {
-		db = string(m[1])
+		c.db = string(m[1])
 	}
 
-	return installed, false, db, cronOffRe.Match(b)
+	if m := redisPathRe.FindSubmatch(b); m != nil {
+		c.redisPath = string(m[1])
+	}
+
+	c.cronOff = cronOffRe.Match(b)
+
+	return c
 }
 
 // checkEmpty refuses a document root with anything in it. A missing one
@@ -656,10 +675,12 @@ func (m *Manager) Status(ctx context.Context, req agentapi.WPStatusRequest) (age
 	defer m.mu.Unlock()
 
 	out := agentapi.WPInstallStatus{Site: req.Site, State: agentapi.WPNone}
-	out.Installed, out.Empty, out.Database, out.CronOff = inspect(acct.Home, req.WebDir)
+	c := inspect(acct.Home, req.WebDir)
+	out.Installed, out.Empty, out.Database, out.CronOff = c.installed, c.empty, c.db, c.cronOff
+	out.ObjectCacheSocket = c.redisPath != "" && c.redisPath == objcache.DefaultSocketDir+"/"+req.Site+"/valkey.sock"
 
 	if out.Installed {
-		out.PurgePlugin = purgePluginState(acct.Home, req.WebDir)
+		out.PurgePlugin, out.ObjectCacheDropIn = pluginStates(acct.Home, req.WebDir)
 	}
 
 	st, err := m.load()
@@ -812,12 +833,13 @@ func (m *Manager) Remove(ctx context.Context, site string) error {
 	return m.Ctl.DaemonReload(ctx)
 }
 
-// purgePluginState compares the must-use plugin in the document root with
-// the one Hostashi writes; anything it cannot read counts as changed.
-func purgePluginState(home, webDir string) string {
+// pluginStates compares the must-use plugin in the document root with the
+// one Hostashi writes (anything it cannot read counts as changed) and
+// names the object cache drop-in.
+func pluginStates(home, webDir string) (purge, dropIn string) {
 	hr, err := os.OpenRoot(home)
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	defer hr.Close()
 
@@ -829,14 +851,19 @@ func purgePluginState(home, webDir string) string {
 	// Inside the home: a link cannot lead out of it.
 	root, err := hr.OpenRoot(dir)
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	defer root.Close()
 
-	st, err := wpcli.MUPluginState(root, home)
+	purge, err = wpcli.MUPluginState(root, home)
 	if err != nil {
-		return "changed"
+		purge = "changed"
 	}
 
-	return st
+	dropIn, err = wpcli.DropInName(root)
+	if err != nil {
+		dropIn = agentapi.WPDropInUnknown
+	}
+
+	return purge, dropIn
 }

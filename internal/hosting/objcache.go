@@ -152,9 +152,15 @@ func checkCacheSize(mb int, limitBytes int64) error {
 // the account may do. A refused change of the agent is undone.
 func (s *Service) SetObjectCache(ctx context.Context, actor int64, name string, enabled bool, memoryMB int) (ObjectCacheView, error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	v, err := s.setObjectCache(ctx, actor, name, enabled, memoryMB)
+	s.mu.Unlock()
 
-	return s.setObjectCache(ctx, actor, name, enabled, memoryMB)
+	// WordPress connects to the cache through its plugin (ADR-0080 part 5).
+	if err == nil {
+		s.followWordPress(ctx, name)
+	}
+
+	return v, err
 }
 
 // setObjectCache is SetObjectCache with s.mu held.

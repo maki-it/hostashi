@@ -86,12 +86,8 @@ func (s *Service) SetPageCache(ctx context.Context, actor int64, name string, in
 	}
 
 	// The must-use plugin of a WordPress site follows the rule set
-	// (ADR-0080 part 4); reading the WordPress state puts it right.
-	if s.wp != nil && s.wptask != nil {
-		if _, err := s.WordPressStatus(ctx, name); err != nil && !errors.Is(err, ErrSiteType) {
-			s.log.ErrorContext(ctx, "follow the page cache plugin", "site", name, "err", err)
-		}
-	}
+	// (ADR-0080 part 4).
+	s.followWordPress(ctx, name)
 
 	return got, nil
 }
