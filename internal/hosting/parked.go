@@ -289,6 +289,10 @@ func (s *Service) DeleteAndPark(ctx context.Context, actor int64, name string, r
 		return err
 	}
 
+	if req.TLS {
+		s.keepSiteCert(ctx, site, domains)
+	}
+
 	if err := s.applyWeb(ctx); err != nil {
 		if rerr := s.st.UnparkSiteDomains(context.WithoutCancel(ctx), name, domains, s.now()); rerr != nil {
 			s.log.ErrorContext(ctx, "undo parking after failed delete", "site", name, "err", rerr)
@@ -312,6 +316,46 @@ func (s *Service) DeleteAndPark(ctx context.Context, actor int64, name string, r
 	s.audit(ctx, actor, "site.delete", name, nil)
 
 	return nil
+}
+
+// keepSiteCert copies the site's certificate to each parked domain it
+// covers, so the first web state serves them over HTTPS (ADR-0048
+// addendum 1). A domain it cannot copy for gets a new certificate in the
+// background, as before; failures are only logged.
+func (s *Service) keepSiteCert(ctx context.Context, site store.Site, domains []string) {
+	if !s.now().Before(site.TLSNotAfter) {
+		return
+	}
+
+	for _, d := range domains {
+		if !agentapi.CertCovers(site.TLSDomains, d) {
+			continue
+		}
+
+		p, err := s.st.ParkedDomain(ctx, d)
+		if err != nil {
+			s.log.WarnContext(ctx, "keep certificate for parked domain", "domain", d, "err", err)
+
+			continue
+		}
+
+		info, err := s.ag.TLSCopy(ctx, agentapi.TLSCopyRequest{From: site.Name, To: agentapi.ParkName(p.ID), Domains: []string{d}})
+		if err != nil {
+			s.log.WarnContext(ctx, "keep certificate for parked domain", "domain", d, "err", err)
+
+			continue
+		}
+
+		if site.TLSCertSource == store.TLSCustom {
+			err = s.st.SetParkedCustomCert(ctx, p.ID, info.NotAfter, info.Trusted, s.now())
+		} else {
+			err = s.st.SetParkedCert(ctx, p.ID, info.NotAfter, s.now())
+		}
+
+		if err != nil {
+			s.log.ErrorContext(ctx, "record kept certificate of parked domain", "domain", d, "err", err)
+		}
+	}
 }
 
 // chosenDomains checks that every chosen domain is one of the site's, once,

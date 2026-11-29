@@ -32,6 +32,9 @@ type fakeAgent struct {
 	installed                            int
 	ownCSR                               map[string]bool // custom CSR pending
 	certDeletes                          []string
+	pairs                                map[string]agentapi.TLSCertInfo // installed or uploaded pairs
+	copies                               []agentapi.TLSCopyRequest
+	copyErr                              error
 
 	dbs     map[string]string // database -> site
 	dbUsers map[string]string // user -> database
@@ -144,7 +147,43 @@ func (f *fakeAgent) TLSInstall(_ context.Context, user, chain string) (agentapi.
 
 	f.installed++
 
-	return agentapi.TLSCertInfo{Domains: strings.Split(parts[2], ","), NotAfter: time.Unix(0, 0).Add(parseDays(parts[3]))}, nil
+	info := agentapi.TLSCertInfo{Domains: strings.Split(parts[2], ","), NotAfter: time.Unix(0, 0).Add(parseDays(parts[3]))}
+	f.setLive(user, info)
+
+	return info, nil
+}
+
+// setLive remembers the live pair of a name; f.mu is held.
+func (f *fakeAgent) setLive(user string, info agentapi.TLSCertInfo) {
+	if f.pairs == nil {
+		f.pairs = map[string]agentapi.TLSCertInfo{}
+	}
+
+	f.pairs[user] = info
+}
+
+// TLSCopy copies a live pair the agent knows, like the agent checks it.
+func (f *fakeAgent) TLSCopy(_ context.Context, req agentapi.TLSCopyRequest) (agentapi.TLSCertInfo, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.copyErr != nil {
+		return agentapi.TLSCertInfo{}, f.copyErr
+	}
+
+	info, ok := f.pairs[req.From]
+	if !ok {
+		return agentapi.TLSCertInfo{}, &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "the site has no certificate"}
+	}
+
+	if m := agentapi.MissingNames(info.Domains, req.Domains); len(m) > 0 {
+		return agentapi.TLSCertInfo{}, &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: "the certificate does not cover " + strings.Join(m, ", ")}
+	}
+
+	f.copies = append(f.copies, req)
+	f.setLive(req.To, info)
+
+	return info, nil
 }
 
 // TLSCustomCSR remembers a pending custom key.
@@ -193,7 +232,10 @@ func (f *fakeAgent) TLSUpload(_ context.Context, req agentapi.TLSUploadRequest) 
 		delete(f.ownCSR, req.User)
 	}
 
-	return agentapi.TLSCertInfo{Domains: names, NotAfter: time.Unix(0, 0).Add(parseDays(parts[2])), Issuer: "Test CA", Fingerprint: "ab12", Trusted: trusted}, nil
+	info := agentapi.TLSCertInfo{Domains: names, NotAfter: time.Unix(0, 0).Add(parseDays(parts[2])), Issuer: "Test CA", Fingerprint: "ab12", Trusted: trusted}
+	f.setLive(req.User, info)
+
+	return info, nil
 }
 
 func (f *fakeAgent) TLSInfo(_ context.Context, user string) (agentapi.TLSInfoResponse, error) {

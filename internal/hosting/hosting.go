@@ -41,6 +41,9 @@ type Agent interface {
 	TLSUpload(ctx context.Context, req agentapi.TLSUploadRequest) (agentapi.TLSCertInfo, error)
 	TLSInfo(ctx context.Context, user string) (agentapi.TLSInfoResponse, error)
 	TLSDelete(ctx context.Context, user string) error
+	// TLSCopy keeps a site's certificate for a parked domain (ADR-0048
+	// addendum 1).
+	TLSCopy(ctx context.Context, req agentapi.TLSCopyRequest) (agentapi.TLSCertInfo, error)
 	DBCreate(ctx context.Context, site, name string) error
 	DBDelete(ctx context.Context, name string) error
 	// DBUserCreate creates a user with MAX_USER_CONNECTIONS maxConn, 0:
@@ -127,6 +130,11 @@ func (a RPCAgent) TLSUpload(ctx context.Context, req agentapi.TLSUploadRequest) 
 // TLSInfo calls tls.info.
 func (a RPCAgent) TLSInfo(ctx context.Context, user string) (agentapi.TLSInfoResponse, error) {
 	return agentapi.TLSInfo.Call(ctx, a.C, agentapi.TLSNameRequest{User: user})
+}
+
+// TLSCopy calls tls.copy.
+func (a RPCAgent) TLSCopy(ctx context.Context, req agentapi.TLSCopyRequest) (agentapi.TLSCertInfo, error) {
+	return agentapi.TLSCopy.Call(ctx, a.C, req)
 }
 
 // TLSDelete calls tls.delete.

@@ -131,6 +131,11 @@ func (a *stubAgent) TLSInfo(context.Context, string) (agentapi.TLSInfoResponse, 
 
 func (a *stubAgent) TLSDelete(context.Context, string) error { return nil }
 
+// TLSCopy has no certificate to copy, so parking orders a new one.
+func (a *stubAgent) TLSCopy(context.Context, agentapi.TLSCopyRequest) (agentapi.TLSCertInfo, error) {
+	return agentapi.TLSCertInfo{}, &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "the site has no certificate"}
+}
+
 func (a *stubAgent) DBCreate(context.Context, string, string) error { return nil }
 
 func (a *stubAgent) DBDelete(context.Context, string) error { return nil }

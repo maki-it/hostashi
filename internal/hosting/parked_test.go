@@ -7,8 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/statuspage"
+	"github.com/maki-it/hostashi/internal/store"
 )
 
 func TestParkedDomainWithHTTPS(t *testing.T) {
@@ -344,4 +346,154 @@ func TestDeleteAndParkWithHTTPSAndPage(t *testing.T) {
 	if len(ag.web.Parked) != 1 || ag.web.Parked[0].Page != page.ID {
 		t.Fatalf("web %+v", ag.web.Parked)
 	}
+}
+
+// TestDeleteAndParkKeepsCertificate: the site's certificate is copied to
+// each parked domain it covers, so the first web state serves HTTPS and
+// no new certificate is ordered (ADR-0048 addendum 1).
+func TestDeleteAndParkKeepsCertificate(t *testing.T) {
+	s, ag, _ := newService(t)
+	ctx := t.Context()
+	parkClock(s)
+	iss := &fakeIssuer{validDays: 1090}
+	s.EnableTLS(iss)
+
+	if _, err := s.Create(ctx, 1, CreateRequest{Name: "blog", Domains: []string{"blog.example.com", "www.blog.example.com"}, TLS: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	s.RenewDue(ctx)
+
+	site, err := s.Get(ctx, "blog")
+	if err != nil || site.TLSNotAfter.IsZero() {
+		t.Fatalf("site certificate %+v %v", site, err)
+	}
+
+	issued := iss.calls
+
+	if err := s.DeleteAndPark(ctx, 1, "blog", ParkRequest{Domains: []string{"blog.example.com", "www.blog.example.com"}, Confirm: "blog", TLS: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(ag.copies) != 2 {
+		t.Fatalf("copies %+v", ag.copies)
+	}
+
+	for _, d := range []string{"blog.example.com", "www.blog.example.com"} {
+		p, err := s.ParkedDomain(ctx, d)
+		if err != nil || !p.TLSNotAfter.Equal(site.TLSNotAfter) || p.TLSCertSource != store.TLSLetsEncrypt || p.TLSSource != store.TLSLetsEncrypt {
+			t.Fatalf("%s: %+v %v", d, p, err)
+		}
+	}
+
+	// The first web state after the swap already serves HTTPS.
+	for _, p := range ag.web.Parked {
+		if !p.TLS {
+			t.Fatalf("parked over HTTP only: %+v", ag.web.Parked)
+		}
+	}
+
+	// Nothing to order until the copy is due for renewal.
+	s.RenewDue(ctx)
+
+	if iss.calls != issued {
+		t.Fatalf("ordered %d new certificates", iss.calls-issued)
+	}
+}
+
+// TestDeleteAndParkCopyFails: a failed copy parks as before, with a new
+// certificate in the background.
+func TestDeleteAndParkCopyFails(t *testing.T) {
+	s, ag, _ := newService(t)
+	ctx := t.Context()
+	parkClock(s)
+	iss := &fakeIssuer{validDays: 1090}
+	s.EnableTLS(iss)
+
+	if _, err := s.Create(ctx, 1, CreateRequest{Name: "blog", Domains: []string{"blog.example.com"}, TLS: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	s.RenewDue(ctx)
+
+	ag.copyErr = errors.New("disk full")
+	issued := iss.calls
+
+	if err := s.DeleteAndPark(ctx, 1, "blog", ParkRequest{Domains: []string{"blog.example.com"}, Confirm: "blog", TLS: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	p, err := s.ParkedDomain(ctx, "blog.example.com")
+	if err != nil || !p.TLSNotAfter.IsZero() || !p.TLS {
+		t.Fatalf("%+v %v", p, err)
+	}
+
+	s.RenewDue(ctx)
+
+	if iss.calls != issued+1 {
+		t.Fatalf("new certificates %d, want 1", iss.calls-issued)
+	}
+}
+
+// TestDeleteAndParkCustomCertificate: an own certificate stays custom and
+// keeps its trust flag; a domain it does not cover is not copied.
+func TestDeleteAndParkCustomCertificate(t *testing.T) {
+	s, ag, _ := newService(t)
+	ctx := t.Context()
+	parkClock(s)
+	s.EnableTLS(&fakeIssuer{validDays: 1090})
+
+	if _, err := s.Create(ctx, 1, CreateRequest{Name: "blog", Domains: []string{"blog.example.com", "shop.example.org"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.UploadCert(ctx, 1, "blog", CertUpload{Chain: "own blog.example.com,shop.example.org 1365 untrusted", Key: "key", AllowUntrusted: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Only blog.example.com stays in the certificate's names for the test.
+	ag.pairs["blog"] = agentapi.TLSCertInfo{Domains: []string{"blog.example.com"}, NotAfter: ag.pairs["blog"].NotAfter}
+
+	if err := s.DeleteAndPark(ctx, 1, "blog", ParkRequest{Domains: []string{"blog.example.com", "shop.example.org"}, Confirm: "blog", TLS: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	p, err := s.ParkedDomain(ctx, "blog.example.com")
+	if err != nil || p.TLSSource != store.TLSCustom || p.TLSCertSource != store.TLSCustom || p.TLSTrusted || p.TLSNotAfter.IsZero() {
+		t.Fatalf("blog: %+v %v", p, err)
+	}
+
+	q, err := s.ParkedDomain(ctx, "shop.example.org")
+	if err != nil || !q.TLSNotAfter.IsZero() || q.TLSSource != store.TLSLetsEncrypt {
+		t.Fatalf("shop: %+v %v", q, err)
+	}
+}
+
+// TestDeleteAndParkWithoutHTTPS copies nothing.
+func TestDeleteAndParkWithoutHTTPS(t *testing.T) {
+	s, ag, _ := newService(t)
+	ctx := t.Context()
+	parkClock(s)
+	s.EnableTLS(&fakeIssuer{validDays: 1090})
+
+	if _, err := s.Create(ctx, 1, CreateRequest{Name: "blog", Domains: []string{"blog.example.com"}, TLS: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	s.RenewDue(ctx)
+
+	if err := s.DeleteAndPark(ctx, 1, "blog", ParkRequest{Domains: []string{"blog.example.com"}, Confirm: "blog"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(ag.copies) != 0 {
+		t.Fatalf("copied without HTTPS: %+v", ag.copies)
+	}
+}
+
+// parkClock sets the service clock to day 1000, so the fake certificates
+// (valid until day N) are valid.
+func parkClock(s *Service) {
+	now := time.Unix(0, 0).Add(1000 * 24 * time.Hour)
+	s.now = func() time.Time { return now }
 }

@@ -42,7 +42,7 @@ This deletes the site with its files, databases, cron jobs and SSH logins, like 
 3. Pick a parking page and choose whether the parked domains get HTTPS.
 4. Type the site's name and choose **Delete *site* and park**.
 
-Backups of the site stay until they expire. The parked domains get new certificates; until they are there, they are served over HTTP only.
+Backups of the site stay until they expire. With HTTPS, a parked domain keeps the site's certificate if it covers the domain, so it stays on HTTPS without a break; it is renewed before it expires with a certificate for that domain alone. An own certificate stays an own certificate. A domain the site's certificate does not cover gets a new certificate; until it is there, it is served over HTTP only.
 
 If deleting stops halfway, for example because the server could not remove the site's files, the domains are parked already and the site shows as being deleted. Use **Delete** on the site again to finish.
 
