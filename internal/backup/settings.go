@@ -23,8 +23,12 @@ const (
 	PasswordFile   = "password"
 	SSHKeyFile     = "id_ed25519"
 	KnownHostsFile = "known_hosts"
-	StatusFile     = "status.json"
-	SnapshotsFile  = "snapshots.json"
+	// S3SecretFile holds the secret access key of an S3 target and S3CAFile
+	// its optional CA (ADR-0081); neither is part of SettingsFile.
+	S3SecretFile  = "s3-secret"
+	S3CAFile      = "s3-ca.pem"
+	StatusFile    = "status.json"
+	SnapshotsFile = "snapshots.json"
 	// ForgetFile lists the sites whose snapshots the next run removes
 	// (ADR-0074); it lives next to the settings.
 	ForgetFile = "forget.json"

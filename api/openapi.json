@@ -586,6 +586,9 @@
           "ready": {
             "type": "boolean"
           },
+          "s3SecretSet": {
+            "type": "boolean"
+          },
           "settings": {
             "$ref": "#/components/schemas/BackupSettings"
           },
@@ -799,6 +802,71 @@
         },
         "type": "object"
       },
+      "BackupS3": {
+        "additionalProperties": false,
+        "properties": {
+          "accessKeyId": {
+            "type": "string"
+          },
+          "bucket": {
+            "type": "string"
+          },
+          "bucketLookup": {
+            "type": "string"
+          },
+          "caCert": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "secretAccessKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accessKeyId",
+          "bucket",
+          "endpoint"
+        ],
+        "type": "object"
+      },
+      "BackupS3Input": {
+        "additionalProperties": false,
+        "properties": {
+          "accessKeyId": {
+            "type": "string"
+          },
+          "bucket": {
+            "type": "string"
+          },
+          "bucketLookup": {
+            "type": "string"
+          },
+          "caCert": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "secretAccessKey": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "BackupSettings": {
         "additionalProperties": false,
         "properties": {
@@ -1004,11 +1072,24 @@
           "host": {
             "type": "string"
           },
+          "kind": {
+            "type": "string"
+          },
           "path": {
             "type": "string"
           },
           "port": {
             "type": "integer"
+          },
+          "s3": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupS3"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "user": {
             "type": "string"
@@ -1028,11 +1109,24 @@
           "host": {
             "type": "string"
           },
+          "kind": {
+            "type": "string"
+          },
           "path": {
             "type": "string"
           },
           "port": {
             "type": "integer"
+          },
+          "s3": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupS3Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "user": {
             "type": "string"

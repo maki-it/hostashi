@@ -112,6 +112,27 @@ func (a *Agent) info() (agentapi.BackupInfo, error) {
 		return info, nil
 	}
 
+	if s.Target.IsS3() {
+		// The secret never leaves the agent (ADR-0081).
+		s3 := *s.Target.S3
+		s3.SecretAccessKey = ""
+		t := *s.Target
+		t.S3 = &s3
+		info.Settings.Target = &t
+
+		_, err := statefile.Read(a.configDir(), S3SecretFile, owner(), agentapi.MaxBackupS3Secret+1)
+
+		switch {
+		case err == nil:
+			info.S3SecretSet = true
+			info.Ready = true
+		case !errors.Is(err, os.ErrNotExist):
+			return agentapi.BackupInfo{}, fmt.Errorf("backup: s3 secret: %w", err)
+		}
+
+		return info, nil
+	}
+
 	if info.PublicKey, err = a.publicKey(); err != nil {
 		return agentapi.BackupInfo{}, err
 	}
@@ -156,6 +177,10 @@ func (a *Agent) Set(ctx context.Context, s Settings) (agentapi.BackupInfo, error
 		}
 	}
 
+	if err := a.applyS3Files(old, &s); err != nil {
+		return agentapi.BackupInfo{}, err
+	}
+
 	if old.Target != nil && (s.Target == nil || s.Target.KnownHostsName() != old.Target.KnownHostsName()) {
 		if err := os.Remove(filepath.Join(a.configDir(), KnownHostsFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return agentapi.BackupInfo{}, fmt.Errorf("backup: drop host key: %w", err)
@@ -185,7 +210,7 @@ func (a *Agent) SetHostKey(ctx context.Context, line string) (agentapi.BackupInf
 		return agentapi.BackupInfo{}, err
 	}
 
-	if s.Target == nil {
+	if s.Target == nil || s.Target.IsS3() {
 		return agentapi.BackupInfo{}, ErrNotReady
 	}
 
@@ -195,6 +220,57 @@ func (a *Agent) SetHostKey(ctx context.Context, line string) (agentapi.BackupInf
 	}
 
 	return a.applyTimer(ctx)
+}
+
+// applyS3Files stores an S3 target's secret and CA next to the settings
+// and clears the secret from s, which is then written without it. A
+// target without a new secret keeps the stored one, as long as the access
+// key ID stays the same; a new key ID needs its secret. Leaving S3 removes
+// both files.
+func (a *Agent) applyS3Files(old Settings, s *Settings) error {
+	dir := a.configDir()
+
+	if s.Target == nil || !s.Target.IsS3() {
+		return removeFiles(dir, S3SecretFile, S3CAFile)
+	}
+
+	s3 := *s.Target.S3
+	secret := s3.SecretAccessKey
+	s3.SecretAccessKey = ""
+	t := *s.Target
+	t.S3 = &s3
+	s.Target = &t
+
+	if secret == "" {
+		sameKey := old.Target != nil && old.Target.IsS3() && old.Target.S3.AccessKeyID == s3.AccessKeyID
+
+		_, err := statefile.Read(dir, S3SecretFile, owner(), agentapi.MaxBackupS3Secret+1)
+
+		switch {
+		case errors.Is(err, os.ErrNotExist) || (err == nil && !sameKey):
+			return fmt.Errorf("%w: the secret access key is required", ErrInvalid)
+		case err != nil:
+			return fmt.Errorf("backup: s3 secret: %w", err)
+		}
+	} else if err := statefile.Write(dir, S3SecretFile, []byte(secret)); err != nil {
+		return err
+	}
+
+	if s3.CACert == "" {
+		return removeFiles(dir, S3CAFile)
+	}
+
+	return statefile.Write(dir, S3CAFile, []byte(s3.CACert))
+}
+
+func removeFiles(dir string, names ...string) error {
+	for _, n := range names {
+		if err := os.Remove(filepath.Join(dir, n)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("backup: remove %s: %w", n, err)
+		}
+	}
+
+	return nil
 }
 
 // ParseHostKey accepts exactly one SSH public key of a supported type:
@@ -653,9 +729,10 @@ const PanelKeyFile = "/etc/hostashi/secret.key"
 // Export is what an administrator must keep outside the server to read
 // the backups after losing it (ADR-0008, recommendation 4).
 type Export struct {
-	Repository string
-	Password   string
-	PanelKey   string // base64 of PanelKeyFile, empty if it cannot be read
+	Repository  string
+	Password    string
+	PanelKey    string // base64 of PanelKeyFile, empty if it cannot be read
+	AccessKeyID string // of an S3 target, empty for SFTP
 }
 
 // ExportKeys reads the secrets for hostashi backup key show. It runs as
@@ -676,6 +753,12 @@ func ExportKeys(configDir, panelKey string) (Export, error) {
 	}
 
 	e := Export{Repository: s.Target.Repository(), Password: strings.TrimSpace(string(pw))}
+
+	if s.Target.IsS3() {
+		// The secret is not exported: the provider's console issues a new
+		// one, while the restic password cannot be recovered (ADR-0081).
+		e.AccessKeyID = s.Target.S3.AccessKeyID
+	}
 
 	if raw, err := os.ReadFile(panelKey); err == nil {
 		e.PanelKey = base64.StdEncoding.EncodeToString(raw)

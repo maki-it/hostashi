@@ -613,6 +613,10 @@ func showBackupKeys(euid int, w io.Writer) error {
 		"Without them the backups cannot be read after the server is lost.\n\n"+
 		"repository:      %s\nrestic password: %s\n", e.Repository, e.Password)
 
+	if e.AccessKeyID != "" {
+		fmt.Fprintf(w, "access key ID:   %s\n                 (the secret key is not shown; create a new one at the provider if it is lost)\n", e.AccessKeyID)
+	}
+
 	if e.PanelKey != "" {
 		fmt.Fprintf(w, "panel key:       %s\n                 (base64 of %s, needed to restore the panel's stored secrets)\n", e.PanelKey, backup.PanelKeyFile)
 	}

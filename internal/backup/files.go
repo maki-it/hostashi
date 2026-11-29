@@ -176,14 +176,28 @@ func NewRepo(s Settings, configDir, cacheDir, host string) (*resticctl.Repo, err
 		return nil, err
 	}
 
-	return &resticctl.Repo{
+	r := &resticctl.Repo{
 		Repository:   s.Target.Repository(),
 		PasswordFile: filepath.Join(configDir, PasswordFile),
-		SSHKey:       filepath.Join(configDir, SSHKeyFile),
-		KnownHosts:   filepath.Join(configDir, KnownHostsFile),
 		CacheDir:     cacheDir,
 		Host:         host,
-	}, nil
+	}
+
+	if t := s.Target; t.IsS3() {
+		r.S3KeyID = t.S3.AccessKeyID
+		r.S3SecretFile = filepath.Join(configDir, S3SecretFile)
+		r.S3Region = t.S3.Region
+		r.S3BucketLookup = t.S3.BucketLookup
+
+		if t.S3.CACert != "" {
+			r.CACert = filepath.Join(configDir, S3CAFile)
+		}
+	} else {
+		r.SSHKey = filepath.Join(configDir, SSHKeyFile)
+		r.KnownHosts = filepath.Join(configDir, KnownHostsFile)
+	}
+
+	return r, nil
 }
 
 // Sites reads the agent's site and database registries in stateDir

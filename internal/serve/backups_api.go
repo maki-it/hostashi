@@ -384,6 +384,12 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 			return
 		}
 
+		if i.Settings.Target.IsS3() {
+			writeError(w, http.StatusConflict, "no_host_key", "an S3 target has no SSH host key")
+
+			return
+		}
+
 		key, err := b.ScanHostKey(r.Context(), *i.Settings.Target)
 		if err != nil {
 			if errors.Is(err, backup.ErrBadHostKey) {

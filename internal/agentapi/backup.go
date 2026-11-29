@@ -4,6 +4,7 @@ package agentapi
 
 import (
 	"bytes"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,15 +32,158 @@ var (
 	remotePathRe = regexp.MustCompile(`^/?[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}(/[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}){0,7}$`)
 )
 
-// BackupTarget is the SFTP account the repository lives in: any SSH server
-// with SFTP and key login, for example a Hetzner Storage Box, a NAS or
-// another Linux server (ADR-0008, recommendation 2). It is never a
-// free-form restic URL.
+// Backup target kinds (ADR-0081). A target without a kind is SFTP, as
+// every target was before S3 existed.
+const (
+	BackupKindSFTP = "sftp"
+	BackupKindS3   = "s3"
+)
+
+// BackupTarget is where the repository lives: an SFTP account (any SSH
+// server with SFTP and key login, for example a Hetzner Storage Box, a NAS
+// or another Linux server; ADR-0008, recommendation 2) or a bucket of an
+// S3-compatible object storage (ADR-0081). It is never a free-form restic
+// URL.
 type BackupTarget struct {
+	// Kind is BackupKindSFTP (or empty) or BackupKindS3.
+	Kind string `json:"kind,omitempty"`
+	// SFTP only; empty for S3.
 	User string `json:"user"`
 	Host string `json:"host"` // lowercase DNS name or IP address
 	Port int    `json:"port"`
 	Path string `json:"path"` // relative to the login directory, or absolute
+	// S3 only; nil for SFTP.
+	S3 *BackupS3 `json:"s3,omitempty"`
+}
+
+// Bucket lookup styles of restic's S3 backend.
+const (
+	BackupS3LookupAuto = "auto"
+	BackupS3LookupDNS  = "dns"
+	BackupS3LookupPath = "path"
+)
+
+// Bounds of the S3 fields.
+const (
+	MaxBackupS3Secret = 256
+	MaxBackupS3CA     = 64 << 10
+)
+
+// BackupS3 is a bucket of an S3-compatible object storage (ADR-0081).
+// The connection is always HTTPS.
+type BackupS3 struct {
+	// Endpoint is the host of the S3 API, a lowercase DNS name or an IP
+	// address, with an optional ":port" (IPv6 in brackets).
+	Endpoint string `json:"endpoint"`
+	Bucket   string `json:"bucket"`
+	// Prefix is an optional directory inside the bucket.
+	Prefix string `json:"prefix,omitempty"`
+	// Region is optional; restic's default is used when empty.
+	Region string `json:"region,omitempty"`
+	// BucketLookup is auto (also when empty), dns or path.
+	BucketLookup string `json:"bucketLookup,omitempty"`
+	AccessKeyID  string `json:"accessKeyId"`
+	// SecretAccessKey is write-only: the agent stores it apart from the
+	// settings and never returns it. Empty keeps the stored one.
+	SecretAccessKey string `json:"secretAccessKey,omitempty"`
+	// CACert is an optional PEM CA for a self-hosted S3 server; system
+	// CAs are used when empty. TLS is always verified.
+	CACert string `json:"caCert,omitempty"`
+}
+
+var (
+	s3BucketRe = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$`)
+	s3PrefixRe = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}(/[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}){0,7}$`)
+	s3RegionRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
+	// Access key IDs of AWS, Hetzner, Backblaze, R2, Wasabi and Garage are
+	// letters and digits; a few use dots, dashes or underscores.
+	s3KeyIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+)
+
+// SplitBackupEndpoint splits an S3 endpoint into host and port (0 when
+// none is given) and checks both.
+func SplitBackupEndpoint(e string) (string, int, error) {
+	host, port := e, 0
+
+	switch {
+	case strings.HasPrefix(e, "[") && strings.HasSuffix(e, "]"):
+		// An IPv6 address without a port.
+		host = e[1 : len(e)-1]
+		if !strings.Contains(host, ":") {
+			return "", 0, fmt.Errorf("%w: endpoint", ErrBackupInvalid)
+		}
+	case strings.Count(e, ":") > 1 && !strings.HasPrefix(e, "["):
+		// An IPv6 address must be in brackets, as in the URL.
+		return "", 0, fmt.Errorf("%w: an IPv6 endpoint must be written in brackets", ErrBackupInvalid)
+	case strings.Contains(e, ":"):
+		h, p, err := net.SplitHostPort(e)
+		if err != nil {
+			return "", 0, fmt.Errorf("%w: endpoint", ErrBackupInvalid)
+		}
+
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 1 || n > 65535 || strconv.Itoa(n) != p {
+			return "", 0, fmt.Errorf("%w: endpoint port", ErrBackupInvalid)
+		}
+
+		if strings.HasPrefix(e, "[") && !strings.Contains(h, ":") {
+			return "", 0, fmt.Errorf("%w: only an IPv6 endpoint is written in brackets", ErrBackupInvalid)
+		}
+
+		host, port = h, n
+	}
+
+	if !backupHost(host) {
+		return "", 0, fmt.Errorf("%w: endpoint must be a lowercase DNS name or an IP address, with an optional port", ErrBackupInvalid)
+	}
+
+	return host, port, nil
+}
+
+// ValidBackupS3Secret accepts printable ASCII without spaces.
+func ValidBackupS3Secret(s string) bool {
+	if s == "" || len(s) > MaxBackupS3Secret {
+		return false
+	}
+
+	for i := range len(s) {
+		if s[i] <= 0x20 || s[i] > 0x7e {
+			return false
+		}
+	}
+
+	return true
+}
+
+// Validate checks every field on its own. The secret may be empty here;
+// the agent requires one when it has none stored.
+func (s BackupS3) Validate() error {
+	if _, _, err := SplitBackupEndpoint(s.Endpoint); err != nil {
+		return err
+	}
+
+	switch {
+	case !s3BucketRe.MatchString(s.Bucket) || strings.Contains(s.Bucket, ".."):
+		return fmt.Errorf("%w: bucket must be 3 to 63 lowercase letters, digits, dots and dashes", ErrBackupInvalid)
+	case s.Prefix != "" && (!s3PrefixRe.MatchString(s.Prefix) || strings.Contains(s.Prefix, "..")):
+		return fmt.Errorf("%w: prefix must be a relative path without dot-dot segments", ErrBackupInvalid)
+	case s.Region != "" && !s3RegionRe.MatchString(s.Region):
+		return fmt.Errorf("%w: region", ErrBackupInvalid)
+	case s.BucketLookup != "" && s.BucketLookup != BackupS3LookupAuto && s.BucketLookup != BackupS3LookupDNS && s.BucketLookup != BackupS3LookupPath:
+		return fmt.Errorf("%w: bucket lookup must be auto, dns or path", ErrBackupInvalid)
+	case !s3KeyIDRe.MatchString(s.AccessKeyID):
+		return fmt.Errorf("%w: access key ID", ErrBackupInvalid)
+	case s.SecretAccessKey != "" && !ValidBackupS3Secret(s.SecretAccessKey):
+		return fmt.Errorf("%w: secret access key must be 1 to %d printable characters without spaces", ErrBackupInvalid, MaxBackupS3Secret)
+	}
+
+	if s.CACert != "" {
+		if len(s.CACert) > MaxBackupS3CA || !x509.NewCertPool().AppendCertsFromPEM([]byte(s.CACert)) {
+			return fmt.Errorf("%w: the CA certificate must be PEM of at most %d bytes", ErrBackupInvalid, MaxBackupS3CA)
+		}
+	}
+
+	return nil
 }
 
 // backupHost accepts a lowercase DNS name or a unicast IP address that is
@@ -57,9 +201,30 @@ func backupHost(h string) bool {
 	return !a.IsLoopback() && !a.IsUnspecified() && !a.IsMulticast() && !a.Is4In6()
 }
 
+// IsS3 reports whether the target is an S3 bucket.
+func (t BackupTarget) IsS3() bool { return t.Kind == BackupKindS3 }
+
 // Validate checks every field on its own.
 func (t BackupTarget) Validate() error {
+	switch t.Kind {
+	case "", BackupKindSFTP:
+	case BackupKindS3:
+		if t.User != "" || t.Host != "" || t.Port != 0 || t.Path != "" {
+			return fmt.Errorf("%w: an S3 target has no user, host, port or path", ErrBackupInvalid)
+		}
+
+		if t.S3 == nil {
+			return fmt.Errorf("%w: an S3 target needs its bucket settings", ErrBackupInvalid)
+		}
+
+		return t.S3.Validate()
+	default:
+		return fmt.Errorf("%w: kind must be sftp or s3", ErrBackupInvalid)
+	}
+
 	switch {
+	case t.S3 != nil:
+		return fmt.Errorf("%w: an SFTP target has no S3 settings", ErrBackupInvalid)
 	case !sftpUserRe.MatchString(t.User):
 		return fmt.Errorf("%w: user", ErrBackupInvalid)
 	case !backupHost(t.Host):
@@ -73,14 +238,29 @@ func (t BackupTarget) Validate() error {
 	return nil
 }
 
-// Repository is the restic repository URL of the target. restic drops the
-// first slash after the port, so an absolute path is written with two.
+// Repository is the restic repository URL of the target. For SFTP, restic
+// drops the first slash after the port, so an absolute path is written
+// with two. For S3 it is always HTTPS.
 func (t BackupTarget) Repository() string {
+	if t.IsS3() && t.S3 != nil {
+		r := "s3:https://" + t.S3.Endpoint + "/" + t.S3.Bucket
+		if t.S3.Prefix != "" {
+			r += "/" + t.S3.Prefix
+		}
+
+		return r
+	}
+
 	return "sftp://" + t.User + "@" + net.JoinHostPort(t.Host, strconv.Itoa(t.Port)) + "/" + t.Path
 }
 
-// KnownHostsName is how ssh names the target in known_hosts.
+// KnownHostsName is how ssh names the target in known_hosts; empty for S3,
+// which has no host key.
 func (t BackupTarget) KnownHostsName() string {
+	if t.IsS3() {
+		return ""
+	}
+
 	if t.Port == 22 {
 		return t.Host
 	}
@@ -260,7 +440,10 @@ type BackupInfo struct {
 	PublicKey string `json:"publicKey"`
 	// HostKey is the pinned host key's SHA256 fingerprint, empty if none.
 	HostKey string `json:"hostKey"`
-	// Ready: a target and its host key are set; the timer is on.
+	// S3SecretSet: an S3 target's secret access key is stored.
+	S3SecretSet bool `json:"s3SecretSet,omitempty"`
+	// Ready: a target and its host key (SFTP) or secret (S3) are set; the
+	// timer is on.
 	Ready bool `json:"ready"`
 }
 

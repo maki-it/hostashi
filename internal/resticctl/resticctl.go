@@ -66,7 +66,12 @@ var (
 	// The repository is either SFTP (user, host or bracketed IPv6 address,
 	// port, and a path relative to the login directory or, after a second
 	// slash, absolute) or an absolute local path.
-	sftpRepoRe  = regexp.MustCompile(`^sftp://[A-Za-z0-9_][A-Za-z0-9._-]{0,63}@(?:[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?|\[[0-9a-f:.]{2,45}\]):([0-9]{1,5})//?[A-Za-z0-9._-][A-Za-z0-9._/-]{0,199}$`)
+	sftpRepoRe = regexp.MustCompile(`^sftp://[A-Za-z0-9_][A-Za-z0-9._-]{0,63}@(?:[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?|\[[0-9a-f:.]{2,45}\]):([0-9]{1,5})//?[A-Za-z0-9._-][A-Za-z0-9._/-]{0,199}$`)
+	// An S3 repository is always HTTPS: host or bracketed IPv6 address,
+	// optional port, bucket and an optional prefix (ADR-0081).
+	s3RepoRe    = regexp.MustCompile(`^s3:https://(?:[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?|\[[0-9a-f:.]{2,45}\])(?::([0-9]{1,5}))?/[a-z0-9][a-z0-9.-]{1,61}[a-z0-9](?:/[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}){0,8}$`)
+	s3KeyIDRe   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+	s3RegionRe  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 	localPathRe = regexp.MustCompile(`^/[A-Za-z0-9._/-]{1,1000}$`)
 	tagRe       = regexp.MustCompile(`^[a-z]{1,16}:[a-z0-9_-]{1,64}$`)
 	hostRe      = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$`)
@@ -77,7 +82,7 @@ var (
 // set by Hostashi's own code, never from a request; they are validated
 // anyway before every call.
 type Repo struct {
-	Repository   string // sftp://user@host:port/path or /absolute/path
+	Repository   string // sftp://user@host:port/path, s3:https://host/bucket/prefix or /absolute/path
 	PasswordFile string // absolute
 	CacheDir     string // absolute
 	// SSHKey and KnownHosts are required for an SFTP repository. restic
@@ -85,7 +90,16 @@ type Repo struct {
 	// and no user or system ssh config.
 	SSHKey     string
 	KnownHosts string
-	Host       string // stored in every snapshot (--host)
+	// An S3 repository needs the access key ID and the file with the
+	// secret key; region, bucket lookup style and CA file are optional.
+	// restic gets the key through AWS_ACCESS_KEY_ID and
+	// AWS_SECRET_ACCESS_KEY only, so no other credential source is used.
+	S3KeyID        string
+	S3SecretFile   string
+	S3Region       string
+	S3BucketLookup string // "", auto, dns or path
+	CACert         string // absolute path of a PEM CA, "" for system CAs
+	Host           string // stored in every snapshot (--host)
 
 	// Binary defaults to Binary. Tests point it at another restic.
 	Binary  string
@@ -145,8 +159,13 @@ func (k Keep) Validate() error {
 
 func (r *Repo) validate() error {
 	sftp := strings.HasPrefix(r.Repository, "sftp://")
+	s3 := strings.HasPrefix(r.Repository, "s3:")
 
 	switch {
+	case s3:
+		if err := r.validateS3(); err != nil {
+			return err
+		}
 	case sftp && (!sftpRepoRe.MatchString(r.Repository) || strings.Contains(r.Repository, "..")):
 		return fmt.Errorf("%w: repository", ErrInvalid)
 	case sftp:
@@ -175,6 +194,63 @@ func (r *Repo) validate() error {
 
 	return nil
 }
+
+func (r *Repo) validateS3() error {
+	m := s3RepoRe.FindStringSubmatch(r.Repository)
+
+	switch {
+	case m == nil || strings.Contains(r.Repository, ".."):
+		return fmt.Errorf("%w: repository", ErrInvalid)
+	case m[1] != "":
+		if port, err := strconv.Atoi(m[1]); err != nil || port < 1 || port > 65535 {
+			return fmt.Errorf("%w: port", ErrInvalid)
+		}
+	}
+
+	switch {
+	case !s3KeyIDRe.MatchString(r.S3KeyID) || !isPath(r.S3SecretFile):
+		return fmt.Errorf("%w: an S3 repository needs an access key ID and a secret key file", ErrInvalid)
+	case r.S3Region != "" && !s3RegionRe.MatchString(r.S3Region):
+		return fmt.Errorf("%w: region", ErrInvalid)
+	case r.S3BucketLookup != "" && r.S3BucketLookup != "auto" && r.S3BucketLookup != "dns" && r.S3BucketLookup != "path":
+		return fmt.Errorf("%w: bucket lookup", ErrInvalid)
+	case r.CACert != "" && !isPath(r.CACert):
+		return fmt.Errorf("%w: CA file", ErrInvalid)
+	}
+
+	return nil
+}
+
+// s3Secret reads the secret key: printable ASCII without spaces, as the
+// agent stored it.
+func (r *Repo) s3Secret() (string, error) {
+	f, err := os.Open(r.S3SecretFile)
+	if err != nil {
+		return "", fmt.Errorf("resticctl: s3 secret: %w", err)
+	}
+	defer f.Close()
+
+	raw, err := io.ReadAll(io.LimitReader(f, maxS3Secret+1))
+	if err != nil {
+		return "", fmt.Errorf("resticctl: s3 secret: %w", err)
+	}
+
+	secret := strings.TrimRight(string(raw), "\n")
+	if secret == "" || len(secret) > maxS3Secret {
+		return "", fmt.Errorf("%w: s3 secret", ErrInvalid)
+	}
+
+	for i := range len(secret) {
+		if secret[i] <= 0x20 || secret[i] > 0x7e {
+			return "", fmt.Errorf("%w: s3 secret", ErrInvalid)
+		}
+	}
+
+	return secret, nil
+}
+
+// maxS3Secret matches agentapi.MaxBackupS3Secret.
+const maxS3Secret = 256
 
 func checkPort(repo string) error {
 	m := sftpRepoRe.FindStringSubmatch(repo)
@@ -622,6 +698,30 @@ func (r *Repo) exec(ctx context.Context, out io.Writer, extraEnv []string, args 
 			" -o ServerAliveInterval=30 -o ServerAliveCountMax=6")
 	}
 
+	var s3Env []string
+
+	if strings.HasPrefix(r.Repository, "s3:") {
+		secret, err := r.s3Secret()
+		if err != nil {
+			return nil, err
+		}
+
+		s3Env = []string{"AWS_ACCESS_KEY_ID=" + r.S3KeyID, "AWS_SECRET_ACCESS_KEY=" + secret}
+
+		if r.S3Region != "" {
+			full = append(full, "-o", "s3.region="+r.S3Region)
+		}
+
+		if r.S3BucketLookup != "" {
+			full = append(full, "-o", "s3.bucket-lookup="+r.S3BucketLookup)
+		}
+	}
+
+	// An own CA for the repository's TLS; verification is never off.
+	if r.CACert != "" {
+		full = append(full, "--cacert", r.CACert)
+	}
+
 	full = append(full, args[1:]...)
 
 	var stderr bytes.Buffer
@@ -634,6 +734,7 @@ func (r *Repo) exec(ctx context.Context, out io.Writer, extraEnv []string, args 
 		"RESTIC_CACHE_DIR=" + r.CacheDir,
 		"RESTIC_PROGRESS_FPS=0.016",
 	}
+	cmd.Env = append(cmd.Env, s3Env...)
 	cmd.Env = append(cmd.Env, extraEnv...)
 	cmd.Dir = "/"
 	cmd.Stdout = out
