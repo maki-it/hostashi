@@ -72,3 +72,19 @@ func TestValidateWPSlug(t *testing.T) {
 		}
 	}
 }
+
+// WP-CLI lists a drop-in with false where a string goes; it must not
+// break the overview (seen with the drop-in of Redis Object Cache).
+func TestParseWPOverviewDropIn(t *testing.T) {
+	plugins := `[{"name":"redis-cache","title":"Redis Object Cache","status":"active","version":"3.0.2","update":"none","update_version":"","auto_update":"off"},` +
+		`{"name":"object-cache.php","title":"Redis Object Cache Drop-In","status":"dropin","version":"3.0.2","update":false,"update_version":null,"auto_update":false}]`
+
+	o, err := ParseWPOverview([]byte("7.1.5\n"), []byte("[]"), []byte(plugins), []byte("[]"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(o.Plugins) == 0 || o.Plugins[0].Name != "redis-cache" || o.Plugins[0].Version != "3.0.2" || o.Updates() != 0 {
+		t.Fatalf("%+v", o.Plugins)
+	}
+}

@@ -82,14 +82,31 @@ func ValidateWPSlug(s string) error {
 }
 
 // cliItem is one row of `wp plugin list` or `wp theme list` in JSON.
+// WP-CLI writes false instead of a string for some fields of drop-ins and
+// must-use plugins (update: false), so every field takes any value.
 type cliItem struct {
-	Name          string `json:"name"`
-	Title         string `json:"title"`
-	Status        string `json:"status"`
-	Version       string `json:"version"`
-	Update        string `json:"update"`
-	UpdateVersion string `json:"update_version"`
-	AutoUpdate    string `json:"auto_update"`
+	Name          cliString `json:"name"`
+	Title         cliString `json:"title"`
+	Status        cliString `json:"status"`
+	Version       cliString `json:"version"`
+	Update        cliString `json:"update"`
+	UpdateVersion cliString `json:"update_version"`
+	AutoUpdate    cliString `json:"auto_update"`
+}
+
+// cliString is a JSON string; any other value reads as "".
+type cliString string
+
+// UnmarshalJSON reads a string, and anything else as "".
+func (c *cliString) UnmarshalJSON(b []byte) error {
+	var s string
+	if json.Unmarshal(b, &s) != nil {
+		s = ""
+	}
+
+	*c = cliString(s)
+
+	return nil
 }
 
 // cliCoreUpdate is one row of `wp core check-update --format=json`.
@@ -164,19 +181,19 @@ func parseItems(raw []byte, statuses []string, maxItems int, skipped *int) ([]WP
 	}
 
 	for _, r := range rows {
-		if len(out) >= maxItems || ValidateWPSlug(r.Name) != nil || !slices.Contains(statuses, r.Status) {
+		if len(out) >= maxItems || ValidateWPSlug(string(r.Name)) != nil || !slices.Contains(statuses, string(r.Status)) {
 			*skipped++
 
 			continue
 		}
 
-		p := WPPlugin{Name: r.Name, Title: cleanTitle(r.Title), Status: r.Status, AutoUpdate: r.AutoUpdate == "on"}
-		if wpVersionRe.MatchString(r.Version) {
-			p.Version = r.Version
+		p := WPPlugin{Name: string(r.Name), Title: cleanTitle(string(r.Title)), Status: string(r.Status), AutoUpdate: r.AutoUpdate == "on"}
+		if wpVersionRe.MatchString(string(r.Version)) {
+			p.Version = string(r.Version)
 		}
 
-		if r.Update == "available" && wpVersionRe.MatchString(r.UpdateVersion) {
-			p.Update = r.UpdateVersion
+		if r.Update == "available" && wpVersionRe.MatchString(string(r.UpdateVersion)) {
+			p.Update = string(r.UpdateVersion)
 		}
 
 		out = append(out, p)
