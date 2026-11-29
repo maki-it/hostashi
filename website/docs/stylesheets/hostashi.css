@@ -226,3 +226,7 @@ code, kbd, pre { font-family: var(--md-code-font-family); }
 .md-typeset table:not([class]) td:first-child:has(> code:only-child) {
   min-width: 15rem;
 }
+
+/* The site name in the header links to the start page, like the logo. */
+.md-header__topic .hs-header-home { color: inherit; }
+.md-header__topic .hs-header-home:hover { opacity: 0.8; }

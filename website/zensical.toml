@@ -8,8 +8,10 @@
 site_name = "Hostashi"
 site_description = "Open-source control panel for a single Linux server"
 site_url = "https://hostashi.com/"
-# No repo_url: the theme would fetch stars and forks from api.github.com in
-# every visitor's browser. The footer links to GitHub instead.
+# repo_url shows the repository with stars and forks in the header; the
+# visitor's browser fetches them from api.github.com (Kim, 2026-11-29).
+repo_url = "https://github.com/maki-it/hostashi"
+repo_name = "maki-it/hostashi"
 copyright = 'Hostashi is a product of <a href="https://maki-it.de/">Maki IT</a> · Text licensed under CC-BY-4.0 · © 2026 Maki IT · <a href="https://maki-it.de/impressum/">Impressum</a> · <a href="/privacy/">Datenschutz / Privacy</a>'
 extra_css = ["stylesheets/hostashi.css"]
 nav = [
@@ -106,6 +108,7 @@ custom_dir = "overrides"
 font = false
 logo = "assets/hostashi-mark.svg"
 favicon = "assets/favicon.svg"
+icon.repo = "fontawesome/brands/github"
 features = [
   "content.code.copy",
   "content.tabs.link",
