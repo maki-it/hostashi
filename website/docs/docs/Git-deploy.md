@@ -75,7 +75,7 @@ Each run shows the commit, its author and message, who started it (the panel, an
 
 ![The log of a deploy](images/site-git-log.png)
 
-After a successful build the site switches to the new release. A running Node.js, app or Python site is then restarted, and an enabled page cache is emptied. A failed build, or a release that cannot go live, leaves the site on the release it had.
+After a successful build the site switches to the new release. A running Node.js, app or Python site is then restarted, and an enabled page cache is emptied. A failed build, or a release that cannot go live, leaves the site on the release it had. Its release folder is deleted right away, so it takes no disk space; its log stays in the history.
 
 The first deploy of a site that already has files moves them into the release `0-initial`, so nothing is lost.
 

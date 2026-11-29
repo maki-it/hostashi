@@ -290,11 +290,13 @@ func (s *Service) pollDeploy(ctx context.Context, site store.Site, d store.SiteD
 		return
 	case agentapi.DeployUnknown:
 		s.finishDeploy(ctx, site.Name, d, store.DeployFailed, "the server lost track of this deploy")
+		s.pruneAfterFailure(ctx, site)
 
 		return
 	case agentapi.DeployFailed:
 		d.Commit, d.Author, d.Message = st.Commit, st.Author, st.Message
 		s.finishDeploy(ctx, site.Name, d, store.DeployFailed, st.Error)
+		s.pruneAfterFailure(ctx, site)
 
 		return
 	}
@@ -311,6 +313,7 @@ func (s *Service) pollDeploy(ctx context.Context, site store.Site, d store.SiteD
 	warn, err := s.goLive(ctx, site, g.DeployDir, d.Release)
 	if err != nil {
 		s.finishDeploy(ctx, site.Name, d, store.DeployFailed, "the build succeeded, but the release could not go live: "+err.Error())
+		s.pruneReleases(ctx, site, g)
 
 		return
 	}
@@ -359,6 +362,18 @@ func (s *Service) pruneReleases(ctx context.Context, site store.Site, g store.Si
 	if _, err := s.deploys.DeployPrune(ctx, agentapi.DeployPruneRequest{Site: site.Name, Dir: g.DeployDir, Keep: keep}); err != nil {
 		s.log.WarnContext(ctx, "prune releases", "site", site.Name, "err", err)
 	}
+}
+
+// pruneAfterFailure deletes the release a failed run left behind (its log
+// stays), so it does not take up the site's disk until the next successful
+// deploy. The agent deletes nothing while a run of the site is going.
+func (s *Service) pruneAfterFailure(ctx context.Context, site store.Site) {
+	g, err := s.st.SiteGit(ctx, site.ID)
+	if err != nil {
+		return
+	}
+
+	s.pruneReleases(ctx, site, g)
 }
 
 // finishDeploy ends a run. A failed deploy of a site that still exists is
