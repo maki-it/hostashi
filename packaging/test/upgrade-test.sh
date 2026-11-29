@@ -229,8 +229,32 @@ x dpkg --configure -a >/dev/null || fail "dpkg --configure -a after the fix"
 [ "$(x dpkg-query -W -f '${Status} ${Version}' hostashi)" = "install ok installed $v.2" ] || fail "not configured after the fix"
 health || fail "panel not up after the fix"
 
+# apt upgrade with PHP packages in the same run (web3, 1.2.0 -> 1.3.0):
+# dpkg configures php-igbinary, which marks php-fpm triggers-pending, then
+# hostashi, while php-redis is only unpacked. The postinst counts both as
+# there instead of starting apt-get, which waited for dpkg's own lock.
+step "an upgrade in one dpkg run with PHP packages configured later"
+x bash -c 'set -e
+  dep=$(dpkg-query -W -f="\${Depends}" php-fpm); pv=${dep#php}; pv=${pv%-fpm}
+  cd /tmp && rm -f php*.deb && apt-get download -qq "php$pv-igbinary" "php$pv-redis"
+  dpkg --unpack php*.deb /pkg/hostashi-3.deb >/dev/null
+  dpkg --configure --no-triggers "php$pv-igbinary" >/dev/null
+  echo "$pv" >/tmp/pv' || fail "prepare the dpkg run"
+pv=$(x cat /tmp/pv)
+[ "$(x dpkg-query -W -f '${Status}' "php$pv-fpm")" = "install ok triggers-pending" ] || fail "php$pv-fpm not triggers-pending: $(x dpkg-query -W -f '${Status}' "php$pv-fpm")"
+[ "$(x dpkg-query -W -f '${Status}' "php$pv-redis")" = "install ok unpacked" ] || fail "php$pv-redis not unpacked"
+x env HOSTASHI_LIB=1 bash -c 'source /usr/share/hostashi/php/php-install && pkg_installed "php$1-fpm" && ! pkg_installed "php$1-redis" && HOSTASHI_NO_APT=yes pkg_installed "php$1-redis"' _ "$pv" ||
+  fail "php-install pkg_installed with dpkg mid-run"
+started=$(date +%s)
+out=$(x timeout 300 dpkg --configure hostashi 2>&1) || { echo "$out" >&2; fail "configure hostashi while php$pv-redis is unpacked"; }
+[ $(( $(date +%s) - started )) -lt 120 ] || fail "configure took $(( $(date +%s) - started )) s"
+x dpkg --configure -a >/dev/null || fail "configure the rest"
+[ "$(x dpkg-query -W -f '${Status} ${Version}' hostashi)" = "install ok installed $v.3" ] || fail "not at .3"
+health || fail "panel not up after the upgrade with PHP packages"
+out=$(x env HOSTASHI_NO_APT=yes /usr/local/lib/hostashi/php-install install 8.6 2>&1) && fail "php-install started apt with HOSTASHI_NO_APT"
+grep -q 'REFUSED: installing PHP 8.6 needs apt' <<<"$out" || fail "no refusal: $out"
+
 step "only the newest three copies stay"
-apt /pkg/hostashi-3.deb >/dev/null 2>&1 || fail "upgrade to .3"
 apt /pkg/hostashi-4.deb >/dev/null 2>&1 || fail "upgrade to .4"
 got=$(x bash -c 'cd /var/lib/hostashi-installer/upgrade && ls -1 hostashi-*.db' | sort)
 want=$(printf 'hostashi-%s.db\n' "$v.1" "$v.2" "$v.3" | sort)
