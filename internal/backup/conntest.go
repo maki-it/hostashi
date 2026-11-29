@@ -293,8 +293,6 @@ func ClassifyTest(err error) (string, string) {
 		return agentapi.BackupTestEmpty, ""
 	case errors.Is(err, resticctl.ErrWrongPassword):
 		return agentapi.BackupTestWrongPassword, ""
-	case errors.Is(err, context.DeadlineExceeded):
-		return agentapi.BackupTestNetwork, "no answer within " + TestTimeout.String()
 	}
 
 	msg := err.Error()
@@ -314,6 +312,9 @@ func ClassifyTest(err error) (string, string) {
 		result = agentapi.BackupTestAuth
 	case containsAny(low, "no such host", "connection refused", "network is unreachable", "i/o timeout",
 		"timeout", "connection reset", "connection closed", "no route to host"):
+		result = agentapi.BackupTestNetwork
+	case errors.Is(err, context.DeadlineExceeded):
+		// restic kept retrying without a message we know.
 		result = agentapi.BackupTestNetwork
 	}
 

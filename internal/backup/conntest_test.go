@@ -25,6 +25,7 @@ func TestClassifyTest(t *testing.T) {
 		"empty":          {resticctl.ErrNoRepository, agentapi.BackupTestEmpty},
 		"wrong password": {resticctl.ErrWrongPassword, agentapi.BackupTestWrongPassword},
 		"timeout":        {fmt.Errorf("resticctl: cat: %w", context.DeadlineExceeded), agentapi.BackupTestNetwork},
+		"retrying tls":   {fmt.Errorf("resticctl: cat: %w: Load(<config/0>) returned error, retrying after 4s: x509: certificate signed by unknown authority", context.DeadlineExceeded), agentapi.BackupTestTLS},
 		"s3 key":         {errors.New("resticctl: cat exited 1: The Access Key Id you provided does not exist in our records. (InvalidAccessKeyId)"), agentapi.BackupTestAuth},
 		"s3 signature":   {errors.New("resticctl: cat exited 1: SignatureDoesNotMatch"), agentapi.BackupTestAuth},
 		"s3 forbidden":   {errors.New("resticctl: cat exited 1: Access Denied."), agentapi.BackupTestAuth},
