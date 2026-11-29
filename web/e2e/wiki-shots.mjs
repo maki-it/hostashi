@@ -17,11 +17,13 @@ import { createServer } from "vite";
 import { answer } from "./wiki-fixtures.mjs";
 
 const root = resolve(import.meta.dirname, "..");
-// SHOTS_OUT, SHOTS_SCHEME (light, dark) and SHOTS_WIDTH take previews of
-// the same pages elsewhere, for example dark or at phone width.
+// SHOTS_OUT, SHOTS_SCHEME (light, dark), SHOTS_WIDTH and SHOTS_LOCALE
+// (a browser locale such as de-DE) take previews of the same pages
+// elsewhere, for example dark, at phone width or in German.
 const out = process.env.SHOTS_OUT ? resolve(process.env.SHOTS_OUT) : resolve(root, "../website/docs/docs/images");
 const scheme = process.env.SHOTS_SCHEME === "dark" ? "dark" : "light";
 const width = Number(process.env.SHOTS_WIDTH) || 1280;
+const locale = process.env.SHOTS_LOCALE || "en-GB";
 
 // Each shot opens a hash route, optionally does something, and takes the
 // page (or one element) as it is then; full takes the whole page.
@@ -446,7 +448,7 @@ const browser = await chromium.launch({
   ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
   args: [`--host-resolver-rules=MAP ${host} 127.0.0.1`],
 });
-const context = await browser.newContext({ viewport: { width, height: width < 600 ? 844 : 820 }, deviceScaleFactor: 2, colorScheme: scheme, locale: "en-GB", timezoneId: "Europe/Berlin" });
+const context = await browser.newContext({ viewport: { width, height: width < 600 ? 844 : 820 }, deviceScaleFactor: 2, colorScheme: scheme, locale, timezoneId: "Europe/Berlin" });
 const missing = new Set();
 await context.route("**/api/v1/**", async (route) => {
   const req = route.request();

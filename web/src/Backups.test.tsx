@@ -296,6 +296,29 @@ describe("Backups", () => {
     expect(within(status).getAllByText((_, el) => el?.tagName === "TIME")[0]).toHaveAttribute("datetime", "2026-11-19T01:12:00Z");
   });
 
+  it("shows the size of each snapshot, and unknown for snapshots without one", async () => {
+    mockFetch({
+      "GET /api/v1/backups": { body: ready },
+      "GET /api/v1/sites": { body: { sites: [{ name: "blog", state: "active" }] } },
+      "GET /api/v1/sites/blog/backups": {
+        body: {
+          snapshots: [
+            { id: snapFiles, time: "2026-11-19T01:12:00Z", kind: "files", bytes: 1610612736, files: 3412 },
+            { id: snapDB, time: "2026-11-19T01:13:00Z", kind: "db", database: "blog_wp", bytes: 5242880, files: 1 },
+            { id: "c".repeat(64), time: "2026-11-18T01:13:00Z", kind: "db", database: "blog_wp" },
+          ],
+        },
+      },
+    });
+    render(<Harness />);
+    const table = await screen.findByRole("table", { name: "Snapshots of blog" });
+    expect(within(table).getByRole("columnheader", { name: /Size/ })).toBeInTheDocument();
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(within(rows[0]!).getByRole("cell", { name: "5 MiB" })).toBeInTheDocument();
+    expect(within(rows[1]!).getByLabelText("1.5 GiB, 3,412 files")).toHaveAttribute("data-tip", "3,412 files");
+    expect(within(rows[2]!).getByRole("cell", { name: "unknown" })).toBeInTheDocument();
+  });
+
   it("lists the snapshots of the site in the address", async () => {
     const calls = mockFetch({
       "GET /api/v1/backups": { body: ready },

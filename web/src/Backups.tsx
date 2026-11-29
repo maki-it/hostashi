@@ -34,6 +34,7 @@ import {
   type Snapshot,
 } from "./backups";
 import { isPostgres, listServers, type DBServer } from "./databases";
+import { formatBytes, formatCount } from "./format";
 import i18n from "./i18n";
 import { Badge, Button, Card, CopyButton, exactTime, Field, IconButton, Notice, PageHead, RelTime, RowActions, Table, type Column, type Sort, type Tone } from "./ui";
 
@@ -417,6 +418,8 @@ function HostKeyCard({ info, onConfirmed }: { info: BackupInfo; onConfirmed: (i:
 
 const snapLabel = (s: Snapshot) => (s.kind === "db" ? i18n.t("backups.snapshots.database", { name: s.database ?? "" }) : i18n.t("backups.snapshots.files"));
 // restoreWhat is the snapshot's content inside a sentence ("Restore files of …").
+// snapSize is the size of the snapshot's content, "" when unknown (made before restic 0.17).
+const snapSize = (s: Snapshot) => (s.bytes ? formatBytes(s.bytes) : "");
 const restoreWhat = (s: Snapshot) =>
   s.kind === "db" ? i18n.t("backups.snapshots.restoreDatabase", { name: s.database ?? "" }) : i18n.t("backups.snapshots.restoreFiles");
 
@@ -495,11 +498,31 @@ function SnapshotsCard({ query, onQuery }: QueryProps) {
       cell: (s) => (
         <>
           <RelTime iso={s.time} />
-          <span className="ui-phone-only ui-compact-meta">{snapLabel(s)}</span>
+          <span className="ui-phone-only ui-compact-meta">{[snapLabel(s), snapSize(s)].filter(Boolean).join(" · ")}</span>
         </>
       ),
     },
     { key: "kind", header: t("backups.snapshots.content"), sortValue: snapLabel, cell: snapLabel },
+    {
+      key: "size",
+      header: t("backups.snapshots.size"),
+      sortValue: (s) => s.bytes ?? 0,
+      cell: (s) =>
+        !s.bytes ? (
+          <span className="ui-hint">{t("backups.snapshots.sizeUnknown")}</span>
+        ) : s.kind === "files" && s.files ? (
+          <span
+            className="ui-time"
+            data-tip={t("backups.snapshots.fileCount", { count: s.files, n: formatCount(s.files) })}
+            tabIndex={0}
+            aria-label={`${snapSize(s)}, ${t("backups.snapshots.fileCount", { count: s.files, n: formatCount(s.files) })}`}
+          >
+            {snapSize(s)}
+          </span>
+        ) : (
+          snapSize(s)
+        ),
+    },
     {
       key: "actions",
       header: t("backups.snapshots.actions"),

@@ -74,7 +74,8 @@ export function everyText(hours: number) {
 // The age after which a run counts as missing, as the panel computes it.
 export const overdueHours = (hours: number) => (hours > 0 && hours < 24 ? hours : 24) + 2;
 
-export type Snapshot = { id: string; time: string; kind: string; database?: string };
+/** A snapshot; bytes and files are the size of its content when the backup ran, missing when restic did not record it. */
+export type Snapshot = { id: string; time: string; kind: string; database?: string; bytes?: number; files?: number };
 
 export type Restore = {
   id: string;
