@@ -14,6 +14,7 @@ repo_url = "https://github.com/maki-it/hostashi"
 repo_name = "maki-it/hostashi"
 copyright = 'Hostashi is a product of <a href="https://maki-it.de/">Maki IT</a> · Text licensed under CC-BY-4.0 · © 2026 Maki IT · <a href="https://maki-it.de/impressum/">Impressum</a> · <a href="/privacy/">Datenschutz / Privacy</a>'
 extra_css = ["stylesheets/hostashi.css"]
+extra_javascript = ["javascripts/lightbox.js"]
 nav = [
   { "Home" = "index.md" },
   { "Getting started" = [

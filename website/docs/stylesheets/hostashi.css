@@ -230,3 +230,24 @@ code, kbd, pre { font-family: var(--md-code-font-family); }
 /* The site name in the header links to the start page, like the logo. */
 .md-header__topic .hs-header-home { color: inherit; }
 .md-header__topic .hs-header-home:hover { opacity: 0.8; }
+
+/* Screenshots open large on click (javascripts/lightbox.js). */
+.md-content .md-typeset img:not(.hs-home img) { cursor: zoom-in; }
+.hs-lightbox {
+  max-width: 96vw;
+  max-height: 96vh;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-out;
+}
+.hs-lightbox::backdrop { background: rgb(7 19 15 / 82%); }
+.hs-lightbox img {
+  display: block;
+  max-width: 96vw;
+  max-height: 96vh;
+  width: auto;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: 0 24px 60px -20px rgb(0 0 0 / 60%);
+}
