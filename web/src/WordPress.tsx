@@ -164,29 +164,35 @@ function RewriteNotice({ site, rewrite, reload }: { site: string; rewrite: WordP
     }
   };
 
-  const values = { from: rewrite.from, url: rewrite.url };
-  const code = { code1: <code />, code2: <code /> };
-
   if (!rewrite.error) {
     return (
       <Notice tone="info" title={t("sites.wordpress.rewrite.running")}>
-        <Trans i18nKey="sites.wordpress.rewrite.runningText" values={values} components={code} />
+        <Trans i18nKey="sites.wordpress.rewrite.runningText" values={{ from: rewrite.from, url: rewrite.url }} components={{ code1: <code />, code2: <code /> }} />
       </Notice>
     );
   }
 
   return (
     <Notice tone="warn" title={t("sites.wordpress.rewrite.failed")}>
-      <div className="ui-stack-tight">
-        <span>
-          <Trans i18nKey="sites.wordpress.rewrite.failedText" values={values} components={code} />
-        </span>
-        <span className="ui-mono">{rewrite.error}</span>
-        {rewrite.dump && (
-          <span>
-            <Trans i18nKey="sites.wordpress.rewrite.dump" values={{ dump: rewrite.dump }} components={{ code: <code /> }} />
-          </span>
-        )}
+      <div className="ui-stack">
+        <p className="ui-flush">{t("sites.wordpress.rewrite.failedText")}</p>
+        <dl className="ui-facts ui-flush">
+          <dt>{t("sites.wordpress.rewrite.from")}</dt>
+          <dd className="ui-mono">{rewrite.from}</dd>
+          <dt>{t("sites.wordpress.rewrite.to")}</dt>
+          <dd className="ui-mono">{rewrite.url}</dd>
+          {rewrite.dump && (
+            <>
+              <dt>{t("sites.wordpress.rewrite.dumpLabel")}</dt>
+              <dd className="ui-mono">{rewrite.dump}</dd>
+            </>
+          )}
+        </dl>
+        <div className="ui-stack-tight">
+          <strong>{t("sites.wordpress.rewrite.said")}</strong>
+          <pre className="ui-code ui-flush">{rewrite.error}</pre>
+        </div>
+        {rewrite.dump && <p className="ui-hint ui-flush">{t("sites.wordpress.rewrite.dump")}</p>}
         {error && <span role="alert">{error}</span>}
         <div className="ui-row">
           <Button disabled={busy} onClick={() => void act(() => retryWordPressRewrite(site))}>
