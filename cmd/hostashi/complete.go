@@ -132,6 +132,7 @@ var completionTree = &compNode{sub: cmds(
 		leaf("delete-deleted", "delete a deleted site's backups with the next run"),
 		leaf("keep-deleted", "keep a deleted site's backups marked for deletion"),
 		&compNode{name: "restore-run", hidden: true},
+		&compNode{name: "test", hidden: true},
 		&compNode{name: "key", help: "the keys to keep outside the server", sub: cmds(leaf("show", "print the repository password and panel key"))},
 	)},
 	&compNode{name: "cloudpanel", help: "move sites from a CloudPanel server", sub: cmds(

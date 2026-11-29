@@ -29,7 +29,7 @@ const (
 	// TestTimeout bounds one test; the unit's own limit is a little longer.
 	TestTimeout = 60 * time.Second
 	// testStale is when a test that never reported counts as failed.
-	testStale  = 3 * time.Minute
+	testStale  = 2 * time.Minute
 	maxMessage = 300
 )
 
@@ -239,7 +239,8 @@ func testRun(ctx context.Context, cfg RunConfig) agentapi.BackupTest {
 
 // testRepo opens the handed-over target in dir, or else the saved one.
 func testRepo(saved Settings, cfg RunConfig, dir string) (*resticctl.Repo, error) {
-	raw, err := statefile.Read(dir, testTarget, 0, maxFileSize)
+	// The unit runs as root; owner() is root there.
+	raw, err := statefile.Read(dir, testTarget, owner(), maxFileSize)
 
 	switch {
 	case errors.Is(err, os.ErrNotExist):

@@ -41,7 +41,9 @@ ProtectHostname=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 RestrictNamespaces=yes
 RestrictRealtime=yes
-RestrictSUIDSGID=yes
+# No RestrictSUIDSGID: its filter answers openat2 with ENOSYS, and the
+# status directory is checked with openat2. The unit has no capabilities,
+# so it cannot set such bits anyway.
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native

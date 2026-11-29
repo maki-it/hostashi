@@ -104,6 +104,10 @@ manage databases through the panel's API (needs hostashi login); FILE is relativ
 one backup now (root; normally started by hostashi\-backup.service)
 
 .TP
+\fBbackup test\fP
+one connection test of the backup target (root; started by hostashi\-backup\-test.service)
+
+.TP
 \fBbackup get | backup set | backup hostkey | backup start | backup status\fP
 backup settings through the panel's API (needs hostashi login); set reads the settings as JSON and hostkey one public key from stdin; start runs a backup now
 

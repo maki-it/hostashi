@@ -16,6 +16,9 @@ import (
 	"github.com/maki-it/hostashi/internal/resticctl"
 )
 
+// restic is an error as resticctl returns it, with restic's own words.
+func restic(stderr string) error { return fmt.Errorf("resticctl: cat exited 1: %s", stderr) }
+
 func TestClassifyTest(t *testing.T) {
 	cases := map[string]struct {
 		err  error
@@ -28,13 +31,13 @@ func TestClassifyTest(t *testing.T) {
 		"retrying tls":   {fmt.Errorf("resticctl: cat: %w: Load(<config/0>) returned error, retrying after 4s: x509: certificate signed by unknown authority", context.DeadlineExceeded), agentapi.BackupTestTLS},
 		"s3 key":         {errors.New("resticctl: cat exited 1: The Access Key Id you provided does not exist in our records. (InvalidAccessKeyId)"), agentapi.BackupTestAuth},
 		"s3 signature":   {errors.New("resticctl: cat exited 1: SignatureDoesNotMatch"), agentapi.BackupTestAuth},
-		"s3 forbidden":   {errors.New("resticctl: cat exited 1: Access Denied."), agentapi.BackupTestAuth},
+		"s3 forbidden":   {restic("Access Denied."), agentapi.BackupTestAuth},
 		"bucket":         {errors.New("resticctl: cat exited 1: The specified bucket does not exist"), agentapi.BackupTestNotFound},
 		"tls":            {errors.New(`resticctl: cat exited 1: Get "https://s3.test/": tls: failed to verify certificate: x509: certificate signed by unknown authority`), agentapi.BackupTestTLS},
 		"dns":            {errors.New("resticctl: cat exited 1: dial tcp: lookup s3.example.com: no such host"), agentapi.BackupTestNetwork},
 		"refused":        {errors.New("resticctl: cat exited 1: dial tcp 192.0.2.1:443: connect: connection refused"), agentapi.BackupTestNetwork},
-		"ssh login":      {errors.New("resticctl: cat exited 1: u1@host: Permission denied (publickey)."), agentapi.BackupTestAuth},
-		"host key":       {errors.New("resticctl: cat exited 1: Host key verification failed."), agentapi.BackupTestHostKey},
+		"ssh login":      {restic("u1@host: Permission denied (publickey)."), agentapi.BackupTestAuth},
+		"host key":       {restic("Host key verification failed."), agentapi.BackupTestHostKey},
 		"other":          {errors.New("resticctl: cat exited 1: something new"), agentapi.BackupTestError},
 	}
 
