@@ -14,6 +14,7 @@
 <title>Install Hostashi</title>
 <meta name="description" content="Install script and signed apt repository of Hostashi, the open-source control panel for a single Linux server.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <script src="https://tracking.maki-it.de/api/script.js?siteId=e54d6542c501" defer></script>
 <style>
 @font-face { font-family: "Sora"; font-weight: 700; font-display: swap; src: url("fonts/sora-latin-700-normal.woff2") format("woff2"); }
@@ -29,12 +30,18 @@
   --brand: #ff6f61; --code-bg: #0d1f1a; --code-fg: #e8f0ec;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     color-scheme: dark;
     --bg: #0d1f1a; --surface: #1a2c22; --sunken: #132820; --line: #2f4337;
     --fg: #fdfcfa; --muted: #9db3ab; --accent: #5cbc9d; --on-accent: #0d1f1a;
     --code-bg: #07130f; --code-fg: #e8f0ec;
   }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0d1f1a; --surface: #1a2c22; --sunken: #132820; --line: #2f4337;
+  --fg: #fdfcfa; --muted: #9db3ab; --accent: #5cbc9d; --on-accent: #0d1f1a;
+  --code-bg: #07130f; --code-fg: #e8f0ec;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -49,7 +56,12 @@ header { border-bottom: 1px solid var(--line); }
 header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; height: 64px; }
 .brand { display: flex; align-items: center; gap: 0.6rem; color: var(--fg); text-decoration: none; font: 700 1.15rem "Sora", system-ui, sans-serif; letter-spacing: -0.03em; }
 .brand svg { width: 30px; height: 30px; }
-header nav { display: flex; gap: 1.2rem; font-size: 0.95rem; }
+header nav { display: flex; align-items: center; gap: 1.2rem; font-size: 0.95rem; }
+.theme { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); cursor: pointer; }
+.theme:hover { color: var(--fg); }
+.theme svg { width: 20px; height: 20px; }
+.theme [data-icon] { display: none; }
+:root:not([data-theme]) .theme [data-icon="auto"], :root[data-theme="light"] .theme [data-icon="light"], :root[data-theme="dark"] .theme [data-icon="dark"] { display: block; }
 header nav a { color: var(--muted); text-decoration: none; }
 header nav a:hover { color: var(--fg); }
 main.wrap { padding-top: 3.5rem; padding-bottom: 2rem; }
@@ -101,6 +113,12 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; justify-conte
       <a href="https://hostashi.com/docs/Install/">Docs</a>
       <a class="hide-sm" href="https://github.com/maki-it/hostashi/releases">Releases</a>
       <a href="https://github.com/maki-it/hostashi">GitHub</a>
+      <button class="theme" type="button" aria-label="Colour scheme: system" title="Colour scheme: system">
+        <!-- Same icons as the panel top bar: Phosphor Sun and Moon (regular, MIT) and the panel's half-dark sun for "system". -->
+        <svg data-icon="auto" viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round"><circle cx="128" cy="128" r="48"/><path d="M204,128L228,128M182,182L199,199M128,204L128,228M74,182L57,199M52,128L28,128M74,74L57,57M128,52L128,28M182,74L199,57"/></g><path d="M128,80A48,48,0,0,1,128,176Z" fill="currentColor"/></svg>
+        <svg data-icon="light" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></svg>
+        <svg data-icon="dark" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"/></svg>
+      </button>
     </nav>
   </div>
 </header>
@@ -150,5 +168,24 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; justify-conte
     <span><a href="https://maki-it.de/impressum/">Impressum</a> · <a href="https://hostashi.com/privacy/">Datenschutz / Privacy</a> · <a href="https://hostashi.com/">hostashi.com</a></span>
   </div>
 </footer>
+<script>
+(function () {
+  var order = [null, "light", "dark"];
+  var names = { null: "system", light: "light", dark: "dark" };
+  var root = document.documentElement;
+  var button = document.querySelector(".theme");
+  function label() {
+    var n = "Colour scheme: " + names[root.dataset.theme || null];
+    button.setAttribute("aria-label", n); button.title = n;
+  }
+  button.addEventListener("click", function () {
+    var next = order[(order.indexOf(root.dataset.theme || null) + 1) % order.length];
+    if (next) root.dataset.theme = next; else delete root.dataset.theme;
+    try { if (next) localStorage.setItem("theme", next); else localStorage.removeItem("theme"); } catch (e) {}
+    label();
+  });
+  label();
+})();
+</script>
 </body>
 </html>
