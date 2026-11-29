@@ -118,7 +118,20 @@ detect() {
   case "$RAW_ARCH" in x86_64|amd64) ARCH=amd64;; aarch64|arm64) ARCH=arm64;; *) ARCH=unsupported;; esac
 }
 
-pkg_installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep '^install ok installed$' >/dev/null; }
+# pkg_installed PKG: the package is configured. "triggers-pending" and
+# "triggers-awaited" count: dpkg sets them on a configured package when
+# another one in the same run touched its files (php8.5-igbinary marks
+# php8.5-fpm), and runs the triggers at the end. While dpkg runs the
+# hostashi package's postinst (HOSTASHI_NO_APT=yes), "unpacked" and
+# "half-configured" count too: dpkg configures them later in that run,
+# and apt could not help anyway since dpkg holds its lock.
+pkg_installed() {
+  case "$(dpkg-query -W -f='${Status}' "$1" 2>/dev/null)" in
+    'install ok installed' | 'install ok triggers-pending' | 'install ok triggers-awaited') return 0;;
+    'install ok unpacked' | 'install ok half-configured') [ "${HOSTASHI_NO_APT:-}" = yes ];;
+    *) return 1;;
+  esac
+}
 
 # apt_install PKG... installs the packages that are missing, without
 # recommends, and does nothing if all are there. With --no-apt (a package
@@ -1900,6 +1913,9 @@ main() {
     parse_args "$@"
     [ "$MODE" != upgrade ] || { echo "usage: upgrade comes first: $0 upgrade [--binary PATH]" >&2; exit 64; }
   fi
+  # The helper scripts (php-install, pg-client-install, clamav-install)
+  # read it: no apt while dpkg holds the lock, see pkg_installed.
+  [ "$NO_APT" = no ] || export HOSTASHI_NO_APT=yes
   if [ "$MODE" = apply ] && [ "$YES" != yes ]; then
     log "refusing to change anything without --yes (run 'plan' first)"
     exit 2

@@ -114,6 +114,7 @@ pg_check() {
 pg_install() {
   local m tmp why majors pkgs=()
   majors=$(pg_majors "$@")
+  no_apt "installing the PostgreSQL client $majors" || return 1
   # shellcheck disable=SC2086 # one major per word
   set -- $majors
   if ! command -v gpg >/dev/null; then
