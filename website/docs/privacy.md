@@ -1,0 +1,73 @@
+---
+title: Datenschutz / Privacy
+description: Datenschutzhinweise für hostashi.com und get.hostashi.com. Privacy notice for hostashi.com and get.hostashi.com.
+hide:
+  - navigation
+  - footer
+---
+
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
+
+# Datenschutz / Privacy
+
+[Deutsch](#deutsch) · [English](#english)
+
+## Deutsch
+
+Diese Hinweise gelten für die Websites **hostashi.com** (mit `www.hostashi.com`) und **get.hostashi.com**. Für die Software Hostashi, die Sie auf Ihrem eigenen Server betreiben, sind Sie selbst verantwortlich; sie sendet keine Daten an uns.
+
+### Verantwortlicher
+
+Maki IT (Einzelunternehmen), Kim Oliver Drechsel. Anschrift und weitere Angaben im [Impressum](https://maki-it.de/impressum/). E-Mail: <kontakt@maki-it.de>.
+
+### hostashi.com
+
+hostashi.com wird auf einem Server ausgeliefert, den Maki IT selbst betreibt, in Deutschland.
+
+Bei jedem Aufruf speichert der Webserver ein Zugriffsprotokoll: Ihre IP-Adresse, Datum und Uhrzeit, die aufgerufene Adresse, den HTTP-Statuscode, die übertragene Datenmenge, die zuvor besuchte Seite (Referrer) und die Kennung Ihres Browsers (User-Agent). Wir brauchen diese Daten, um die Website sicher zu betreiben, Fehler zu finden und Angriffe abzuwehren. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; unser berechtigtes Interesse ist der sichere und stabile Betrieb. Die Protokolle werden nach **7 Tagen** automatisch gelöscht. Wiederholte fehlgeschlagene Zugriffe auf geschützte Bereiche können dazu führen, dass Ihre IP-Adresse vorübergehend gesperrt wird.
+
+Die Website setzt **keine Cookies**. Schriften und Bilder liegen auf demselben Server; außer der Reichweitenmessung unten lädt sie nichts von anderen Servern nach. Ihr Browser speichert lokal, ob Sie das helle oder dunkle Farbschema gewählt haben, und Zwischenstände der Suche. Diese Angaben verlassen Ihr Gerät nicht; die Speicherung ist für die von Ihnen gewünschte Funktion unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG).
+
+Links zu GitHub und anderen Websites führen zu deren Angeboten; dort gelten deren Datenschutzhinweise.
+
+#### Reichweitenmessung mit Rybbit
+
+Um zu sehen, welche Seiten gelesen werden und wo die Dokumentation fehlt, verwenden wir [Rybbit](https://rybbit.io/), ein quelloffenes Statistikwerkzeug. Es läuft auf einem eigenen Server von Maki IT (`tracking.maki-it.de`); die Daten gehen an keinen Dritten. Rybbit setzt keine Cookies und erfasst: aufgerufene Seiten und Zeitpunkt, die zuvor besuchte Seite (Referrer), Browsertyp, Betriebssystem und Gerätetyp, das aus der IP-Adresse abgeleitete Land bzw. die Region, Kampagnenangaben aus der Adresse (`utm_…`) sowie angeklickte Links zu anderen Websites. Die IP-Adresse selbst wird nicht gespeichert. Um Besuche zu zählen, bildet Rybbit aus IP-Adresse und Browserkennung einen Hashwert, der täglich wechselt; daraus lässt sich die IP-Adresse nicht zurückgewinnen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; unser berechtigtes Interesse ist, die Website und die Dokumentation zu verbessern. Sie können der Messung jederzeit per E-Mail widersprechen oder sie mit einem Inhaltsblocker verhindern.
+
+### get.hostashi.com
+
+get.hostashi.com stellt das Installationsskript, das apt-Repository und einen WP-CLI-Spiegel bereit. Die Seite wird über **GitHub Pages** ausgeliefert, einen Dienst der GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA. Beim Aufruf, auch durch `curl` oder `apt` auf Ihrem Server, verarbeitet GitHub Ihre IP-Adresse und technische Angaben zum Abruf, um die Dateien auszuliefern und den Dienst zu schützen. Dabei können Daten in die USA übertragen werden. GitHub ist unter dem EU-US Data Privacy Framework zertifiziert. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; unser berechtigtes Interesse ist eine schnelle und ausfallsichere Verteilung der Installationsdateien. Einzelheiten: [GitHub General Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+### Ihre Rechte
+
+Sie haben das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch gegen die Verarbeitung (Art. 21). Schreiben Sie dazu an <kontakt@maki-it.de>. Sie können sich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel beim Bayerischen Landesamt für Datenschutzaufsicht (BayLDA), Promenade 18, 91522 Ansbach.
+
+## English
+
+This notice covers the websites **hostashi.com** (including `www.hostashi.com`) and **get.hostashi.com**. The German version above is authoritative. The Hostashi software you run on your own server is under your own responsibility; it sends no data to us.
+
+### Controller
+
+Maki IT (sole proprietorship), Kim Oliver Drechsel. Postal address and further details in the [legal notice](https://maki-it.de/impressum/). Email: <kontakt@maki-it.de>.
+
+### hostashi.com
+
+hostashi.com is served from a server that Maki IT operates itself, in Germany.
+
+For every request the web server writes an access log: your IP address, date and time, the requested address, the HTTP status code, the number of bytes sent, the referring page and your browser's user agent. We need this to run the site securely, find errors and fend off attacks. The legal basis is Art. 6(1)(f) GDPR; our legitimate interest is secure and stable operation. The logs are deleted automatically after **7 days**. Repeated failed requests to protected areas can get your IP address blocked for a while.
+
+The site sets **no cookies**. Fonts and images come from the same server; apart from the statistics below it loads nothing from other servers. Your browser stores locally whether you chose the light or dark colour scheme, and the state of the search. This never leaves your device and is strictly necessary for the function you asked for (Section 25(2) no. 2 TDDDG).
+
+Links to GitHub and other sites lead to their services, where their privacy notices apply.
+
+#### Statistics with Rybbit
+
+To see which pages are read and where the documentation falls short, we use [Rybbit](https://rybbit.io/), an open-source statistics tool. It runs on Maki IT's own server (`tracking.maki-it.de`); no data goes to third parties. Rybbit sets no cookies and records: pages visited and when, the referring page, browser type, operating system and device type, the country or region derived from the IP address, campaign parameters in the address (`utm_…`) and clicked links to other sites. The IP address itself is not stored. To count visits, Rybbit derives a hash from the IP address and the browser's user agent that changes every day; the IP address cannot be recovered from it. The legal basis is Art. 6(1)(f) GDPR; our legitimate interest is improving the site and its documentation. You can object at any time by email, or prevent it with a content blocker.
+
+### get.hostashi.com
+
+get.hostashi.com serves the install script, the apt repository and a WP-CLI mirror. It is delivered by **GitHub Pages**, a service of GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA. When you or your server (`curl`, `apt`) fetch a file, GitHub processes your IP address and technical details of the request to deliver the file and protect the service. Data may be transferred to the USA. GitHub is certified under the EU-US Data Privacy Framework. The legal basis is Art. 6(1)(f) GDPR; our legitimate interest is fast and reliable distribution of the install files. Details: [GitHub General Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+### Your rights
+
+You have the right of access (Art. 15 GDPR), rectification (Art. 16), erasure (Art. 17), restriction of processing (Art. 18), data portability (Art. 20) and to object (Art. 21). Write to <kontakt@maki-it.de>. You may also complain to a data protection supervisory authority, for example the Bavarian Data Protection Authority (BayLDA), Promenade 18, 91522 Ansbach, Germany.

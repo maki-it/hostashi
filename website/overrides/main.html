@@ -1,0 +1,9 @@
+{#- SPDX-License-Identifier: AGPL-3.0-or-later #}
+{#-
+  Every page of hostashi.com: Rybbit page statistics from Maki IT's own
+  Rybbit server (no cookies), see the privacy page.
+-#}
+{% extends "base.html" %}
+{% block extrahead %}
+  <script src="https://tracking.maki-it.de/api/script.js?siteId=e54d6542c501" defer></script>
+{% endblock %}
