@@ -5,9 +5,12 @@ package agent
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strconv"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
+	"github.com/maki-it/hostashi/internal/backup"
 	"github.com/maki-it/hostashi/internal/deployunit"
 	"github.com/maki-it/hostashi/internal/sites"
 	"github.com/maki-it/hostashi/internal/siteslice"
@@ -46,6 +49,10 @@ func (h *siteOps) registerDeploy(s *agentrpc.Server) {
 
 		h.mu.Lock()
 		defer h.mu.Unlock()
+
+		if err := h.checkDeploySpace(ctx, req); err != nil {
+			return agentapi.DeployStatus{}, err
+		}
 
 		st, err := h.deploy.Start(ctx, req)
 
@@ -112,4 +119,63 @@ func mapDeployError(err error) error {
 	}
 
 	return err
+}
+
+// checkDeploySpace refuses a run when the site's disk limits leave less
+// room than its live release takes, which a new release needs about as
+// much of (ADR-0062). Without limits, without a deploy directory in the
+// request, or when the use cannot be read, the run goes ahead: the check
+// guards against a deploy that fills the quota, it is no requirement.
+func (h *siteOps) checkDeploySpace(ctx context.Context, req agentapi.DeployStartRequest) error {
+	if req.Dir == "" || h.quota == nil {
+		return nil
+	}
+
+	sp, err := h.freeSpace(req.Site)
+	if err != nil {
+		h.log.WarnContext(ctx, "deploy: read disk limits", "site", req.Site, "err", err)
+
+		return nil
+	}
+
+	if !sp.Limited {
+		return nil
+	}
+
+	u, err := h.deploy.LiveUsage(ctx, req.Site, req.Dir)
+	if err != nil {
+		h.log.WarnContext(ctx, "deploy: measure live release", "site", req.Site, "err", err)
+
+		return nil
+	}
+
+	if ok, why := deployFits(sp, u); !ok {
+		h.log.InfoContext(ctx, "deploy refused: not enough space", "site", req.Site, "bytes", u.Bytes, "entries", u.Entries,
+			"free_bytes", sp.FreeBytes, "free_inodes", sp.FreeInodes)
+
+		return &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: why}
+	}
+
+	return nil
+}
+
+// deployFits reports whether a release of the live one's size fits into
+// what the site has left under its limits, and if not, why.
+func deployFits(sp backup.Space, u deployunit.Usage) (bool, string) {
+	if sp.BytesLimit > 0 && u.Bytes > sp.FreeBytes {
+		return false, fmt.Sprintf("not enough disk space for a new release: the live release takes %s, the site has %s left under its limit",
+			mib(u.Bytes), mib(sp.FreeBytes))
+	}
+
+	if sp.InodesLimit > 0 && u.Entries > sp.FreeInodes {
+		return false, fmt.Sprintf("not enough files left for a new release: the live release has %d, the site has %d left under its limit",
+			u.Entries, sp.FreeInodes)
+	}
+
+	return true, ""
+}
+
+// mib formats bytes in MiB, rounded up, for messages.
+func mib(b uint64) string {
+	return strconv.FormatUint((b+(1<<20)-1)>>20, 10) + " MiB"
 }

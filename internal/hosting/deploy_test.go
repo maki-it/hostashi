@@ -145,7 +145,7 @@ func TestDeploy(t *testing.T) {
 	}
 
 	req := f.started[0]
-	if req.Token != "s3cret" || req.ID != d.ID || req.Branch != "main" || !slices.Equal(req.Commands, in.Commands) || req.TimeoutSeconds != 900 {
+	if req.Token != "s3cret" || req.ID != d.ID || req.Branch != "main" || !slices.Equal(req.Commands, in.Commands) || req.TimeoutSeconds != 900 || req.Dir != "htdocs" {
 		t.Fatalf("start request %+v", req)
 	}
 
