@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -377,5 +378,145 @@ func TestHostKeyAlgorithms(t *testing.T) {
 
 	if got := hostKeyAlgorithms(ssh.KeyAlgoED25519); !slices.Equal(got, []string{ssh.KeyAlgoED25519}) {
 		t.Fatalf("ed25519 %v", got)
+	}
+}
+
+// orphan replaces the head of main with a commit of the same tree but
+// without parents, as a build that force-pushes its output does.
+func (s *srcRepo) orphan(msg string) string {
+	s.t.Helper()
+
+	c, err := s.repo.CommitObject(plumbing.NewHash(s.commit(msg)))
+	if err != nil {
+		s.t.Fatal(err)
+	}
+
+	c.ParentHashes = nil
+
+	obj := s.repo.Storer.NewEncodedObject()
+	if err := c.Encode(obj); err != nil {
+		s.t.Fatal(err)
+	}
+
+	h, err := s.repo.Storer.SetEncodedObject(obj)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+
+	if err := s.repo.Storer.SetReference(plumbing.NewHashReference(plumbing.NewBranchReferenceName("main"), h)); err != nil {
+		s.t.Fatal(err)
+	}
+
+	return h.String()
+}
+
+func TestSyncTrimsCache(t *testing.T) {
+	src := newSrc(t)
+	base := t.TempDir()
+
+	var log strings.Builder
+
+	deploy := func(n int) (Options, Result) {
+		t.Helper()
+
+		// Every build rewrites all five files and is pushed as a new
+		// single commit: the cache gains a whole copy each time.
+		for i := range 5 {
+			src.write(filepath.Join("site", strconv.Itoa(i)+".html"), "build "+strconv.Itoa(n)+" page "+strconv.Itoa(i), 0o644)
+		}
+
+		head := src.orphan("Build " + strconv.Itoa(n))
+
+		o := opts(t, src, base, strconv.Itoa(n))
+		o.Progress = &log
+
+		res, err := Sync(t.Context(), o)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if res.Commit != head || read(t, filepath.Join(o.Release, "site/4.html")) != "build "+strconv.Itoa(n)+" page 4" {
+			t.Fatalf("deploy %d: %+v", n, res)
+		}
+
+		return o, res
+	}
+
+	// The commit needs 8 objects: the commit, two trees, five files.
+	o, res := deploy(1)
+	if held, err := cacheObjects(o.Cache); err != nil || held != 8 || res.Files != 6 {
+		t.Fatalf("first deploy: cache holds %d (%v), %d entries", held, err, res.Files)
+	}
+
+	// Two copies stay within the limit of twice the entries plus two.
+	o, _ = deploy(2)
+	if held, err := cacheObjects(o.Cache); err != nil || held != 16 {
+		t.Fatalf("second deploy: cache holds %d (%v)", held, err)
+	}
+
+	if strings.Contains(log.String(), "removed the Git cache") {
+		t.Fatalf("cache removed too early: %s", log.String())
+	}
+
+	// The third copy is one too many: the cache goes, the release stays.
+	o, _ = deploy(3)
+	if _, err := os.Stat(o.Cache); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("cache kept: %v", err)
+	}
+
+	if !strings.Contains(log.String(), "removed the Git cache: it held 24 objects for 6 entries") {
+		t.Fatalf("log %q", log.String())
+	}
+
+	if read(t, filepath.Join(o.Release, "site/0.html")) != "build 3 page 0" {
+		t.Fatal("release damaged")
+	}
+
+	// The next deploy fetches into a new cache.
+	o, _ = deploy(4)
+	if held, err := cacheObjects(o.Cache); err != nil || held != 8 {
+		t.Fatalf("after the removal: cache holds %d (%v)", held, err)
+	}
+}
+
+func TestCacheObjects(t *testing.T) {
+	dir := t.TempDir()
+
+	// No cache counts nothing.
+	if n, err := cacheObjects(filepath.Join(dir, "missing")); err != nil || n != 0 {
+		t.Fatalf("missing: %d %v", n, err)
+	}
+
+	// Loose objects count; a broken index is an error, so nothing is removed.
+	for _, p := range []string{"objects/ab/cdef", "objects/12/3456", "objects/info/packs"} {
+		if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(p)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(filepath.Join(dir, p), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if n, err := cacheObjects(dir); err != nil || n != 2 {
+		t.Fatalf("loose: %d %v", n, err)
+	}
+
+	if err := os.MkdirAll(filepath.Join(dir, "objects/pack"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(dir, "objects/pack/pack-x.idx"), []byte("junk"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := cacheObjects(dir); err == nil {
+		t.Fatal("broken index counted")
+	}
+
+	trimCache(dir, 0, nil)
+
+	if _, err := os.Stat(dir); err != nil {
+		t.Fatalf("cache with a broken index removed: %v", err)
 	}
 }

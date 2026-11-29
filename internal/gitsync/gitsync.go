@@ -35,6 +35,7 @@ import (
 	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/filemode"
+	"github.com/go-git/go-git/v5/plumbing/format/idxfile"
 	"github.com/go-git/go-git/v5/plumbing/object"
 	"github.com/go-git/go-git/v5/plumbing/storer"
 	"github.com/go-git/go-git/v5/plumbing/transport"
@@ -193,6 +194,8 @@ func Sync(ctx context.Context, o Options) (Result, error) {
 	if err := linkShared(o.Release, o.SharedDir, o.Shared); err != nil {
 		return Result{}, err
 	}
+
+	trimCache(o.Cache, n, o.Progress)
 
 	msg, _, _ := strings.Cut(strings.TrimSpace(commit.Message), "\n")
 
@@ -359,6 +362,77 @@ func openCache(dir, url string) (*git.Repository, error) {
 	}
 
 	return repo, nil
+}
+
+// cacheSlack is how many times the objects of the deployed commit the
+// cache may hold before it is removed.
+const cacheSlack = 2
+
+// trimCache removes the cache when it holds more than cacheSlack times the
+// objects the deployed commit needs (its tree entries, the root tree and
+// the commit), so the next deploy fetches it anew at depth 1.
+//
+// Each fetch adds a packfile and go-git never repacks or prunes, so the
+// objects of every earlier head stay. A branch that is force-pushed as a
+// new single commit on each build, like a built site, adds a whole copy
+// of its files per deploy; a branch with normal history adds its changes.
+// The release is already written and does not depend on the cache. A
+// cache that cannot be counted or removed is left as it is.
+func trimCache(dir string, entries int, progress io.Writer) {
+	held, err := cacheObjects(dir)
+	if err != nil || held <= cacheSlack*int64(entries+2) {
+		return
+	}
+
+	if err := os.RemoveAll(dir); err != nil {
+		return
+	}
+
+	if progress != nil {
+		fmt.Fprintf(progress, "removed the Git cache: it held %d objects for %d entries; the next deploy fetches the branch anew\n", held, entries)
+	}
+}
+
+// cacheObjects counts the objects of a bare cache: those in its packfiles,
+// by their indexes, and the loose ones.
+func cacheObjects(dir string) (int64, error) {
+	idxs, err := filepath.Glob(filepath.Join(dir, "objects", "pack", "*.idx"))
+	if err != nil {
+		return 0, err
+	}
+
+	var n int64
+
+	for _, p := range idxs {
+		c, err := idxCount(p)
+		if err != nil {
+			return 0, err
+		}
+
+		n += c
+	}
+
+	loose, err := filepath.Glob(filepath.Join(dir, "objects", "[0-9a-f][0-9a-f]", "*"))
+	if err != nil {
+		return 0, err
+	}
+
+	return n + int64(len(loose)), nil
+}
+
+func idxCount(p string) (int64, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+
+	idx := idxfile.NewMemoryIndex()
+	if err := idxfile.NewDecoder(f).Decode(idx); err != nil {
+		return 0, fmt.Errorf("%s: %w", p, err)
+	}
+
+	return idx.Count()
 }
 
 // BaseMode is the mode of the deploy base <home>/.deploy: the web server
