@@ -378,8 +378,8 @@ export function ChangePrimaryCard({ site, onClose, onSaved }: { site: Site; onCl
 
         {wordPress && (
           <div className="ui-stack-tight">
-            <label className="ui-check">
-              <input type="checkbox" checked={rewrite} onChange={(e) => setRewrite(e.target.checked)} />
+            <label className="ui-check" data-tip={t("siteDomains.change.rewriteTip")}>
+              <input type="checkbox" checked={rewrite} onChange={(e) => setRewrite(e.target.checked)} aria-description={t("siteDomains.change.rewriteTip")} />
               <span>
                 <Trans
                   i18nKey="siteDomains.change.rewrite"

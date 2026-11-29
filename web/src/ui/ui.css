@@ -145,6 +145,32 @@
 .ui-time:focus-visible::after {
   opacity: 1;
 }
+/* A longer hint on hover or focus of a checkbox label (data-tip). */
+.ui-check[data-tip] {
+  position: relative;
+}
+.ui-check[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 10;
+  max-width: min(360px, 90vw);
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--tip-fg);
+  background: var(--tip-bg);
+  border-radius: var(--radius);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+.ui-check[data-tip]:hover::after,
+.ui-check[data-tip]:focus-within::after {
+  opacity: 1;
+}
 .ui-row-actions {
   display: inline-flex;
   gap: 2px;

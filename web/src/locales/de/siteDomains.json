@@ -49,6 +49,7 @@
     "http": "Die Site läuft über HTTP, bis ein Zertifikat für die neuen Namen da ist.",
     "redirectDNS": "Die Weiterleitungs-Domains bleiben im Zertifikat, ihr DNS muss also weiter auf diesen Server zeigen.",
     "rewrite": "WordPress-Adressen von <code1>{{old}}</code1> auf <code2>{{url}}</code2> umstellen",
+    "rewriteTip": "Ist das an, musst du den Befehl wp search-replace nicht selbst ausführen: Das Panel erledigt das für dich.",
     "rewriteHint": "Läuft, sobald die neue Domain live ist. Vorher wird ein Dump der Datenbank geschrieben; der Reiter WordPress zeigt das Ergebnis.",
     "notChanged": "Ändert das Panel nicht",
     "dns": "DNS: Richte zuerst jeden neuen Namen auf diesen Server.",
