@@ -14,8 +14,23 @@ import {
   wpConfig,
   type ObjectCache,
 } from "./objcache";
-import type { Site } from "./sites";
-import { AppliesAtOnce, Badge, Button, Card, CopyButton, Field, Notice, Switch } from "./ui";
+import { hasAccount, type Site } from "./sites";
+import {
+  AppliesAtOnce,
+  Badge,
+  Button,
+  Card,
+  CopyButton,
+  Field,
+  Notice,
+  Switch,
+} from "./ui";
+import { getWordPress, type WordPressObjectCache } from "./wordpress";
+
+// How often, and how many times, the card reads WordPress again while
+// the panel connects it: a task installs the plugin first.
+const pollMs = 3000;
+const maxPolls = 40;
 
 type Props = {
   site: Site;
@@ -33,6 +48,35 @@ export function ObjectCacheSettings({ site, canSize }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+  // wp is how the site's WordPress uses the cache, null for no WordPress.
+  const [wp, setWP] = useState<WordPressObjectCache | null>(null);
+  const [polls, setPolls] = useState(0);
+
+  const askWP = site.php !== "" && site.state === "active" && hasAccount(site);
+  const loadWP = useCallback(async () => {
+    if (!askWP) return;
+    try {
+      const st = await getWordPress(site.name);
+      setWP(st.installed && st.objectCache ? st.objectCache : null);
+    } catch {
+      setWP(null);
+    }
+  }, [askWP, site.name]);
+
+  useEffect(() => {
+    void loadWP();
+  }, [loadWP]);
+
+  // While the cache is on and WordPress is not connected yet, read again.
+  const connecting = !!c?.enabled && !!wp && !wp.connected && !wp.otherDropIn;
+  useEffect(() => {
+    if (!connecting || polls >= maxPolls) return;
+    const id = setTimeout(() => {
+      setPolls((n) => n + 1);
+      void loadWP();
+    }, pollMs);
+    return () => clearTimeout(id);
+  }, [connecting, polls, loadWP]);
 
   const load = useCallback(async () => {
     try {
@@ -66,7 +110,12 @@ export function ObjectCacheSettings({ site, canSize }: Props) {
   const toggle = (on: boolean) =>
     act(async () => {
       await setObjectCache(site.name, on);
-      return on ? t("siteApp.objectCache.on") : t("siteApp.objectCache.off");
+      setPolls(0);
+      void loadWP();
+      if (!on) return t("siteApp.objectCache.off");
+      return wp
+        ? t("siteApp.objectCache.onWordPress")
+        : t("siteApp.objectCache.on");
     });
 
   const flush = () =>
@@ -79,7 +128,9 @@ export function ObjectCacheSettings({ site, canSize }: Props) {
     e.preventDefault();
     void act(async () => {
       await setObjectCacheSize(site.name, size);
-      return c?.enabled ? t("siteApp.objectCache.resized", { n: size }) : t("siteApp.objectCache.sizeLater", { n: size });
+      return c?.enabled
+        ? t("siteApp.objectCache.resized", { n: size })
+        : t("siteApp.objectCache.sizeLater", { n: size });
     });
   }
 
@@ -106,7 +157,12 @@ export function ObjectCacheSettings({ site, canSize }: Props) {
         <p className="ui-row">
           <Badge tone={state.tone}>{state.word}</Badge>
           {c.enabled && c.status && c.status.usedBytes > 0 && (
-            <span className="ui-hint ui-flush">{t("siteApp.objectCache.used", { used: formatBytes(c.status.usedBytes), total: c.memoryMb })}</span>
+            <span className="ui-hint ui-flush">
+              {t("siteApp.objectCache.used", {
+                used: formatBytes(c.status.usedBytes),
+                total: c.memoryMb,
+              })}
+            </span>
           )}
         </p>
         <Switch
@@ -117,12 +173,23 @@ export function ObjectCacheSettings({ site, canSize }: Props) {
         >
           {t("siteApp.objectCache.switch")}
         </Switch>
-        {site.disabled && !c.enabled && <Notice tone="warn" title={t("siteApp.objectCache.enableSiteFirst")} />}
-        {c.status?.paused && <Notice tone="warn" title={t("siteApp.objectCache.paused")} />}
+        {site.disabled && !c.enabled && (
+          <Notice
+            tone="warn"
+            title={t("siteApp.objectCache.enableSiteFirst")}
+          />
+        )}
+        {c.status?.paused && (
+          <Notice tone="warn" title={t("siteApp.objectCache.paused")} />
+        )}
         {canSize && (
           <form className="ui-row ui-row-field" onSubmit={saveSize} noValidate>
             <Field label={t("siteApp.objectCache.size")}>
-              <select className="ui-select" value={size} onChange={(e) => setSize(Number(e.target.value))}>
+              <select
+                className="ui-select"
+                value={size}
+                onChange={(e) => setSize(Number(e.target.value))}
+              >
                 {sizeChoices(c).map((n) => (
                   <option key={n} value={n}>
                     {t("siteApp.objectCache.mib", { n })}
@@ -135,21 +202,58 @@ export function ObjectCacheSettings({ site, canSize }: Props) {
             </Button>
           </form>
         )}
-        {!canSize && <p className="ui-hint">{t("siteApp.objectCache.sizeInfo", { n: c.memoryMb })}</p>}
+        {!canSize && (
+          <p className="ui-hint">
+            {t("siteApp.objectCache.sizeInfo", { n: c.memoryMb })}
+          </p>
+        )}
+        {c.enabled && wp && (
+          <WordPressUse wp={wp} slow={connecting && polls >= maxPolls} />
+        )}
         {c.enabled && (
           <>
-            <Field label={t("siteApp.objectCache.socket")} hint={t("siteApp.objectCache.socketHint")}>
-              <input className="ui-input ui-mono" readOnly value={c.socket} onFocus={(e) => e.target.select()} />
+            <Field
+              label={t("siteApp.objectCache.socket")}
+              hint={t("siteApp.objectCache.socketHint")}
+            >
+              <input
+                className="ui-input ui-mono"
+                readOnly
+                value={c.socket}
+                onFocus={(e) => e.target.select()}
+              />
             </Field>
             <div className="ui-row">
-              <CopyButton text={c.socket} label={t("siteApp.objectCache.copySocket")} />
-              <CopyButton text={wpConfig(c.socket)} label={t("siteApp.objectCache.copyWP")} />
+              <CopyButton
+                text={c.socket}
+                label={t("siteApp.objectCache.copySocket")}
+              />
+              {!wp && (
+                <CopyButton
+                  text={wpConfig(c.socket)}
+                  label={t("siteApp.objectCache.copyWP")}
+                />
+              )}
             </div>
-            <Field label={t("siteApp.objectCache.wpLabel")} hint={t("siteApp.objectCache.wpHint")}>
-              <textarea className="ui-input ui-textarea ui-mono" readOnly rows={2} value={wpConfig(c.socket)} onFocus={(e) => e.target.select()} />
-            </Field>
+            {!wp && (
+              <Field
+                label={t("siteApp.objectCache.wpLabel")}
+                hint={t("siteApp.objectCache.wpHint")}
+              >
+                <textarea
+                  className="ui-input ui-textarea ui-mono"
+                  readOnly
+                  rows={2}
+                  value={wpConfig(c.socket)}
+                  onFocus={(e) => e.target.select()}
+                />
+              </Field>
+            )}
             <div className="ui-row">
-              <Button disabled={busy || !!c.status?.paused} onClick={() => void flush()}>
+              <Button
+                disabled={busy || !!c.status?.paused}
+                onClick={() => void flush()}
+              >
                 {t("siteApp.objectCache.flush")}
               </Button>
             </div>
@@ -159,5 +263,41 @@ export function ObjectCacheSettings({ site, canSize }: Props) {
         {done && <Notice tone="ok" title={done} />}
       </div>
     </Card>
+  );
+}
+
+// WordPressUse says how the site's WordPress uses the cache (ADR-0080
+// part 5): the panel connects it through Redis Object Cache, unless
+// another plugin's drop-in is in place.
+function WordPressUse({
+  wp,
+  slow,
+}: {
+  wp: WordPressObjectCache;
+  slow: boolean;
+}) {
+  const { t } = useTranslation();
+  if (wp.connected)
+    return (
+      <Notice tone="ok" title={t("siteApp.objectCache.wordpress.connected")} />
+    );
+  if (wp.otherDropIn) {
+    return (
+      <Notice
+        tone="warn"
+        title={t("siteApp.objectCache.wordpress.other", {
+          name: wp.otherDropIn,
+        })}
+      >
+        {t("siteApp.objectCache.wordpress.otherHint")}
+      </Notice>
+    );
+  }
+  if (slow)
+    return (
+      <Notice tone="warn" title={t("siteApp.objectCache.wordpress.slow")} />
+    );
+  return (
+    <Notice tone="info" title={t("siteApp.objectCache.wordpress.connecting")} />
   );
 }

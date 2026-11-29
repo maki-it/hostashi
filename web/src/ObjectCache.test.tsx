@@ -56,6 +56,29 @@ describe("ObjectCacheSettings", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("The object cache is empty now.");
   });
 
+  it("connects WordPress itself and says when another plugin's drop-in is in the way", async () => {
+    let wp: object = { connected: true };
+    mockFetch({
+      "GET /api/v1/sites/blog/object-cache": { body: on },
+      "GET /api/v1/sites/blog/wordpress": () => ({ body: { state: "none", installed: true, objectCache: wp } }),
+    });
+    const { unmount } = render(<ObjectCacheSettings site={site} canSize={true} />);
+    expect(await screen.findByText("WordPress uses this cache through the plugin Redis Object Cache.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /Socket/ })).toHaveValue(socket);
+    expect(screen.queryByRole("button", { name: "Copy the lines for wp-config.php" })).not.toBeInTheDocument();
+    unmount();
+
+    wp = { connected: false };
+    const second = render(<ObjectCacheSettings site={site} canSize={true} />);
+    expect(await screen.findByText(/The panel is connecting WordPress/)).toBeInTheDocument();
+    second.unmount();
+
+    wp = { connected: false, otherDropIn: "W3 Total Cache" };
+    render(<ObjectCacheSettings site={site} canSize={true} />);
+    expect(await screen.findByText("wp-content/object-cache.php belongs to W3 Total Cache.")).toBeInTheDocument();
+    expect(screen.getByText(/The panel leaves it alone/)).toBeInTheDocument();
+  });
+
   it("lets admins and managers change the size, within half the memory limit", async () => {
     const calls = mockFetch({
       "GET /api/v1/sites/blog/object-cache": { body: on },

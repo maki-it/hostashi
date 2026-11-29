@@ -20,9 +20,19 @@ export type WordPressStatus = {
   // DISABLE_WP_CRON in wp-config.php; jobId is the cron job of the panel
   // that follows it.
   cron?: WordPressCron;
+  // How an installed WordPress uses the site's object cache (ADR-0080):
+  // connected through Redis Object Cache, or another plugin's drop-in
+  // that the panel leaves alone.
+  objectCache?: WordPressObjectCache;
 };
 
-export type WordPressCron = { enabled: boolean; jobId?: number; paused?: boolean };
+export type WordPressObjectCache = { connected: boolean; otherDropIn?: string };
+
+export type WordPressCron = {
+  enabled: boolean;
+  jobId?: number;
+  paused?: boolean;
+};
 
 export type WordPressInput = {
   locale: string;
@@ -52,13 +62,20 @@ export function getWordPress(site: string): Promise<WordPressStatus> {
   return request<WordPressStatus>("GET", path(site));
 }
 
-export function installWordPress(site: string, input: WordPressInput): Promise<WordPressStart> {
+export function installWordPress(
+  site: string,
+  input: WordPressInput,
+): Promise<WordPressStart> {
   return request<WordPressStart>("POST", path(site), input);
 }
 
 // reinstallWordPress empties the document root and installs a new
 // WordPress; confirm is the site's name.
-export function reinstallWordPress(site: string, input: WordPressInput, confirm: string): Promise<WordPressStart> {
+export function reinstallWordPress(
+  site: string,
+  input: WordPressInput,
+  confirm: string,
+): Promise<WordPressStart> {
   return request<WordPressStart>("POST", path(site) + "/reinstall", {
     ...input,
     confirm,
@@ -67,14 +84,18 @@ export function reinstallWordPress(site: string, input: WordPressInput, confirm:
 
 export function wordPressMessage(err: unknown): string {
   if (err instanceof ApiError) {
-    if (err.code === "wordpress_unavailable" || err.code === "not_found") return i18n.t(`sites.wordpress.errors.${err.code}`);
+    if (err.code === "wordpress_unavailable" || err.code === "not_found")
+      return i18n.t(`sites.wordpress.errors.${err.code}`);
     if (err.code === "invalid_argument")
       return err.message
         .replace(/^hosting: invalid input: (wordpress: )?/, "")
         .replace(/^./, (c) => c.toUpperCase())
         .replace(/\.?$/, ".");
-    if (/not empty/.test(err.message)) return i18n.t("sites.wordpress.errors.notEmpty");
-    return err.message.replace(/^wpunit: /, "").replace(/^./, (c) => c.toUpperCase());
+    if (/not empty/.test(err.message))
+      return i18n.t("sites.wordpress.errors.notEmpty");
+    return err.message
+      .replace(/^wpunit: /, "")
+      .replace(/^./, (c) => c.toUpperCase());
   }
   return i18n.t("sites.wordpress.errors.generic");
 }
@@ -133,7 +154,9 @@ export type WordPressOverviewStatus = {
   task: WordPressTask;
 };
 
-export function getWordPressOverview(site: string): Promise<WordPressOverviewStatus> {
+export function getWordPressOverview(
+  site: string,
+): Promise<WordPressOverviewStatus> {
   return request<WordPressOverviewStatus>("GET", path(site) + "/overview");
 }
 
@@ -150,13 +173,19 @@ export type WordPressUpdate = {
 
 // updateWordPress writes a dump of the site's database first, then
 // updates; the overview's task follows it.
-export function updateWordPress(site: string, u: WordPressUpdate): Promise<WordPressTask> {
+export function updateWordPress(
+  site: string,
+  u: WordPressUpdate,
+): Promise<WordPressTask> {
   return request<WordPressTask>("POST", path(site) + "/update", u);
 }
 
 // setWordPressAutoUpdates turns WordPress's own auto-updates of the
 // named plugins or themes on or off; the overview's task follows it.
-export function setWordPressAutoUpdates(site: string, a: { plugins?: string[]; themes?: string[]; enable: boolean }): Promise<WordPressTask> {
+export function setWordPressAutoUpdates(
+  site: string,
+  a: { plugins?: string[]; themes?: string[]; enable: boolean },
+): Promise<WordPressTask> {
   return request<WordPressTask>("POST", path(site) + "/auto-updates", a);
 }
 
@@ -164,17 +193,29 @@ export function setWordPressAutoUpdates(site: string, a: { plugins?: string[]; t
 export type WPDump = { name: string; time: string; size: number };
 
 export async function listWordPressDumps(site: string): Promise<WPDump[]> {
-  return (await request<{ dumps: WPDump[] }>("GET", path(site) + "/dumps")).dumps;
+  return (await request<{ dumps: WPDump[] }>("GET", path(site) + "/dumps"))
+    .dumps;
 }
 
 // restoreWordPressDump loads a dump back into the site's database;
 // confirm is the site's name.
-export function restoreWordPressDump(site: string, dump: string, confirm: string): Promise<WordPressTask> {
-  return request<WordPressTask>("POST", path(site) + "/dumps/" + encodeURIComponent(dump) + "/restore", { confirm });
+export function restoreWordPressDump(
+  site: string,
+  dump: string,
+  confirm: string,
+): Promise<WordPressTask> {
+  return request<WordPressTask>(
+    "POST",
+    path(site) + "/dumps/" + encodeURIComponent(dump) + "/restore",
+    { confirm },
+  );
 }
 
 // setWordPressCron sets or deletes DISABLE_WP_CRON with a task; the cron
 // job of the panel follows the constant.
-export function setWordPressCron(site: string, enabled: boolean): Promise<WordPressTask> {
+export function setWordPressCron(
+  site: string,
+  enabled: boolean,
+): Promise<WordPressTask> {
   return request<WordPressTask>("PUT", path(site) + "/cron", { enabled });
 }

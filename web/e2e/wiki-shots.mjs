@@ -271,6 +271,16 @@ const shots = [
     act: async (page) => page.getByRole("heading", { name: "www redirect" }).evaluate((h) => h.scrollIntoView({ block: "start" })),
   },
   { name: "site-cache", hash: "#/sites/blog/cache", ready: "text=Save page cache", full: true },
+  {
+    name: "site-cache-wordpress",
+    hash: "#/sites/shop/cache",
+    ready: "text=WordPress uses this cache through the plugin Redis Object Cache.",
+    act: async (page) =>
+      page.getByRole("heading", { name: "Object cache" }).evaluate((h) => {
+        h.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -110);
+      }),
+  },
   { name: "site-access", hash: "#/sites/blog/access", ready: "text=Access protection", full: true },
   {
     name: "site-access-password",

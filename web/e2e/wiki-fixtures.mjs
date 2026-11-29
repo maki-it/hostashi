@@ -711,7 +711,7 @@ const routes = [
     stale: false,
     task: { kind: "inspect", state: "succeeded", started: "2026-11-22T17:39:52Z" },
   })],
-  ["GET", /^\/sites\/shop\/wordpress$/, () => ({ state: "succeeded", installed: true, empty: false, database: "shop_wp", cron: { enabled: true, jobId: 4 }, log: "Success: WordPress installed successfully.\nwordpress installed: https://shop.example.com\n" })],
+  ["GET", /^\/sites\/shop\/wordpress$/, () => ({ state: "succeeded", installed: true, empty: false, database: "shop_wp", cron: { enabled: true, jobId: 4 }, objectCache: { connected: true }, log: "Success: WordPress installed successfully.\nwordpress installed: https://shop.example.com\n" })],
   ["GET", /^\/sites\/[^/]+\/wordpress$/, () => ({ state: "none", installed: false, empty: true })],
   ["POST", /^\/sites\/[^/]+\/wordpress$/, () => ({ state: "running", database: "blog_wp", adminPassword: "Vq7mR2xK9pLt4Wz8Bn3sHc6J" })],
   ["GET", /^\/sites\/[^/]+\/access$/, () => ({
