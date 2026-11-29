@@ -117,7 +117,7 @@ const shots = [
   },
   {
     name: "site-wordpress",
-    hash: "#/sites/blog/web",
+    hash: "#/sites/blog/wordpress",
     ready: "text=Install WordPress",
     full: true,
     act: async (page) => {
@@ -129,7 +129,7 @@ const shots = [
   },
   {
     name: "site-wordpress-password",
-    hash: "#/sites/blog/web",
+    hash: "#/sites/blog/wordpress",
     ready: "text=Install WordPress",
     act: async (page) => {
       await page.getByLabel(/Admin user/).fill("kim");
@@ -140,15 +140,15 @@ const shots = [
   },
   {
     name: "site-wordpress-installed",
-    hash: "#/sites/shop/web",
+    hash: "#/sites/shop/wordpress",
     ready: "text=WordPress is installed.",
     act: async (page) => {
-      await page.getByRole("heading", { name: "WordPress", exact: true }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+      await page.getByRole("table", { name: "Plugins" }).waitFor();
     },
   },
   {
     name: "site-wordpress-overview",
-    hash: "#/sites/shop/web",
+    hash: "#/sites/shop/wordpress",
     ready: "text=WordPress overview",
     act: async (page) => {
       await page.getByRole("table", { name: "Plugins" }).waitFor();
@@ -160,7 +160,7 @@ const shots = [
   },
   {
     name: "site-wordpress-reinstall",
-    hash: "#/sites/shop/web",
+    hash: "#/sites/shop/wordpress",
     ready: "text=WordPress is installed.",
     full: true,
     act: async (page) => {

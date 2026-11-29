@@ -34,7 +34,7 @@ const group = (id: keyof Catalog["sites"]["nav"]["groups"], tabs: NavTab[]): Sit
 export const siteGroups: readonly SiteGroup[] = [
   group("overview", ["overview"]),
   group("domains", ["domains", "https"]),
-  group("app", ["web", "php", "cache", "cron"]),
+  group("app", ["web", "php", "cache", "wordpress", "cron"]),
   group("files", ["files", "git"]),
   group("security", ["access", "hardening", "headers", "malware", "ssh"]),
   group("ops", ["usage", "limits", "logs", "realip", "nginx"]),
@@ -47,21 +47,24 @@ export function visibleGroups(shown: (tab: SiteTab) => boolean): SiteGroup[] {
 
 // A site without an account (redirect, reverse proxy) has no files, cron,
 // SSH or limits (ADR-0054).
-const noAccount: readonly SiteTab[] = ["files", "malware", "php", "cache", "cron", "ssh", "limits"];
+const noAccount: readonly SiteTab[] = ["files", "malware", "php", "cache", "wordpress", "cron", "ssh", "limits"];
 
 /**
- * groupsForSite returns the tabs a site has. The PHP and Cache tabs only for
- * sites with PHP: both caches serve PHP (ADR-0045, ADR-0046). A redirect or
+ * groupsForSite returns the tabs a site has. The PHP, Cache and WordPress
+ * tabs only for sites with PHP: both caches serve PHP (ADR-0045, ADR-0046),
+ * WordPress runs on it (ADR-0069, ADR-0080). The WordPress tab only when
+ * the caller found WordPress or an empty web root (useWordPressTab). A redirect or
  * reverse proxy that kept its account after a type change keeps the account
  * tabs. Redirect and reverse proxy have no nginx snippets, and a redirect
  * answers before nginx checks access, so it has no access tab (ADR-0066).
  * Profiles and hardening are for static and PHP sites (ADR-0069).
  */
-export function groupsForSite(site: Site): SiteGroup[] {
+export function groupsForSite(site: Site, wordpress = false): SiteGroup[] {
   const type = siteType(site);
   return visibleGroups(
     (t) =>
-      (!["php", "cache"].includes(t) || site.php !== "") &&
+      (!["php", "cache", "wordpress"].includes(t) || site.php !== "") &&
+      (t !== "wordpress" || wordpress) &&
       (t !== "git" || canDeploy(site)) &&
       (hasAccount(site) || !noAccount.includes(t)) &&
       (!["redirect", "proxy"].includes(type) || t !== "nginx") &&

@@ -16,6 +16,7 @@
       "web": "Web",
       "php": "PHP",
       "cache": "Cache",
+      "wordpress": "WordPress",
       "cron": "Cron",
       "files": "Dateimanager",
       "git": "Git-Deploy",

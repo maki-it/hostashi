@@ -51,6 +51,8 @@ import { Services } from "./Services";
 import { programCommand, startCommand } from "./node";
 import { pythonCommand } from "./python";
 import { SiteWebSettings } from "./SiteWeb";
+import { WordPressCard } from "./WordPress";
+import { getWordPress } from "./wordpress";
 import { RemoveAccountCard } from "./SiteType";
 import { SnippetSettings } from "./Snippets";
 import { SiteAccess } from "./SiteAccess";
@@ -124,6 +126,34 @@ function SiteAlerts({ site, groups, tab }: { site: string; groups: SiteGroup[]; 
   );
 }
 
+// useWordPressTab tells whether a site gets the WordPress tab: an active
+// PHP site whose web root holds WordPress or nothing yet, so the quick
+// install stays in reach while a Laravel site does not get the tab. Once
+// shown, it stays for the page, so it does not vanish during an install.
+// null while the panel is still asking.
+function useWordPressTab(site: Site | undefined): boolean | null {
+  const [shown, setShown] = useState<{ name: string; on: boolean } | null>(null);
+  const name = site?.name ?? "";
+  const check = site !== undefined && site.state === "active" && site.php !== "" && hasAccount(site);
+  useEffect(() => {
+    if (!check) return;
+    let live = true;
+    getWordPress(name)
+      .then((st) => {
+        const on = st.installed === true || st.empty === true || st.state !== "none";
+        if (live) setShown((s) => (s?.name === name && s.on ? s : { name, on }));
+      })
+      .catch(() => {
+        if (live) setShown((s) => (s?.name === name ? s : { name, on: false }));
+      });
+    return () => {
+      live = false;
+    };
+  }, [check, name]);
+  if (!check) return false;
+  return shown?.name === name ? shown.on : null;
+}
+
 // SitePage shows one site with its settings in tabs (#/sites/<name>/<tab>).
 export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = () => undefined }: Props) {
   const { t } = useTranslation();
@@ -133,6 +163,7 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
   // card is the overview card the Actions menu opened (C1 of the UX review).
   const [card, setCard] = useState<OverviewCard | null>(null);
   useEffect(() => setCard(null), [name]);
+  const wordpress = useWordPressTab(site);
 
   if (!sites) return error ? <Notice tone="err" title={error} /> : <p aria-busy="true">{t("common.status.loading")}</p>;
   if (!site) {
@@ -146,7 +177,9 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
   const status = siteStatus(site);
   const ready = site.state === "active";
   const staff = role === "admin" || role === "manager";
-  const groups = groupsForSite(site);
+  // A link straight to the WordPress tab waits for the check instead of
+  // showing the overview first.
+  const groups = groupsForSite(site, wordpress ?? tab === "wordpress");
   const active: SiteTab = ready && groups.some((g) => g.tabs.some((t) => t.id === tab)) ? tab : "overview";
 
   const panel = (
@@ -180,6 +213,7 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
           <ObjectCacheSettings site={site} canSize={staff} />
         </>
       )}
+      {active === "wordpress" && <WordPressCard site={site} />}
       {active === "git" && <GitSettings site={site} canEdit={staff} />}
       {active === "malware" && <SiteMalware site={site} canManage={staff} admin={role === "admin"} />}
       {active === "cron" && <CronSettings site={site} />}
