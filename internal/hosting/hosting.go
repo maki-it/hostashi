@@ -175,11 +175,13 @@ type Service struct {
 	gitBox     *secrets.Box   // nil: no Git deploy (ADR-0062)
 	deploys    DeployAgent    // nil: no deploy runs (ADR-0062)
 	wp         WordPressAgent // nil: no WordPress installs (ADR-0069)
-	clones     CloneAgent     // nil: no clones (ADR-0070)
-	cloneKick  chan struct{}  // wakes RunClones
-	deployKick chan struct{}  // wakes RunDeploys
-	scans      ScanAgent      // nil: no malware scans (ADR-0064)
-	scanKick   chan struct{}  // wakes RunScans
+	wptask     WPTaskAgent    // nil: no WordPress tasks (ADR-0080)
+	wpov       wpOverviews
+	clones     CloneAgent    // nil: no clones (ADR-0070)
+	cloneKick  chan struct{} // wakes RunClones
+	deployKick chan struct{} // wakes RunDeploys
+	scans      ScanAgent     // nil: no malware scans (ADR-0064)
+	scanKick   chan struct{} // wakes RunScans
 	// scanProgress is the progress of the running scans by run id, as
 	// the last poll got it from the agent.
 	scanProgress sync.Map
@@ -893,6 +895,8 @@ func (s *Service) removeOfflineSite(ctx context.Context, actor int64, name strin
 	if err := s.ag.SiteDelete(ctx, agentapi.SiteDeleteRequest{User: name}); err != nil && !isCode(err, agentrpc.CodeNotFound) {
 		return err
 	}
+
+	s.forgetWordPressOverview(name)
 
 	return s.st.DeleteSite(ctx, name)
 }
