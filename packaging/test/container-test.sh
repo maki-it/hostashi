@@ -212,7 +212,7 @@ for kv in fs.suid_dumpable=0 fs.protected_regular=2 kernel.kptr_restrict=2 net.i
   [ "$got" = "${kv#*=}" ] || fail "$k is $got, want ${kv#*=}"
 done
 # A template has no properties of its own; an instance shows them.
-for u in hostashi-agent.service hostashi.service hostashi-backup.service hostashi-restore@probe.service hostashi-import@probe.service hostashi-dbjob@probe.service; do
+for u in hostashi-agent.service hostashi.service hostashi-backup.service hostashi-restore@probe.service hostashi-import@probe.service hostashi-cpscan@probe.service hostashi-dbjob@probe.service; do
   [ "$(x systemctl show -p LimitCORE --value "$u")" = 0 ] || fail "$u allows core dumps"
 done
 
@@ -1958,6 +1958,20 @@ cp_import() {
   cat /tmp/cp.$$
   rm -f /tmp/cp.$$
 }
+# ADR-0026 Addendum 1: the scan runs here over the same locked key and
+# drops to nobody before it reads the old server's files.
+scan_id=$(x /usr/bin/hostashi cloudpanel scan-remote | sed -n 's/.*"id": "\([0-9a-f]\{16\}\)".*/\1/p')
+[ -n "$scan_id" ] || fail "scan did not start"
+for _ in $(seq 1 90); do
+  x /usr/bin/hostashi cloudpanel scan-status "$scan_id" >/tmp/cps.$$ 2>&1 || true
+  grep -q '"state": "\(done\|failed\)"' /tmp/cps.$$ && break
+  sleep 1
+done
+grep -q '"state": "done"' /tmp/cps.$$ || fail "scan: $(cat /tmp/cps.$$; x journalctl -u "hostashi-cpscan@$scan_id.service" --no-pager | tail -20)"
+rm -f /tmp/cps.$$
+expect_mode "/var/lib/hostashi-agent/cloudpanel/scans/scan-$scan_id.report" "600 root:root"
+x grep -q '"format":"hostashi-cloudpanel-scan/' "/var/lib/hostashi-agent/cloudpanel/scans/scan-$scan_id.report" || fail "scan report"
+x systemd-analyze security "hostashi-cpscan@$scan_id.service" | tail -1
 out=$(cp_import olddb:cpimp_db olddb2:cpimp_db2)
 grep -q '"files": 2' <<<"$out" || fail "first import: $out"
 # The dump came through the tunnel and belongs to the site user; the hardened

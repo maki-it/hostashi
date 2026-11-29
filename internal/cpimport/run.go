@@ -8,14 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"os"
 	"path/filepath"
 	"syscall"
 	"time"
 
 	"github.com/pkg/sftp"
-	"golang.org/x/crypto/ssh"
 	"golang.org/x/sys/unix"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
@@ -126,31 +124,11 @@ func run(ctx context.Context, cfg RunConfig, r Import) (st transfer.Stats, dumps
 		return st, dumps, err
 	}
 
-	src, sshCfg, err := cfg.Source.ClientConfig()
+	conn, err := cfg.Source.Dial(ctx)
 	if err != nil {
-		return st, dumps, fmt.Errorf("migration source: %w", err)
+		return st, dumps, err
 	}
-
-	d := net.Dialer{Timeout: sshCfg.Timeout}
-
-	nc, err := d.DialContext(ctx, "tcp", src.Addr())
-	if err != nil {
-		return st, dumps, fmt.Errorf("connect to %s: %w", src.Addr(), err)
-	}
-
-	c, chans, reqs, err := ssh.NewClientConn(nc, src.Addr(), sshCfg)
-	if err != nil {
-		_ = nc.Close()
-
-		return st, dumps, fmt.Errorf("ssh to %s: %w", src.Addr(), err)
-	}
-
-	conn := ssh.NewClient(c, chans, reqs)
 	defer conn.Close()
-
-	// Canceling the job closes the connection, which ends every read.
-	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
-	defer stop()
 
 	client, err := sftp.NewClient(conn)
 	if err != nil {

@@ -311,6 +311,7 @@ func handler(cfg Config, deps Deps) (http.Handler, *routeMux) {
 
 		if deps.CloudPanel != nil {
 			registerMigrations(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.CloudPanel, log)
+			registerCloudPanelScans(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.CloudPanel, log)
 
 			if deps.Sites != nil {
 				registerSnippetDraft(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.CloudPanel, deps.Sites, log)
@@ -598,6 +599,7 @@ func Run(ctx context.Context, cfg Config) error {
 	deps.CloudPanel = cpmigrate.New(st, box, migrationTarget(deps.Sites), cfg.Log)
 	deps.CloudPanel.Connect(siteCreator(deps.Sites, cfg.Log), RPCCloudPanelImports{C: client})
 	deps.CloudPanel.ConnectPools(cpmigrate.PoolLister(deps.Pools))
+	deps.CloudPanel.ConnectScanner(RPCCloudPanelScans{C: client})
 	deps.Sites.ResolveDefaultPool(func(ctx context.Context) (string, error) {
 		pools, err := deps.Pools(ctx)
 
