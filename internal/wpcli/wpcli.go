@@ -30,6 +30,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 )
@@ -162,6 +163,8 @@ type Runner struct {
 	Phar    string
 	Secrets map[string]string
 	Out     io.Writer
+	// now is the clock of the dump names; tests replace it.
+	now func() time.Time
 	// start runs one command; tests replace it.
 	start func(ctx context.Context, bin string, args []string, env []string, stdin io.Reader, out io.Writer) error
 }
@@ -307,7 +310,9 @@ func (r *Runner) stepper(php, home string, out io.Writer, secrets ...string) fun
 				_, _ = out.Write(captured.Bytes())
 			}
 
-			return "", fmt.Errorf("wpcli: wp %s %s: %w", s.Args[0], s.Args[1], err)
+			// The output goes back with the error, for a step whose
+			// failure does not end the run.
+			return captured.String(), fmt.Errorf("wpcli: wp %s %s: %w", s.Args[0], s.Args[1], err)
 		}
 
 		return captured.String(), nil

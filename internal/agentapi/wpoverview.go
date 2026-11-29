@@ -66,6 +66,11 @@ var (
 	wpVersionRe = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z.+_-]{0,39}$`)
 )
 
+// ValidWPVersion reports whether s looks like a version WP-CLI reports.
+func ValidWPVersion(s string) bool {
+	return wpVersionRe.MatchString(s)
+}
+
 // ValidateWPSlug checks a plugin or theme name that goes to WP-CLI as one
 // argument.
 func ValidateWPSlug(s string) error {
@@ -182,6 +187,11 @@ func parseItems(raw []byte, statuses []string, maxItems int, skipped *int) ([]WP
 
 // cleanTitle keeps printable text, at most maxWPItem characters.
 func cleanTitle(s string) string {
+	return cleanText(s, maxWPItem)
+}
+
+// cleanText keeps printable text, at most n characters.
+func cleanText(s string, n int) string {
 	kept := []rune{}
 
 	for _, r := range strings.TrimSpace(strings.ToValidUTF8(s, "")) {
@@ -190,8 +200,8 @@ func cleanTitle(s string) string {
 		}
 	}
 
-	if len(kept) > maxWPItem {
-		kept = append(kept[:maxWPItem], '…')
+	if len(kept) > n {
+		kept = append(kept[:n], '…')
 	}
 
 	return string(kept)
