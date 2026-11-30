@@ -8,7 +8,8 @@
 # nor the agent can change what this script does (root, 0755).
 #
 #   clamav-install check     read-only: exit 0 if the recorded state holds
-#                            (on: packages installed and freshclam enabled;
+#                            (on: packages installed, freshclam enabled and
+#                            its once-a-day variant off;
 #                            off or no record: nothing to do), else 1 with
 #                            the reason on stdout
 #   clamav-install install   install clamav and clamav-freshclam, enable
@@ -49,6 +50,10 @@ STATE_DIR=${HOSTASHI_CLAMAV_STATE_DIR:-/var/lib/hostashi-agent/clamav-install}
 PKGS=(clamav clamav-freshclam)
 PURGE=(clamav clamav-freshclam clamav-base)
 FRESHCLAM=clamav-freshclam.service
+# Debian's clamav-freshclam also enables a once-a-day freshclam (service
+# and timer) beside the daemon. Both take freshclam's log lock, so the
+# second one fails and stays "failed" for monitoring: the daemon is enough.
+ONCE=(clamav-freshclam-once.timer clamav-freshclam-once.service)
 RT_PKGS=(clamav-daemon clamdscan)
 CLAMD=clamav-daemon.service
 ONACC=clamav-clamonacc.service
@@ -65,6 +70,14 @@ export DEBIAN_FRONTEND=noninteractive
 APT_OPTS=(-o DPkg::Lock::Timeout=600 -y -qq --no-install-recommends)
 
 say() { echo "clamav-install: $*"; }
+
+# once_off switches the once-a-day freshclam off and clears a failure it
+# left; a distribution without these units has nothing to do.
+once_off() {
+  systemctl disable --now "${ONCE[@]}" >/dev/null 2>&1
+  systemctl reset-failed "${ONCE[@]}" >/dev/null 2>&1
+  return 0
+}
 
 # installed PKG: as pkg_installed in php-install.
 installed() {
@@ -170,6 +183,9 @@ check() {
     on)
       for p in "${PKGS[@]}"; do installed "$p" || { echo "$p not installed"; return 1; }; done
       [ "$(systemctl is-enabled "$FRESHCLAM" 2>/dev/null)" = enabled ] || { echo "$FRESHCLAM not enabled"; return 1; }
+      for p in "${ONCE[@]}"; do
+        [ "$(systemctl is-enabled "$p" 2>/dev/null)" != enabled ] || { echo "$p enabled beside $FRESHCLAM"; return 1; }
+      done
       ;;
     off) ;;
     *) echo "unknown state $(state)"; return 1;;
@@ -191,6 +207,7 @@ do_install() {
   apt-get "${APT_OPTS[@]}" update || { say "cannot update the package lists"; return 1; }
   apt-get "${APT_OPTS[@]}" install "${PKGS[@]}" || { say "cannot install ${PKGS[*]}"; return 1; }
   systemctl enable --now "$FRESHCLAM" || { say "cannot start $FRESHCLAM"; return 1; }
+  once_off
   dpkg-query -W -f='${Version}\n' clamav >"$STATE_DIR/version.tmp" && mv -f "$STATE_DIR/version.tmp" "$STATE_DIR/version"
   record on || return 1
   # A repair (install.sh runs install when check fails) also fixes the
@@ -211,6 +228,7 @@ do_repair() {
   if [ "$(state)" = on ]; then
     for p in "${PKGS[@]}"; do installed "$p" || { say "$p not installed"; return 1; }; done
     systemctl enable --now "$FRESHCLAM" || { say "cannot start $FRESHCLAM"; return 1; }
+    once_off
   fi
   if [ "$(rt_state)" = on ]; then
     for p in "${RT_PKGS[@]}"; do installed "$p" || { say "$p not installed"; return 1; }; done

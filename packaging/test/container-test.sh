@@ -599,6 +599,12 @@ for _ in $(seq 1 120); do
 done
 [ "$state" = on ] || fail "ClamAV not on ($state): $(x cat /tmp/api.out)"
 x dpkg-query -W clamav >/dev/null || fail "clamav not installed"
+# Debian's once-a-day freshclam would race the daemon and stay failed.
+for u in clamav-freshclam-once.timer clamav-freshclam-once.service; do
+  [ "$(x systemctl is-enabled "$u" 2>/dev/null)" != enabled ] || fail "$u enabled beside the freshclam daemon"
+  ! x systemctl is-failed --quiet "$u" || fail "$u left in the failed state"
+done
+x /usr/local/lib/hostashi/clamav-install check || fail "clamav-install check after switching on"
 x dpkg-query -W clamav-daemon >/dev/null 2>&1 && fail "clamav-daemon installed in the base mode"
 x sh -c 'echo "44d88612fea8a8f36de82e1278abb02f:68:Hostashi.Test.EICAR" >/var/lib/clamav/hostashi-test.hdb; chown clamav:clamav /var/lib/clamav/hostashi-test.hdb'
 # The EICAR test file, built here so no file in the repository is flagged.
