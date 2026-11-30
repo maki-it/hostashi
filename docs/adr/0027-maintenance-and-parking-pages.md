@@ -104,13 +104,13 @@ None left.
 
 **Consequences.** Pages written for Kim's CloudPanel setup work unchanged. `sub_filter` skips compressed responses; uploaded pages cannot contain precompressed `.br` or `.gz` files, so `brotli_static` never bypasses it [V: `agentapi.PageTypes`]. A visitor who sends an unusual Host header sees an empty domain instead.
 
-## Addendum 3: default pages (Proposed, 2026-11-30)
+## Addendum 3: default pages (Accepted by Kim, 2026-11-30)
 
 **Context.** Kim wants to set a maintenance page and a parking page as the default (Kim, 2026-11-30). Today every choice starts at the built-in page: the maintenance settings of a site, disabling a site (ADR-0047), parking a domain and deleting a site with parking (ADR-0048). An API request without a page gets the built-in page [V: `internal/hosting/pages.go`, `internal/hosting/parked.go`]. The panel already has a key/value table `settings` whose keys the code chooses [V: migration 0004].
 
 **Options.** (a) The default is only chosen in advance: each site and parked domain stores its own page as today, and a new default changes nothing that already shows a page. (b) Sites and domains without their own choice follow the default, so a new default changes what visitors see at once. Kim chose (a) on 2026-11-30.
 
-**Decision proposed.**
+**Decision.**
 
 - One default per kind (`maintenance`, `parking`), stored in `settings` as `status_pages.default.<kind>` with the id of an uploaded page. No setting means the built-in page of that kind. No migration.
 - `PUT /api/v1/status-pages/{id}/default` (scope `pages:write`) makes a page the default of its kind; a built-in page removes the own default. Every page in the API carries `default: true|false`. A change is written to the audit log as `page.default` with the old and new page.
