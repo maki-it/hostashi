@@ -780,6 +780,10 @@ function PlanView({ report, ready, query, onQuery }: PlanProps) {
   }
 
   const s = rep.plan.summary;
+  // The scan measures the homes unless it was told not to (skipUsage); a
+  // plan without any measured home leaves the column and the total out.
+  const measured = rep.plan.sites.some(isMeasured);
+  const total = rep.plan.sites.reduce((a, p) => ({ bytes: a.bytes + (p.homeBytes ?? 0), files: a.files + (p.homeInodes ?? 0) }), { bytes: 0, files: 0 });
   const columns: Column<PlanSite>[] = [
     {
       key: "site",
@@ -794,6 +798,16 @@ function PlanView({ report, ready, query, onQuery }: PlanProps) {
     },
     { key: "type", header: t("migrate.plan.type"), sortValue: (p) => p.type, cell: (p) => typeLabel(p.type) },
     { key: "php", header: t("migrate.plan.php"), sortValue: (p) => p.php, cell: (p) => p.php || <span className="ui-hint">{t("migrate.plan.none")}</span> },
+    ...(measured
+      ? [
+          {
+            key: "space",
+            header: t("migrate.plan.space"),
+            sortValue: (p: PlanSite) => p.homeBytes ?? -1,
+            cell: (p: PlanSite) => <SpaceValue site={p} />,
+          },
+        ]
+      : []),
     {
       key: "status",
       header: t("migrate.plan.status"),
@@ -827,7 +841,13 @@ function PlanView({ report, ready, query, onQuery }: PlanProps) {
         description={<Trans i18nKey="migrate.plan.from" components={{ time: <RelTime iso={rep.createdAt} /> }} />}
         actions={back}
       />
-      <Notice tone="info" title={t("migrate.plan.summary", { sites: s.sites, ready: s.import, review: s.review, skip: s.skip })}>
+      <Notice
+        tone="info"
+        title={
+          t("migrate.plan.summary", { sites: s.sites, ready: s.import, review: s.review, skip: s.skip }) +
+          (measured ? " " + t("migrate.plan.total", { count: total.files, files: formatCount(total.files), size: formatBytes(total.bytes) }) : "")
+        }
+      >
         {!ready ? t("migrate.plan.notReady") : t("migrate.plan.open")}
       </Notice>
       {error && <Notice tone="err" title={error} />}
@@ -861,6 +881,19 @@ function PlanView({ report, ready, query, onQuery }: PlanProps) {
       </Card>
     </>
   );
+}
+
+// isMeasured tells whether the scan measured the site's old home. A reverse
+// proxy site has no home, so it never counts as measured.
+const isMeasured = (p: PlanSite) => !p.proxy && (p.homeBytes !== undefined || p.homeInodes !== undefined);
+
+// SpaceValue shows what the old home uses: its size and its number of files.
+function SpaceValue({ site }: { site: PlanSite }) {
+  const { t } = useTranslation();
+  if (site.proxy) return <span className="ui-hint">{t("migrate.plan.none")}</span>;
+  if (!isMeasured(site)) return <span className="ui-hint">{t("migrate.plan.notMeasured")}</span>;
+  const files = site.homeInodes ?? 0;
+  return <>{t("migrate.plan.spaceValue", { count: files, files: formatCount(files), size: formatBytes(site.homeBytes ?? 0) })}</>;
 }
 
 type SiteViewProps = { report: string; site: PlanSite; php: string[]; ready: boolean; back: ReactNode; onChange: () => Promise<void> };
@@ -928,6 +961,14 @@ function PlanSiteView({ report, site, php, ready, back, onChange }: SiteViewProp
             <>
               <dt>{t("migrate.site.oldFiles")}</dt>
               <dd className="ui-mono ui-break">{site.docRoot}</dd>
+            </>
+          )}
+          {!site.proxy && (
+            <>
+              <dt>{t("migrate.site.space")}</dt>
+              <dd>
+                <SpaceValue site={site} />
+              </dd>
             </>
           )}
           {site.customSnippets > 0 && (

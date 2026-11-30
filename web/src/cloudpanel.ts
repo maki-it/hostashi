@@ -29,6 +29,7 @@ export type PlanSite = {
   pageCache?: string; // page cache preset proposed for a site that had a cache in front
   profile?: string; // application profile the new site gets, missing for the default (ADR-0069)
   homeBytes?: number; // what the old home uses, missing if not measured
+  homeInodes?: number; // files and directories in the old home, missing if not measured
   action: PlanAction;
   reasons: PlanReason[];
   source: string;

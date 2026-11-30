@@ -103,7 +103,13 @@
     "filter": "Filter sites",
     "filterPlaceholder": "Filter by site or domain",
     "allSites": "All sites",
-    "empty": "No site matches the filter."
+    "empty": "No site matches the filter.",
+    "space": "Space",
+    "spaceValue_one": "{{size}}, {{files}} file",
+    "spaceValue_other": "{{size}}, {{files}} files",
+    "notMeasured": "Not measured",
+    "total_one": "Together {{size}} in {{files}} file.",
+    "total_other": "Together {{size}} in {{files}} files."
   },
   "site": {
     "checkFirst": "Check these points first",
@@ -133,7 +139,8 @@
     "nodeStopped": "The app stays stopped. After the final sync, set its start command on the site's Web tab.",
     "pythonStopped": "The app stays stopped. After the final sync, install its packages into ~/.venv over SSH and set its start command on the site's Web tab.",
     "filesTitle": "Files and databases",
-    "dnsTitle": "DNS switch"
+    "dnsTitle": "DNS switch",
+    "space": "Space of the home"
   },
   "create": {
     "confirmChecked": "Confirm that you checked the points above.",

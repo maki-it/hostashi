@@ -624,6 +624,60 @@ describe("Migrate", () => {
     expect(calls.at(-1)).toEqual({ method: "PUT", path: "/api/v1/sites/shop/snippets", body: { server: "add_header X-Frame-Options SAMEORIGIN;\n", root: "" } });
   });
 
+  it("shows the space and files of each old home and their total", async () => {
+    const GiB = 1024 ** 3;
+    mockFetch({
+      [`GET ${base}/source`]: { body: readySource },
+      [`GET ${base}/reports/r1`]: {
+        body: {
+          id: "r1",
+          sites: 3,
+          createdAt: "2026-11-30T08:00:00Z",
+          plan: plan([
+            { ...planSite("shop", "import"), homeBytes: 2 * GiB, homeInodes: 12345 },
+            { ...planSite("blog", "review"), homeBytes: GiB / 2, homeInodes: 1 },
+            { ...planSite("old", "skip"), docRoot: "" },
+          ]),
+        },
+      },
+      "GET /api/v1/php/versions": { body: { installed: ["8.3"], available: [] } },
+    });
+    render(<Harness initial="report=r1" />);
+    expect(await screen.findByText("3 sites: 1 ready, 1 to review, 1 skipped. Together 2.5 GiB in 12,346 files.")).toBeInTheDocument();
+    const table = screen.getByRole("table", { name: "Plan" });
+    expect(within(table).getByRole("columnheader", { name: /Space/ })).toBeInTheDocument();
+    expect(within(table).getByText("2 GiB, 12,345 files")).toBeInTheDocument();
+    expect(within(table).getByText("512 MiB, 1 file")).toBeInTheDocument();
+    expect(within(table).getByText("Not measured")).toBeInTheDocument();
+  });
+
+  it("leaves the space out of a plan whose scan did not measure the homes", async () => {
+    mockFetch({
+      [`GET ${base}/source`]: { body: readySource },
+      [`GET ${base}/reports/r1`]: { body: { id: "r1", sites: 1, createdAt: "2026-11-30T08:00:00Z", plan: plan([planSite("shop", "import")]) } },
+      "GET /api/v1/php/versions": { body: { installed: ["8.3"], available: [] } },
+    });
+    render(<Harness initial="report=r1" />);
+    expect(await screen.findByText("1 sites: 1 ready, 0 to review, 0 skipped.")).toBeInTheDocument();
+    const table = screen.getByRole("table", { name: "Plan" });
+    expect(within(table).queryByRole("columnheader", { name: /Space/ })).not.toBeInTheDocument();
+  });
+
+  it("shows the space of the old home on the site page", async () => {
+    mockFetch({
+      [`GET ${base}/source`]: { body: readySource },
+      [`GET ${base}/reports/r1`]: {
+        body: { id: "r1", sites: 1, createdAt: "2026-11-30T08:00:00Z", plan: plan([{ ...planSite("shop", "import"), homeBytes: 3 * 1024 ** 2, homeInodes: 42 }]) },
+      },
+      "GET /api/v1/php/versions": { body: { installed: ["8.3"], available: [] } },
+      "GET /api/v1/pools": { body: { pools: [] } },
+    });
+    render(<Harness initial="report=r1&site=shop" />);
+    const facts = within(await screen.findByLabelText("Plan for shop"));
+    expect(facts.getByText("Space of the home")).toBeInTheDocument();
+    expect(facts.getByText("3 MiB, 42 files")).toBeInTheDocument();
+  });
+
   it("explains a rejected report", async () => {
     const user = userEvent.setup();
     mockFetch({
@@ -654,5 +708,19 @@ describe("Migrate in German", () => {
     const table = screen.getByRole("table", { name: "Plan" });
     expect(within(table).getByText("Bereit")).toBeInTheDocument();
     expect(within(table).getByText("Prüfen")).toBeInTheDocument();
+  });
+
+  it("shows the space of the old homes in German", async () => {
+    setLanguage("de");
+    mockFetch({
+      [`GET ${base}/source`]: { body: readySource },
+      [`GET ${base}/reports/r1`]: {
+        body: { id: "r1", sites: 1, createdAt: "2026-11-30T08:00:00Z", plan: plan([{ ...planSite("shop", "import"), homeBytes: 1536 * 1024 ** 2, homeInodes: 1234 }]) },
+      },
+      "GET /api/v1/php/versions": { body: { installed: ["8.3"], available: [] } },
+    });
+    render(<Harness initial="report=r1" />);
+    expect(await screen.findByText("1 Sites: 1 bereit, 0 zu prüfen, 0 übersprungen. Zusammen 1,5 GiB in 1.234 Dateien.")).toBeInTheDocument();
+    expect(within(screen.getByRole("table", { name: "Plan" })).getByText("1,5 GiB, 1.234 Dateien")).toBeInTheDocument();
   });
 });

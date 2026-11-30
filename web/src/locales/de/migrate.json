@@ -103,7 +103,13 @@
     "filter": "Sites filtern",
     "filterPlaceholder": "Nach Site oder Domain filtern",
     "allSites": "Alle Sites",
-    "empty": "Keine Site passt zum Filter."
+    "empty": "Keine Site passt zum Filter.",
+    "space": "Speicher",
+    "spaceValue_one": "{{size}}, {{files}} Datei",
+    "spaceValue_other": "{{size}}, {{files}} Dateien",
+    "notMeasured": "Nicht gemessen",
+    "total_one": "Zusammen {{size}} in {{files}} Datei.",
+    "total_other": "Zusammen {{size}} in {{files}} Dateien."
   },
   "site": {
     "checkFirst": "Prüf zuerst diese Punkte",
@@ -133,7 +139,8 @@
     "nodeStopped": "Die App bleibt gestoppt. Setz nach dem letzten Abgleich ihren Startbefehl im Tab „Web“ der Site.",
     "pythonStopped": "Die App bleibt gestoppt. Installier nach dem letzten Abgleich ihre Pakete per SSH in ~/.venv und setz ihren Startbefehl im Tab „Web“ der Site.",
     "filesTitle": "Dateien und Datenbanken",
-    "dnsTitle": "DNS-Umstellung"
+    "dnsTitle": "DNS-Umstellung",
+    "space": "Speicher des Homes"
   },
   "create": {
     "confirmChecked": "Bestätige, dass du die Punkte oben geprüft hast.",
