@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useId, useRef, useState, type PointerEvent } from "react";
+import { useId, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formatDateTime } from "../format";
 
@@ -191,19 +191,31 @@ export function Progress({ label, value, max, detail }: ProgressProps) {
   );
 }
 
-type MeterProps = { label: string; value: number; max: number; detail: string };
+type MeterProps = {
+  label: string;
+  value: number;
+  max: number;
+  detail: string;
+  /** Shown after the label, such as a badge; the label alone names the meter. */
+  tag?: ReactNode;
+  /** The accessible name when it should say more than the label. */
+  name?: string;
+};
 
 /** Meter is one horizontal bar of a share, such as the disk use of one file system. */
-export function Meter({ label, value, max, detail }: MeterProps) {
+export function Meter({ label, value, max, detail, tag, name }: MeterProps) {
   const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
   const tone = pct >= 90 ? " ui-meter-err" : pct >= 80 ? " ui-meter-warn" : "";
   return (
     <div className="ui-meter">
       <div className="ui-meter-head">
-        <strong>{label}</strong>
+        <strong className="ui-meter-label">
+          {label}
+          {tag}
+        </strong>
         <span>{detail}</span>
       </div>
-      <div className={"ui-meter-track" + tone} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-valuetext={detail}>
+      <div className={"ui-meter-track" + tone} role="meter" aria-label={name ?? label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-valuetext={detail}>
         <div className="ui-meter-fill" style={{ width: `${pct}%` }} />
       </div>
     </div>
