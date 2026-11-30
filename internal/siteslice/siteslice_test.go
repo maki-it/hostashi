@@ -330,6 +330,7 @@ func TestStop(t *testing.T) {
 	}
 
 	ctl.fail = errors.New("boom")
+
 	if err := m.Stop(t.Context(), "shop", 1005); err == nil {
 		t.Fatal("a failed stop is no error")
 	}
