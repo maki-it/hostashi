@@ -325,3 +325,31 @@ func TestRootSetShell(t *testing.T) {
 		t.Fatalf("unknown user: %v", err)
 	}
 }
+
+func TestRootSetHome(t *testing.T) {
+	m, _, name := rootEnv(t)
+	ctx := context.Background()
+
+	if _, err := m.Create(ctx, name, "test"); err != nil {
+		t.Fatal(err)
+	}
+
+	acc := sysuser.New(nil)
+
+	if err := acc.SetHome(ctx, name, "/srv/vol2/"+name); err != nil {
+		t.Fatal(err)
+	}
+
+	u, err := user.Lookup(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if u.HomeDir != "/srv/vol2/"+name {
+		t.Fatalf("home %q after SetHome", u.HomeDir)
+	}
+
+	if err := acc.SetHome(ctx, name+"x", "/srv/vol2/x"); !errors.Is(err, sites.ErrNotFound) {
+		t.Fatalf("unknown user: %v", err)
+	}
+}

@@ -246,3 +246,55 @@ func TestSetShell(t *testing.T) {
 		t.Fatalf("lock: %v", err)
 	}
 }
+
+func TestSetHome(t *testing.T) {
+	t.Parallel()
+
+	var calls []call
+
+	a := &Accounts{run: fakeRunner(0, "", nil, &calls)}
+
+	if err := a.SetHome(context.Background(), "blog", "/srv/vol2/blog"); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(calls) != 1 || calls[0].path != Usermod || !slices.Equal(calls[0].args, []string{"--home", "/srv/vol2/blog", "--", "blog"}) {
+		t.Fatalf("calls %+v", calls)
+	}
+
+	calls = nil
+
+	for _, c := range []struct{ name, home string }{
+		{"blog", ""},
+		{"blog", "/"},
+		{"blog", "srv/blog"},
+		{"blog", "/srv/../etc"},
+		{"blog", "/srv/vol2/blog/"},
+		{"blog", "/srv//blog"},
+		{"blog", "/srv/.hostashi-move/blog"},
+		{"blog", "/srv/vol2/blog:/bin/sh"},
+		{"blog", "/srv/vol2/blog\n/etc"},
+		{"blog", "/srv/vol 2/blog"},
+		{"root", "/srv/vol2/root"},
+		{"-G", "/srv/vol2/x"},
+		{"", "/srv/vol2/x"},
+	} {
+		if err := a.SetHome(context.Background(), c.name, c.home); err == nil {
+			t.Errorf("%+v accepted", c)
+		}
+	}
+
+	if len(calls) != 0 {
+		t.Fatalf("process started for invalid input: %v", calls)
+	}
+
+	a = &Accounts{run: fakeRunner(6, "usermod: user 'blog' does not exist", nil, &calls)}
+	if err := a.SetHome(context.Background(), "blog", "/srv/vol2/blog"); !errors.Is(err, sites.ErrNotFound) {
+		t.Fatalf("missing user: %v", err)
+	}
+
+	a = &Accounts{run: fakeRunner(1, "cannot lock /etc/passwd", nil, &calls)}
+	if err := a.SetHome(context.Background(), "blog", "/srv/vol2/blog"); err == nil || !strings.Contains(err.Error(), "exited with 1") {
+		t.Fatalf("lock: %v", err)
+	}
+}

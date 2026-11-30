@@ -4,8 +4,8 @@
 //
 // It is one of the reviewed places in product code allowed to start a process
 // (see the depguard rule in .golangci.yml). The exception is narrow: three
-// fixed binaries (useradd, userdel, and usermod for the login shell only,
-// ADR-0032) by absolute path, argument lists built here from validated names, no shell,
+// fixed binaries (useradd, userdel, and usermod for the login shell,
+// ADR-0032, and the home directory of a moved site, ADR-0082) by absolute path, argument lists built here from validated names, no shell,
 // an empty environment apart from PATH and LC_ALL, and no output returned to
 // callers.
 package sysuser
@@ -18,6 +18,8 @@ import (
 	"log/slog"
 	"os/exec"
 	"os/user"
+	"path"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -217,6 +219,42 @@ func (a *Accounts) SetShell(ctx context.Context, name, shell string) error {
 
 func shellArgs(name, shell string) []string {
 	return []string{"--shell", shell, "--", name}
+}
+
+// homeRe is a home directory usermod may write: absolute, of the
+// characters of pool paths and site names, never a passwd separator.
+var homeRe = regexp.MustCompile(`^(/[A-Za-z0-9_.-]+)+$`)
+
+// SetHome writes home as the home directory of site user name, after the
+// site moved to another storage pool (ADR-0082). It does not move files
+// (no --move-home); the agent copies the home itself.
+func (a *Accounts) SetHome(ctx context.Context, name, home string) error {
+	if err := agentapi.ValidateSiteUser(name); err != nil {
+		return err
+	}
+
+	if !homeRe.MatchString(home) || path.Clean(home) != home || strings.Contains(home, "/.") {
+		return fmt.Errorf("sysuser: home %q is not a clean absolute path", home)
+	}
+
+	code, out, err := a.run(ctx, Usermod, homeArgs(name, home))
+	if err != nil {
+		return fmt.Errorf("sysuser: usermod: %w", err)
+	}
+
+	if code == exitUserNotFound {
+		return fmt.Errorf("sysuser: %w: %s", sites.ErrNotFound, name)
+	}
+
+	if code != 0 {
+		return fmt.Errorf("sysuser: usermod exited with %d: %s", code, out)
+	}
+
+	return nil
+}
+
+func homeArgs(name, home string) []string {
+	return []string{"--home", home, "--", name}
 }
 
 // Delete runs userdel. A user that does not exist is not an error.
