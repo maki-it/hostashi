@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"strings"
 	"sync"
@@ -38,6 +37,16 @@ type copyWalk struct {
 	// srcHome and dstHome rewrite absolute link targets into the source
 	// home, so a shared path of a Git deploy points into the clone.
 	srcHome, dstHome string
+
+	// move copies the home of one site for a move to another pool
+	// (ADR-0082): nothing is skipped by name, entries of the site keep
+	// their group, and hard links, holes and extended attributes are kept.
+	move bool
+	// dstRoot is the target home, the base for the paths in inodes.
+	dstRoot int
+	// inodes maps a hard-linked source file to its first copy, by its path
+	// below the target home.
+	inodes map[inodeKey]string
 
 	dirs, files, links, bytes, skipped atomic.Int64
 
@@ -231,7 +240,7 @@ func (w *copyWalk) dir(sfd, dfd int, rel string, depth int) error {
 			p = rel + "/" + n
 		}
 
-		if copySkipped(p) {
+		if !w.move && copySkipped(p) {
 			continue
 		}
 
@@ -291,9 +300,13 @@ func (w *copyWalk) entry(sparent, dparent int, name, rel string, depth int) erro
 			return nil
 		}
 
+		if w.move && st.Nlink > 1 {
+			return w.copyHardLinked(sparent, dparent, name, rel, &st)
+		}
+
 		return w.copyFile(sparent, dparent, name, rel, &st)
 	case unix.S_IFLNK:
-		return w.copyLink(fd, dparent, name, rel)
+		return w.copyLink(fd, dparent, name, rel, &st)
 	case unix.S_IFIFO:
 		if err := unix.Mknodat(dparent, name, unix.S_IFIFO|0o600, 0); err != nil {
 			return w.createErr(rel, err)
@@ -367,7 +380,8 @@ func (w *copyWalk) copyDir(sparent, dparent int, name, rel string, st *unix.Stat
 		}
 	}
 
-	if err := unix.Fchown(dfd, int(w.uid), int(w.gid)); err != nil {
+	uid, gid := w.owner(st)
+	if err := unix.Fchown(dfd, uid, gid); err != nil {
 		return fmt.Errorf("chown %q: %w", rel, err)
 	}
 
@@ -378,6 +392,12 @@ func (w *copyWalk) copyDir(sparent, dparent int, name, rel string, st *unix.Stat
 	w.dirs.Add(1)
 
 	if err := w.dir(sfd, dfd, rel, depth+1); err != nil {
+		return err
+	}
+
+	// Attributes after the entries, so a default ACL of the folder does
+	// not hand its entries ACLs their source does not have.
+	if err := w.copyXattrs(sfd, dfd, rel); err != nil {
 		return err
 	}
 
@@ -412,32 +432,28 @@ func (w *copyWalk) copyFile(sparent, dparent int, name, rel string, st *unix.Sta
 	out := os.NewFile(uintptr(dfd), "dst")
 	defer out.Close()
 
-	if err := unix.Fchown(dfd, int(w.uid), int(w.gid)); err != nil {
+	uid, gid := w.owner(st)
+	if err := unix.Fchown(dfd, uid, gid); err != nil {
 		return fmt.Errorf("chown %q: %w", rel, err)
 	}
 
-	// ReadFrom uses copy_file_range where the file systems allow it; the
-	// chunks let a canceled job stop inside a large file.
-	for {
-		if err := w.ctx.Err(); err != nil {
-			return err
-		}
+	if w.move && st.Blocks*512 < st.Size {
+		err = w.copySparse(sfd, in, out, st.Size)
+	} else {
+		err = w.copyData(in, out)
+	}
 
-		n, err := out.ReadFrom(&io.LimitedReader{R: in, N: copyChunk})
-		w.bytes.Add(n)
-
-		if err != nil {
-			return fmt.Errorf("copy %q: %w", rel, err)
-		}
-
-		if n < copyChunk {
-			break
-		}
+	if err != nil {
+		return fmt.Errorf("copy %q: %w", rel, err)
 	}
 
 	// chown cleared setuid and setgid; they are not copied anyway.
 	if err := unix.Fchmod(dfd, st.Mode&0o777); err != nil {
 		return fmt.Errorf("chmod %q: %w", rel, err)
+	}
+
+	if err := w.copyXattrs(sfd, dfd, rel); err != nil {
+		return err
 	}
 
 	if err := setTimes(dfd, st); err != nil {
@@ -453,7 +469,7 @@ func (w *copyWalk) copyFile(sparent, dparent int, name, rel string, st *unix.Sta
 	return nil
 }
 
-func (w *copyWalk) copyLink(fd, dparent int, name, rel string) error {
+func (w *copyWalk) copyLink(fd, dparent int, name, rel string, st *unix.Stat_t) error {
 	if w.buf == nil {
 		w.buf = make([]byte, unix.PathMax)
 	}
@@ -472,7 +488,8 @@ func (w *copyWalk) copyLink(fd, dparent int, name, rel string) error {
 		return w.createErr(rel, err)
 	}
 
-	if err := unix.Fchownat(dparent, name, int(w.uid), int(w.gid), unix.AT_SYMLINK_NOFOLLOW); err != nil {
+	uid, gid := w.owner(st)
+	if err := unix.Fchownat(dparent, name, uid, gid, unix.AT_SYMLINK_NOFOLLOW); err != nil {
 		return fmt.Errorf("chown %q: %w", rel, err)
 	}
 
@@ -496,7 +513,8 @@ func (w *copyWalk) own(dparent int, name, rel string, st *unix.Stat_t) error {
 		return fmt.Errorf("%w: %q changed after it was created", ErrHomeUnsafe, rel)
 	}
 
-	if err := unix.Fchownat(fd, "", int(w.uid), int(w.gid), unix.AT_EMPTY_PATH|unix.AT_SYMLINK_NOFOLLOW); err != nil {
+	uid, gid := w.owner(st)
+	if err := unix.Fchownat(fd, "", uid, gid, unix.AT_EMPTY_PATH|unix.AT_SYMLINK_NOFOLLOW); err != nil {
 		return fmt.Errorf("chown %q: %w", rel, err)
 	}
 
