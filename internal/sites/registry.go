@@ -599,3 +599,27 @@ func (r *Registry) setDefault(name string) (Pool, error) {
 
 	return p, nil
 }
+
+// setPool moves site user to pool in the registry and persists it.
+func (r *Registry) setPool(user, pool string) error {
+	s, ok := r.sites[user]
+	if !ok {
+		return ErrNotFound
+	}
+
+	if _, ok := r.pools[pool]; !ok {
+		return fmt.Errorf("%w: pool %q is not registered", ErrPoolUnavailable, pool)
+	}
+
+	old := s
+	s.Pool = pool
+	r.sites[user] = s
+
+	if err := r.save(); err != nil {
+		r.sites[user] = old
+
+		return err
+	}
+
+	return nil
+}
