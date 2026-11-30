@@ -118,6 +118,9 @@ describe("Overview", () => {
     expect(within(screen.getByRole("region", { name: "Backups" })).getByText("OK")).toBeInTheDocument();
     const pools = within(screen.getByRole("region", { name: "Storage pools" }));
     expect(pools.getByRole("meter", { name: "default (default)" })).toHaveAttribute("aria-valuenow", "75");
+    // The default pool carries a badge, not "(default)" in its name.
+    expect(pools.getByText("Default")).toHaveClass("ui-badge");
+    expect(pools.queryByText("default (default)")).not.toBeInTheDocument();
     expect(pools.getByText("Not available")).toBeInTheDocument();
     expect(pools.getByRole("link", { name: "Open storage pools" })).toHaveAttribute("href", "#/pools");
   });

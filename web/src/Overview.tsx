@@ -325,13 +325,17 @@ function PoolUsage({ pools }: { pools: Pool[] }) {
       <div className="ui-stack">
         {pools.map((p) => {
           const used = poolUsed(p);
-          const label = p.default ? t("overview.pools.default", { name: p.name }) : p.name;
+          const name = p.default ? t("overview.pools.default", { name: p.name }) : p.name;
+          const tag = p.default ? <Badge tone="off">{t("server.pools.default")}</Badge> : null;
           const sites = t("overview.pools.sites", { count: p.sites });
           if (used === null || !p.totalBytes) {
             return (
               <div className="ui-meter" key={p.name}>
                 <div className="ui-meter-head">
-                  <strong>{label}</strong>
+                  <strong className="ui-meter-label">
+                    {p.name}
+                    {tag}
+                  </strong>
                   <span>
                     <Badge tone="err">{t("overview.pools.unavailable")}</Badge> {sites}
                   </span>
@@ -342,7 +346,9 @@ function PoolUsage({ pools }: { pools: Pool[] }) {
           return (
             <Meter
               key={p.name}
-              label={label}
+              label={p.name}
+              tag={tag}
+              name={name}
               value={used}
               max={p.totalBytes}
               detail={t("overview.pools.usage", { used: bytes(used), total: bytes(p.totalBytes), free: bytes(p.freeBytes ?? 0), sites })}
