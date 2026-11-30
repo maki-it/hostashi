@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "./App";
@@ -44,6 +44,9 @@ describe("App start", () => {
     mockFetch({ ...noSetup, "GET /api/v1/auth/me": { body: { ...admin, auth: "session" } } });
     const { unmount } = render(<App />);
     await screen.findByRole("heading", { name: "Overview", level: 1 });
+    // The heading can show before the shell's effects ran; wait for the
+    // observer.
+    await waitFor(() => expect(measured).toBeDefined());
     const top = document.querySelector<HTMLElement>(".app-top")!;
     Object.defineProperty(top, "offsetHeight", { configurable: true, value: 81 });
     measured?.();
