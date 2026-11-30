@@ -87,6 +87,11 @@ commands:
             create a static site with its domains, delete a site with its
             data, or list the sites, through the panel's API (needs
             hostashi login)
+  site move [-allow-no-quota] [-wait] NAME POOL
+            move a site's files to another storage pool (ADR-0082): the
+            site shows its maintenance page during the final pass;
+            -allow-no-quota drops a disk limit the pool cannot enforce,
+            -wait follows the move until it ends (needs hostashi login)
   pool add [-default] NAME PATH | pool remove NAME | pool list
             storage pools for site homes (ADR-0016, root on the server):
             PATH is a mounted, empty ext4 or XFS volume with nosuid,nodev

@@ -30,7 +30,7 @@ func adminCmd(ctx context.Context, c *agentrpc.Client, cmd string, args []string
 	}
 
 	switch sub := cmd + " " + args[0]; {
-	case sub == "site create" || sub == "site delete" || sub == "site list":
+	case sub == "site create" || sub == "site delete" || sub == "site list" || sub == "site move":
 		return siteCmd(ctx, args, out)
 	case sub == "site files" && len(args) == 2:
 		r, err := agentapi.FilesOpen.Call(ctx, c, agentapi.FilesOpenRequest{Site: args[1]})

@@ -184,6 +184,9 @@ var table = map[Action]Rule{
 
 	// nginx runs for every site, so snippets stay with admins (ADR-0029).
 	"sites.snippets:write": admSite("sites.snippets:write"),
+	// A move to another storage pool takes space on another volume and
+	// stops the site for its final pass, like the pool settings (ADR-0082).
+	"sites:move": admSite("system:write"),
 	// DNS-01 gets certificates through the admins' DNS accounts, also for
 	// names that do not point to this server (ADR-0076).
 	"sites.tls.challenge:write": admSite("sites:write"),

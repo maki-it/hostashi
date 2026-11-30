@@ -4,11 +4,13 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 // apiSite is the part of a site the CLI prints.
@@ -27,8 +29,11 @@ type apiSite struct {
 //	site create NAME DOMAIN[,DOMAIN...] [POOL]
 //	site delete NAME
 //	site list
+//	site move [-allow-no-quota] [-wait] NAME POOL
 func siteCmd(ctx context.Context, args []string, out io.Writer) error {
 	switch {
+	case len(args) >= 1 && args[0] == "move":
+		return siteMoveCmd(ctx, args[1:], out)
 	case len(args) == 1 && args[0] == "list":
 		var r struct {
 			Sites []apiSite `json:"sites"`
@@ -66,6 +71,81 @@ func siteCmd(ctx context.Context, args []string, out io.Writer) error {
 		fmt.Fprintf(out, "deleted site %s\n", args[1])
 	default:
 		return errUsage
+	}
+
+	return nil
+}
+
+// apiMove is the part of a move the CLI prints.
+type apiMove struct {
+	FromPool string `json:"fromPool"`
+	ToPool   string `json:"toPool"`
+	Phase    string `json:"phase"`
+	Running  bool   `json:"running"`
+	Error    string `json:"error"`
+	OldCopy  string `json:"oldCopy"`
+}
+
+// moveWaitEvery is how often "site move -wait" asks for the state.
+var moveWaitEvery = 2 * time.Second
+
+// siteMoveCmd starts moving a site to another storage pool (ADR-0082);
+// with -wait it follows the move until it ends and fails when the move
+// did not finish.
+func siteMoveCmd(ctx context.Context, args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("site move", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+
+	noQuota := fs.Bool("allow-no-quota", false, "")
+	wait := fs.Bool("wait", false, "")
+
+	if fs.Parse(args) != nil || fs.NArg() != 2 {
+		return errUsage
+	}
+
+	name, path := fs.Arg(0), "/sites/"+url.PathEscape(fs.Arg(0))+"/move"
+	in := struct {
+		Pool         string `json:"pool"`
+		AllowNoQuota bool   `json:"allowNoQuota,omitempty"`
+	}{Pool: fs.Arg(1), AllowNoQuota: *noQuota}
+
+	var m apiMove
+	if err := apiDo(ctx, http.MethodPost, path, in, &m); err != nil {
+		return err
+	}
+
+	fmt.Fprintf(out, "moving site %s from pool %s to %s\n", name, m.FromPool, m.ToPool)
+
+	if !*wait {
+		return nil
+	}
+
+	phase := m.Phase
+	fmt.Fprintln(out, phase)
+
+	for m.Running {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(moveWaitEvery):
+		}
+
+		if err := apiDo(ctx, http.MethodGet, path, nil, &m); err != nil {
+			return err
+		}
+
+		if m.Phase != phase {
+			phase = m.Phase
+			fmt.Fprintln(out, phase)
+		}
+	}
+
+	if m.Phase != "done" {
+		return fmt.Errorf("the move of %s ended %s: %s", name, m.Phase, m.Error)
+	}
+
+	if m.Error != "" {
+		fmt.Fprintf(out, "note: %s\n", m.Error)
 	}
 
 	return nil

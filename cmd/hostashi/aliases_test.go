@@ -405,3 +405,48 @@ func TestFirewallBansPages(t *testing.T) {
 		t.Errorf("extra argument = %d", code)
 	}
 }
+
+func TestSiteMoveOverAPI(t *testing.T) {
+	got := fakeAPI(t, map[string]string{
+		"POST /api/v1/sites/shop/move": `{"fromPool":"default","toPool":"vol2","phase":"copying","running":true}`,
+		"GET /api/v1/sites/shop/move":  `{"fromPool":"default","toPool":"vol2","phase":"done","running":false,"oldCopy":"shop-x"}`,
+	})
+
+	defer func(d time.Duration) { moveWaitEvery = d }(moveWaitEvery)
+
+	moveWaitEvery = time.Millisecond
+
+	code, out, errOut := runCLI(t, "", "site", "move", "-wait", "-allow-no-quota", "shop", "vol2")
+	if code != 0 || !strings.Contains(out, "moving site shop from pool default to vol2") || !strings.Contains(out, "copying\ndone\n") {
+		t.Fatalf("move -wait = %d: %s %s", code, out, errOut)
+	}
+
+	if b := got["POST /api/v1/sites/shop/move"]; b != `{"pool":"vol2","allowNoQuota":true}` {
+		t.Errorf("body %q", b)
+	}
+
+	for _, args := range [][]string{{"site", "move", "shop"}, {"site", "move", "-fast", "shop", "vol2"}} {
+		if code, _, _ := runCLI(t, "", args...); code != 2 {
+			t.Errorf("%v = %d, want usage", args, code)
+		}
+	}
+}
+
+func TestSiteMoveFailedOverAPI(t *testing.T) {
+	fakeAPI(t, map[string]string{
+		"POST /api/v1/sites/shop/move": `{"fromPool":"default","toPool":"vol2","phase":"copying","running":true}`,
+		"GET /api/v1/sites/shop/move":  `{"fromPool":"default","toPool":"vol2","phase":"failed","running":false,"error":"final pass: the copy failed"}`,
+	})
+
+	defer func(d time.Duration) { moveWaitEvery = d }(moveWaitEvery)
+
+	moveWaitEvery = time.Millisecond
+
+	if code, out, _ := runCLI(t, "", "site", "move", "shop", "vol2"); code != 0 || strings.Contains(out, "failed") {
+		t.Fatalf("move without -wait = %d: %s", code, out)
+	}
+
+	if code, _, errOut := runCLI(t, "", "site", "move", "-wait", "shop", "vol2"); code != 1 || !strings.Contains(errOut, "ended failed: final pass: the copy failed") {
+		t.Fatalf("failed move = %d: %s", code, errOut)
+	}
+}

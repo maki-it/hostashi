@@ -91,10 +91,11 @@ var completionTree = &compNode{sub: cmds(
 		leaf("hostname", "set the hostname"),
 		leaf("reboot", "reboot after typing the hostname"),
 	)},
-	&compNode{name: "site", help: "create, delete and list sites", sub: cmds(
+	&compNode{name: "site", help: "create, delete, list and move sites", sub: cmds(
 		leaf("create", "create a static site"),
 		leaf("delete", "delete a site with its data"),
 		leaf("list", "list the sites"),
+		&compNode{name: "move", help: "move a site to another storage pool", flags: []string{"-allow-no-quota", "-wait"}},
 		leaf("files", "start the file manager's socket of a site"),
 		&compNode{name: "limits", help: "show or change a site's limits", args: limitKeys, argsFrom: 1},
 	)},
