@@ -14,7 +14,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
-import { answer, updatedOverview } from "./wiki-fixtures.mjs";
+import { answer, runningMove, updatedOverview } from "./wiki-fixtures.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 // SHOTS_OUT, SHOTS_SCHEME (light, dark), SHOTS_WIDTH and SHOTS_LOCALE
@@ -611,6 +611,25 @@ const shots = [
       await page.getByRole("heading", { name: "Save this token now" }).waitFor();
     },
   },
+  {
+    name: "site-move",
+    hash: "#/sites/shop",
+    ready: "text=/Actions|Aktionen/",
+    act: async (page) => {
+      await page.getByRole("button", { name: /^(Actions|Aktionen)$/ }).click();
+      await page.getByRole("menuitem", { name: /pool/i }).click();
+      await page.getByRole("textbox", { name: /shop/ }).fill("shop");
+      await page.getByRole("button", { name: /vol1/ }).evaluate((b) => b.scrollIntoView({ block: "center" }));
+    },
+  },
+  {
+    name: "site-move-status",
+    hash: "#/sites/shop",
+    answers: { "**/api/v1/sites/shop/move": runningMove },
+    ready: "text=/Final pass|Letzter Durchlauf/",
+    act: async (page) => page.getByRole("list", { name: /move|Umzugs/ }).evaluate((h) => h.scrollIntoView({ block: "center" })),
+  },
+  { name: "pools-moved", hash: "#/pools", ready: "table", full: true },
 ];
 
 const only = process.argv.slice(2);

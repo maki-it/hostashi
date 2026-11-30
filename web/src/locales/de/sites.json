@@ -72,7 +72,13 @@
     "not_found": "Diese Site gibt es nicht mehr. Lade die Seite neu.",
     "forbidden": "Nur Admins können Sites verwalten.",
     "agent_timeout": "Der Server hat nicht rechtzeitig geantwortet. Lade die Seite neu, um zu sehen, ob die Änderung durchgeführt wurde.",
-    "agent_unavailable": "Die Änderung konnte nicht abgeschlossen werden. Versuch es noch einmal."
+    "agent_unavailable": "Die Änderung konnte nicht abgeschlossen werden. Versuch es noch einmal.",
+    "move_unavailable": "Sites umziehen ist in diesem Panel nicht verfügbar.",
+    "move_running": "Eine andere Site zieht gerade um. Es zieht immer nur eine Site um; warte, bis sie fertig ist.",
+    "same_pool": "Die Site liegt schon auf diesem Pool.",
+    "no_quota": "Dieser Pool kann das Speicherlimit der Site nicht durchsetzen. Bestätige, dass die Site ohne Limit umzieht.",
+    "move_past_switch": "Der Umzug hat schon umgeschaltet und lässt sich nicht mehr abbrechen.",
+    "no_move": "Die Site hat keinen Umzug, der sich anzeigen oder abbrechen lässt."
   },
   "check": {
     "nameEmpty": "Gib einen Namen ein.",
@@ -437,7 +443,8 @@
     "databases": "Datenbanken …",
     "restartPhp": "PHP neu starten …",
     "services": "Dienste …",
-    "permissions": "Dateirechte zurücksetzen …"
+    "permissions": "Dateirechte zurücksetzen …",
+    "move": "Auf anderen Pool umziehen …"
   },
   "typeCard": {
     "title": "Site-Typ",
@@ -750,5 +757,41 @@
       "pausedText": "Der Cron-Job ist unter Cron-Jobs pausiert: Die geplanten Ereignisse von WordPress laufen erst wieder, wenn du ihn fortsetzt.",
       "slow": "Die Änderung dauert länger als erwartet. Lade die Seite neu, um den aktuellen Stand zu sehen."
     }
+  },
+  "move": {
+    "badge": "Zieht nach {{pool}} um",
+    "title": "Auf einen anderen Storage-Pool umziehen",
+    "intro": "Zieht den Home-Ordner der Site von <code>{{pool}}</code> auf einen anderen Pool um. Datenbanken bleiben, wo sie sind.",
+    "howCopy": "Die Dateien werden kopiert, während die Site weiterläuft.",
+    "howFinal": "Für einen letzten Durchlauf wird die Site gestoppt und zeigt ihre Wartungsseite. Das dauert Sekunden bis Minuten, je nachdem, wie viele Dateien sich geändert haben.",
+    "howKeep": "Danach startet die Site auf dem neuen Pool. Ihre alten Dateien bleiben 7 Tage auf dem alten Pool, falls etwas fehlt.",
+    "loadingPools": "Storage-Pools werden geladen …",
+    "noOtherPool": "Es gibt keinen anderen eingebundenen Pool, auf den die Site umziehen kann.",
+    "target": "Umziehen nach",
+    "poolFree": "{{pool}} ({{free}} frei)",
+    "allowNoQuota": "Trotzdem umziehen",
+    "allowNoQuotaHint": "Die Site hat ein Speicherlimit, aber {{pool}} kann es nicht durchsetzen. Auf {{pool}} gilt das Limit nicht mehr.",
+    "confirmHint": "Während des letzten Durchlaufs ist die Site offline.",
+    "submit": "Nach {{pool}} umziehen",
+    "starting": "Umzug wird gestartet …",
+    "statusTitle": "Umzug auf einen anderen Storage-Pool",
+    "running": "Läuft",
+    "fromTo": "Von <code>{{from}}</code> nach <code>{{to}}</code>, gestartet {{date}}.",
+    "progress": "Schritte des Umzugs",
+    "stepCopy": "Dateien kopieren, während die Site läuft",
+    "stepFinal": "Letzter Durchlauf, während die Site ihre Wartungsseite zeigt",
+    "stepSwitch": "Auf den neuen Pool umschalten",
+    "stepStart": "Site wieder starten",
+    "soFar": "Bisher {{files}} Dateien, {{bytes}} kopiert.",
+    "soFarFinal": "Letzter Durchlauf: bisher {{files}} Dateien, {{bytes}} geprüft.",
+    "stopped": "Die Site ist offline und zeigt ihre Wartungsseite, bis der Umzug fertig ist.",
+    "aborting": "Der Umzug wird abgebrochen. Die Site bleibt auf ihrem Pool.",
+    "reverting": "Der Umzug ist nach dem Umschalten fehlgeschlagen und wird rückgängig gemacht. Die Site kommt auf ihren alten Pool zurück.",
+    "cancelRequested": "Wird abgebrochen. Der Umzug hält vor dem Umschalten an.",
+    "cancel": "Umzug abbrechen",
+    "done": "Die Site läuft jetzt auf {{pool}}.",
+    "oldCopy": "Die alten Dateien bleiben bis {{date}} als <code>{{name}}</code> auf <code>{{pool}}</code>. Früher löschen kannst du sie unter Server › Storage-Pools.",
+    "failed": "Der Umzug ist fehlgeschlagen. Die Site läuft wie vorher auf {{pool}}.",
+    "canceled": "Der Umzug wurde abgebrochen. Die Site läuft wie vorher auf {{pool}}."
   }
 }

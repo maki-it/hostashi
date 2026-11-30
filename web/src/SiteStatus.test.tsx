@@ -110,9 +110,9 @@ describe("SiteActions", () => {
     button.focus();
     await user.keyboard("{ArrowDown}");
     const menu = screen.getByRole("menu", { name: "Actions for blog" });
-    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Rename…", "Copy site…", "Change domains…", "Databases…", "Restart PHP…", "Reset file permissions…"]);
+    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Rename…", "Copy site…", "Move to another pool…", "Change domains…", "Databases…", "Restart PHP…", "Reset file permissions…"]);
     expect(within(menu).getByRole("menuitem", { name: "Rename…" })).toHaveFocus();
-    await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+    await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{Enter}");
     expect(onTab).toHaveBeenCalledWith("domains");
     expect(screen.queryByRole("menu")).toBeNull();
     // Rename opens its card on the overview.
@@ -127,6 +127,7 @@ describe("SiteActions", () => {
     render(<SiteActions site={blog} groups={groupsForSite(blog)} staff={false} admin={false} onTab={() => undefined} onCard={() => undefined} />);
     await user.click(screen.getByRole("button", { name: "Actions" }));
     expect(screen.queryByRole("menuitem", { name: "Copy site…" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Move to another pool…" })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: "Restart PHP…" })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: "Change domains…" })).toBeNull();
     await user.keyboard("{Escape}");

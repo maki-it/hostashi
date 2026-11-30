@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useCallback, useEffect, useState } from "react";
+import { Trash } from "@phosphor-icons/react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { formatBytes } from "./format";
+import { formatBytes, formatDateTime } from "./format";
+import { deleteMovedHome, listMovedHomes, type MovedHome } from "./moves";
 import { serviceMessage } from "./services";
 import { listPools, poolNameProblem, poolNote, poolUsed, renamePool, setDefaultPool, type Pool } from "./sites";
-import { Badge, Button, Card, Field, Meter, Notice, PageHead } from "./ui";
+import { Badge, Button, Card, Field, IconButton, Meter, Notice, PageHead, RowActions, Table, type Column } from "./ui";
 
 /**
  * Pools lists the storage pools with their usage (ADR-0016) and lets an
@@ -69,6 +71,7 @@ export function Pools() {
               onRename={(to) => void run(p.name, () => renamePool(p.name, to), (n) => t("server.pools.renameDone", { old: p.name, name: n.name }))}
             />
           ))}
+          <OldCopies />
           <AddHint />
         </>
       )}
@@ -174,6 +177,148 @@ function PoolCard({
         )}
       </div>
     </Card>
+  );
+}
+
+// OldCopies lists the old homes that moves keep for seven days (ADR-0082)
+// and deletes one earlier after the site's name is typed.
+function OldCopies() {
+  const { t } = useTranslation();
+  const [homes, setHomes] = useState<MovedHome[] | null>(null);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+  const [deleting, setDeleting] = useState<MovedHome | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setHomes(await listMovedHomes());
+    } catch (err) {
+      setHomes([]);
+      setError(serviceMessage(err));
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const columns: Column<MovedHome>[] = [
+    {
+      key: "site",
+      header: t("server.pools.moved.site"),
+      main: true,
+      cell: (h) => (
+        <span className="ui-cell-main">
+          <strong>{h.site}</strong>
+          <span className="ui-mono">{h.name}</span>
+        </span>
+      ),
+    },
+    { key: "pool", header: t("server.pools.moved.pool"), cell: (h) => <code>{h.pool}</code> },
+    { key: "moved", header: t("server.pools.moved.movedAt"), cell: (h) => formatDateTime(new Date(h.movedAt)) },
+    { key: "expires", header: t("server.pools.moved.expiresAt"), cell: (h) => formatDateTime(new Date(h.expiresAt)) },
+    {
+      key: "actions",
+      header: t("server.pools.moved.delete"),
+      srHeader: true,
+      cell: (h) => (
+        <RowActions>
+          <IconButton
+            label={t("server.pools.moved.deleteLabel", { site: h.site, pool: h.pool })}
+            text={t("server.pools.moved.delete")}
+            icon={<Trash size={16} />}
+            danger
+            onClick={() => {
+              setDone("");
+              setError("");
+              setDeleting(h);
+            }}
+          />
+        </RowActions>
+      ),
+    },
+  ];
+
+  return (
+    <Card title={t("server.pools.moved.title")} padded={false}>
+      <div className="ui-card-body ui-stack">
+        <p className="ui-hint ui-flush">{t("server.pools.moved.intro")}</p>
+        {error && <Notice tone="err" title={error} />}
+        {done && <Notice tone="ok" title={done} />}
+      </div>
+      {homes === null ? (
+        <p className="ui-card-body" aria-busy="true">
+          {t("server.pools.moved.loading")}
+        </p>
+      ) : (
+        <Table
+          label={t("server.pools.moved.label")}
+          columns={columns}
+          rows={homes}
+          rowKey={(h) => h.pool + "/" + h.name}
+          empty={t("server.pools.moved.none")}
+          compact
+          after={(h) =>
+            deleting?.pool === h.pool && deleting.name === h.name ? (
+              <DeleteOldCopy
+                home={h}
+                onCancel={() => setDeleting(null)}
+                onDeleted={() => {
+                  setDeleting(null);
+                  setDone(t("server.pools.moved.deleted", { site: h.site }));
+                  void load();
+                }}
+              />
+            ) : null
+          }
+        />
+      )}
+    </Card>
+  );
+}
+
+function DeleteOldCopy({ home, onCancel, onDeleted }: { home: MovedHome; onCancel: () => void; onDeleted: () => void }) {
+  const { t } = useTranslation();
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await deleteMovedHome(home.pool, home.name);
+      onDeleted();
+    } catch (err) {
+      setError(serviceMessage(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="ui-stack" onSubmit={(e) => void submit(e)} aria-label={t("server.pools.moved.deleteTitle", { site: home.site })}>
+      <p className="ui-flush">
+        <Trans i18nKey="server.pools.moved.deleteText" values={{ name: home.name, pool: home.pool }} components={{ code: <code /> }} />
+      </p>
+      <div className="ui-narrow">
+        <Field
+          label={<Trans i18nKey="sites.confirm.type" values={{ name: home.site }} components={{ code: <code className="ui-confirm-phrase" /> }} />}
+          hint={t("sites.confirm.undone")}
+        >
+          <input className="ui-input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} autoFocus />
+        </Field>
+      </div>
+      {error && <Notice tone="err" title={error} />}
+      <div className="ui-row">
+        <Button type="submit" variant="danger" disabled={busy || typed !== home.site}>
+          {t("server.pools.moved.deleteSubmit")}
+        </Button>
+        <Button disabled={busy} onClick={onCancel}>
+          {t("common.actions.cancel")}
+        </Button>
+      </div>
+    </form>
   );
 }
 

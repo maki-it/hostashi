@@ -14,7 +14,7 @@ const gone: Pool = { name: "vol2", path: "/srv/vol2", sites: 0, available: false
 
 describe("Pools", () => {
   it("lists the pools with usage, quota and the default", async () => {
-    mockFetch({ "GET /api/v1/pools": { body: { pools: [home, vol1, gone] } } });
+    mockFetch({ "GET /api/v1/pools": { body: { pools: [home, vol1, gone] } }, "GET /api/v1/pools/moved": { body: { homes: [] } } });
     render(<Pools />);
 
     const card = await screen.findByRole("region", { name: "default" });
@@ -33,6 +33,33 @@ describe("Pools", () => {
     expect(within(v2).getByRole("button", { name: "Make default" })).toBeDisabled();
     expect(within(v2).queryByRole("meter")).not.toBeInTheDocument();
     expect(screen.getByText(/hostashi pool add \[-default\] NAME PATH/)).toBeInTheDocument();
+  });
+
+  it("lists the old files of moves and deletes one after the site's name", async () => {
+    const old = { pool: "default", name: "shop-20261130T101000Z", site: "shop", movedAt: "2026-11-30T10:10:00Z", expiresAt: "2026-12-07T10:10:00Z" };
+    let homes = [old];
+    const calls = mockFetch({
+      "GET /api/v1/pools": { body: { pools: [home] } },
+      "GET /api/v1/pools/moved": () => ({ body: { homes } }),
+      "DELETE /api/v1/pools/default/moved/shop-20261130T101000Z": () => {
+        homes = [];
+        return { status: 204 };
+      },
+    });
+    const user = userEvent.setup();
+    render(<Pools />);
+
+    const card = await screen.findByRole("region", { name: "Old files after moves" });
+    expect(await within(card).findByText("shop-20261130T101000Z")).toBeInTheDocument();
+    await user.click(within(card).getByRole("button", { name: "Delete the old files of shop on default" }));
+    const submit = within(card).getByRole("button", { name: "Delete old files" });
+    expect(submit).toBeDisabled();
+    await user.type(within(card).getByRole("textbox", { name: "Type shop to confirm" }), "shop");
+    await user.click(submit);
+
+    expect(await within(card).findByText("The old files of shop are deleted.")).toBeInTheDocument();
+    expect(within(card).getByText("No old files are kept.")).toBeInTheDocument();
+    expect(calls).toContainEqual({ method: "DELETE", path: "/api/v1/pools/default/moved/shop-20261130T101000Z", body: undefined });
   });
 
   it("makes a pool the default", async () => {

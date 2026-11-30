@@ -72,7 +72,13 @@
     "not_found": "This site does not exist any more. Reload the page.",
     "forbidden": "Only administrators can manage sites.",
     "agent_timeout": "The server did not answer in time. Reload the page to see whether the change was made.",
-    "agent_unavailable": "The change could not be completed. Try again."
+    "agent_unavailable": "The change could not be completed. Try again.",
+    "move_unavailable": "Moving sites is not available on this panel.",
+    "move_running": "Another site is moving. One site moves at a time; wait until it is done.",
+    "same_pool": "The site is on this pool already.",
+    "no_quota": "This pool cannot enforce the site's disk limit. Confirm that the site moves without it.",
+    "move_past_switch": "The move is past its switch and can no longer be canceled.",
+    "no_move": "The site has no move to show or cancel."
   },
   "check": {
     "nameEmpty": "Enter a name.",
@@ -437,7 +443,8 @@
     "databases": "Databases…",
     "restartPhp": "Restart PHP…",
     "services": "Services…",
-    "permissions": "Reset file permissions…"
+    "permissions": "Reset file permissions…",
+    "move": "Move to another pool…"
   },
   "typeCard": {
     "title": "Site type",
@@ -750,5 +757,41 @@
       "pausedText": "The cron job is paused under Cron jobs: WordPress's scheduled events do not run until you resume it.",
       "slow": "The change takes longer than expected. Reload the page to see the current state."
     }
+  },
+  "move": {
+    "badge": "Moving to {{pool}}",
+    "title": "Move to another storage pool",
+    "intro": "Moves the site's home directory from <code>{{pool}}</code> to another pool. Databases stay where they are.",
+    "howCopy": "The files are copied while the site keeps running.",
+    "howFinal": "For a final pass the site is stopped and shows its maintenance page. This takes seconds to minutes, depending on how many files changed.",
+    "howKeep": "The site then starts on the new pool. Its old files stay on the old pool for 7 days, in case something is missing.",
+    "loadingPools": "Loading the storage pools…",
+    "noOtherPool": "There is no other mounted pool to move the site to.",
+    "target": "Move to",
+    "poolFree": "{{pool}} ({{free}} free)",
+    "allowNoQuota": "Move anyway",
+    "allowNoQuotaHint": "The site has a disk limit, but {{pool}} cannot enforce it. On {{pool}} the limit no longer applies.",
+    "confirmHint": "The site is offline for the final pass.",
+    "submit": "Move to {{pool}}",
+    "starting": "Starting the move…",
+    "statusTitle": "Move to another storage pool",
+    "running": "Running",
+    "fromTo": "From <code>{{from}}</code> to <code>{{to}}</code>, started {{date}}.",
+    "progress": "Steps of the move",
+    "stepCopy": "Copy the files while the site runs",
+    "stepFinal": "Final pass while the site shows its maintenance page",
+    "stepSwitch": "Switch to the new pool",
+    "stepStart": "Start the site again",
+    "soFar": "{{files}} files, {{bytes}} copied so far.",
+    "soFarFinal": "Final pass: {{files}} files, {{bytes}} checked so far.",
+    "stopped": "The site is offline and shows its maintenance page until the move is done.",
+    "aborting": "The move is being canceled. The site stays on its pool.",
+    "reverting": "The move failed after the switch and is being undone. The site goes back to its old pool.",
+    "cancelRequested": "Canceling. The move stops before the switch.",
+    "cancel": "Cancel move",
+    "done": "The site now runs on {{pool}}.",
+    "oldCopy": "The old files stay on <code>{{pool}}</code> as <code>{{name}}</code> until {{date}}. Delete them earlier under Server › Storage pools.",
+    "failed": "The move failed. The site runs on {{pool}} as before.",
+    "canceled": "The move was canceled. The site runs on {{pool}} as before."
   }
 }

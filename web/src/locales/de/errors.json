@@ -19,5 +19,7 @@
   "postgresql_not_yet": "Das geht für PostgreSQL-Datenbanken noch nicht.",
   "rate_limited": "Zu viele Versuche. Warte ein paar Minuten und versuch es dann noch einmal.",
   "setup_not_allowed": "Das Setup-Token ist falsch oder abgelaufen.",
-  "unknown_db_server": "Dieser Datenbankserver existiert nicht mehr. Lade die Seite neu."
+  "unknown_db_server": "Dieser Datenbankserver existiert nicht mehr. Lade die Seite neu.",
+  "site_moving": "Die Site zieht gerade auf einen anderen Storage-Pool um. Versuch es nach dem Umzug noch einmal.",
+  "site_work_running": "Eine Kopie, ein Deploy oder ein Scan der Site läuft. Starte den Umzug, wenn das fertig ist."
 }

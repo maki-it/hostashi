@@ -275,7 +275,7 @@
   },
   "pools": {
     "title": "Storage pools",
-    "description": "Where the home directories of the sites live. A site stays on the pool it was created on; new sites land on the default pool unless you pick another.",
+    "description": "Where the home directories of the sites live. New sites land on the default pool unless you pick another; an administrator can move a site to another pool on its page.",
     "loading": "Loading the storage pools…",
     "defaultDone": "New sites now land on {{name}}.",
     "renameDone": "The pool {{old}} is now called {{name}}.",
@@ -310,6 +310,24 @@
       "empty": "Enter a name.",
       "chars": "Lowercase letters, digits and hyphens, starting with a letter, at most 32 characters.",
       "taken": "Another pool already has this name."
+    },
+    "moved": {
+      "title": "Old files after moves",
+      "intro": "After a move, the site's old files stay on the old pool for 7 days and are then deleted. Delete them earlier once the site works on its new pool.",
+      "loading": "Loading the old files…",
+      "none": "No old files are kept.",
+      "label": "Old files after moves",
+      "site": "Site",
+      "pool": "Pool",
+      "name": "Folder",
+      "movedAt": "Moved",
+      "expiresAt": "Deleted after",
+      "delete": "Delete…",
+      "deleteLabel": "Delete the old files of {{site}} on {{pool}}",
+      "deleteTitle": "Delete the old files of {{site}}",
+      "deleteText": "Deletes <code>{{name}}</code> on <code>{{pool}}</code>. The site itself stays on its new pool.",
+      "deleteSubmit": "Delete old files",
+      "deleted": "The old files of {{site}} are deleted."
     }
   },
   "firewall": {

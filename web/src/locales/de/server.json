@@ -275,7 +275,7 @@
   },
   "pools": {
     "title": "Storage-Pools",
-    "description": "Wo die Home-Verzeichnisse der Sites liegen. Eine Site bleibt auf dem Pool, auf dem sie angelegt wurde; neue Sites landen auf dem Standard-Pool, wenn du keinen anderen wählst.",
+    "description": "Wo die Home-Verzeichnisse der Sites liegen. Neue Sites landen auf dem Standard-Pool, wenn du keinen anderen wählst; ein Administrator kann eine Site auf ihrer Seite auf einen anderen Pool umziehen.",
     "loading": "Storage-Pools werden geladen …",
     "defaultDone": "Neue Sites landen jetzt auf {{name}}.",
     "renameDone": "Der Pool {{old}} heißt jetzt {{name}}.",
@@ -310,6 +310,24 @@
       "empty": "Gib einen Namen ein.",
       "chars": "Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben, höchstens 32 Zeichen.",
       "taken": "Ein anderer Pool hat schon diesen Namen."
+    },
+    "moved": {
+      "title": "Alte Dateien nach Umzügen",
+      "intro": "Nach einem Umzug bleiben die alten Dateien der Site 7 Tage auf dem alten Pool und werden dann gelöscht. Lösch sie früher, sobald die Site auf ihrem neuen Pool funktioniert.",
+      "loading": "Alte Dateien werden geladen …",
+      "none": "Es werden keine alten Dateien aufbewahrt.",
+      "label": "Alte Dateien nach Umzügen",
+      "site": "Site",
+      "pool": "Pool",
+      "name": "Ordner",
+      "movedAt": "Umgezogen",
+      "expiresAt": "Wird gelöscht am",
+      "delete": "Löschen …",
+      "deleteLabel": "Alte Dateien von {{site}} auf {{pool}} löschen",
+      "deleteTitle": "Alte Dateien von {{site}} löschen",
+      "deleteText": "Löscht <code>{{name}}</code> auf <code>{{pool}}</code>. Die Site selbst bleibt auf ihrem neuen Pool.",
+      "deleteSubmit": "Alte Dateien löschen",
+      "deleted": "Die alten Dateien von {{site}} sind gelöscht."
     }
   },
   "firewall": {

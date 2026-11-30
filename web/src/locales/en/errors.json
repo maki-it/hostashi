@@ -19,5 +19,7 @@
   "postgresql_not_yet": "This does not work for PostgreSQL databases yet.",
   "rate_limited": "Too many attempts. Wait a few minutes and try again.",
   "setup_not_allowed": "The setup token is wrong or has expired.",
-  "unknown_db_server": "This database server does not exist any more. Reload the page."
+  "unknown_db_server": "This database server does not exist any more. Reload the page.",
+  "site_moving": "The site is moving to another storage pool. Try again when the move is done.",
+  "site_work_running": "A copy, deploy or scan of the site is running. Start the move when it is done."
 }

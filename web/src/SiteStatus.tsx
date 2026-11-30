@@ -26,6 +26,7 @@ import { useTranslation } from "react-i18next";
 import { formatCount, formatDate } from "./format";
 import { getBackups, type BackupInfo } from "./backups";
 import { canClone } from "./Clone";
+import { canMove } from "./Move";
 import { cronFailing, lastRun, listCron, type CronList } from "./cron";
 import { getGit, listDeploys, type Deploy, type GitSetting } from "./git";
 import { formatBytes, getSiteLimits, type SiteLimits } from "./limits";
@@ -285,7 +286,7 @@ export function CloseButton({ onClose }: { onClose: () => void }) {
 }
 
 /** The overview cards that only show when the Actions menu opens them. */
-export type OverviewCard = "rename" | "clone" | "services";
+export type OverviewCard = "rename" | "clone" | "move" | "services";
 
 /** The ids of the overview cards the Actions menu scrolls to. */
 export const cardId = (site: string, card: OverviewCard) => `site-${card}-${site}`;
@@ -295,7 +296,24 @@ export const cardId = (site: string, card: OverviewCard) => `site-${card}-${site
  * copy and the services open their card at the top of the overview; the
  * others go to their tab.
  */
-export function SiteActions({ site, groups, staff, admin, onTab, onCard }: { site: Site; groups: SiteGroup[]; staff: boolean; admin: boolean; onTab: (t: SiteTab) => void; onCard: (c: OverviewCard) => void }) {
+export function SiteActions({
+  site,
+  groups,
+  staff,
+  admin,
+  moving = false,
+  onTab,
+  onCard,
+}: {
+  site: Site;
+  groups: SiteGroup[];
+  staff: boolean;
+  admin: boolean;
+  /** A move of the site runs; it offers no second one. */
+  moving?: boolean;
+  onTab: (t: SiteTab) => void;
+  onCard: (c: OverviewCard) => void;
+}) {
   const { t } = useTranslation();
   // open shows a card on the overview and brings it into view.
   const open = (card: OverviewCard) => () => {
@@ -313,6 +331,7 @@ export function SiteActions({ site, groups, staff, admin, onTab, onCard }: { sit
   const items: MenuItem[] = [];
   if (site.state !== "deleting") items.push({ label: t("sites.actions.rename"), icon: <PencilSimple size={16} aria-hidden="true" />, onSelect: open("rename") });
   if (staff && canClone(site)) items.push({ label: t("sites.actions.copy"), icon: <CopySimple size={16} aria-hidden="true" />, onSelect: open("clone") });
+  if (admin && canMove(site) && !moving) items.push({ label: t("sites.actions.move"), icon: <HardDrives size={16} aria-hidden="true" />, onSelect: open("move") });
   if (staff && hasTab(groups, "domains")) items.push({ label: t("sites.actions.domains"), icon: <Globe size={16} aria-hidden="true" />, onSelect: () => onTab("domains") });
   if (hasAccount(site)) items.push({ label: t("sites.actions.databases"), icon: <Database size={16} aria-hidden="true" />, href: dbHref(site.name) });
   if (admin && hasAccount(site)) items.push({ label: site.php ? t("sites.actions.restartPhp") : t("sites.actions.services"), icon: <Gear size={16} aria-hidden="true" />, onSelect: open("services") });

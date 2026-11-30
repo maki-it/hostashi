@@ -631,7 +631,16 @@ const routes = [
   ["GET", /^\/setup$/, () => ({ required: false })],
   ["GET", /^\/sites$/, () => ({ sites })],
   ["GET", /^\/sites\/([^/]+)$/, (m) => sites.find((s) => s.name === m[1])],
-  ["GET", /^\/pools$/, () => ({ pools: [{ name: "default", path: "/home", default: true }] })],
+  [
+    "GET",
+    /^\/pools$/,
+    () => ({
+      pools: [
+        { name: "default", path: "/home", sites: 4, available: true, quota: "enforced", freeBytes: 21_474_836_480, totalBytes: 40_802_189_312, default: true },
+        { name: "vol1", path: "/srv/vol1", sites: 1, available: true, quota: "enforced", freeBytes: 182_536_110_080, totalBytes: 214_748_364_800, default: false },
+      ],
+    }),
+  ],
   ["GET", /^\/php\/versions$/, () => ({ installed: ["8.3", "8.4"], supported: ["8.3", "8.4", "8.5"], legacy: ["7.4", "8.1", "8.2"], distro: "8.4" })],
   ["GET", /^\/parked-domains$/, () => ({ parkedDomains: [] })],
   ["GET", /^\/status-pages$/, () => ({ pages: [] })],
@@ -796,6 +805,9 @@ const routes = [
     startedAt: day(1),
     finishedAt: day(1),
   })],
+  // Moves (ADR-0082): no site was moved; a shot answers a running move itself.
+  ["GET", /^\/sites\/[^/]+\/move$/, () => ({ $status: 404, body: { error: { code: "no_move", message: "the site has no move to show or cancel" } } })],
+  ["GET", /^\/pools\/moved$/, () => ({ homes: movedHomes })],
   ["GET", /^\/sites\/[^/]+\/clone$/, () => ({ $status: 404, body: { error: { code: "not_a_clone", message: "the site is no staging clone of an existing site" } } })],
   ["POST", /^\/sites\/[^/]+\/clone$/, () => ({ site: sites.find((x) => x.name === "staging"), access: { user: "staging", password: "Vq7mR2xK9pLt4Wz8Bn3sHc6J" } })],
   ["GET", /^\/sites\/[^/]+\/real-ip$/, () => ({ realIp: {}, headers: ["X-Forwarded-For", "X-Real-IP"], cloudflare: [], cloudflareDate: "2026-11-16", maxRanges: 64 })],
@@ -806,6 +818,23 @@ const routes = [
 ];
 
 /** answer returns { status?, body } for a request, or undefined. */
+// A running move in its final pass, for the shot of the move's card.
+export const runningMove = {
+  fromPool: "default",
+  toPool: "vol1",
+  phase: "syncing",
+  running: true,
+  stopped: true,
+  cancelRequested: false,
+  pass: { final: true, dirs: 412, files: 9_874, links: 3, bytes: 1_342_177_280, skipped: 0 },
+  startedAt: "2026-11-22T17:52:00Z",
+};
+
+const movedHomes = [
+  { pool: "default", name: "blog-20261118T201500Z", site: "blog", movedAt: "2026-11-18T20:15:00Z", expiresAt: "2026-11-25T20:15:00Z" },
+  { pool: "vol1", name: "docs-20261121T071000Z", site: "docs", movedAt: "2026-11-21T07:10:00Z", expiresAt: "2026-11-28T07:10:00Z" },
+];
+
 export function answer(method, path, query) {
   for (const [m, re, fn] of routes) {
     if (m !== method) continue;

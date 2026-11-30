@@ -7,6 +7,8 @@ import { formatDate } from "./format";
 import { backupMessage, listDeleted, markRemoval, siteSnapshots } from "./backups";
 import { CertificateCard } from "./Certificate";
 import { canClone, CloneBadge, CloneCard, CloneStatusCard, useClone } from "./Clone";
+import { canMove, MoveBadge, MoveCard, moveShown, MoveStatusCard, useMove } from "./Move";
+import type { Move } from "./moves";
 import type { Clone } from "./clones";
 import { siteCertBase } from "./certs";
 import { CronSettings } from "./Cron";
@@ -161,6 +163,7 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
   const { sites, php, error, load } = useSites();
   const site = sites?.find((s) => s.name === name);
   const { clone, reload: reloadClone } = useClone(name);
+  const { move, reload: reloadMove } = useMove(name, () => void load());
   // card is the overview card the Actions menu opened (C1 of the UX review).
   const [card, setCard] = useState<OverviewCard | null>(null);
   useEffect(() => setCard(null), [name]);
@@ -186,7 +189,19 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
   const panel = (
     <>
       {active === "overview" && (
-        <Overview site={site} groups={groups} onChange={load} staff={staff} admin={role === "admin"} clone={clone ?? null} onCloneChange={reloadClone} card={card} onCard={setCard} />
+        <Overview
+          site={site}
+          groups={groups}
+          onChange={load}
+          staff={staff}
+          admin={role === "admin"}
+          clone={clone ?? null}
+          onCloneChange={reloadClone}
+          move={move ?? null}
+          onMoveChange={reloadMove}
+          card={card}
+          onCard={setCard}
+        />
       )}
       {active === "domains" && (
         <ReadOnly when={!staff}>
@@ -254,12 +269,13 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
             <Badge tone={httpsTone(site.tls)}>{httpsLabel(site.tls)}</Badge>
             <Badge tone="off">{siteTypeLabel(site)}</Badge>
             <CloneBadge clone={clone} />
+            <MoveBadge move={move} />
             {ready && <SiteAlerts site={site.name} groups={groups} tab={active} />}
           </p>
         </div>
         {ready && (
           <div className="ui-page-actions">
-            <SiteActions site={site} groups={groups} staff={staff} admin={role === "admin"} onTab={onTab} onCard={setCard} />
+            <SiteActions site={site} groups={groups} staff={staff} admin={role === "admin"} moving={move?.running === true} onTab={onTab} onCard={setCard} />
           </div>
         )}
       </div>
@@ -333,9 +349,21 @@ function Overview({
   admin,
   clone,
   onCloneChange,
+  move,
+  onMoveChange,
   card,
   onCard,
-}: TabProps & { groups: SiteGroup[]; staff: boolean; admin: boolean; clone: Clone | null; onCloneChange: () => void; card: OverviewCard | null; onCard: (c: OverviewCard | null) => void }) {
+}: TabProps & {
+  groups: SiteGroup[];
+  staff: boolean;
+  admin: boolean;
+  clone: Clone | null;
+  onCloneChange: () => void;
+  move: Move | null;
+  onMoveChange: () => void;
+  card: OverviewCard | null;
+  onCard: (c: OverviewCard | null) => void;
+}) {
   const { t } = useTranslation();
   const [primary, ...aliases] = site.domains;
   const close = () => onCard(null);
@@ -343,6 +371,8 @@ function Overview({
     <>
       {card === "rename" && site.state !== "deleting" && <RenameCard site={site} onChange={onChange} onClose={close} />}
       {card === "clone" && staff && canClone(site) && clone?.state !== "copying" && <CloneCard site={site} onClose={close} />}
+      {card === "move" && admin && canMove(site) && !move?.running && <MoveCard site={site} onStarted={onMoveChange} onClose={close} />}
+      {moveShown(move) && <MoveStatusCard site={site} move={move} admin={admin} onChange={onMoveChange} />}
       {card === "services" && admin && hasAccount(site) && <Services site={site.name} id={cardId(site.name, "services")} onClose={close} />}
       {site.state === "active" && (
         <>
