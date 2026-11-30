@@ -4834,6 +4834,54 @@
         ],
         "type": "object"
       },
+      "MovedHome": {
+        "additionalProperties": false,
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "movedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pool": {
+            "type": "string"
+          },
+          "site": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expiresAt",
+          "movedAt",
+          "name",
+          "pool",
+          "site"
+        ],
+        "type": "object"
+      },
+      "MovedHomeList": {
+        "additionalProperties": false,
+        "properties": {
+          "homes": {
+            "items": {
+              "$ref": "#/components/schemas/MovedHome"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "homes"
+        ],
+        "type": "object"
+      },
       "Node": {
         "additionalProperties": false,
         "properties": {
@@ -17471,6 +17519,49 @@
         "x-hostashi-action": "pools:read"
       }
     },
+    "/api/v1/pools/moved": {
+      "get": {
+        "operationId": "listMovedHomes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovedHomeList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:read"
+            ]
+          }
+        ],
+        "summary": "The old homes kept on the pools after site moves, oldest first",
+        "tags": [
+          "system"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "pools:read"
+      }
+    },
     "/api/v1/pools/{name}/default": {
       "post": {
         "operationId": "setDefaultPool",
@@ -17517,6 +17608,60 @@
           }
         ],
         "summary": "Make a storage pool the default for new sites",
+        "tags": [
+          "system"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "pools:write"
+      }
+    },
+    "/api/v1/pools/{name}/moved/{entry}": {
+      "delete": {
+        "operationId": "deleteMovedHome",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entry",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "system:write"
+            ]
+          }
+        ],
+        "summary": "Delete an old home kept after a site move before its time",
         "tags": [
           "system"
         ],

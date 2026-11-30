@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -34,6 +35,9 @@ type fakeMoves struct {
 	// webAtSync is the site's web state when the final pass started.
 	webAtSync agentapi.WebSite
 	since     time.Time
+	// moved are the old homes kept below the pools' .hostashi-moved.
+	moved     []agentapi.MovedHome
+	deleteErr error
 }
 
 func newFakeMoves(ag *fakeAgent) *fakeMoves {
@@ -169,6 +173,32 @@ func (f *fakeMoves) SiteList(context.Context) ([]agentapi.SiteInfo, error) {
 	}
 
 	return out, nil
+}
+
+func (f *fakeMoves) PoolMovedList(context.Context) ([]agentapi.MovedHome, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return slices.Clone(f.moved), nil
+}
+
+func (f *fakeMoves) PoolMovedDelete(_ context.Context, pool, name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.deleteErr != nil {
+		return f.deleteErr
+	}
+
+	for i, h := range f.moved {
+		if h.Pool == pool && h.Name == name {
+			f.moved = slices.Delete(f.moved, i, i+1)
+
+			return nil
+		}
+	}
+
+	return fmt.Errorf("no old home %s", name)
 }
 
 func (f *fakeMoves) callList() []string {
@@ -561,5 +591,63 @@ func TestMoveSiteFirstPassRefused(t *testing.T) {
 
 	if _, err := s.MoveSite(ctx, 1, "shop", MoveInput{Pool: "vol2"}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestMovedHomesSweep(t *testing.T) {
+	s, _, f, _, _ := moveEnv(t)
+	ctx := t.Context()
+
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return now }
+
+	old := now.Add(-movedKeep - time.Minute)
+	fresh := now.Add(-time.Hour)
+	f.moved = []agentapi.MovedHome{
+		{Pool: "vol2", Name: "shop-20261203T115900Z", Site: "shop", MovedAt: old},
+		{Pool: agentapi.DefaultPool, Name: "blog-20261210T110000Z", Site: "blog", MovedAt: fresh},
+	}
+
+	list, err := s.MovedHomes(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(list) != 2 || !list[1].ExpiresAt.Equal(fresh.Add(movedKeep)) {
+		t.Fatalf("list = %+v", list)
+	}
+
+	// A failed delete keeps the entry for the next sweep.
+	f.deleteErr = errors.New("busy")
+
+	s.sweepMovedHomes(ctx)
+
+	if len(f.moved) != 2 {
+		t.Fatalf("moved after failed sweep = %+v", f.moved)
+	}
+
+	f.deleteErr = nil
+
+	s.sweepMovedHomes(ctx)
+
+	if len(f.moved) != 1 || f.moved[0].Site != "blog" {
+		t.Fatalf("moved after sweep = %+v", f.moved)
+	}
+
+	if err := s.DeleteMovedHome(ctx, 1, agentapi.DefaultPool, "blog-20261210T110000Z"); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(f.moved) != 0 {
+		t.Fatalf("moved after delete = %+v", f.moved)
+	}
+
+	if err := s.DeleteMovedHome(ctx, 1, "vol2", "../etc"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("bad name: err = %v", err)
+	}
+
+	got := auditActions(t, s.st)
+	if !got["pool.moved.expire"] || !got["pool.moved.delete"] {
+		t.Fatalf("audit = %v", got)
 	}
 }

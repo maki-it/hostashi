@@ -78,6 +78,22 @@ func toMoveJSON(v hosting.MoveView) moveJSON {
 	return out
 }
 
+// movedHomeJSON is an old home kept after a move.
+type movedHomeJSON struct {
+	Pool string `json:"pool"`
+	// Name is <site>-<UTC time of the move>, below the pool's
+	// .hostashi-moved directory.
+	Name    string    `json:"name"`
+	Site    string    `json:"site"`
+	MovedAt time.Time `json:"movedAt"`
+	// ExpiresAt is when the panel deletes it.
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+type movedHomeListJSON struct {
+	Homes []movedHomeJSON `json:"homes"`
+}
+
 func moveFail(log *slog.Logger, w http.ResponseWriter, err error, what string) {
 	switch {
 	case errors.Is(err, hosting.ErrNoMove):
@@ -148,6 +164,44 @@ func registerMoves(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 		}
 
 		writeMove(ctx, w, svc, log, name, http.StatusAccepted)
+	}))
+
+	mux.Op("GET /api/v1/pools/moved", openapi.Operation{
+		ID: "listMovedHomes", Tag: "system", Summary: "The old homes kept on the pools after site moves, oldest first",
+		Out: movedHomeListJSON{},
+	}, a.allow("pools:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
+		defer cancel()
+
+		list, err := svc.MovedHomes(ctx)
+		if err != nil {
+			moveFail(log, w, err, "list old homes")
+
+			return
+		}
+
+		out := movedHomeListJSON{Homes: make([]movedHomeJSON, 0, len(list))}
+		for _, h := range list {
+			out.Homes = append(out.Homes, movedHomeJSON{Pool: h.Pool, Name: h.Name, Site: h.Site, MovedAt: h.MovedAt, ExpiresAt: h.ExpiresAt})
+		}
+
+		writeJSON(w, http.StatusOK, out)
+	}))
+
+	mux.Op("DELETE /api/v1/pools/{name}/moved/{entry}", openapi.Operation{
+		ID: "deleteMovedHome", Tag: "system", Summary: "Delete an old home kept after a site move before its time",
+		Status: http.StatusNoContent,
+	}, a.allow("pools:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
+		defer cancel()
+
+		if err := svc.DeleteMovedHome(ctx, p.User.ID, r.PathValue("name"), r.PathValue("entry")); err != nil {
+			moveFail(log, w, err, "delete old home")
+
+			return
+		}
+
+		w.WriteHeader(http.StatusNoContent)
 	}))
 }
 

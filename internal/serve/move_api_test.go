@@ -44,6 +44,12 @@ func (stubMoves) PoolList(context.Context) ([]agentapi.PoolInfo, error) {
 
 func (stubMoves) SiteList(context.Context) ([]agentapi.SiteInfo, error) { return nil, nil }
 
+func (stubMoves) PoolMovedList(context.Context) ([]agentapi.MovedHome, error) {
+	return []agentapi.MovedHome{{Pool: "default", Name: "shop-20261130T080000Z", Site: "shop", MovedAt: time.Date(2026, 11, 30, 8, 0, 0, 0, time.UTC)}}, nil
+}
+
+func (stubMoves) PoolMovedDelete(context.Context, string, string) error { return nil }
+
 func TestMoveOverHTTP(t *testing.T) {
 	e := newAPIWithAgent(t, &stubAgent{})
 	c := e.adminCookie(t)
@@ -138,5 +144,37 @@ func TestToMoveJSON(t *testing.T) {
 	v.Phase, v.Pass, v.FinishedAt, v.OldCopy = store.MoveDone, nil, time.Unix(1_700_000_000, 0), "shop-x"
 	if got := toMoveJSON(v); got.Running || got.Stopped || got.Pass != nil || got.FinishedAt == nil || got.OldCopy != "shop-x" {
 		t.Fatalf("done %+v", got)
+	}
+}
+
+func TestMovedHomesOverHTTP(t *testing.T) {
+	e := newAPIWithAgent(t, &stubAgent{})
+	c := e.adminCookie(t)
+
+	rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/pools/moved", cookie: c})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"homes":[]`) {
+		t.Fatalf("no moves: %d %s", rec.Code, rec.Body)
+	}
+
+	e.sites.EnableMoves(stubMoves{})
+
+	var got movedHomeListJSON
+
+	rec = e.do(t, reqOpts{method: "GET", path: "/api/v1/pools/moved", cookie: c})
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil || len(got.Homes) != 1 ||
+		!got.Homes[0].ExpiresAt.Equal(got.Homes[0].MovedAt.Add(7*24*time.Hour)) {
+		t.Fatalf("list: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "DELETE", path: "/api/v1/pools/default/moved/bad..name", cookie: c}); rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("bad name: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "DELETE", path: "/api/v1/pools/default/moved/shop-20261130T080000Z", cookie: c}); rec.Code != http.StatusNoContent {
+		t.Fatalf("delete: %d %s", rec.Code, rec.Body)
+	}
+
+	if n := e.auditCount(t, "pool.moved.delete"); n != 1 {
+		t.Errorf("audit delete %d", n)
 	}
 }

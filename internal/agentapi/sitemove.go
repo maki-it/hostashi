@@ -5,6 +5,7 @@ package agentapi
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentrpc"
@@ -91,4 +92,58 @@ type SiteMoveCommitResponse struct {
 // "" if there was none.
 type SiteMoveRetireResponse struct {
 	Name string `json:"name,omitempty"`
+}
+
+// Old homes kept after a move (ADR-0082 item 7): the panel lists them and
+// deletes them after 7 days or when an admin asks.
+var (
+	// PoolMovedList lists the old homes on every available pool.
+	PoolMovedList = agentrpc.Op[PoolMovedListRequest, PoolMovedListResponse]{Name: "pool.moved.list"}
+	// PoolMovedDelete deletes one old home.
+	PoolMovedDelete = agentrpc.Op[PoolMovedDeleteRequest, SiteMoveResponse]{Name: "pool.moved.delete"}
+)
+
+// MaxMovedHomes bounds the answer of PoolMovedList.
+const MaxMovedHomes = 1000
+
+// PoolMovedListRequest is empty.
+type PoolMovedListRequest struct{}
+
+// Validate implements agentrpc's request check.
+func (PoolMovedListRequest) Validate() error { return nil }
+
+// MovedHome is one old home below a pool's .hostashi-moved folder.
+type MovedHome struct {
+	Pool string `json:"pool"`
+	// Name is <site>-<UTC time of the move>.
+	Name    string    `json:"name"`
+	Site    string    `json:"site"`
+	MovedAt time.Time `json:"movedAt"`
+}
+
+// PoolMovedListResponse lists the old homes, oldest first.
+type PoolMovedListResponse struct {
+	Homes []MovedHome `json:"homes"`
+}
+
+// PoolMovedDeleteRequest names an old home.
+type PoolMovedDeleteRequest struct {
+	Pool string `json:"pool"`
+	Name string `json:"name"`
+}
+
+// movedNameRe is an old home's name as the agent writes it.
+var movedNameRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{1,31}-[0-9]{8}T[0-9]{6}Z$`)
+
+// Validate checks the names.
+func (r PoolMovedDeleteRequest) Validate() error {
+	if err := ValidatePoolName(r.Pool); err != nil {
+		return fmt.Errorf("pool: %w", err)
+	}
+
+	if !movedNameRe.MatchString(r.Name) {
+		return errors.New("name: not an old home's name")
+	}
+
+	return nil
 }

@@ -56,6 +56,9 @@ type MoveAgent interface {
 	PoolList(ctx context.Context) ([]agentapi.PoolInfo, error)
 	// SiteList tells where the agent has a site, after an answer was lost.
 	SiteList(ctx context.Context) ([]agentapi.SiteInfo, error)
+	// PoolMovedList and PoolMovedDelete list and delete the old homes.
+	PoolMovedList(ctx context.Context) ([]agentapi.MovedHome, error)
+	PoolMovedDelete(ctx context.Context, pool, name string) error
 }
 
 // SiteMoveCopy calls site.move.copy.
@@ -94,6 +97,20 @@ func (a RPCAgent) SiteList(ctx context.Context) ([]agentapi.SiteInfo, error) {
 	return r.Sites, err
 }
 
+// PoolMovedList calls pool.moved.list.
+func (a RPCAgent) PoolMovedList(ctx context.Context) ([]agentapi.MovedHome, error) {
+	r, err := agentapi.PoolMovedList.Call(ctx, a.C, agentapi.PoolMovedListRequest{})
+
+	return r.Homes, err
+}
+
+// PoolMovedDelete calls pool.moved.delete.
+func (a RPCAgent) PoolMovedDelete(ctx context.Context, pool, name string) error {
+	_, err := agentapi.PoolMovedDelete.Call(ctx, a.C, agentapi.PoolMovedDeleteRequest{Pool: pool, Name: name})
+
+	return err
+}
+
 // EnableMoves sets the agent for moves. Without it a move answers
 // ErrNoMove.
 func (s *Service) EnableMoves(a MoveAgent) {
@@ -111,6 +128,11 @@ var (
 	// moveSyncLimit cancels a final pass that takes longer (ADR-0082
 	// item 4, an estimate): the site is down while it runs.
 	moveSyncLimit = 30 * time.Minute
+	// movedKeep is how long an old home is kept after a move (ADR-0082
+	// item 7, decided by Kim); an admin can delete it earlier.
+	movedKeep = 7 * 24 * time.Hour
+	// movedSweep is how often RunMoves deletes the old homes past it.
+	movedSweep = time.Hour
 	// moveTries is how often a step that failed is tried before the move
 	// gives up on it: stopping, switching, starting (then revert) and
 	// putting the old home aside.
@@ -366,8 +388,16 @@ func (s *Service) RunMoves(ctx context.Context) {
 	t := time.NewTicker(movePoll)
 	defer t.Stop()
 
+	var swept time.Time
+
 	for {
 		s.pollMoves(ctx)
+
+		if now := s.now(); now.Sub(swept) >= movedSweep {
+			s.sweepMovedHomes(ctx)
+
+			swept = now
+		}
 
 		select {
 		case <-ctx.Done():
@@ -865,6 +895,75 @@ func (s *Service) rewriteSnippetHomes(ctx context.Context, site store.Site, from
 	s.audit(ctx, 0, "site.snippets.move", site.Name, map[string]string{"from": from, "to": to})
 
 	return nil
+}
+
+// MovedHome is an old home kept after a move, with when it goes.
+type MovedHome struct {
+	agentapi.MovedHome
+	ExpiresAt time.Time
+}
+
+// MovedHomes lists the old homes on every available pool, oldest first.
+func (s *Service) MovedHomes(ctx context.Context) ([]MovedHome, error) {
+	if s.moves == nil {
+		return []MovedHome{}, nil
+	}
+
+	list, err := s.moves.PoolMovedList(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]MovedHome, 0, len(list))
+	for _, h := range list {
+		out = append(out, MovedHome{MovedHome: h, ExpiresAt: h.MovedAt.Add(movedKeep)})
+	}
+
+	return out, nil
+}
+
+// DeleteMovedHome deletes an old home before its time.
+func (s *Service) DeleteMovedHome(ctx context.Context, actor int64, pool, name string) error {
+	if s.moves == nil {
+		return ErrNoMove
+	}
+
+	if err := (agentapi.PoolMovedDeleteRequest{Pool: pool, Name: name}).Validate(); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+
+	if err := s.moves.PoolMovedDelete(ctx, pool, name); err != nil {
+		return err
+	}
+
+	s.audit(ctx, actor, "pool.moved.delete", pool, map[string]string{"name": name})
+
+	return nil
+}
+
+// sweepMovedHomes deletes the old homes kept longer than movedKeep. A
+// failure is logged; the next sweep tries again.
+func (s *Service) sweepMovedHomes(ctx context.Context) {
+	list, err := s.moves.PoolMovedList(ctx)
+	if err != nil {
+		s.log.WarnContext(ctx, "list old homes", "err", err)
+
+		return
+	}
+
+	for _, h := range list {
+		if s.now().Sub(h.MovedAt) < movedKeep {
+			continue
+		}
+
+		if err := s.moves.PoolMovedDelete(ctx, h.Pool, h.Name); err != nil {
+			s.log.WarnContext(ctx, "delete an old home", "pool", h.Pool, "name", h.Name, "err", err)
+
+			continue
+		}
+
+		s.audit(ctx, 0, "pool.moved.expire", h.Pool, map[string]string{"name": h.Name})
+	}
 }
 
 func joinMoveError(a, b string) string {

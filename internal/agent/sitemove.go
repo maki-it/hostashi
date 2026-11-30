@@ -113,6 +113,30 @@ func (h *siteOps) registerSiteMove(s *agentrpc.Server) {
 
 		return agentapi.SiteMoveRetireResponse{Name: name}, nil
 	})
+
+	agentrpc.Handle(s, agentapi.PoolMovedList, func(context.Context, agentrpc.Caller, agentapi.PoolMovedListRequest) (agentapi.PoolMovedListResponse, error) {
+		list, err := h.m.MovedHomes()
+		if err != nil {
+			return agentapi.PoolMovedListResponse{}, err
+		}
+
+		out := agentapi.PoolMovedListResponse{Homes: []agentapi.MovedHome{}}
+		for _, mh := range list[:min(len(list), agentapi.MaxMovedHomes)] {
+			out.Homes = append(out.Homes, agentapi.MovedHome{Pool: mh.Pool, Name: mh.Name, Site: mh.Site, MovedAt: mh.MovedAt})
+		}
+
+		return out, nil
+	})
+
+	agentrpc.Handle(s, agentapi.PoolMovedDelete, func(ctx context.Context, _ agentrpc.Caller, req agentapi.PoolMovedDeleteRequest) (agentapi.SiteMoveResponse, error) {
+		if err := h.m.RemoveMovedHome(req.Pool, req.Name); err != nil {
+			return agentapi.SiteMoveResponse{}, mapMoveError(err)
+		}
+
+		h.log.InfoContext(ctx, "old home deleted", "pool", req.Pool, "name", req.Name)
+
+		return agentapi.SiteMoveResponse{}, nil
+	})
 }
 
 // stopForMove ends what of a site still runs before the final pass of a

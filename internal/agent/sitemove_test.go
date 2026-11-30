@@ -163,6 +163,22 @@ func TestSiteMoveOps(t *testing.T) {
 		t.Errorf("old copy: %v", err)
 	}
 
+	moved, err := agentapi.PoolMovedList.Call(ctx, c, agentapi.PoolMovedListRequest{})
+	if err != nil || len(moved.Homes) != 1 || moved.Homes[0].Name != retired.Name || moved.Homes[0].Site != "blog" || moved.Homes[0].Pool != "default" {
+		t.Fatalf("old homes %+v %v", moved, err)
+	}
+
+	_, err = agentapi.PoolMovedDelete.Call(ctx, c, agentapi.PoolMovedDeleteRequest{Pool: "default", Name: "../" + retired.Name})
+	wantCode(t, err, agentrpc.CodeInvalidArgument)
+
+	if _, err := agentapi.PoolMovedDelete.Call(ctx, c, agentapi.PoolMovedDeleteRequest{Pool: "default", Name: retired.Name}); err != nil {
+		t.Fatal(err)
+	}
+
+	if moved, err := agentapi.PoolMovedList.Call(ctx, c, agentapi.PoolMovedListRequest{}); err != nil || len(moved.Homes) != 0 {
+		t.Fatalf("old homes after delete %+v %v", moved, err)
+	}
+
 	// A move back starts like any other; abort drops its copy.
 	back, err := agentapi.SiteMoveCopy.Call(ctx, c, agentapi.SiteMoveCopyRequest{Site: "blog", Pool: "default"})
 	if err != nil {
