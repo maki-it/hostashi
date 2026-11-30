@@ -32,6 +32,7 @@ type Page struct {
 	Name      string
 	Kind      string
 	Builtin   bool
+	Default   bool // chosen in advance where a page of this kind is set
 	Digest    string
 	Files     []store.StatusPageFile
 	Sites     []string // sites that name the page
@@ -130,7 +131,84 @@ func (s *Service) Pages(ctx context.Context) ([]Page, error) {
 		out = append(out, fromStored(p))
 	}
 
+	if err := s.markDefaults(ctx, out); err != nil {
+		return nil, err
+	}
+
 	return out, nil
+}
+
+// markDefaults sets Default on the default page of each kind: the chosen
+// stored page, or else the built-in one.
+func (s *Service) markDefaults(ctx context.Context, pages []Page) error {
+	for _, kind := range []string{statuspage.KindMaintenance, statuspage.KindParking} {
+		id, err := s.defaultPage(ctx, kind)
+		if err != nil {
+			return err
+		}
+
+		for i := range pages {
+			if pages[i].ID == id {
+				pages[i].Default = true
+			}
+		}
+	}
+
+	return nil
+}
+
+// defaultPage returns the API id of the default page of kind.
+func (s *Service) defaultPage(ctx context.Context, kind string) (string, error) {
+	n, err := s.st.DefaultStatusPage(ctx, kind)
+	if err != nil {
+		return "", err
+	}
+
+	if n != 0 {
+		return pageAgentID(n), nil
+	}
+
+	if kind == statuspage.KindParking {
+		return statuspage.BuiltinParking, nil
+	}
+
+	return statuspage.BuiltinMaintenance, nil
+}
+
+// SetDefaultPage makes page id the default of its kind (ADR-0027
+// addendum 3): the page chosen in advance when maintenance is switched on,
+// a site is disabled or a domain is parked, and the page an API request
+// without a page gets. A built-in page as default means no own default.
+// Sites and domains keep the page they show.
+func (s *Service) SetDefaultPage(ctx context.Context, actor int64, id string) (Page, error) {
+	p, err := s.Page(ctx, id)
+	if err != nil {
+		return Page{}, err
+	}
+
+	var ref int64
+	if !p.Builtin {
+		ref, _ = parsePageID(id)
+	}
+
+	was, err := s.defaultPage(ctx, p.Kind)
+	if err != nil {
+		return Page{}, err
+	}
+
+	switch err := s.st.SetDefaultStatusPage(ctx, p.Kind, ref); {
+	case errors.Is(err, store.ErrNotFound):
+		return Page{}, ErrPageNotFound
+	case err != nil:
+		return Page{}, err
+	}
+
+	if was != id {
+		s.auditChange(ctx, actor, "page.default", id, map[string]string{"kind": p.Kind},
+			map[string]string{"default": was}, map[string]string{"default": id})
+	}
+
+	return s.Page(ctx, id)
 }
 
 // Page returns one page.
@@ -162,7 +240,12 @@ func (s *Service) Page(ctx context.Context, id string) (Page, error) {
 		return Page{}, err
 	}
 
-	return fromStored(p), nil
+	out := []Page{fromStored(p)}
+	if err := s.markDefaults(ctx, out); err != nil {
+		return Page{}, err
+	}
+
+	return out[0], nil
 }
 
 func checkPageName(name string) (string, error) {
@@ -381,14 +464,19 @@ func (s *Service) DeletePage(ctx context.Context, actor int64, id string) error 
 // Maintenance are the maintenance settings of a site.
 type Maintenance struct {
 	Enabled  bool
-	Page     string // page id; empty: the built-in page
+	Page     string // page id; empty: the default maintenance page
 	AllowIPs []string
 }
 
-// maintenancePage resolves the page id of a maintenance page: 0 for empty
-// or the built-in page, else a stored page of kind maintenance.
+// maintenancePage resolves the page id of a maintenance page: empty is the
+// default page, the built-in page is 0, else a stored page of kind
+// maintenance.
 func (s *Service) maintenancePage(ctx context.Context, id string) (int64, error) {
-	if id == "" || id == statuspage.BuiltinMaintenance {
+	if id == "" {
+		return s.st.DefaultStatusPage(ctx, statuspage.KindMaintenance)
+	}
+
+	if id == statuspage.BuiltinMaintenance {
 		return 0, nil
 	}
 
@@ -425,11 +513,7 @@ func pageIDString(page int64) string {
 // SetMaintenance changes the maintenance settings of an active site and
 // applies them. Addresses are stored in their canonical form.
 func (s *Service) SetMaintenance(ctx context.Context, actor int64, name string, m Maintenance) (store.Site, error) {
-	if m.Page == "" {
-		m.Page = statuspage.BuiltinMaintenance
-	}
-
-	if _, ok := parsePageID(m.Page); !ok && m.Page != statuspage.BuiltinMaintenance {
+	if _, ok := parsePageID(m.Page); !ok && m.Page != "" && m.Page != statuspage.BuiltinMaintenance {
 		return store.Site{}, ErrPageNotFound
 	}
 
@@ -454,6 +538,8 @@ func (s *Service) SetMaintenance(ctx context.Context, actor int64, name string, 
 	if err != nil {
 		return store.Site{}, err
 	}
+
+	m.Page = pageIDString(page)
 
 	if err := s.st.SetSiteMaintenance(ctx, name, m.Enabled, page, allow, s.now()); err != nil {
 		return store.Site{}, err

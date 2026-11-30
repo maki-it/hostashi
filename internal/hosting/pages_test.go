@@ -310,3 +310,107 @@ func TestDisabledSiteShowsMaintenancePage(t *testing.T) {
 		t.Fatalf("delete unused page: %v", err)
 	}
 }
+
+func TestDefaultPages(t *testing.T) {
+	s, _, st := newService(t)
+	ctx := t.Context()
+
+	if _, err := s.Create(ctx, 1, CreateRequest{Name: "blog", Domains: []string{"blog.example.com"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	maint, err := s.CreatePage(ctx, 1, "Summer break", statuspage.KindMaintenance, PageUpload{Filename: "m.html", Data: []byte("m")})
+	if err != nil || maint.Default {
+		t.Fatalf("%+v %v", maint, err)
+	}
+
+	park, err := s.CreatePage(ctx, 1, "Coming soon", statuspage.KindParking, PageUpload{Filename: "p.html", Data: []byte("p")})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defaults := func() []string {
+		pages, err := s.Pages(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var out []string
+
+		for _, p := range pages {
+			if p.Default {
+				out = append(out, p.ID)
+			}
+		}
+
+		return out
+	}
+
+	if got := defaults(); !slices.Equal(got, []string{statuspage.BuiltinMaintenance, statuspage.BuiltinParking}) {
+		t.Fatalf("defaults %v", got)
+	}
+
+	if p, err := s.SetDefaultPage(ctx, 1, maint.ID); err != nil || !p.Default {
+		t.Fatalf("%+v %v", p, err)
+	}
+
+	if _, err := s.SetDefaultPage(ctx, 1, park.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.SetDefaultPage(ctx, 1, "p99"); !errors.Is(err, ErrPageNotFound) {
+		t.Fatalf("unknown page: %v", err)
+	}
+
+	if got := defaults(); !slices.Equal(got, []string{park.ID, maint.ID}) { // by name
+		t.Fatalf("defaults %v", got)
+	}
+
+	// No page in the request: the default; an explicit built-in page stays possible.
+	if site, err := s.SetMaintenance(ctx, 1, "blog", Maintenance{Enabled: true}); err != nil || MaintenancePageID(site) != maint.ID {
+		t.Fatalf("%+v %v", site, err)
+	}
+
+	if site, err := s.SetMaintenance(ctx, 1, "blog", Maintenance{Enabled: true, Page: statuspage.BuiltinMaintenance}); err != nil || MaintenancePageID(site) != statuspage.BuiltinMaintenance {
+		t.Fatalf("%+v %v", site, err)
+	}
+
+	if site, err := s.SetDisabled(ctx, 1, "blog", true, ""); err != nil || DisabledPageID(site) != maint.ID {
+		t.Fatalf("%+v %v", site, err)
+	}
+
+	if p, err := s.SetParked(ctx, 1, "a.example.net", "", false); err != nil || ParkedPageID(p) != park.ID {
+		t.Fatalf("%+v %v", p, err)
+	}
+
+	if p, err := s.SetParked(ctx, 1, "b.example.net", statuspage.BuiltinParking, false); err != nil || ParkedPageID(p) != statuspage.BuiltinParking {
+		t.Fatalf("%+v %v", p, err)
+	}
+
+	// A new default changes nothing that already shows a page.
+	if _, err := s.SetDefaultPage(ctx, 1, statuspage.BuiltinParking); err != nil {
+		t.Fatal(err)
+	}
+
+	if p, err := s.ParkedDomain(ctx, "a.example.net"); err != nil || ParkedPageID(p) != park.ID {
+		t.Fatalf("%+v %v", p, err)
+	}
+
+	if got := defaults(); !slices.Equal(got, []string{statuspage.BuiltinParking, maint.ID}) {
+		t.Fatalf("defaults %v", got)
+	}
+
+	var n int
+	if err := st.RawCount(ctx, `SELECT count(*) FROM audit_log WHERE action = ?`, "page.default", &n); err != nil || n != 3 {
+		t.Fatalf("audit entries %d %v", n, err)
+	}
+
+	// Setting the same default again is no change.
+	if _, err := s.SetDefaultPage(ctx, 1, maint.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := st.RawCount(ctx, `SELECT count(*) FROM audit_log WHERE action = ?`, "page.default", &n); err != nil || n != 3 {
+		t.Fatalf("audit entries %d %v", n, err)
+	}
+}

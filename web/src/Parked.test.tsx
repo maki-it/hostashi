@@ -16,6 +16,7 @@ const page = (id: string, name: string, kind: StatusPage["kind"]): StatusPage =>
   name,
   kind,
   builtin: id.startsWith("builtin-"),
+  default: id.startsWith("builtin-"),
   sha256: "a".repeat(64),
   files: [{ path: "index.html", size: 900 }],
   sites: [],
@@ -58,7 +59,7 @@ describe("Parked", () => {
     render(<Harness initial="new=1" />);
     const form = within(await screen.findByRole("form", { name: "Park a domain" }));
     const select = form.getByRole("combobox", { name: "Page" });
-    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["Built-in parking page", "For sale"]);
+    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["Built-in parking page (default)", "For sale"]);
 
     await user.type(form.getByRole("textbox", { name: "Domain" }), "localhost");
     await user.click(form.getByRole("button", { name: "Park domain" }));

@@ -5325,6 +5325,9 @@
               "null"
             ]
           },
+          "default": {
+            "type": "boolean"
+          },
           "files": {
             "items": {
               "$ref": "#/components/schemas/PageFile"
@@ -5375,6 +5378,7 @@
         "required": [
           "builtin",
           "createdAt",
+          "default",
           "files",
           "id",
           "kind",
@@ -27504,6 +27508,59 @@
           }
         ],
         "summary": "Rename a page, change its kind or replace its file",
+        "tags": [
+          "pages"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "pages:write"
+      }
+    },
+    "/api/v1/status-pages/{id}/default": {
+      "put": {
+        "operationId": "setDefaultStatusPage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "pages:write"
+            ]
+          }
+        ],
+        "summary": "Make a page the default maintenance or parking page",
         "tags": [
           "pages"
         ],

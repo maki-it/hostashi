@@ -987,7 +987,7 @@ describe("SitePage", () => {
         body: {
           pages: [
             { id: "builtin-parking", name: "Parking", kind: "parking", builtin: true },
-            { id: "p2", name: "Coming soon", kind: "parking", builtin: false },
+            { id: "p2", name: "Coming soon", kind: "parking", builtin: false, default: true },
             { id: "p3", name: "Summer break", kind: "maintenance", builtin: false },
           ],
         },
@@ -999,8 +999,9 @@ describe("SitePage", () => {
     const both = screen.getAllByRole("checkbox").slice(0, 2);
     expect(both.map((c) => (c as HTMLInputElement).checked)).toEqual([true, true]);
     const select = screen.getByLabelText("Parking page");
-    await waitFor(() => expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["Built-in parking page", "Coming soon"]));
-    await user.selectOptions(select, "p2");
+    // The default parking page is chosen in advance.
+    await waitFor(() => expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["Parking", "Coming soon (default)"]));
+    expect(select).toHaveValue("p2");
     const confirm = screen.getByRole("button", { name: "Delete blog and park" });
     await user.type(screen.getByLabelText(/Type blog to confirm/), "blog");
     await user.click(screen.getByRole("checkbox", { name: "blog.example.com" }));
@@ -1363,5 +1364,30 @@ describe("SitePage", () => {
       { enabled: true, page: "p1", allowIps: ["10.0.0.0/8", "198.51.100.7"] },
       { enabled: false, page: "p1", allowIps: ["10.0.0.0/8", "198.51.100.7"] },
     ]);
+  });
+  it("chooses the default maintenance page in advance (ADR-0027 addendum 3)", async () => {
+    const user = userEvent.setup();
+    let cur: Site = blog;
+    const calls = mockFetch({
+      ...php,
+      "GET /api/v1/sites": () => ({ body: { sites: [cur] } }),
+      "GET /api/v1/status-pages": {
+        body: {
+          pages: [
+            { id: "builtin-maintenance", name: "Built-in maintenance page", kind: "maintenance", builtin: true, default: false, sha256: "", files: [], sites: [] },
+            { id: "p1", name: "Summer break", kind: "maintenance", builtin: false, default: true, sha256: "", files: [], sites: [] },
+          ],
+        },
+      },
+      "PUT /api/v1/sites/blog/maintenance": (b) => {
+        cur = { ...cur, maintenance: b as Site["maintenance"] };
+        return { body: cur };
+      },
+    });
+    render(<PageHarness />);
+    const box = within(await screen.findByRole("region", { name: "Maintenance" }));
+    expect(await box.findByText(/Page: Summer break \(default\) · Allowed: none/)).toBeInTheDocument();
+    await user.click(box.getByRole("switch", { name: "Maintenance mode" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([{ enabled: true, page: "p1", allowIps: [] }]));
   });
 });

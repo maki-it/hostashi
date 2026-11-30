@@ -21,7 +21,7 @@ import { LimitSettings } from "./Limits";
 import { SiteMalware } from "./Malware";
 import { SiteLogs } from "./Logs";
 import { ObjectCacheSettings } from "./ObjectCache";
-import { allowIpsProblem, clientIp, listPages, pageMessage, parseAllowIps, setMaintenance, type StatusPage } from "./pages";
+import { allowIpsProblem, choiceName, clientIp, defaultPageId, listPages, pageMessage, parseAllowIps, setMaintenance, type StatusPage } from "./pages";
 import { formatHash, type SiteTab } from "./routes";
 import { PHPOptions, useSites } from "./Sites";
 import {
@@ -547,7 +547,11 @@ function RenameCard({ site, onChange, onClose }: TabProps & { onClose: () => voi
 
 // useMaintenancePages lists the maintenance pages to choose from; the current
 // choice stays in the list even when the list could not be loaded.
-function useMaintenancePages(current: string): { id: string; name: string }[] {
+//
+// preselect is true while nothing shows the page yet (maintenance off, site
+// not disabled): a site that still names the built-in page then gets the
+// default page chosen in advance (ADR-0027 addendum 3) once the list is in.
+function useMaintenancePages(current: string, setCurrent: (id: string) => void, preselect: boolean): { id: string; name: string }[] {
   const [pages, setPages] = useState<StatusPage[] | null>(null);
 
   useEffect(() => {
@@ -556,7 +560,13 @@ function useMaintenancePages(current: string): { id: string; name: string }[] {
       .catch(() => setPages([]));
   }, []);
 
-  const choices: { id: string; name: string }[] = [...(pages ?? [])];
+  const def = pages ? defaultPageId(pages, "maintenance") : "";
+  useEffect(() => {
+    if (preselect && def !== "" && current === "builtin-maintenance") setCurrent(def);
+    // Only when the list arrives or the state flips, not on every choice.
+  }, [def, preselect]);
+
+  const choices: { id: string; name: string }[] = (pages ?? []).map((p) => ({ id: p.id, name: choiceName(p) }));
   if (!choices.some((p) => p.id === current)) {
     choices.unshift({ id: current, name: current === "builtin-maintenance" ? i18n.t("sites.availability.builtin") : current });
   }
@@ -582,7 +592,7 @@ function Availability({ site, onChange }: TabProps) {
   const { busy, act, result } = useAction(onChange);
   const [confirm, setConfirm] = useState(false);
   const [page, setPage] = useState(site.disabledPage);
-  const choices = useMaintenancePages(page);
+  const choices = useMaintenancePages(page, setPage, !site.disabled);
 
   const toggle = (on: boolean) =>
     act(async () => {
@@ -665,7 +675,11 @@ function DeleteSite({ site, canPark, admin }: { site: Site; canPark: boolean; ad
   useEffect(() => {
     if (mode !== "park") return;
     listPages()
-      .then((all) => setPages(all.filter((p) => p.kind === "parking")))
+      .then((all) => {
+        const parking = all.filter((p) => p.kind === "parking");
+        setPages(parking);
+        setPage((cur) => cur || defaultPageId(parking, "parking"));
+      })
       .catch(() => setPages([]));
   }, [mode]);
 
@@ -767,14 +781,12 @@ function DeleteSite({ site, canPark, admin }: { site: Site; canPark: boolean; ad
               <div className="ui-narrow">
                 <Field label={t("sites.delete.parkingPage")}>
                   <select className="ui-select" value={page} onChange={(e) => setPage(e.target.value)}>
-                    <option value="">{t("sites.delete.builtinParking")}</option>
-                    {pages
-                      .filter((p) => !p.builtin)
-                      .map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
+                    {pages.length === 0 && <option value="">{t("sites.delete.builtinParking")}</option>}
+                    {pages.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {choiceName(p)}
+                      </option>
+                    ))}
                   </select>
                 </Field>
               </div>
@@ -1001,7 +1013,7 @@ function MaintenanceSettings({ site, onChange }: { site: Site; onChange: () => P
   const { t } = useTranslation();
   const m = site.maintenance;
   const [page, setPage] = useState(m.page);
-  const choices = useMaintenancePages(page);
+  const choices = useMaintenancePages(page, setPage, !m.enabled);
   const [allow, setAllow] = useState(m.allowIps.join("\n"));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -1056,7 +1068,9 @@ function MaintenanceSettings({ site, onChange }: { site: Site; onChange: () => P
   const rt = runtimeWord(site);
   const keeps = rt === "PHP" ? t("sites.maintenance.keepsPhp") : rt === "app" ? t("sites.maintenance.keepsApp") : "";
 
-  const pageName = choices.find((c) => c.id === m.page)?.name ?? m.page;
+  // While off, the summary names the page that switching on would show.
+  const shown = m.enabled ? m.page : page;
+  const pageName = choices.find((c) => c.id === shown)?.name ?? shown;
   const allowed = m.allowIps.length === 0 ? t("sites.maintenance.none") : m.allowIps.length <= 2 ? m.allowIps.join(", ") : t("sites.maintenance.addresses", { count: m.allowIps.length });
 
   return (

@@ -103,3 +103,19 @@ None left.
 - `ngx_http_sub_module` is part of the Debian and Ubuntu nginx builds [V: `nginx -V` on Ubuntu 24.04 shows `--with-http_sub_module`; the installer tests on Debian 13 and Ubuntu 26.04 run the rendered configuration]. No new agent operation and no `os/exec` exception.
 
 **Consequences.** Pages written for Kim's CloudPanel setup work unchanged. `sub_filter` skips compressed responses; uploaded pages cannot contain precompressed `.br` or `.gz` files, so `brotli_static` never bypasses it [V: `agentapi.PageTypes`]. A visitor who sends an unusual Host header sees an empty domain instead.
+
+## Addendum 3: default pages (Proposed, 2026-11-30)
+
+**Context.** Kim wants to set a maintenance page and a parking page as the default (Kim, 2026-11-30). Today every choice starts at the built-in page: the maintenance settings of a site, disabling a site (ADR-0047), parking a domain and deleting a site with parking (ADR-0048). An API request without a page gets the built-in page [V: `internal/hosting/pages.go`, `internal/hosting/parked.go`]. The panel already has a key/value table `settings` whose keys the code chooses [V: migration 0004].
+
+**Options.** (a) The default is only chosen in advance: each site and parked domain stores its own page as today, and a new default changes nothing that already shows a page. (b) Sites and domains without their own choice follow the default, so a new default changes what visitors see at once. Kim chose (a) on 2026-11-30.
+
+**Decision proposed.**
+
+- One default per kind (`maintenance`, `parking`), stored in `settings` as `status_pages.default.<kind>` with the id of an uploaded page. No setting means the built-in page of that kind. No migration.
+- `PUT /api/v1/status-pages/{id}/default` (scope `pages:write`) makes a page the default of its kind; a built-in page removes the own default. Every page in the API carries `default: true|false`. A change is written to the audit log as `page.default` with the old and new page.
+- The panel chooses the default page in advance where a page is chosen: switching maintenance on, disabling a site, parking a domain, deleting a site with parking. A site that already names an uploaded page keeps it as the choice.
+- A request without `page` (`PUT /sites/{name}/maintenance`, `PUT /sites/{name}/disabled`, `PUT /parked-domains/{domain}`, delete with parking) gets the default page instead of the built-in page. The built-in page can still be named explicitly.
+- Deleting the default page, or changing its kind, removes it as default in the same transaction; that kind falls back to the built-in page.
+
+**Consequences.** API clients that leave out `page` get the admin's default page instead of the built-in one; the built-in page is one id away. No new agent operation, no `os/exec` exception, nothing changes on the web server when the default changes.

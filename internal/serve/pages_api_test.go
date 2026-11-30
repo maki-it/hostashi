@@ -276,3 +276,46 @@ func TestDeleteAndParkOverHTTP(t *testing.T) {
 		t.Fatalf("web %+v", ag.web)
 	}
 }
+
+func TestDefaultStatusPageOverHTTP(t *testing.T) {
+	ag := &stubAgent{}
+	e := newAPIWithAgent(t, ag)
+	c := e.adminCookie(t)
+
+	body, ct := form(t, map[string]string{"name": "Summer", "kind": "maintenance", "file": "<h1>Back soon</h1>"}, "summer.html")
+
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/status-pages", cookie: c, body: body, header: map[string]string{"Content-Type": ct}}); rec.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+
+	rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/status-pages/p1/default", cookie: c})
+
+	var page pageJSON
+	if err := json.Unmarshal(rec.Body.Bytes(), &page); rec.Code != http.StatusOK || err != nil || !page.Default {
+		t.Fatalf("set default: %d %s", rec.Code, rec.Body)
+	}
+
+	rec = e.do(t, reqOpts{method: "GET", path: "/api/v1/status-pages", cookie: c})
+
+	var list pageListJSON
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+
+	got := map[string]bool{}
+	for _, p := range list.Pages {
+		got[p.ID] = p.Default
+	}
+
+	if got["builtin-maintenance"] || !got["p1"] || !got["builtin-parking"] {
+		t.Fatalf("defaults %v", got)
+	}
+
+	if rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/status-pages/p9/default", cookie: c}); rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown page: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/status-pages/builtin-maintenance/default", cookie: c}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"default":true`) {
+		t.Fatalf("back to built-in: %d %s", rec.Code, rec.Body)
+	}
+}

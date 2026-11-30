@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -105,6 +106,10 @@ func (s *Store) UpdateStatusPage(ctx context.Context, id int64, name, kind, dige
 		} else if n > 0 {
 			return ErrPageInUse
 		}
+
+		if err := clearDefault(ctx, tx, id); err != nil {
+			return err
+		}
 	}
 
 	if _, err := tx.ExecContext(ctx, `UPDATE status_pages SET name = coalesce(nullif(?, ''), name), kind = coalesce(nullif(?, ''), kind), digest = coalesce(nullif(?, ''), digest), updated_at = ? WHERE id = ?`,
@@ -147,6 +152,10 @@ func (s *Store) DeleteStatusPage(ctx context.Context, id int64) error {
 		return ErrPageInUse
 	}
 
+	if err := clearDefault(ctx, tx, id); err != nil {
+		return err
+	}
+
 	res, err := tx.ExecContext(ctx, `DELETE FROM status_pages WHERE id = ?`, id)
 	if err != nil {
 		return fmt.Errorf("store: %w", err)
@@ -154,6 +163,78 @@ func (s *Store) DeleteStatusPage(ctx context.Context, id int64) error {
 
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	return nil
+}
+
+// defaultPageKey is the setting that holds the default page of a kind
+// (ADR-0027 addendum 3): the id of a stored page as a JSON number. No
+// setting means the built-in page of that kind.
+func defaultPageKey(kind string) string { return "status_pages.default." + kind }
+
+// clearDefault drops page id as the default of any kind, so its kind falls
+// back to the built-in page.
+func clearDefault(ctx context.Context, tx *sql.Tx, id int64) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM settings WHERE key IN (?, ?) AND value = ?`,
+		defaultPageKey("maintenance"), defaultPageKey("parking"), strconv.FormatInt(id, 10)); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	return nil
+}
+
+// DefaultStatusPage returns the stored page that is the default of kind,
+// or 0 for the built-in page.
+func (s *Store) DefaultStatusPage(ctx context.Context, kind string) (int64, error) {
+	var id int64
+
+	err := s.db.QueryRowContext(ctx, `SELECT p.id FROM settings s JOIN status_pages p ON p.id = CAST(s.value AS INTEGER) AND p.kind = ? WHERE s.key = ?`,
+		kind, defaultPageKey(kind)).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+
+	if err != nil {
+		return 0, fmt.Errorf("store: %w", err)
+	}
+
+	return id, nil
+}
+
+// SetDefaultStatusPage makes page id the default of kind; id 0 makes it
+// the built-in page again. A page that does not exist or has another kind
+// is ErrNotFound.
+func (s *Store) SetDefaultStatusPage(ctx context.Context, kind string, id int64) error {
+	tx, err := s.w.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	defer func() { _ = tx.Rollback() }()
+
+	if id == 0 {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM settings WHERE key = ?`, defaultPageKey(kind)); err != nil {
+			return fmt.Errorf("store: %w", err)
+		}
+	} else {
+		var n int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM status_pages WHERE id = ? AND kind = ?`, id, kind).Scan(&n); err != nil {
+			return fmt.Errorf("store: %w", err)
+		}
+
+		if n == 0 {
+			return ErrNotFound
+		}
+
+		if _, err := tx.ExecContext(ctx, `INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+			defaultPageKey(kind), strconv.FormatInt(id, 10)); err != nil {
+			return fmt.Errorf("store: %w", err)
+		}
 	}
 
 	if err := tx.Commit(); err != nil {

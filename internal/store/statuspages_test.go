@@ -126,3 +126,87 @@ func TestStatusPagesAndMaintenance(t *testing.T) {
 		t.Fatalf("delete twice: %v", err)
 	}
 }
+
+func TestDefaultStatusPage(t *testing.T) {
+	s := open(t, dbPath(t))
+	ctx := t.Context()
+	now := time.Unix(2_000_000, 0)
+	files := map[string][]byte{"index.html": []byte("<h1>x</h1>")}
+
+	m, err := s.CreateStatusPage(ctx, "M", "maintenance", strings.Repeat("a", 64), files, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	p, err := s.CreateStatusPage(ctx, "P", "parking", strings.Repeat("b", 64), files, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if id, err := s.DefaultStatusPage(ctx, "maintenance"); err != nil || id != 0 {
+		t.Fatalf("no default: %d %v", id, err)
+	}
+
+	if err := s.SetDefaultStatusPage(ctx, "maintenance", p); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("wrong kind: %v", err)
+	}
+
+	if err := s.SetDefaultStatusPage(ctx, "maintenance", m+100); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown page: %v", err)
+	}
+
+	if err := s.SetDefaultStatusPage(ctx, "maintenance", m); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.SetDefaultStatusPage(ctx, "parking", p); err != nil {
+		t.Fatal(err)
+	}
+
+	if id, _ := s.DefaultStatusPage(ctx, "maintenance"); id != m {
+		t.Fatalf("maintenance default %d", id)
+	}
+
+	if id, _ := s.DefaultStatusPage(ctx, "parking"); id != p {
+		t.Fatalf("parking default %d", id)
+	}
+
+	// A new kind drops the page as default; the other kind keeps its own.
+	if err := s.UpdateStatusPage(ctx, m, "", "parking", "", nil, now); err != nil {
+		t.Fatal(err)
+	}
+
+	if id, _ := s.DefaultStatusPage(ctx, "maintenance"); id != 0 {
+		t.Fatalf("after kind change %d", id)
+	}
+
+	if id, _ := s.DefaultStatusPage(ctx, "parking"); id != p {
+		t.Fatalf("other kind lost its default: %d", id)
+	}
+
+	// Deleting the default page falls back to the built-in page.
+	if err := s.DeleteStatusPage(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+
+	if id, _ := s.DefaultStatusPage(ctx, "parking"); id != 0 {
+		t.Fatalf("after delete %d", id)
+	}
+
+	if _, ok, _ := s.Setting(ctx, defaultPageKey("parking")); ok {
+		t.Fatal("setting of a deleted page left behind")
+	}
+
+	// Back to the built-in page.
+	if err := s.SetDefaultStatusPage(ctx, "parking", m); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.SetDefaultStatusPage(ctx, "parking", 0); err != nil {
+		t.Fatal(err)
+	}
+
+	if id, _ := s.DefaultStatusPage(ctx, "parking"); id != 0 {
+		t.Fatalf("reset %d", id)
+	}
+}

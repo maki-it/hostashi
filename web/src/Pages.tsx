@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ArrowLeft, Eye, GearSix, Plus, Trash } from "@phosphor-icons/react";
+import { ArrowLeft, Eye, GearSix, Plus, Star, Trash } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "./i18n";
@@ -14,6 +14,7 @@ import {
   pageMessage,
   pageNameProblem,
   openPreview,
+  setDefaultPage,
   updatePage,
   type PageKind,
   type StatusPage,
@@ -31,6 +32,7 @@ type QueryProps = {
 const pagesHash = (q?: Record<string, string>) => formatHash({ page: "pages", ...(q ? { query: new URLSearchParams(q) } : {}) });
 const usersOf = (p: StatusPage) => [...p.sites, ...p.parked];
 const sizeOf = (p: StatusPage) => p.files.reduce((n, f) => n + f.size, 0);
+const kindWord = (k: PageKind) => i18n.t(k === "parking" ? "pages.kindsLower.parking" : "pages.kindsLower.maintenance");
 const nobody = (p: StatusPage) => (p.kind === "parking" ? i18n.t("pages.noDomain") : i18n.t("pages.noSite"));
 
 // Pages lists the maintenance and parking pages and uploads new ones. Sites
@@ -183,6 +185,7 @@ export function Pages({ query = new URLSearchParams(), onQuery = () => undefined
           <span className="ui-cell-main">
             <a href={pagesHash({ page: p.id })}>{p.name}</a>
           </span>
+          {p.default && <Badge tone="ok">{t("pages.default")}</Badge>}
           {p.builtin && <Badge tone="off">{t("pages.builtin")}</Badge>}
         </span>
       ),
@@ -402,6 +405,13 @@ function PageView({ page, back, deleteDialog, onDelete, onChanged, done }: ViewP
     });
   }
 
+  function makeDefault() {
+    void act(async () => {
+      await setDefaultPage(page.id);
+      return t("pages.defaults.done", { name: page.name, kind: kindWord(page.kind) });
+    });
+  }
+
   function changeKind(e: FormEvent) {
     e.preventDefault();
     void act(async () => {
@@ -417,6 +427,7 @@ function PageView({ page, back, deleteDialog, onDelete, onChanged, done }: ViewP
         description={
           <span className="ui-row">
             {kindLabel(page.kind)}
+            {page.default && <Badge tone="ok">{t("pages.default")}</Badge>}
             {page.builtin && <Badge tone="off">{t("pages.builtin")}</Badge>}
           </span>
         }
@@ -460,6 +471,22 @@ function PageView({ page, back, deleteDialog, onDelete, onChanged, done }: ViewP
             </>
           )}
         </dl>
+      </Card>
+      <Card title={t("pages.defaults.card")}>
+        <div className="ui-stack">
+          <p className="ui-flush">
+            {page.default
+              ? t(page.kind === "parking" ? "pages.defaults.isDefaultParking" : "pages.defaults.isDefault")
+              : t(page.builtin ? "pages.defaults.notDefaultBuiltin" : "pages.defaults.notDefault")}
+          </p>
+          {!page.default && (
+            <div className="ui-row">
+              <Button icon={<Star size={16} aria-hidden="true" />} disabled={busy} onClick={makeDefault}>
+                {t("pages.defaults.button")}
+              </Button>
+            </div>
+          )}
+        </div>
       </Card>
       {page.builtin ? (
         <Notice tone="info" title={t("pages.view.builtinNotice")} />

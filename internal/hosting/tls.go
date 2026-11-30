@@ -196,7 +196,7 @@ func (s *Service) SetPHPPrograms(ctx context.Context, actor int64, name string, 
 // databases, certificate and renewal stay.
 //
 // page is the maintenance page a disabled site shows (ADR-0047): a page id,
-// or empty for the built-in page. It is only stored while disabling, so
+// or empty for the default maintenance page. It is only stored while disabling, so
 // enabling keeps the last choice.
 func (s *Service) SetDisabled(ctx context.Context, actor int64, name string, on bool, page string) (store.Site, error) {
 	s.mu.Lock()

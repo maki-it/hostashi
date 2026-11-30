@@ -17,6 +17,7 @@ export type StatusPage = {
   name: string;
   kind: PageKind;
   builtin: boolean;
+  default: boolean; // chosen in advance where a page of this kind is chosen
   sha256: string;
   files: { path: string; size: number }[];
   sites: string[]; // sites that name the page
@@ -70,6 +71,17 @@ export async function openPreview(id: string, open: typeof window.open = window.
     return pageMessage(err);
   }
 }
+
+/** setDefaultPage makes the page the default of its kind; a built-in page drops the own default. */
+export const setDefaultPage = (id: string) => request<StatusPage>("PUT", pagePath(id) + "/default");
+
+export const builtinPageId = (kind: PageKind) => (kind === "parking" ? "builtin-parking" : "builtin-maintenance");
+
+/** defaultPageId is the id of the default page of kind among pages, else the built-in page. */
+export const defaultPageId = (pages: StatusPage[], kind: PageKind) => pages.find((p) => p.kind === kind && p.default)?.id ?? builtinPageId(kind);
+
+/** choiceName is the name of a page in a list to choose from, with a mark on the default. */
+export const choiceName = (p: { name: string; default?: boolean }) => (p.default ? i18n.t("pages.defaultChoice", { name: p.name }) : p.name);
 
 export const deletePage = (id: string) => request<void>("DELETE", pagePath(id));
 

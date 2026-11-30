@@ -13,6 +13,7 @@ const builtin: StatusPage = {
   name: "Built-in maintenance page",
   kind: "maintenance",
   builtin: true,
+  default: true,
   sha256: "a".repeat(64),
   files: [{ path: "index.html", size: 1200 }],
   sites: [],
@@ -25,6 +26,7 @@ const summer: StatusPage = {
   name: "Summer break",
   kind: "maintenance",
   builtin: false,
+  default: false,
   sha256: "b".repeat(64),
   files: [
     { path: "css/site.css", size: 300 },
@@ -182,5 +184,29 @@ describe("openPreview", () => {
 
     mockFetch({ "POST /api/v1/status-pages/p7/preview": { body: { url: "/x/", expires: "" } } });
     expect(await openPreview("p7", () => null)).toMatch(/blocked/);
+  });
+  it("makes a page the default of its kind", async () => {
+    const user = userEvent.setup();
+    let pages = [builtin, summer];
+    const calls = mockFetch({
+      "GET /api/v1/status-pages": () => ({ body: { pages } }),
+      "PUT /api/v1/status-pages/p1/default": () => {
+        pages = [{ ...builtin, default: false }, { ...summer, default: true }];
+        return { body: pages[1] };
+      },
+    });
+    const { unmount } = render(<Harness />);
+    const row = (await screen.findByRole("link", { name: "Summer break" })).closest("tr") as HTMLElement;
+    expect(within(row).queryByText("Default")).toBeNull();
+    const first = (await screen.findByRole("link", { name: "Built-in maintenance page" })).closest("tr") as HTMLElement;
+    expect(within(first).getByText("Default")).toBeInTheDocument();
+    unmount();
+
+    render(<Harness initial="page=p1" />);
+    await user.click(await screen.findByRole("button", { name: "Make default" }));
+    expect(await screen.findByText("“Summer break” is now the default maintenance page.")).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "PUT" && c.path === "/api/v1/status-pages/p1/default")).toBe(true);
+    expect(await screen.findByText(/This is the default maintenance page/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Make default" })).toBeNull();
   });
 });

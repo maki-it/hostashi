@@ -115,11 +115,21 @@ func (s *Service) SetParked(ctx context.Context, actor int64, domain, page strin
 	return s.st.ParkedDomain(ctx, domain)
 }
 
-// parkingPage resolves the page of a parked domain: "" or the built-in id
-// is 0, anything else must be a stored parking page. It returns the store
-// reference and the page id for the audit log.
+// parkingPage resolves the page of a parked domain: "" is the default
+// parking page, the built-in id is 0, anything else must be a stored
+// parking page. It returns the store reference and the page id for the
+// audit log.
 func (s *Service) parkingPage(ctx context.Context, page string) (int64, string, error) {
-	if page == "" || page == statuspage.BuiltinParking {
+	if page == "" {
+		n, err := s.st.DefaultStatusPage(ctx, statuspage.KindParking)
+		if err != nil || n == 0 {
+			return 0, statuspage.BuiltinParking, err
+		}
+
+		return n, pageAgentID(n), nil
+	}
+
+	if page == statuspage.BuiltinParking {
 		return 0, statuspage.BuiltinParking, nil
 	}
 
@@ -235,7 +245,7 @@ func (s *Service) issueParked(ctx context.Context, p store.Parked) error {
 // deleted (ADR-0048), and how.
 type ParkRequest struct {
 	Domains []string // at least one, all of them the site's
-	Page    string   // "" is the built-in parking page
+	Page    string   // "" is the default parking page
 	TLS     bool
 	Confirm string // the site's name, typed again
 }

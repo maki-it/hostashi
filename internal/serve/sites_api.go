@@ -302,13 +302,13 @@ type siteWebRequest struct {
 type siteDisabledRequest struct {
 	Disabled *bool `json:"disabled"`
 	// Page is the maintenance page shown while disabled
-	// (ADR-0047); empty: the built-in page.
+	// (ADR-0047); empty: the default maintenance page.
 	Page string `json:"page"`
 }
 
 type siteParkRequest struct {
 	Domains []string `json:"domains"`
-	Page    string   `json:"page"`
+	Page    string   `json:"page"` // empty: the default parking page
 	TLS     *bool    `json:"tls"`
 	Confirm string   `json:"confirm"`
 }

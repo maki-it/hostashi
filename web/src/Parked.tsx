@@ -7,7 +7,7 @@ import { CertificateCard } from "./Certificate";
 import i18n from "./i18n";
 import { parkedCertBase } from "./certs";
 import { deleteParked, listParked, parkedMessage, setParked, type ParkedDomain, type ParkedTLS } from "./parked";
-import { listPages, type StatusPage } from "./pages";
+import { choiceName, defaultPageId, listPages, type StatusPage } from "./pages";
 import { formatHash } from "./routes";
 import { domainProblem, newSiteHash } from "./sites";
 import {
@@ -348,7 +348,7 @@ function PageSelect({ pages, value, onChange }: { pages: StatusPage[]; value: st
         <select className="ui-select" value={value} onChange={(e) => onChange(e.target.value)}>
           {pages.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name}
+              {choiceName(p)}
             </option>
           ))}
         </select>
@@ -360,7 +360,7 @@ function PageSelect({ pages, value, onChange }: { pages: StatusPage[]; value: st
 function ParkForm({ pages, onParked, onCancel }: { pages: StatusPage[]; onParked: (msg: string) => Promise<void>; onCancel: () => void }) {
   const { t } = useTranslation();
   const [domain, setDomain] = useState("");
-  const [page, setPage] = useState("builtin-parking");
+  const [page, setPage] = useState(() => defaultPageId(pages, "parking"));
   const [tls, setTls] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

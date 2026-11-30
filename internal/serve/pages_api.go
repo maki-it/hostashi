@@ -29,6 +29,7 @@ type pageJSON struct {
 	Name      string         `json:"name"`
 	Kind      string         `json:"kind"`
 	Builtin   bool           `json:"builtin"`
+	Default   bool           `json:"default"` // preselected for its kind; an empty page in a request means this one
 	SHA256    string         `json:"sha256"`
 	Files     []pageFileJSON `json:"files"`
 	Sites     []string       `json:"sites"`  // sites that name the page
@@ -54,12 +55,12 @@ type parkedListJSON struct {
 
 type maintenanceRequest struct {
 	Enabled  *bool    `json:"enabled"`
-	Page     string   `json:"page"`
+	Page     string   `json:"page"` // empty: the default maintenance page
 	AllowIPs []string `json:"allowIps"`
 }
 
 type parkRequest struct {
-	Page string `json:"page"`
+	Page string `json:"page"` // empty: the default parking page
 	TLS  *bool  `json:"tls"`
 }
 
@@ -81,7 +82,7 @@ func toPageJSON(p hosting.Page) pageJSON {
 
 	return pageJSON{
 		Parked: parked,
-		ID:     p.ID, Name: p.Name, Kind: p.Kind, Builtin: p.Builtin, SHA256: p.Digest, Files: files, Sites: sites,
+		ID:     p.ID, Name: p.Name, Kind: p.Kind, Builtin: p.Builtin, Default: p.Default, SHA256: p.Digest, Files: files, Sites: sites,
 		CreatedAt: timeOrNil(p.CreatedAt), UpdatedAt: timeOrNil(p.UpdatedAt),
 	}
 }
@@ -284,6 +285,21 @@ func registerPages(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 		}
 
 		w.WriteHeader(http.StatusNoContent)
+	}))
+
+	// Makes the page the default of its kind; a built-in page drops the own
+	// default. Sites and parked domains keep the page they show.
+	mux.Op("PUT /api/v1/status-pages/{id}/default", openapi.Operation{
+		ID: "setDefaultStatusPage", Tag: "pages", Summary: "Make a page the default maintenance or parking page", Out: pageJSON{},
+	}, a.allow("pages:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		page, err := svc.SetDefaultPage(r.Context(), p.User.ID, r.PathValue("id"))
+		if err != nil {
+			pageFail(log, w, err, "set default page")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, toPageJSON(page))
 	}))
 
 	mux.Op("PUT /api/v1/sites/{name}/maintenance", openapi.Operation{

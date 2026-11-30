@@ -251,6 +251,7 @@ var routeAccess = map[string]authz.Action{
 	"PUT /api/v1/status-pages/{id}":           "pages:write",
 	"DELETE /api/v1/status-pages/{id}":        "pages:write",
 	"POST /api/v1/status-pages/{id}/preview":  "pages:read",
+	"PUT /api/v1/status-pages/{id}/default":   "pages:write",
 	"GET /api/page-preview/{token}/{path...}": accessPublic,
 	"PUT /api/v1/sites/{name}/maintenance":    "sites.maintenance:write",
 	"GET /api/v1/parked-domains":              "parked:read",
