@@ -649,19 +649,22 @@ function useStickyBar(root: RefObject<HTMLDivElement | null>, sentinel: RefObjec
 function LinkTargetView({ entry, onFollow }: { entry: FileEntry; onFollow: (l: LinkTarget) => void }) {
   const { t } = useTranslation();
   const link = entry.link;
-  const shown = "→ " + (entry.target ?? "");
+  const target = entry.target ?? "";
   if (link?.status === "inside") {
     const label = link.type === "dir" ? (link.path === "" ? t("files.link.openHome") : t("files.link.openFolder", { path: link.path })) : t("files.link.showFile", { path: link.path });
     return (
-      <button type="button" className="ui-files-target ui-link-btn ui-mono" onClick={() => onFollow(link)} title={label} aria-label={label}>
-        {shown}
-      </button>
+      <span className="ui-files-target ui-hint ui-mono">
+        {"→ "}
+        <button type="button" className="ui-link-btn" onClick={() => onFollow(link)} title={label} aria-label={label}>
+          {target}
+        </button>
+      </span>
     );
   }
   const why = link?.status === "outside" ? t("files.link.outside") : link?.status === "broken" ? t("files.link.broken") : "";
   return (
     <span className="ui-files-target ui-hint">
-      <span className="ui-mono">{shown}</span>
+      <span className="ui-mono">→ {target}</span>
       {why && <> ({why})</>}
     </span>
   );
