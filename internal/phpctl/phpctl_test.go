@@ -54,6 +54,10 @@ func TestSliceProperties(t *testing.T) {
 		if err := c.SetSliceProperties(t.Context(), s, good); err == nil || !strings.Contains(err.Error(), "refusing") {
 			t.Errorf("slice %q: %v", s, err)
 		}
+
+		if err := c.StopSlice(t.Context(), s); err == nil || !strings.Contains(err.Error(), "refusing") {
+			t.Errorf("stop slice %q: %v", s, err)
+		}
 	}
 
 	for _, p := range []string{

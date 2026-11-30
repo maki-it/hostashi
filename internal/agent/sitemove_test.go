@@ -6,13 +6,36 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/sites"
+	"github.com/maki-it/hostashi/internal/siteslice"
 )
+
+func uidOf(t *testing.T, c *agentrpc.Client, user string) string {
+	t.Helper()
+
+	list, err := agentapi.SiteList.Call(context.Background(), c, agentapi.SiteListRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, s := range list.Sites {
+		if s.User == user {
+			return strconv.FormatUint(uint64(s.UID), 10)
+		}
+	}
+
+	t.Fatalf("no site %s", user)
+
+	return ""
+}
 
 func waitMoveJob(t *testing.T, c *agentrpc.Client, id string) agentapi.SiteHomeCopyJob {
 	t.Helper()
@@ -35,8 +58,33 @@ func waitMoveJob(t *testing.T, c *agentrpc.Client, id string) agentapi.SiteHomeC
 	return agentapi.SiteHomeCopyJob{}
 }
 
+// stopSlices records the slices a move stops.
+type stopSlices struct {
+	nopReload
+
+	mu      sync.Mutex
+	stopped []string
+}
+
+func (s *stopSlices) StopSlice(_ context.Context, slice string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.stopped = append(s.stopped, slice)
+
+	return nil
+}
+
+func (s *stopSlices) list() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return slices.Clone(s.stopped)
+}
+
 func TestSiteMoveOps(t *testing.T) {
-	c, pool := startSiteAgentPools(t, Config{}, "vol2")
+	ctl := &stopSlices{}
+	c, pool := startSiteAgentPools(t, Config{Slices: &siteslice.Manager{Dir: t.TempDir(), Ctl: ctl}}, "vol2")
 	vol2 := filepath.Join(filepath.Dir(pool), "vol2")
 	ctx := context.Background()
 
@@ -66,6 +114,12 @@ func TestSiteMoveOps(t *testing.T) {
 		t.Fatalf("first pass %+v", j)
 	}
 
+	// Only the final pass stops the site: the refused one above did, the
+	// first pass did not.
+	if got := ctl.list(); len(got) != 2 {
+		t.Fatalf("stopped before the final pass: %v", got)
+	}
+
 	last, err := agentapi.SiteMoveCopy.Call(ctx, c, agentapi.SiteMoveCopyRequest{Site: "blog", Pool: "vol2", Sync: true, Since: first.Started})
 	if err != nil {
 		t.Fatal(err)
@@ -73,6 +127,10 @@ func TestSiteMoveOps(t *testing.T) {
 
 	if j := waitMoveJob(t, c, last.ID); j.State != agentapi.JobDone || !j.Sync {
 		t.Fatalf("final pass %+v", j)
+	}
+
+	if got := ctl.list(); len(got) != 4 || got[2] != "hostashi-site-blog.slice" || got[3] != "user-"+uidOf(t, c, "blog")+".slice" {
+		t.Fatalf("stopped slices %v", got)
 	}
 
 	commit, err := agentapi.SiteMoveCommit.Call(ctx, c, agentapi.SiteMoveRequest{Site: "blog", Pool: "vol2"})

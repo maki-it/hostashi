@@ -4,7 +4,8 @@
 // on a pool file, and the per-site units through systemd. It also drives the
 // units of the sites' cron jobs (cron.go, ADR-0028), which are per-site
 // units of the same kind, and reloads systemd after the agent changed a
-// site's slice and applies its limits (ADR-0015). For hostashi doctor it
+// site's slice and applies its limits (ADR-0015), and stops a site's slices
+// before the last pass of a move (ADR-0082). For hostashi doctor it
 // reads whether Hostashi's firewall unit is active (system.go, ADR-0033),
 // and it reloads that unit after the panel changed its rules (ADR-0034).
 // It starts the fixed unit that installs more PHP versions and reads its
@@ -132,6 +133,24 @@ func (Controller) SetSliceProperties(ctx context.Context, slice string, props []
 	}
 
 	return run(ctx, Systemctl, append([]string{"set-property", "--runtime", slice}, props...)...)
+}
+
+// StopSlice stops a site's slice or its user's slice with every process
+// in it (ADR-0082). A slice that is not loaded (no process ever ran in
+// it) counts as stopped.
+func (Controller) StopSlice(ctx context.Context, slice string) error {
+	if !sliceRe.MatchString(slice) {
+		return fmt.Errorf("phpctl: refusing slice name %q", slice)
+	}
+
+	err := run(ctx, Systemctl, "stop", slice)
+
+	var ee *ExitError
+	if errors.As(err, &ee) && ee.Code == systemctlNotLoaded {
+		return nil
+	}
+
+	return err
 }
 
 // Stop stops the unit now and disables it.

@@ -17,6 +17,17 @@ import (
 // steps and writes the site's units again from the new home afterwards.
 func (h *siteOps) registerSiteMove(s *agentrpc.Server) {
 	agentrpc.Handle(s, agentapi.SiteMoveCopy, func(ctx context.Context, _ agentrpc.Caller, req agentapi.SiteMoveCopyRequest) (agentapi.SiteHomeCopyJob, error) {
+		// The final pass runs on a stopped site: the panel has taken PHP,
+		// the app, cron and SSH keys away (a disabled site); what still
+		// runs of the site ends here.
+		if req.Sync {
+			if err := h.stopForMove(ctx, req.Site); err != nil {
+				h.log.ErrorContext(ctx, "site move: stop the site", "site", req.Site, "err", err)
+
+				return agentapi.SiteHomeCopyJob{}, &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: "the processes of the site could not be stopped"}
+			}
+		}
+
 		bytes, inodes := h.homeUsage(req.Site)
 
 		job, err := h.m.StartMoveCopy(ctx, req, bytes, inodes, h.moveIntoQuota)
@@ -102,6 +113,31 @@ func (h *siteOps) registerSiteMove(s *agentrpc.Server) {
 
 		return agentapi.SiteMoveRetireResponse{Name: name}, nil
 	})
+}
+
+// stopForMove ends what of a site still runs before the final pass of a
+// move: the file manager's socket and helper, then every process in the
+// site's slice and its SSH and SFTP sessions. Opening the files again
+// later writes the helper's drop-in for the new home.
+func (h *siteOps) stopForMove(ctx context.Context, user string) error {
+	site, ok := h.siteByName(user)
+	if !ok {
+		return nil // the copy answers "not found"
+	}
+
+	if h.files != nil {
+		if err := h.files.Remove(ctx, user); err != nil {
+			return err
+		}
+	}
+
+	if h.slices != nil {
+		if err := h.slices.Stop(ctx, user, site.UID); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // homeUsage is what the site's home uses by its disk quota; zero when the

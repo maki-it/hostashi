@@ -279,6 +279,43 @@ func (m *Manager) Get(user string) (Limits, bool, error) {
 	return l, true, nil
 }
 
+// Stopper is the optional part of a Controller that stops a slice and
+// with it every process in it.
+type Stopper interface {
+	StopSlice(ctx context.Context, slice string) error
+}
+
+// ErrNoStop: the Controller cannot stop slices.
+var ErrNoStop = errors.New("siteslice: the controller cannot stop slices")
+
+// Stop ends every process of a site: those in its slice (PHP-FPM, app,
+// cron jobs, helpers) and its SSH and SFTP sessions in its user's slice.
+// A move to another pool does this before the final pass (ADR-0082), so
+// nothing writes into the home while it is copied the last time. Units
+// started again later run in the slice again; the slice files stay.
+func (m *Manager) Stop(ctx context.Context, user string, uid uint32) error {
+	if err := agentapi.ValidateSiteUser(user); err != nil {
+		return err
+	}
+
+	if err := checkUID(uid); err != nil {
+		return err
+	}
+
+	st, ok := m.Ctl.(Stopper)
+	if !ok {
+		return ErrNoStop
+	}
+
+	for _, slice := range []string{Name(user), UserSlice(uid)} {
+		if err := st.StopSlice(ctx, slice); err != nil {
+			return fmt.Errorf("siteslice: stop %s: %w", slice, err)
+		}
+	}
+
+	return nil
+}
+
 // Remove deletes the slice of a deleted site and the drop-in on its
 // user's slice. uid 0 means the uid is not known: only the site's slice is
 // removed.

@@ -295,3 +295,46 @@ func TestModesUnderAgentUmask(t *testing.T) {
 		}
 	}
 }
+
+type stopCtl struct {
+	countCtl
+
+	stopped []string
+}
+
+func (c *stopCtl) StopSlice(_ context.Context, slice string) error {
+	c.stopped = append(c.stopped, slice)
+
+	return c.fail
+}
+
+func TestStop(t *testing.T) {
+	ctl := &stopCtl{}
+	m := &Manager{Dir: t.TempDir(), Ctl: ctl}
+
+	if err := m.Stop(t.Context(), "my-shop", 1005); err != nil {
+		t.Fatal(err)
+	}
+
+	if want := []string{`hostashi-site-my\x2dshop.slice`, "user-1005.slice"}; strings.Join(ctl.stopped, " ") != strings.Join(want, " ") {
+		t.Fatalf("stopped %v, want %v", ctl.stopped, want)
+	}
+
+	for _, bad := range []struct {
+		user string
+		uid  uint32
+	}{{"../x", 1005}, {"shop", 0}, {"shop", 999}} {
+		if err := m.Stop(t.Context(), bad.user, bad.uid); err == nil {
+			t.Errorf("Stop(%q, %d) = nil", bad.user, bad.uid)
+		}
+	}
+
+	ctl.fail = errors.New("boom")
+	if err := m.Stop(t.Context(), "shop", 1005); err == nil {
+		t.Fatal("a failed stop is no error")
+	}
+
+	if err := (&Manager{Dir: t.TempDir(), Ctl: &countCtl{}}).Stop(t.Context(), "shop", 1005); !errors.Is(err, ErrNoStop) {
+		t.Fatalf("without a stopper: %v", err)
+	}
+}
