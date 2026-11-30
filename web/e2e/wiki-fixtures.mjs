@@ -658,6 +658,7 @@ const routes = [
   ["POST", /^\/sites\/[^/]+\/malware-scans$/, () => ({ id: 42, source: "panel", state: "queued", error: "", found: 0, newFound: 0, dropped: 0, createdAt: at(0, 18, 0), startedAt: "", finishedAt: "", paths: ["htdocs", "backup.tar.gz"] })],
   ["GET", /^\/system$/, () => ({ hostname: "web1", transientHostname: "web1", timezone: "Europe/Berlin", time: "2026-11-22T18:00:00Z", uptimeSeconds: 1_234_567, ntpSynchronized: true, rebootRequired: false, cloudInit: false, updates: { installed: "0.13.0", available: "0.13.0", update: false, auto: false, listedAt: "2026-11-22T06:12:00Z", runtimes: "20261122050000", runtimesAuto: true } })],
   ["GET", /^\/system\/timezones$/, () => ({ zones: ["Europe/Berlin", "UTC"] })],
+  ["GET", /^\/settings\/metrics$/, () => ({ enabled: true })],
   ["GET", /^\/settings\/logs$/, () => ({ days: 14, minDays: 1, maxDays: 365, defaultDays: 14 })],
   ["GET", /^\/sites\/([^/]+)\/git$/, (m) => git[m[1]] ?? gitBase],
   ["GET", /^\/sites\/([^/]+)\/deploys$/, (m) => deploys[m[1]] ?? []],

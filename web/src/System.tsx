@@ -6,6 +6,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { PanelCertificate } from "./Certificate";
 import { LogRetentionCard } from "./Logs";
 import { MalwareEngineCard } from "./Malware";
+import { MetricsCard } from "./Metrics";
 import { PanelRealIPCard } from "./RealIP";
 import { formatDateTime } from "./format";
 import { formatHash } from "./routes";
@@ -110,6 +111,7 @@ export function System({ wait = waitForPanel }: { wait?: typeof waitForPanel }) 
           <PanelRealIPCard />
           <LogRetentionCard />
           <MalwareEngineCard />
+          <MetricsCard />
           <RebootCard info={info} busy={reboot.phase === "going-down" || reboot.phase === "starting"} onReboot={(c) => void startReboot(c)} />
         </>
       )}

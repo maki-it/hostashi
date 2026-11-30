@@ -1,0 +1,18 @@
+{
+  "title": "Metriken",
+  "intro": "Stellt die Zahlen des Panels im Prometheus-Format bereit, für ein Monitoring, das du selbst betreibst: Panel und Agent, Ablauf der Zertifikate sowie CPU, Speicher, Platte und Traffic jeder Site.",
+  "loading": "Wird geladen…",
+  "switch": "/metrics bereitstellen",
+  "hintOn": "Scraper mit Token können den Endpunkt jetzt lesen.",
+  "hintOff": "Der Endpunkt antwortet mit 404, bis du ihn einschaltest.",
+  "badge": { "on": "An", "off": "Aus" },
+  "url": "Adresse",
+  "copyUrl": "Metrik-Adresse kopieren",
+  "access": "Zugriff",
+  "accessText": "Ein API-Token eines Admins mit dem Scope <code>metrics:read</code>, gesendet als <code>Authorization: Bearer</code>. Lege es auf deiner <a>Kontoseite</a> an. Eine Browser-Sitzung öffnet den Endpunkt nicht.",
+  "more": "Ein Scraper auf diesem Server kann auch einen lokalen Listener ohne Token nutzen (<code>HOSTASHI_METRICS_LISTEN</code>). Alle Serien, ein Prometheus-Beispiel und die Sicherheitshinweise stehen in der <a>Dokumentation</a>.",
+  "done": {
+    "on": "Metriken sind an.",
+    "off": "Metriken sind aus. /metrics antwortet mit 404."
+  }
+}

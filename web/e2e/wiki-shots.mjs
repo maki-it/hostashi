@@ -462,6 +462,12 @@ const shots = [
     ready: "text=Automatic updates",
   },
   {
+    name: "system-metrics",
+    hash: "#/system",
+    ready: "text=Serve /metrics",
+    act: async (page) => page.getByRole("heading", { name: "Metrics" }).evaluate((h) => h.scrollIntoView({ block: "start" })),
+  },
+  {
     name: "system-panel",
     hash: "#/system",
     ready: "text=Real visitor address of the panel",

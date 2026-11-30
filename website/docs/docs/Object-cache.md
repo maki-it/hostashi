@@ -68,4 +68,4 @@ The import notices a WordPress site that used an object cache (a `wp-content/obj
 
 ## Health and metrics
 
-The **Health** page checks that every switched-on cache runs and that its socket is private, and that the server-wide Valkey service of the distribution stays off. With metrics on, Prometheus gets `hostashi_site_object_cache_up`, `hostashi_site_object_cache_memory_bytes` and `hostashi_site_object_cache_max_bytes` per site.
+The **Health** page checks that every switched-on cache runs and that its socket is private, and that the server-wide Valkey service of the distribution stays off. With [metrics](Metrics.md) on, Prometheus gets `hostashi_site_object_cache_up`, `hostashi_site_object_cache_memory_bytes` and `hostashi_site_object_cache_max_bytes` per site.

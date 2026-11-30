@@ -86,6 +86,7 @@ nav = [
       { "Services and dashboard" = "docs/Services-and-dashboard.md" },
       { "System settings" = "docs/System-settings.md" },
       { "Email notifications" = "docs/Email-notifications.md" },
+      { "Metrics" = "docs/Metrics.md" },
     ] },
   ] },
   { "API" = [
