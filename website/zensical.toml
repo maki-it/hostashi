@@ -31,6 +31,7 @@ nav = [
       { "Sites" = "docs/Sites.md" },
       { "Site types" = "docs/Site-types.md" },
       { "Staging and copies" = "docs/Staging-and-copies.md" },
+      { "Moving a site to another pool" = "docs/Moving-a-site.md" },
     ] },
     { "Domains" = [
       { "Domains and HTTPS" = "docs/Domains-and-HTTPS.md" },

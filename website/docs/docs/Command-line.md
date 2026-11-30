@@ -136,7 +136,7 @@ The panel shows the same under **Server → Storage pools**, where admins can al
 
 `hostashi doctor` fails a pool whose volume is not mounted or whose marker is missing, and warns when a pool's volume is mounted without `nosuid,nodev` or has no `/etc/fstab` entry. It also checks every block device in `/etc/fstab`: a device that does not exist fails without `nofail` and warns with it. While a volume is missing, its sites do not start and cannot be changed; mount it and restart `hostashi-agent`.
 
-A site gets its pool when it is created and stays there. Its databases stay in MariaDB's own directory.
+A site gets its pool when it is created. An admin can [move it to another pool](Moving-a-site.md) with `hostashi site move` or in the panel. Its databases stay in MariaDB's own directory.
 
 ## Databases
 

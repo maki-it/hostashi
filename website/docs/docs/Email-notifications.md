@@ -63,7 +63,7 @@ On **Your account → Email**, enter your address. Hostashi sends a link to it; 
 | Malware scan | A malware scan of a site flagged files it had not reported before. Once per run, with up to 10 paths and signatures; files you marked as false positives are not reported again. |
 | Git deploys | A [Git deploy](Git-deploy.md) of a site failed: its build, its switch to the new release, or its start. Once per run, with the commit, who started it and the error; the log stays in the panel. A failed rollback sends none, as the panel shows it right away. |
 | PHP versions | Once a week per site, when a site uses a PHP version that loses security fixes within 60 days or already has. |
-| Disk space | A disk of the server or a site's disk limit is 90 percent full or more, or a site's databases reach 90 percent of their [warning size](Database-limits.md). At most once a day. |
+| Disk space | A disk of the server or a site's disk limit is 90 percent full or more, or a site's databases reach 90 percent of their [warning size](Database-limits.md). At most once a day. Also a [move to another pool](Moving-a-site.md) that failed or was undone. |
 
 ### Language
 

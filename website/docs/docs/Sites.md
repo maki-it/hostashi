@@ -35,7 +35,7 @@ A site without a Linux user has no files, cron jobs, SSH access or limits. [Site
 5. **Type:** see the table above. For PHP choose the version; only installed versions are listed (more under **Server → Runtimes › PHP**).
    For PHP also choose the **Application**, such as WordPress or Laravel. It brings the hardening rules, see [Application profiles](Application-profiles.md).
 6. **HTTPS with a Let's Encrypt certificate:** leave it on. The domains must already point to this server, see [Domains and HTTPS](Domains-and-HTTPS.md).
-7. If the server has more than one storage pool, choose where the site's home lives. A site stays on its pool.
+7. If the server has more than one storage pool, choose where the site's home lives. An admin can [move the site to another pool](Moving-a-site.md) later.
 
 Choose **Create site**. The panel opens the new site; it is live right away. Until the certificate is there, it answers over HTTP.
 
@@ -47,7 +47,7 @@ Upload your files with SFTP ([SSH and SFTP](SSH-and-SFTP.md)) or the [file manag
 
 | Tab | What you do there |
 |-----|-------------------|
-| Overview | state, display name, [copy and staging](Staging-and-copies.md), availability (enable, disable), delete |
+| Overview | state, display name, [copy and staging](Staging-and-copies.md), [move to another pool](Moving-a-site.md), availability (enable, disable), delete |
 | Domains & HTTPS | domains, certificate, HSTS, [security headers](Security-headers.md), [real visitor address](Real-visitor-address.md) |
 | Access | [IP rules and password protection](Access-protection.md) |
 | Web | web root folder, single-page app fallback, asset caching; the app, proxy or redirect settings; search engines (noindex); [changing the type](Site-types.md#change-the-type) |
