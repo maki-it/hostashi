@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -15,6 +17,8 @@ import (
 
 	"github.com/maki-it/hostashi/internal/cloudpanel/fixture"
 	"github.com/maki-it/hostashi/internal/cloudpanel/scan"
+	"github.com/maki-it/hostashi/internal/cpimport"
+	"github.com/maki-it/hostashi/internal/cpscan"
 )
 
 func cloudpanelTree(t *testing.T) (string, string) {
@@ -132,5 +136,49 @@ func TestHomeSize(t *testing.T) {
 		if got := homeSize(u); got != want {
 			t.Errorf("homeSize(%+v) = %q, want %q", u, got, want)
 		}
+	}
+}
+
+func TestRecordedFailure(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		want bool
+	}{
+		{cpscan.ErrFailed, true},
+		{fmt.Errorf("job: %w", cpimport.ErrFailed), true},
+		{errors.New("cpscan: must run as root"), false},
+		{context.DeadlineExceeded, false},
+	} {
+		if got := recordedFailure(tc.err); got != tc.want {
+			t.Errorf("recordedFailure(%v) = %v, want %v", tc.err, got, tc.want)
+		}
+	}
+}
+
+// The units must count exitRecordedFailure as success, or every expected
+// failure leaves them "failed" for monitoring.
+func TestJobUnitsAcceptRecordedFailure(t *testing.T) {
+	want := "\nSuccessExitStatus=" + strconv.Itoa(exitRecordedFailure) + "\n"
+
+	for _, u := range []string{"hostashi-cpscan@.service", "hostashi-import@.service"} {
+		b, err := os.ReadFile(filepath.Join("..", "..", "packaging", "systemd", u))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if !strings.Contains(string(b), want) {
+			t.Errorf("%s lacks %q", u, strings.TrimSpace(want))
+		}
+	}
+}
+
+// A job that fails before it has a record (not root, or no such scan) is
+// a real unit failure.
+func TestScanRunWithoutRecordFails(t *testing.T) {
+	var out, errOut bytes.Buffer
+
+	code := run(t.Context(), []string{"cloudpanel", "-state-dir", t.TempDir(), "scan-run", "0123456789abcdef"}, os.Geteuid(), &out, &errOut)
+	if code != 1 {
+		t.Fatalf("exit %d, want 1: %s", code, errOut.String())
 	}
 }

@@ -595,6 +595,10 @@ func run(ctx context.Context, args []string, euid int, stdout, stderr io.Writer)
 
 		fmt.Fprintf(stderr, "hostashi %s: %v\n", cmd, err)
 
+		if recordedFailure(err) {
+			return exitRecordedFailure
+		}
+
 		return 1
 	}
 

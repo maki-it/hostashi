@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -131,6 +132,20 @@ func cloudpanelScanRun(ctx context.Context, stateDir, id string, log *slog.Logge
 	dir := filepath.Join(stateDir, "cloudpanel")
 
 	return cpscan.RunOnce(ctx, cpscan.RunConfig{Dir: filepath.Join(dir, "scans"), Source: &cpsource.Source{Dir: dir}, Log: log}, id)
+}
+
+// exitRecordedFailure is the exit status of a scan or import job whose
+// failure is written to its record, for example a refused host key or a
+// wrong password on the old server. The panel shows that record; the units
+// count the status as success (SuccessExitStatus=), so an expected failure
+// does not leave hostashi-cpscan@ or hostashi-import@ "failed" for
+// monitoring. A crash or a timeout still does.
+const exitRecordedFailure = 3
+
+// recordedFailure reports whether err is a job failure that is already in
+// the job's record.
+func recordedFailure(err error) bool {
+	return errors.Is(err, cpscan.ErrFailed) || errors.Is(err, cpimport.ErrFailed)
 }
 
 // printJSON prints the answer of an agent call, indented.
