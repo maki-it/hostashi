@@ -38,7 +38,16 @@ const doctor: DoctorReport = {
 const backups = (ok: boolean): BackupInfo =>
   ({
     ready: true,
-    status: { running: false, started: "2026-11-20T02:00:00Z", finished: "2026-11-20T02:10:00Z", ok, error: ok ? "" : "repository locked", items: [], maintenanceOk: true },
+    settings: { target: { user: "u1", host: "backup.example.net", port: 23, path: "hostashi" }, intervalHours: 24 },
+    status: {
+      running: false,
+      started: "2026-11-20T02:00:00Z",
+      finished: "2026-11-20T02:10:00Z",
+      ok,
+      error: ok ? "" : "repository locked",
+      items: [{ kind: "files", site: "shop", bytes: 3 * 2 ** 30 }],
+      maintenanceOk: true,
+    },
   }) as unknown as BackupInfo;
 
 describe("attention", () => {
@@ -95,7 +104,7 @@ describe("attention for own certificates", () => {
 describe("Overview", () => {
   it("shows what needs attention and the state at a glance", async () => {
     mockFetch({
-      "GET /api/v1/sites": { body: { sites: [site("shop"), broken, site("old", { disabled: true })] } },
+      "GET /api/v1/sites": { body: { sites: [site("shop"), broken, site("old", { disabled: true, type: "static" })] } },
       "GET /api/v1/doctor?lang=en": { body: doctor },
       "GET /api/v1/backups": { body: backups(true) },
       "GET /api/v1/parked-domains": { body: { parkedDomains: [] } },
@@ -115,7 +124,15 @@ describe("Overview", () => {
     const sites = within(screen.getByRole("region", { name: "Sites" }));
     expect(sites.getByText("3")).toBeInTheDocument();
     expect(sites.getByText("1 disabled")).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Backups" })).getByText("OK")).toBeInTheDocument();
+    expect(sites.getByRole("link", { name: "All sites" })).toHaveAttribute("href", "#/sites");
+    // Sites by type beside the count: two PHP sites and one static.
+    expect(sites.getByText("PHP").nextElementSibling).toHaveTextContent("2");
+    expect(sites.getByText("Static").nextElementSibling).toHaveTextContent("1");
+    const backupCard = within(screen.getByRole("region", { name: "Backups" }));
+    expect(backupCard.getByText("OK")).toBeInTheDocument();
+    expect(backupCard.getByText("Target").nextElementSibling).toHaveTextContent("SFTP");
+    expect(backupCard.getByText("Schedule").nextElementSibling).toHaveTextContent("once a day");
+    expect(backupCard.getByText("Backup size").nextElementSibling).toHaveTextContent("3.0 GiB");
     const pools = within(screen.getByRole("region", { name: "Storage pools" }));
     expect(pools.getByRole("meter", { name: "default (default)" })).toHaveAttribute("aria-valuenow", "75");
     // The default pool carries a badge, not "(default)" in its name.

@@ -2,7 +2,7 @@
 
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ServerDashboard } from "./Dashboard";
 import { setLanguage } from "./i18n";
 import { Services } from "./Services";
@@ -189,11 +189,45 @@ describe("ServerDashboard", () => {
 
     expect(await screen.findByRole("figure", { name: "CPU use in percent" })).toBeInTheDocument();
     expect(screen.getByRole("meter", { name: "/" })).toHaveAttribute("aria-valuenow", "95");
-    expect(screen.getByText("Load average (1 min): 0.42")).toBeInTheDocument();
+    expect(screen.getByRole("figure", { name: "Load average over 1 minute" })).toBeInTheDocument();
+    expect(screen.getByText("now 0.42")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "7d" }));
     expect(await screen.findByRole("heading", { name: "Server load, last 7 days" })).toBeInTheDocument();
-    expect(screen.getAllByText("No data yet. The panel takes a sample every 15 seconds.")).toHaveLength(3);
+    // An empty range keeps a figure per chart, so the card keeps its height.
+    expect(screen.getAllByText("No data yet. The panel takes a sample every 15 seconds.")).toHaveLength(4);
+    expect(screen.getAllByRole("figure")).toHaveLength(4);
     expect(calls.map((c) => c.path)).toContain("/api/v1/dashboard?range=7d");
+  });
+
+  it("keeps the charts of the previous range while the next one loads", async () => {
+    const user = userEvent.setup();
+    mockFetch({
+      "GET /api/v1/dashboard?range=1h": { body: { range: "1h", step: 15, points: [point("2026-11-21T09:00:00Z", 20), point("2026-11-21T09:00:15Z", 40)] } },
+    });
+    const base = globalThis.fetch;
+    let release = () => {};
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith("range=24h")) {
+        const body = JSON.stringify({ range: "24h", step: 300, points: [point("2026-11-20T09:00:00Z", 10), point("2026-11-21T09:00:00Z", 30)] });
+        return new Promise<Response>((resolve) => {
+          release = () => resolve(new Response(body, { status: 200, headers: { "Content-Type": "application/json" } }));
+        });
+      }
+      return base(input, init);
+    });
+    render(<ServerDashboard />);
+    expect(await screen.findByRole("figure", { name: "CPU use in percent" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "24h" }));
+    // The old charts stay, marked busy, under the old title.
+    expect(screen.getByRole("button", { name: "24h" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("heading", { name: "Server load, last hour" })).toBeInTheDocument();
+    expect(screen.getAllByRole("figure")).toHaveLength(4);
+    expect(screen.getByRole("figure", { name: "CPU use in percent" }).closest("[aria-busy]")).toHaveAttribute("aria-busy", "true");
+
+    release();
+    expect(await screen.findByRole("heading", { name: "Server load, last 24 hours" })).toBeInTheDocument();
+    expect(screen.getByRole("figure", { name: "CPU use in percent" }).closest("[aria-busy]")).toHaveAttribute("aria-busy", "false");
   });
 });

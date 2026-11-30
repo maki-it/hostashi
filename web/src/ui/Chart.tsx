@@ -75,7 +75,18 @@ export function LineChart({ title, times, series, format, max, days = false }: L
   };
 
   if (n === 0) {
-    return <p className="ui-hint ui-flush">{t("ui.chart.empty")}</p>;
+    // As tall as a chart, so the card does not jump when a range is empty.
+    return (
+      <figure className="ui-chart" aria-labelledby={id}>
+        <figcaption id={id} className="ui-sr-only">
+          {title}
+        </figcaption>
+        <div className="ui-chart-legend" aria-hidden="true" />
+        <div className="ui-chart-empty">
+          <p className="ui-hint ui-flush">{t("ui.chart.empty")}</p>
+        </div>
+      </figure>
+    );
   }
 
   const x = hover === null ? 0 : n === 1 ? 50 : (hover / (n - 1)) * 100;

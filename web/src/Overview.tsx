@@ -7,16 +7,17 @@ import type { User } from "./auth";
 import { daysLeft } from "./certs";
 import { ServerDashboard } from "./Dashboard";
 import { SitesByUsage } from "./Usage";
-import { getBackups, overdueHours, type BackupInfo } from "./backups";
+import { everyText, getBackups, isS3, overdueHours, type BackupInfo } from "./backups";
 import { checkTitle, runDoctor, type DoctorReport } from "./doctor";
 import { canSee } from "./nav";
 import { listParked, type ParkedDomain } from "./parked";
 import i18n from "./i18n";
+import { formatNumber } from "./format";
 import { formatHash } from "./routes";
 import { bytes } from "./services";
 import { cronFailing, listCron } from "./cron";
 import { groupsForSite } from "./SiteNav";
-import { listPools, listSitesMarked, poolUsed, type Pool, type Site, type SiteMarks } from "./sites";
+import { listPools, listSitesMarked, poolUsed, type Pool, type Site, type SiteMarks, type SiteType } from "./sites";
 import { Badge, Card, Meter, Notice, PageHead, RelTime, type Tone } from "./ui";
 
 // Item is one thing that needs someone to act, with a link to where they can.
@@ -226,6 +227,10 @@ export function Overview({ user }: { user: User }) {
   const sites = data.sites ?? [];
   const disabled = sites.filter((s) => s.disabled).length;
   const maintenance = sites.filter((s) => s.maintenance.enabled).length;
+  // Sites by type, most first; a site without a type counts as PHP, as the panel treats it.
+  const byType = new Map<SiteType, number>();
+  for (const s of sites) byType.set(s.type ?? "php", (byType.get(s.type ?? "php") ?? 0) + 1);
+  const siteFacts: Fact[] = [...byType].sort((a, b) => b[1] - a[1]).map(([type, n]) => ({ key: type, term: t(`sites.type.${type}`), value: formatNumber(n) }));
   const siteNote = [disabled && t("overview.stats.disabled", { count: disabled }), maintenance && t("overview.stats.maintenance", { count: maintenance })].filter(Boolean).join(", ");
 
   return (
@@ -265,13 +270,13 @@ export function Overview({ user }: { user: User }) {
 
       <div className="ui-stats">
         {data.sites && (
-          <Stat title={t("overview.stats.sites")} href={formatHash({ page: "sites" })} link={t("overview.stats.allSites")}>
+          <Stat title={t("overview.stats.sites")} href={formatHash({ page: "sites" })} link={t("overview.stats.allSites")} facts={siteFacts}>
             <span className="ui-stat-value">{sites.length}</span>
             {siteNote && <p className="ui-hint ui-flush">{siteNote}</p>}
           </Stat>
         )}
         {may("backups") && data.backups && (
-          <Stat title={t("overview.stats.backups")} href={formatHash({ page: "backups" })} link={t("overview.attention.openBackups")}>
+          <Stat title={t("overview.stats.backups")} href={formatHash({ page: "backups" })} link={t("overview.attention.openBackups")} facts={backupFacts(data.backups)}>
             {data.backups.status.finished ? (
               <>
                 <Badge tone={data.backups.overdue ? "warn" : data.backups.status.ok ? "ok" : "err"}>
@@ -295,15 +300,47 @@ export function Overview({ user }: { user: User }) {
   );
 }
 
-function Stat({ title, href, link, children }: { title: string; href: string; link: string; children: ReactNode }) {
+type Fact = { key: string; term: string; value: ReactNode };
+
+// backupFacts says how and when backups run, and how big the last run was.
+function backupFacts(b: BackupInfo): Fact[] {
+  const t = i18n.t.bind(i18n);
+  if (!b.settings.target) return [];
+  const facts: Fact[] = [
+    { key: "target", term: t("overview.stats.target"), value: isS3(b.settings.target) ? t("overview.stats.targetS3") : t("overview.stats.targetSftp") },
+    { key: "schedule", term: t("overview.stats.schedule"), value: everyText(b.settings.intervalHours) },
+  ];
+  if (b.status.finished && b.status.items.length > 0) {
+    facts.push({ key: "size", term: t("overview.stats.lastRun"), value: bytes(b.status.items.reduce((sum, i) => sum + i.bytes, 0)) });
+  }
+  return facts;
+}
+
+// Stat is a card with one figure on the left and a few facts beside it;
+// the link to the page sits in the header, so the card stays low.
+function Stat({ title, href, link, facts, children }: { title: string; href: string; link: string; facts: Fact[]; children: ReactNode }) {
   return (
-    <Card title={title}>
-      <div className="ui-stack-tight">
-        {children}
+    <Card
+      title={title}
+      actions={
         <a className="ui-stat-link" href={href}>
           {link}
           <ArrowRight size={14} aria-hidden="true" />
         </a>
+      }
+    >
+      <div className="ui-stat-body">
+        <div className="ui-stack-tight">{children}</div>
+        {facts.length > 0 && (
+          <dl className="ui-stat-facts">
+            {facts.map((f) => (
+              <div key={f.key}>
+                <dt>{f.term}</dt>
+                <dd>{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </div>
     </Card>
   );

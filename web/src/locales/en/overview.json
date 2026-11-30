@@ -49,7 +49,12 @@
     "failed": "Failed",
     "lastBackup": "Last backup",
     "noBackup": "No backup yet",
-    "notSetUp": "Not set up"
+    "notSetUp": "Not set up",
+    "target": "Target",
+    "targetSftp": "SFTP",
+    "targetS3": "S3",
+    "schedule": "Schedule",
+    "lastRun": "Backup size"
   },
   "sitesFailed": "The sites could not be loaded. Reload the page.",
   "pools": {
@@ -79,6 +84,10 @@
     "cpuChart": "CPU use in percent",
     "busy": "Busy",
     "iowait": "Waiting for disk",
+    "loadTitle": "Load average",
+    "loadNow": "now {{value}}",
+    "loadChart": "Load average over 1 minute",
+    "load1": "1 min",
     "memory": "Memory",
     "memoryOf": "of {{total}}",
     "memoryChart": "Memory in use",
@@ -91,7 +100,6 @@
     "noData": "No data yet.",
     "swap": "Swap",
     "usedOf": "{{used}} of {{total}}",
-    "load": "Load average (1 min): {{value}}",
     "steal": "CPU taken by the host (steal): {{value}}"
   }
 }

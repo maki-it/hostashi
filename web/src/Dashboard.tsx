@@ -13,8 +13,13 @@ const pct = (v: number) => {
   return `${formatNumber(v, { minimumFractionDigits: digits, maximumFractionDigits: digits })} %`;
 };
 
+// load writes a load average with two decimals: "0.42", in German "0,42".
+const load = (v: number) => formatNumber(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 // ServerDashboard is the server's load over a chosen range (ADR-0052): CPU,
-// memory and network as lines, and the disks as they are now.
+// load average, memory and network as lines in a two by two grid, and the
+// disks as they are now below them. While a new range loads, the charts of
+// the previous one stay in place, dimmed, so the card keeps its height.
 export function ServerDashboard() {
   const { t } = useTranslation();
   const [range, setRange] = useState<Range>("1h");
@@ -51,9 +56,13 @@ export function ServerDashboard() {
     </div>
   );
 
-  const points = data && data.range === range ? data.points : [];
+  // The shown range is the one of the data, not of the pressed button: the
+  // title, the axis and the lines change together once the new data is in.
+  const shown = data?.range ?? range;
+  const busy = data !== null && data.range !== range;
+  const points = data?.points ?? [];
   const times = points.map((p) => p.at);
-  const days = range === "7d" || range === "30d";
+  const days = shown === "7d" || shown === "30d";
   const last = points[points.length - 1];
 
   // Interfaces are summed: the server has one or two, and one line per
@@ -63,13 +72,13 @@ export function ServerDashboard() {
   const memTotal = last?.memTotal ?? 0;
 
   return (
-    <Card title={t(`overview.dashboard.title.${range}`)} actions={picker}>
+    <Card title={t(`overview.dashboard.title.${shown}`)} actions={picker}>
       {error && <Notice tone="err" title={error} />}
       {!data && !error ? (
         <p aria-busy="true">{t("common.status.loading")}</p>
       ) : (
-        <div className="ui-stack">
-          <div className="ui-charts">
+        <div className={busy ? "ui-stack ui-charts-busy" : "ui-stack"} aria-busy={busy}>
+          <div className="ui-charts ui-charts-2">
             <section className="ui-stack-tight" aria-label={t("overview.dashboard.cpu")}>
               <h3 className="ui-chart-title">{t("overview.dashboard.cpu")}</h3>
               <LineChart
@@ -82,6 +91,19 @@ export function ServerDashboard() {
                   { label: t("overview.dashboard.busy"), values: points.map((p) => p.cpuBusy) },
                   { label: t("overview.dashboard.iowait"), values: points.map((p) => p.cpuIowait) },
                 ]}
+              />
+            </section>
+            <section className="ui-stack-tight" aria-label={t("overview.dashboard.loadTitle")}>
+              <h3 className="ui-chart-title">
+                {t("overview.dashboard.loadTitle")}
+                {last && <span className="ui-hint"> {t("overview.dashboard.loadNow", { value: load(last.load1) })}</span>}
+              </h3>
+              <LineChart
+                title={t("overview.dashboard.loadChart")}
+                times={times}
+                days={days}
+                format={load}
+                series={[{ label: t("overview.dashboard.load1"), values: points.map((p) => p.load1) }]}
               />
             </section>
             <section className="ui-stack-tight" aria-label={t("overview.dashboard.memory")}>
@@ -111,26 +133,23 @@ export function ServerDashboard() {
                 ]}
               />
             </section>
-            <section className="ui-stack-tight" aria-label={t("overview.dashboard.disks")}>
-              <h3 className="ui-chart-title">{t("overview.dashboard.disks")}</h3>
-              {last && last.disks.length > 0 ? (
-                last.disks.map((d) => (
-                  <Meter key={d.name} label={d.name} value={d.used} max={d.total} detail={t("overview.dashboard.usedOf", { used: bytes(d.used), total: bytes(d.total) })} />
-                ))
-              ) : (
-                <p className="ui-hint ui-flush">{t("overview.dashboard.noData")}</p>
-              )}
-              {last && last.swapTotal > 0 && (
-                <Meter label={t("overview.dashboard.swap")} value={last.swapUsed} max={last.swapTotal} detail={t("overview.dashboard.usedOf", { used: bytes(last.swapUsed), total: bytes(last.swapTotal) })} />
-              )}
-            </section>
           </div>
-          {last && (
-            <p className="ui-hint ui-flush">
-              {t("overview.dashboard.load", { value: formatNumber(last.load1, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}
-              {last.cpuSteal >= 1 && <> · {t("overview.dashboard.steal", { value: pct(last.cpuSteal) })}</>}
-            </p>
-          )}
+          <section className="ui-stack-tight" aria-label={t("overview.dashboard.disks")}>
+            <h3 className="ui-chart-title">{t("overview.dashboard.disks")}</h3>
+            {last && last.disks.length > 0 ? (
+              <div className="ui-meters">
+                {last.disks.map((d) => (
+                  <Meter key={d.name} label={d.name} value={d.used} max={d.total} detail={t("overview.dashboard.usedOf", { used: bytes(d.used), total: bytes(d.total) })} />
+                ))}
+                {last.swapTotal > 0 && (
+                  <Meter label={t("overview.dashboard.swap")} value={last.swapUsed} max={last.swapTotal} detail={t("overview.dashboard.usedOf", { used: bytes(last.swapUsed), total: bytes(last.swapTotal) })} />
+                )}
+              </div>
+            ) : (
+              <p className="ui-hint ui-flush">{t("overview.dashboard.noData")}</p>
+            )}
+          </section>
+          {last && last.cpuSteal >= 1 && <p className="ui-hint ui-flush">{t("overview.dashboard.steal", { value: pct(last.cpuSteal) })}</p>}
         </div>
       )}
     </Card>

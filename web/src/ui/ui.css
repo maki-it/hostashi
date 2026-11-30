@@ -865,6 +865,41 @@ a.ui-btn {
   font-weight: 700;
   line-height: 1.2;
 }
+/* The figure on the left, a few facts beside it in columns that wrap;
+ * stacked on a phone. */
+.ui-stat-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3) var(--space-6);
+}
+.ui-stat-body > :first-child {
+  flex: none;
+}
+.ui-stat-facts {
+  flex: 1 1 260px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-1) var(--space-5);
+  margin: 0;
+  font-size: 13px;
+}
+.ui-stat-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.ui-stat-facts dt {
+  color: var(--muted);
+}
+.ui-stat-facts dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
 .ui-stats .ui-badge {
   align-self: flex-start;
 }
@@ -872,7 +907,6 @@ a.ui-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-top: var(--space-2);
   font-weight: 600;
   text-decoration: none;
 }
@@ -1680,6 +1714,30 @@ html:has(.ui-files) {
   height: 100%;
   border-radius: 2px;
   background: var(--series-1);
+}
+/* An empty chart keeps the height of the plot, the times and the table link. */
+.ui-chart-empty {
+  display: grid;
+  place-items: center;
+  min-height: calc(140px + 3.5em);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  text-align: center;
+}
+/* The previous range stays in place, dimmed, while the next one loads. */
+.ui-charts-busy {
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+/* Disks and swap side by side below the charts. */
+.ui-meters > .ui-meter {
+  margin: 0;
+}
+.ui-meters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-3) var(--space-5);
 }
 .ui-chart-title {
   margin: 0;
