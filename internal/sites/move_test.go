@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -235,5 +236,107 @@ func TestKeepXattr(t *testing.T) {
 		if got := keepXattr(n); got != want {
 			t.Errorf("keepXattr(%q) = %v, want %v", n, got, want)
 		}
+	}
+}
+
+func TestRootSyncForMove(t *testing.T) {
+	t.Parallel()
+
+	e, src, dst, dfd, site := newMoveEnv(t)
+	j := func(p string) string { return filepath.Join(src, p) }
+	d := func(p string) string { return filepath.Join(dst, p) }
+	uid, gid := int(site.UID), int(site.GID)
+
+	write(t, j("same.txt"), "unchanged", 0o644)
+	write(t, j("edit.txt"), "old", 0o644)
+	write(t, j("mode.txt"), "m", 0o644)
+	write(t, j("gone.txt"), "bye", 0o644)
+	write(t, j("tree/deep/file"), "x", 0o644)
+	write(t, j("becomes-dir"), "file", 0o644)
+	write(t, j("attr.txt"), "a", 0o644)
+	write(t, j("linked"), "l", 0o644)
+
+	for _, p := range []string{"same.txt", "edit.txt", "mode.txt", "gone.txt", "tree", "tree/deep", "tree/deep/file", "becomes-dir", "attr.txt", "linked"} {
+		must(t, os.Lchown(j(p), uid, gid))
+	}
+
+	must(t, unix.Setxattr(j("attr.txt"), "user.old", []byte("1"), 0))
+
+	time.Sleep(20 * time.Millisecond)
+
+	since := time.Now()
+
+	_, err := e.mgr.copyForMove(context.Background(), "live", dfd, "/srv/vol2/live")
+	must(t, err)
+
+	var before unix.Stat_t
+	must(t, unix.Lstat(d("same.txt"), &before))
+
+	// Changes while the site runs.
+	write(t, j("edit.txt"), "new", 0o644)
+	must(t, os.Chmod(j("mode.txt"), 0o600))
+	must(t, os.Remove(j("gone.txt")))
+	must(t, os.RemoveAll(j("tree")))
+	must(t, os.Remove(j("becomes-dir")))
+	must(t, os.Mkdir(j("becomes-dir"), 0o755))
+	write(t, j("becomes-dir/inner"), "in", 0o644)
+	write(t, j("added.txt"), "added", 0o644)
+	must(t, unix.Removexattr(j("attr.txt"), "user.old"))
+	must(t, unix.Setxattr(j("attr.txt"), "user.new", []byte("2"), 0))
+	must(t, os.Link(j("linked"), j("linked2")))
+
+	for _, p := range []string{"edit.txt", "becomes-dir", "becomes-dir/inner", "added.txt"} {
+		must(t, os.Lchown(j(p), uid, gid))
+	}
+
+	w, err := e.mgr.syncForMove(context.Background(), "live", dfd, "/srv/vol2/live", since)
+	must(t, err)
+
+	for p, want := range map[string]string{"same.txt": "unchanged", "edit.txt": "new", "becomes-dir/inner": "in", "added.txt": "added", "linked2": "l"} {
+		if got := readFile(t, d(p)); got != want {
+			t.Errorf("%s = %q, want %q", p, got, want)
+		}
+	}
+
+	wantMode(t, d("mode.txt"), 0o600)
+	wantMissing(t, d("gone.txt"))
+	wantMissing(t, d("tree"))
+
+	var after unix.Stat_t
+	must(t, unix.Lstat(d("same.txt"), &after))
+
+	if after.Ino != before.Ino {
+		t.Error("same.txt was copied again although it did not change")
+	}
+
+	if got := string(getX(t, d("attr.txt"), "user.new")); got != "2" {
+		t.Errorf("user.new = %q", got)
+	}
+
+	if _, err := unix.Lgetxattr(d("attr.txt"), "user.old", make([]byte, 8)); !errors.Is(err, unix.ENODATA) {
+		t.Errorf("user.old still on the copy (err %v)", err)
+	}
+
+	var a, b unix.Stat_t
+	must(t, unix.Lstat(d("linked"), &a))
+	must(t, unix.Lstat(d("linked2"), &b))
+
+	if a.Ino != b.Ino {
+		t.Error("linked and linked2 are not one file")
+	}
+
+	if w.job().Files == 0 {
+		t.Error("sync copied nothing")
+	}
+
+	// A second sync with nothing changed keeps everything.
+	must(t, unix.Lstat(d("edit.txt"), &before))
+
+	_, err = e.mgr.syncForMove(context.Background(), "live", dfd, "/srv/vol2/live", time.Now())
+	must(t, err)
+	must(t, unix.Lstat(d("edit.txt"), &after))
+
+	if after.Ino != before.Ino {
+		t.Error("edit.txt was copied again by a sync without changes")
 	}
 }

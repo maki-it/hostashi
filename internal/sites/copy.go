@@ -47,6 +47,11 @@ type copyWalk struct {
 	// inodes maps a hard-linked source file to its first copy, by its path
 	// below the target home.
 	inodes map[inodeKey]string
+	// sync makes an existing copy equal to the source again: entries whose
+	// inode did not change since are kept, the others are copied again,
+	// and entries gone from the source are removed (ADR-0082 final pass).
+	sync  bool
+	since unix.Timespec
 
 	dirs, files, links, bytes, skipped atomic.Int64
 
@@ -244,9 +249,24 @@ func (w *copyWalk) dir(sfd, dfd int, rel string, depth int) error {
 			continue
 		}
 
+		if w.sync {
+			keep, err := w.syncPrepare(sfd, dfd, n, p)
+			if err != nil {
+				return err
+			}
+
+			if keep {
+				continue
+			}
+		}
+
 		if err := w.entry(sfd, dfd, n, p, depth); err != nil {
 			return err
 		}
+	}
+
+	if w.sync {
+		return w.syncRemoveGone(dfd, rel, names)
 	}
 
 	return nil

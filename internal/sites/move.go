@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -41,7 +42,15 @@ func keepXattr(name string) bool {
 // extended attributes are copied from the home. It returns the walk, also
 // on error, so the caller can report its counters.
 func (m *Manager) copyForMove(ctx context.Context, user string, dfd int, dstHome string) (*copyWalk, error) {
+	return m.walkForMove(ctx, user, dfd, dstHome, nil)
+}
+
+// walkForMove is copyForMove and syncForMove; set configures the walk.
+func (m *Manager) walkForMove(ctx context.Context, user string, dfd int, dstHome string, set func(*copyWalk)) (*copyWalk, error) {
 	w := &copyWalk{ctx: ctx, move: true, dstRoot: dfd, inodes: map[inodeKey]string{}}
+	if set != nil {
+		set(w)
+	}
 
 	if !strings.HasPrefix(dstHome, "/") || path.Clean(dstHome) != dstHome || dstHome == "/" {
 		return w, fmt.Errorf("sites: target home %q must be a clean absolute path", dstHome)
@@ -72,7 +81,7 @@ func (m *Manager) copyForMove(ctx context.Context, user string, dfd int, dstHome
 		return w, err
 	}
 
-	m.opt.Log.InfoContext(ctx, "site home copied for a move", "site", user, "target", dstHome, "files", w.files.Load(), "bytes", w.bytes.Load(), "skipped", w.skipped.Load())
+	m.opt.Log.InfoContext(ctx, "site home copied for a move", "site", user, "sync", w.sync, "target", dstHome, "files", w.files.Load(), "bytes", w.bytes.Load(), "skipped", w.skipped.Load())
 
 	return w, nil
 }
@@ -210,6 +219,12 @@ func (w *copyWalk) copyXattrs(sfd, dfd int, rel string) error {
 		return fmt.Errorf("list attributes of %q: %w", rel, err)
 	}
 
+	if w.sync {
+		if err := removeStaleXattrs(dfd, names); err != nil {
+			return fmt.Errorf("attributes of the copy of %q: %w", rel, err)
+		}
+	}
+
 	for _, n := range names {
 		if !keepXattr(n) {
 			continue
@@ -302,4 +317,120 @@ func (w *copyWalk) job() agentapi.SiteHomeCopyJob {
 	w.fill(&j)
 
 	return j
+}
+
+// syncForMove makes the copy in dfd, made by copyForMove, equal to the
+// home of site user again (ADR-0082 final pass). since is a time before
+// the copy started: an entry whose inode changed (ctime) after it is
+// copied again, as is everything new, and entries gone from the home are
+// removed from the copy. The site must not write meanwhile.
+func (m *Manager) syncForMove(ctx context.Context, user string, dfd int, dstHome string, since time.Time) (*copyWalk, error) {
+	return m.walkForMove(ctx, user, dfd, dstHome, func(w *copyWalk) {
+		w.sync, w.since = true, unix.NsecToTimespec(since.UnixNano())
+	})
+}
+
+// syncPrepare decides for one entry of the source folder sparent whether
+// its copy in dparent stays (keep). Otherwise it removes a copy that has
+// to be made again, and the caller copies the entry; folders are merged.
+func (w *copyWalk) syncPrepare(sparent, dparent int, name, rel string) (keep bool, err error) {
+	var dst unix.Stat_t
+	if err := unix.Fstatat(dparent, name, &dst, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+		if errors.Is(err, unix.ENOENT) {
+			return false, nil // new: copy it
+		}
+
+		return false, fmt.Errorf("stat copy of %q: %w", rel, err)
+	}
+
+	var src unix.Stat_t
+	if err := unix.Fstatat(sparent, name, &src, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+		if errors.Is(err, unix.ENOENT) {
+			// Gone meanwhile; syncRemoveGone does not see it as gone,
+			// since it was listed.
+			return true, removeAll(dparent, name, 1)
+		}
+
+		return false, fmt.Errorf("stat %q: %w", rel, err)
+	}
+
+	srcType, dstType := src.Mode&unix.S_IFMT, dst.Mode&unix.S_IFMT
+
+	switch {
+	case srcType != dstType:
+	case srcType == unix.S_IFDIR:
+		return false, nil // merged: owner, mode, attributes and entries again
+	case before(src.Ctim, w.since):
+		if srcType == unix.S_IFREG && src.Nlink > 1 && src.Uid == w.srcUID {
+			w.inodes[inodeKey{dev: src.Dev, ino: src.Ino}] = rel
+		}
+
+		return true, nil
+	}
+
+	if err := removeAll(dparent, name, 1); err != nil {
+		return false, fmt.Errorf("remove old copy of %q: %w", rel, err)
+	}
+
+	return false, nil
+}
+
+// syncRemoveGone removes the entries of the copy dfd that are not in
+// the source's list names.
+func (w *copyWalk) syncRemoveGone(dfd int, rel string, names []string) error {
+	have, err := readNames(dfd)
+	if err != nil {
+		return fmt.Errorf("list copy of %q: %w", rel, err)
+	}
+
+	src := make(map[string]bool, len(names))
+	for _, n := range names {
+		src[n] = true
+	}
+
+	for _, n := range have {
+		if src[n] {
+			continue
+		}
+
+		if err := w.ctx.Err(); err != nil {
+			return err
+		}
+
+		if err := removeAll(dfd, n, 1); err != nil {
+			return fmt.Errorf("remove %q from the copy: %w", path.Join(rel, n), err)
+		}
+	}
+
+	return nil
+}
+
+func before(a, b unix.Timespec) bool {
+	return a.Sec < b.Sec || (a.Sec == b.Sec && a.Nsec < b.Nsec)
+}
+
+// removeStaleXattrs removes the kept attributes of the copy dfd that the
+// source, with the attributes names, no longer has.
+func removeStaleXattrs(dfd int, names []string) error {
+	have, err := listXattrs(dfd)
+	if err != nil {
+		return err
+	}
+
+	src := make(map[string]bool, len(names))
+	for _, n := range names {
+		src[n] = true
+	}
+
+	for _, n := range have {
+		if !keepXattr(n) || src[n] {
+			continue
+		}
+
+		if err := unix.Fremovexattr(dfd, n); err != nil && !errors.Is(err, unix.ENODATA) {
+			return fmt.Errorf("remove %s: %w", n, err)
+		}
+	}
+
+	return nil
 }
