@@ -72,8 +72,12 @@ func (r SiteHomeCopyStatusRequest) Validate() error {
 type SiteHomeCopyJob struct {
 	ID      string `json:"id"`
 	Source  string `json:"source"`
-	Target  string `json:"target"`
+	Target  string `json:"target,omitempty"`
 	Replace bool   `json:"replace,omitempty"`
+	// Pool is the target pool of a move (ADR-0082); Target is empty then.
+	Pool string `json:"pool,omitempty"`
+	// Sync marks the final pass of a move.
+	Sync bool `json:"sync,omitempty"`
 	// State is JobRunning, JobDone or JobFailed.
 	State string `json:"state"`
 	// Error is a fixed text, never a path or a system message.

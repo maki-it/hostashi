@@ -42,6 +42,9 @@ type Accounts interface {
 	// Delete removes user and group. It returns ErrInUse while the user has
 	// processes and nil if the user is already gone.
 	Delete(ctx context.Context, name string) error
+	// SetHome writes the home directory of user name, after a move to
+	// another pool (ADR-0082). It does not touch files.
+	SetHome(ctx context.Context, name, home string) error
 }
 
 // Options configure a Manager.

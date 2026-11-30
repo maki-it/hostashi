@@ -3,6 +3,7 @@
 package sites
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
@@ -29,6 +30,7 @@ const moveMargin = 10
 var (
 	ErrMoveSamePool = errors.New("sites: the site is on this pool already")
 	ErrMoveNoSpace  = errors.New("sites: not enough free space on the target pool")
+	ErrMoveNoCopy   = errors.New("sites: no copy of an earlier pass on the target pool")
 )
 
 // MoveTarget is the empty home a move copies into.
@@ -39,6 +41,8 @@ type MoveTarget struct {
 	Home string
 	// Pool is the target pool.
 	Pool string
+	// Stage is the path of the copy while the move runs.
+	Stage string
 }
 
 // PrepareMove checks a move of site user to pool and makes the empty
@@ -101,7 +105,55 @@ func (m *Manager) PrepareMove(user, pool string, needBytes, needInodes uint64) (
 		return MoveTarget{}, fmt.Errorf("%w: open the copy: %w", ErrHomeUnsafe, err)
 	}
 
-	return MoveTarget{FD: fd, Home: p.Path + "/" + user, Pool: pool}, nil
+	return MoveTarget{FD: fd, Home: p.Path + "/" + user, Pool: pool, Stage: p.Path + "/" + MoveDir + "/" + user}, nil
+}
+
+// openMoveCopy opens the copy of an earlier pass of a move of site user to
+// pool, for the final pass.
+func (m *Manager) openMoveCopy(user, pool string) (MoveTarget, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	site, p, err := m.sitePool(user, pool)
+	if err != nil {
+		return MoveTarget{}, err
+	}
+
+	if site.Pool == pool {
+		return MoveTarget{}, ErrMoveSamePool
+	}
+
+	pfd, err := openPool(p, m.opt.OwnerUID)
+	if err != nil {
+		return MoveTarget{}, err
+	}
+
+	defer unix.Close(pfd)
+
+	sfd, err := openOwnDir(pfd, MoveDir, m.opt.OwnerUID)
+	if err != nil {
+		return MoveTarget{}, err
+	}
+
+	defer unix.Close(sfd)
+
+	fd, err := unix.Openat2(sfd, user, &unix.OpenHow{Flags: dirFlags, Resolve: noEscape})
+	if err != nil {
+		if errors.Is(err, unix.ENOENT) {
+			return MoveTarget{}, ErrMoveNoCopy
+		}
+
+		return MoveTarget{}, fmt.Errorf("%w: open the copy: %w", ErrHomeUnsafe, err)
+	}
+
+	var st unix.Stat_t
+	if err := unix.Fstat(fd, &st); err != nil || st.Uid != site.UID {
+		unix.Close(fd)
+
+		return MoveTarget{}, fmt.Errorf("%w: the copy is not the site's", ErrHomeUnsafe)
+	}
+
+	return MoveTarget{FD: fd, Home: p.Path + "/" + user, Pool: pool, Stage: p.Path + "/" + MoveDir + "/" + user}, nil
 }
 
 // AbortMove removes the copy of a move of site user to pool that has not
@@ -140,7 +192,7 @@ func (m *Manager) AbortMove(user, pool string) error {
 // registry with the new pool: from here on the site lives there
 // (ADR-0082 commit point). It returns the old pool. The old home stays
 // as it is until RetireHome.
-func (m *Manager) CommitMove(user, pool string) (string, error) {
+func (m *Manager) CommitMove(ctx context.Context, user, pool string) (string, error) {
 	if err := agentapi.ValidateSiteUser(user); err != nil {
 		return "", err
 	}
@@ -179,15 +231,34 @@ func (m *Manager) CommitMove(user, pool string) (string, error) {
 		return "", fmt.Errorf("put the copy in place: %w", err)
 	}
 
-	if err := m.reg.setPool(user, pool); err != nil {
+	putBack := func() {
 		if rerr := unix.Renameat2(pfd, user, sfd, user, unix.RENAME_NOREPLACE); rerr != nil {
-			m.opt.Log.Error("move: put the copy back failed", "user", user, "pool", pool, "err", rerr)
+			m.opt.Log.ErrorContext(ctx, "move: put the copy back failed", "user", user, "pool", pool, "err", rerr)
 		}
+	}
+
+	if err := m.reg.setPool(user, pool); err != nil {
+		putBack()
 
 		return "", err
 	}
 
-	m.opt.Log.Info("site moved", "user", user, "from", site.Pool, "to", pool)
+	if err := m.acc.SetHome(ctx, user, p.Path+"/"+user); err != nil {
+		if rerr := m.reg.setPool(user, site.Pool); rerr != nil {
+			// The registry names the new pool, where the home is; the
+			// account still names the old one. A retry of the commit
+			// finds the site on the pool and fails; revert repairs it.
+			m.opt.Log.ErrorContext(ctx, "move: registry back failed", "user", user, "err", rerr)
+
+			return "", err
+		}
+
+		putBack()
+
+		return "", fmt.Errorf("set the home of %s: %w", user, err)
+	}
+
+	m.opt.Log.InfoContext(ctx, "site moved", "user", user, "from", site.Pool, "to", pool)
 
 	return site.Pool, nil
 }
@@ -195,7 +266,7 @@ func (m *Manager) CommitMove(user, pool string) (string, error) {
 // RevertMove undoes CommitMove: the registry names oldPool again and the
 // new home goes back below the target's move folder, so a later attempt
 // syncs it again. The old home must still be in place.
-func (m *Manager) RevertMove(user, oldPool string) error {
+func (m *Manager) RevertMove(ctx context.Context, user, oldPool string) error {
 	if err := agentapi.ValidateSiteUser(user); err != nil {
 		return err
 	}
@@ -203,18 +274,23 @@ func (m *Manager) RevertMove(user, oldPool string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	site, ok := m.reg.Site(user)
-	if !ok {
-		return ErrNotFound
+	site, old, err := m.sitePool(user, oldPool)
+	if err != nil {
+		return err
 	}
 
 	if site.Pool == oldPool {
-		return nil // reverted already
+		// Reverted already; the account may still name the new home.
+		return m.acc.SetHome(ctx, user, old.Path+"/"+user)
 	}
 
 	cur, ok := m.reg.Pool(site.Pool)
 	if !ok {
 		return fmt.Errorf("%w: pool %q is not registered", ErrPoolUnavailable, site.Pool)
+	}
+
+	if err := m.acc.SetHome(ctx, user, old.Path+"/"+user); err != nil {
+		return fmt.Errorf("set the home of %s back: %w", user, err)
 	}
 
 	if err := m.reg.setPool(user, oldPool); err != nil {
@@ -239,7 +315,7 @@ func (m *Manager) RevertMove(user, oldPool string) error {
 		return fmt.Errorf("put the new home back: %w", err)
 	}
 
-	m.opt.Log.Info("site move reverted", "user", user, "pool", oldPool)
+	m.opt.Log.InfoContext(ctx, "site move reverted", "user", user, "pool", oldPool)
 
 	return nil
 }

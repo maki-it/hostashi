@@ -38,6 +38,8 @@ type fakeAccounts struct {
 	distinct bool
 	creates  int
 	deletes  int
+	homes    map[string]string
+	homeErr  error
 }
 
 func newFake() *fakeAccounts {
@@ -81,6 +83,30 @@ func (f *fakeAccounts) Create(_ context.Context, name, _ string) (Account, error
 	f.users[name] = a
 
 	return a, nil
+}
+
+func (f *fakeAccounts) SetHome(_ context.Context, name, home string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.homeErr != nil {
+		return f.homeErr
+	}
+
+	if f.homes == nil {
+		f.homes = map[string]string{}
+	}
+
+	f.homes[name] = home
+
+	return nil
+}
+
+func (f *fakeAccounts) home(name string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.homes[name]
 }
 
 func (f *fakeAccounts) Delete(_ context.Context, name string) error {

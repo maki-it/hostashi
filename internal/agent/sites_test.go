@@ -22,6 +22,20 @@ import (
 type memAccounts struct {
 	mu    sync.Mutex
 	users map[string]sites.Account
+	homes map[string]string
+}
+
+func (m *memAccounts) SetHome(_ context.Context, name, home string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if m.homes == nil {
+		m.homes = map[string]string{}
+	}
+
+	m.homes[name] = home
+
+	return nil
 }
 
 func (m *memAccounts) ids() sites.Account {
@@ -93,6 +107,14 @@ func startSiteAgentPHP(t *testing.T, w *web.Reconciler, p *php.Manager) (*agentr
 func startSiteAgentCfg(t *testing.T, cfg Config) (*agentrpc.Client, string) {
 	t.Helper()
 
+	return startSiteAgentPools(t, cfg)
+}
+
+// startSiteAgentPools is startSiteAgentCfg with more pools, each a folder
+// next to the default pool, named after it.
+func startSiteAgentPools(t *testing.T, cfg Config, more ...string) (*agentrpc.Client, string) {
+	t.Helper()
+
 	base, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -105,7 +127,18 @@ func startSiteAgentCfg(t *testing.T, cfg Config) (*agentrpc.Client, string) {
 		}
 	}
 
-	conf := `{"version":1,"pools":[{"name":"default","path":"` + pool + `"}],"sites":[]}`
+	pools := []string{`{"name":"default","path":"` + pool + `"}`}
+
+	for _, name := range more {
+		dir := filepath.Join(base, name)
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+
+		pools = append(pools, `{"name":"`+name+`","path":"`+dir+`"}`)
+	}
+
+	conf := `{"version":1,"pools":[` + strings.Join(pools, ",") + `],"sites":[]}`
 	if err := os.WriteFile(filepath.Join(state, sites.StateFile), []byte(conf), 0o600); err != nil {
 		t.Fatal(err)
 	}

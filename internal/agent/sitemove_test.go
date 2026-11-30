@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package agent
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/agentrpc"
+	"github.com/maki-it/hostashi/internal/sites"
+)
+
+func waitMoveJob(t *testing.T, c *agentrpc.Client, id string) agentapi.SiteHomeCopyJob {
+	t.Helper()
+
+	for range 200 {
+		j, err := agentapi.SiteHomeCopyStatus.Call(context.Background(), c, agentapi.SiteHomeCopyStatusRequest{ID: id})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if j.State != agentapi.JobRunning {
+			return j
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	t.Fatalf("job %s still running", id)
+
+	return agentapi.SiteHomeCopyJob{}
+}
+
+func TestSiteMoveOps(t *testing.T) {
+	c, pool := startSiteAgentPools(t, Config{}, "vol2")
+	vol2 := filepath.Join(filepath.Dir(pool), "vol2")
+	ctx := context.Background()
+
+	if _, err := agentapi.SiteCreate.Call(ctx, c, agentapi.SiteCreateRequest{User: "blog"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(pool, "blog", sites.WebRootName, "index.html"), []byte("hi"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := agentapi.SiteMoveCopy.Call(ctx, c, agentapi.SiteMoveCopyRequest{Site: "blog", Pool: "default"})
+	wantCode(t, err, agentrpc.CodeConflict)
+
+	_, err = agentapi.SiteMoveCopy.Call(ctx, c, agentapi.SiteMoveCopyRequest{Site: "blog", Pool: "vol2", Sync: true, Since: time.Now()})
+	wantCode(t, err, agentrpc.CodePrecondition)
+
+	_, err = agentapi.SiteMoveCopy.Call(ctx, c, agentapi.SiteMoveCopyRequest{Site: "blog", Pool: "../x"})
+	wantCode(t, err, agentrpc.CodeInvalidArgument)
+
+	first, err := agentapi.SiteMoveCopy.Call(ctx, c, agentapi.SiteMoveCopyRequest{Site: "blog", Pool: "vol2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if j := waitMoveJob(t, c, first.ID); j.State != agentapi.JobDone {
+		t.Fatalf("first pass %+v", j)
+	}
+
+	last, err := agentapi.SiteMoveCopy.Call(ctx, c, agentapi.SiteMoveCopyRequest{Site: "blog", Pool: "vol2", Sync: true, Since: first.Started})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if j := waitMoveJob(t, c, last.ID); j.State != agentapi.JobDone || !j.Sync {
+		t.Fatalf("final pass %+v", j)
+	}
+
+	commit, err := agentapi.SiteMoveCommit.Call(ctx, c, agentapi.SiteMoveRequest{Site: "blog", Pool: "vol2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if commit.OldPool != "default" {
+		t.Errorf("old pool %q", commit.OldPool)
+	}
+
+	if b, err := os.ReadFile(filepath.Join(vol2, "blog", sites.WebRootName, "index.html")); err != nil || string(b) != "hi" {
+		t.Fatalf("moved index.html: %q, %v", b, err)
+	}
+
+	// Committing again finds the site there already.
+	_, err = agentapi.SiteMoveCommit.Call(ctx, c, agentapi.SiteMoveRequest{Site: "blog", Pool: "vol2"})
+	wantCode(t, err, agentrpc.CodeConflict)
+
+	retired, err := agentapi.SiteMoveRetire.Call(ctx, c, agentapi.SiteMoveRequest{Site: "blog", Pool: "default"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if retired.Name == "" {
+		t.Error("no old home kept")
+	}
+
+	if _, err := os.Stat(filepath.Join(pool, sites.MovedDir, retired.Name, sites.WebRootName, "index.html")); err != nil {
+		t.Errorf("old copy: %v", err)
+	}
+
+	// A move back starts like any other; abort drops its copy.
+	back, err := agentapi.SiteMoveCopy.Call(ctx, c, agentapi.SiteMoveCopyRequest{Site: "blog", Pool: "default"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	waitMoveJob(t, c, back.ID)
+
+	if _, err := agentapi.SiteMoveAbort.Call(ctx, c, agentapi.SiteMoveRequest{Site: "blog", Pool: "default"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Stat(filepath.Join(pool, sites.MoveDir, "blog")); !os.IsNotExist(err) {
+		t.Errorf("copy after abort: %v", err)
+	}
+}
+
+func TestSiteMoveRevertOp(t *testing.T) {
+	c, pool := startSiteAgentPools(t, Config{}, "vol2")
+	ctx := context.Background()
+
+	if _, err := agentapi.SiteCreate.Call(ctx, c, agentapi.SiteCreateRequest{User: "blog"}); err != nil {
+		t.Fatal(err)
+	}
+
+	first, err := agentapi.SiteMoveCopy.Call(ctx, c, agentapi.SiteMoveCopyRequest{Site: "blog", Pool: "vol2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	waitMoveJob(t, c, first.ID)
+
+	if _, err := agentapi.SiteMoveCommit.Call(ctx, c, agentapi.SiteMoveRequest{Site: "blog", Pool: "vol2"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := agentapi.SiteMoveRevert.Call(ctx, c, agentapi.SiteMoveRequest{Site: "blog", Pool: "default"}); err != nil {
+		t.Fatal(err)
+	}
+
+	list, err := agentapi.SiteList.Call(ctx, c, agentapi.SiteListRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, s := range list.Sites {
+		if s.User == "blog" && s.Pool != "default" {
+			t.Errorf("pool after revert %q", s.Pool)
+		}
+	}
+
+	if _, err := os.Stat(filepath.Join(pool, "blog")); err != nil {
+		t.Errorf("old home after revert: %v", err)
+	}
+}

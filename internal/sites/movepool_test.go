@@ -4,6 +4,7 @@ package sites
 
 import (
 	"context"
+	"errors"
 	"math"
 	"os"
 	"path/filepath"
@@ -12,6 +13,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/maki-it/hostashi/internal/agentapi"
 )
 
 // moveEnv has the site "blog" on the default pool and the empty pool
@@ -61,7 +64,7 @@ func TestMovePool(t *testing.T) {
 		t.Fatalf("home before commit %q", home)
 	}
 
-	old, err := e.mgr.CommitMove("blog", "vol1")
+	old, err := e.mgr.CommitMove(context.Background(), "blog", "vol1")
 	must(t, err)
 
 	if old != "default" {
@@ -117,10 +120,10 @@ func TestMovePoolRevert(t *testing.T) {
 	must(t, err)
 	unix.Close(tg.FD)
 
-	_, err = e.mgr.CommitMove("blog", "vol1")
+	_, err = e.mgr.CommitMove(context.Background(), "blog", "vol1")
 	must(t, err)
 
-	must(t, e.mgr.RevertMove("blog", "default"))
+	must(t, e.mgr.RevertMove(context.Background(), "blog", "default"))
 
 	if home, _ := e.mgr.Home("blog"); home != e.pool+"/blog" {
 		t.Errorf("home after revert %q", home)
@@ -134,9 +137,9 @@ func TestMovePoolRevert(t *testing.T) {
 	}
 
 	// Reverting twice is fine; the copy can be committed again.
-	must(t, e.mgr.RevertMove("blog", "default"))
+	must(t, e.mgr.RevertMove(context.Background(), "blog", "default"))
 
-	_, err = e.mgr.CommitMove("blog", "vol1")
+	_, err = e.mgr.CommitMove(context.Background(), "blog", "vol1")
 	must(t, err)
 }
 
@@ -185,7 +188,7 @@ func TestMovePoolRefuses(t *testing.T) {
 	_, err = e.mgr.PrepareMove("blog", "vol1", math.MaxUint64/2, 1)
 	wantErr(t, err, ErrMoveNoSpace)
 
-	_, err = e.mgr.CommitMove("blog", "vol1")
+	_, err = e.mgr.CommitMove(context.Background(), "blog", "vol1")
 	if err == nil {
 		t.Error("commit without a copy accepted")
 	}
@@ -215,4 +218,115 @@ func TestFits(t *testing.T) {
 
 	must(t, fits(fd, 0, 0))
 	wantErr(t, fits(fd, math.MaxUint64/2, 0), ErrMoveNoSpace)
+}
+
+func TestMoveCopyJobs(t *testing.T) {
+	t.Parallel()
+
+	e, vol1 := moveEnv(t)
+	ctx := context.Background()
+
+	// A sync needs the copy of a first pass.
+	_, err := e.mgr.StartMoveCopy(ctx, agentapi.SiteMoveCopyRequest{Site: "blog", Pool: "vol1", Sync: true, Since: time.Now()}, 0, 0, nil)
+	wantErr(t, err, ErrMoveNoCopy)
+
+	_, err = e.mgr.StartMoveCopy(ctx, agentapi.SiteMoveCopyRequest{Site: "blog", Pool: "vol1", Sync: true}, 0, 0, nil)
+	if err == nil {
+		t.Error("sync without since accepted")
+	}
+
+	var stage string
+
+	j, err := e.mgr.StartMoveCopy(ctx, agentapi.SiteMoveCopyRequest{Site: "blog", Pool: "vol1"}, 1, 1, func(s string, _ uint32) error {
+		stage = s
+
+		return nil
+	})
+	must(t, err)
+
+	if stage != vol1+"/"+MoveDir+"/blog" {
+		t.Errorf("prepared with %q", stage)
+	}
+
+	e.mgr.waitCopy(j.ID)
+
+	j, err = e.mgr.CopyJob(j.ID)
+	must(t, err)
+
+	if j.State != agentapi.JobDone || j.Source != "blog" || j.Pool != "vol1" || j.Files == 0 {
+		t.Fatalf("first pass %+v", j)
+	}
+
+	write(t, filepath.Join(e.pool, "blog/htdocs/new.html"), "new", 0o644)
+
+	s, err := e.mgr.StartMoveCopy(ctx, agentapi.SiteMoveCopyRequest{Site: "blog", Pool: "vol1", Sync: true, Since: j.Started}, 0, 0, nil)
+	must(t, err)
+	e.mgr.waitCopy(s.ID)
+
+	if s, _ = e.mgr.CopyJob(s.ID); s.State != agentapi.JobDone || !s.Sync {
+		t.Fatalf("final pass %+v", s)
+	}
+
+	if e.mgr.MoveBusy("blog") {
+		t.Error("busy after both passes")
+	}
+
+	_, err = e.mgr.CommitMove(ctx, "blog", "vol1")
+	must(t, err)
+
+	if got := readFile(t, filepath.Join(vol1, "blog/htdocs/new.html")); got != "new" {
+		t.Errorf("new.html = %q", got)
+	}
+
+	if got := e.acc.home("blog"); got != vol1+"/blog" {
+		t.Errorf("account home %q", got)
+	}
+
+	must(t, e.mgr.RevertMove(ctx, "blog", "default"))
+
+	if got := e.acc.home("blog"); got != e.pool+"/blog" {
+		t.Errorf("account home after revert %q", got)
+	}
+}
+
+func TestMovePreparedFailureRemovesCopy(t *testing.T) {
+	t.Parallel()
+
+	e, vol1 := moveEnv(t)
+
+	_, err := e.mgr.StartMoveCopy(context.Background(), agentapi.SiteMoveCopyRequest{Site: "blog", Pool: "vol1"}, 1, 1, func(string, uint32) error {
+		return errors.New("quota refused")
+	})
+	if err == nil || !strings.Contains(err.Error(), "quota refused") {
+		t.Fatalf("err %v", err)
+	}
+
+	wantMissing(t, filepath.Join(vol1, MoveDir, "blog"))
+
+	if e.mgr.MoveBusy("blog") {
+		t.Error("busy after a refused start")
+	}
+}
+
+func TestCommitMoveSetHomeFails(t *testing.T) {
+	t.Parallel()
+
+	e, vol1 := moveEnv(t)
+
+	tg, err := e.mgr.PrepareMove("blog", "vol1", 1, 1)
+	must(t, err)
+	unix.Close(tg.FD)
+
+	e.acc.homeErr = errors.New("passwd locked")
+
+	if _, err := e.mgr.CommitMove(context.Background(), "blog", "vol1"); err == nil {
+		t.Fatal("commit despite a failed usermod")
+	}
+
+	if s, _ := e.reg.Site("blog"); s.Pool != "default" {
+		t.Errorf("pool %q after a failed commit", s.Pool)
+	}
+
+	wantMissing(t, filepath.Join(vol1, "blog"))
+	wantMode(t, filepath.Join(vol1, MoveDir, "blog"), HomeMode)
 }

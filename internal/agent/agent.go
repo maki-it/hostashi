@@ -644,6 +644,7 @@ func (h *siteOps) register(s *agentrpc.Server) {
 	h.registerFiles(s)
 	h.registerPermissions(s)
 	h.registerHomeCopy(s)
+	h.registerSiteMove(s)
 	h.registerLogs(s)
 
 	h.registerSSH(s)
