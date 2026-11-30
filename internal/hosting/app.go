@@ -432,6 +432,10 @@ func (s *Service) RecreateVenv(ctx context.Context, actor int64, name string) (a
 		return agentapi.AppStatus{}, ErrSiteType
 	}
 
+	if err := s.MoveRunning(ctx, site.ID); err != nil {
+		return agentapi.AppStatus{}, err
+	}
+
 	st, err := s.apps.PythonVenv(ctx, agentapi.PythonVenvRequest{Site: name, Python: site.App.Python, Clear: true})
 	if err != nil {
 		return agentapi.AppStatus{}, err

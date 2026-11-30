@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
+	"regexp"
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
@@ -653,7 +655,12 @@ func (s *Service) agentPool(ctx context.Context, name string) (string, bool) {
 // and its cron jobs are written again from the agent's registry. A second
 // failure reverts the switch.
 func (s *Service) moveStart(ctx context.Context, site store.Site, m *store.SiteMove) {
-	if err := s.startAgain(ctx, site); err != nil {
+	err := s.rewriteSnippetHomes(ctx, site, m.FromPool, m.ToPool)
+	if err == nil {
+		err = s.startAgain(ctx, site)
+	}
+
+	if err != nil {
 		s.log.WarnContext(ctx, "move: start the site from its new home", "site", site.Name, "err", err)
 
 		if m.Tries++; m.Tries >= moveTries {
@@ -675,6 +682,15 @@ func (s *Service) startAgain(ctx context.Context, site store.Site) error {
 	}
 
 	if hasApp(site) && s.apps != nil {
+		// A .venv holds its own absolute path: venv without --clear
+		// writes its files again for the home, the packages stay
+		// (ADR-0082 item 8). Their console scripts keep the old path.
+		if site.Type == store.SiteTypePython && site.App.Python != "" {
+			if _, err := s.apps.PythonVenv(ctx, agentapi.PythonVenvRequest{Site: site.Name, Python: site.App.Python}); err != nil {
+				return err
+			}
+		}
+
 		if _, err := s.applyApp(ctx, site); err != nil {
 			return err
 		}
@@ -779,6 +795,14 @@ func (s *Service) moveRevert(ctx context.Context, site store.Site, m *store.Site
 		return
 	}
 
+	if err := s.rewriteSnippetHomes(ctx, site, m.ToPool, m.FromPool); err != nil {
+		s.log.ErrorContext(ctx, "move: put the old home back into the snippets", "site", site.Name, "err", err)
+
+		m.Tries++
+
+		return
+	}
+
 	m.Phase, m.Tries = store.MoveResuming, 0
 }
 
@@ -798,6 +822,49 @@ func (s *Service) moveResume(ctx context.Context, site store.Site, m *store.Site
 	if m.Error == "" {
 		m.Phase = store.MoveCanceled
 	}
+}
+
+// rewriteSnippetHomes changes the site's home in its custom nginx
+// snippets from the one on pool from to the one on pool to (ADR-0082 item
+// 5), so an alias or root into the home follows the move. The next web
+// state checks them. A second call finds nothing left to change.
+func (s *Service) rewriteSnippetHomes(ctx context.Context, site store.Site, from, to string) error {
+	sn, err := s.st.SiteSnippets(ctx, site.ID)
+	if err != nil || sn.Empty() {
+		return err
+	}
+
+	pools, err := s.moves.PoolList(ctx)
+	if err != nil {
+		return err
+	}
+
+	paths := map[string]string{}
+	for _, p := range pools {
+		paths[p.Name] = p.Path
+	}
+
+	if paths[from] == "" || paths[to] == "" {
+		return fmt.Errorf("hosting: pool %s or %s has no path", from, to)
+	}
+
+	re := regexp.MustCompile(regexp.QuoteMeta(path.Join(paths[from], site.Name)) + `(/|[\s;"']|$)`)
+	repl := path.Join(paths[to], site.Name) + "$1"
+
+	server, root := re.ReplaceAllString(sn.Server, repl), re.ReplaceAllString(sn.Root, repl)
+	if server == sn.Server && root == sn.Root {
+		return nil
+	}
+
+	sn.Server, sn.Root = server, root
+
+	if _, err := s.st.SetSiteSnippets(ctx, sn, s.now()); err != nil {
+		return err
+	}
+
+	s.audit(ctx, 0, "site.snippets.move", site.Name, map[string]string{"from": from, "to": to})
+
+	return nil
 }
 
 func joinMoveError(a, b string) string {

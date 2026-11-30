@@ -152,8 +152,8 @@ func (f *fakeMoves) SiteMoveRetire(_ context.Context, site, pool string) (agenta
 
 func (f *fakeMoves) PoolList(context.Context) ([]agentapi.PoolInfo, error) {
 	return []agentapi.PoolInfo{
-		{Name: agentapi.DefaultPool, Available: true, Quota: "enforced"},
-		{Name: "vol2", Available: true, Quota: "enforced"},
+		{Name: agentapi.DefaultPool, Path: "/home", Available: true, Quota: "enforced"},
+		{Name: "vol2", Path: "/srv/vol2", Available: true, Quota: "enforced"},
 		{Name: "plain", Available: true, Quota: "off"},
 		{Name: "gone"},
 	}, nil
@@ -233,6 +233,16 @@ func TestMoveSite(t *testing.T) {
 	s, ag, f, cron, mails := moveEnv(t)
 	ctx := t.Context()
 
+	shop, err := s.Get(ctx, "shop")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// A snippet that names the home follows it; /home/shopping does not.
+	if _, err := s.st.SetSiteSnippets(ctx, store.SiteSnippets{SiteID: shop.ID, Server: "location /static/ { alias /home/shop/static/; }\n# /home/shopping", Root: "root /home/shop;"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+
 	m, err := s.MoveSite(ctx, 1, "shop", MoveInput{Pool: "vol2"})
 	if err != nil {
 		t.Fatal(err)
@@ -287,6 +297,11 @@ func TestMoveSite(t *testing.T) {
 
 	if _, ok := cron.applied["shop"]; !ok {
 		t.Error("cron jobs not written again after the move")
+	}
+
+	sn, err := s.st.SiteSnippets(ctx, shop.ID)
+	if err != nil || sn.Server != "location /static/ { alias /srv/vol2/shop/static/; }\n# /home/shopping" || sn.Root != "root /srv/vol2/shop;" {
+		t.Fatalf("snippets after the move %+v %v", sn, err)
 	}
 
 	if len(*mails) != 0 {
@@ -445,6 +460,15 @@ func TestMoveSiteRevert(t *testing.T) {
 	s, ag, f, _, mails := moveEnv(t)
 	ctx := t.Context()
 
+	shop, err := s.Get(ctx, "shop")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.st.SetSiteSnippets(ctx, store.SiteSnippets{SiteID: shop.ID, Root: "root /home/shop;"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+
 	if _, err := s.MoveSite(ctx, 1, "shop", MoveInput{Pool: "vol2"}); err != nil {
 		t.Fatal(err)
 	}
@@ -497,6 +521,10 @@ func TestMoveSiteRevert(t *testing.T) {
 
 	if site, _ := s.Get(ctx, "shop"); site.Pool != agentapi.DefaultPool {
 		t.Fatalf("pool after the revert %q", site.Pool)
+	}
+
+	if sn, _ := s.st.SiteSnippets(ctx, shop.ID); sn.Root != "root /home/shop;" {
+		t.Fatalf("snippets after the revert %+v", sn)
 	}
 
 	if w, _ := webOf(ag, "shop"); w.Disabled || w.PHP != "8.4" {
