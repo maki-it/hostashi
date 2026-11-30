@@ -11,13 +11,22 @@ import i18n, { areaErrorText } from "./i18n";
 
 export type FileType = "file" | "dir" | "symlink" | "other";
 
+/** Where a symlink leads. Only a target inside the home can be opened; the
+ *  helper resolves it beneath the home and never follows a link outside. */
+export type LinkTarget = {
+  status: "inside" | "outside" | "broken";
+  path: string; // inside: relative to the home, "" is the home
+  type?: "file" | "dir" | "other";
+};
+
 export type FileEntry = {
   name: string;
   type: FileType;
   size: number;
   modified: string; // RFC 3339
   mode: string; // "0644"
-  target?: string; // symlinks: shown only, never followed
+  target?: string; // symlinks: the stored target, shown only
+  link?: LinkTarget; // symlinks: where the target is, resolved by the helper
   version?: string; // files: sent back when saving from the editor
 };
 

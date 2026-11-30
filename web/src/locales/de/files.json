@@ -78,7 +78,14 @@
   "empty": "Dieser Ordner ist leer. Leg Dateien hier ab, um sie hochzuladen.",
   "noMatch": "Kein Eintrag passt zum Filter.",
   "saved": "{{name}} gespeichert.",
-  "symlink": "Symlinks werden gezeigt, aber nicht verfolgt",
+  "symlink": "Symlink",
+  "link": {
+    "openHome": "Home-Ordner öffnen",
+    "openFolder": "Ordner {{path}} öffnen",
+    "showFile": "{{path}} in seinem Ordner zeigen",
+    "outside": "außerhalb der Site",
+    "broken": "Ziel fehlt"
+  },
   "folderNav": "Ordner",
   "rename": {
     "label": "{{name}} umbenennen",

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"time"
@@ -56,6 +57,9 @@ const (
 // Root is an open site home. All paths are relative to it.
 type Root struct {
 	fd int
+	// home is the path the home was opened at. Absolute symlink targets are
+	// compared with it to tell whether they stay inside (see ResolveLink).
+	home string
 }
 
 // Open opens the home at path. It must be a directory owned by the calling
@@ -79,7 +83,7 @@ func Open(path string) (*Root, error) {
 		return nil, fmt.Errorf("%w: %s is owned by uid %d, not %d", ErrUnsafeHome, path, st.Uid, os.Getuid())
 	}
 
-	return &Root{fd: fd}, nil
+	return &Root{fd: fd, home: filepath.Clean(path)}, nil
 }
 
 // Close releases the home.
@@ -93,8 +97,11 @@ type Entry struct {
 	Modified time.Time `json:"modified"`
 	// Mode is the permission bits in octal, for example "0644".
 	Mode string `json:"mode"`
-	// Target is a symlink's target, shown only.
+	// Target is a symlink's target as stored in the link, shown only.
 	Target string `json:"target,omitempty"`
+	// Link says where a symlink leads, resolved by the helper; the panel
+	// offers to open the target only when it lies inside the home.
+	Link *LinkTarget `json:"link,omitempty"`
 	// Version changes whenever the file changes; the editor sends it back
 	// when it saves.
 	Version string `json:"version,omitempty"`
@@ -288,6 +295,7 @@ func (r *Root) List(p string) (Listing, error) {
 			e := entryOf(n, &st)
 			if e.Type == "symlink" {
 				e.Target = readlink(fd, n)
+				e.Link = r.ResolveLink(joinPath(p, n), e.Target)
 			}
 
 			out.Entries = append(out.Entries, e)

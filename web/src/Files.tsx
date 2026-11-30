@@ -52,7 +52,9 @@ import {
   touch,
   uploadFile,
   zipUrl,
+  parentPath,
   type FileEntry,
+  type LinkTarget,
   type Listing,
 } from "./files";
 import { formatHash } from "./routes";
@@ -119,6 +121,16 @@ export function FileManager({ site, path, onPath }: Props) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const { stuck, gap } = useStickyBar(rootRef, sentinelRef, barRef);
 
+  // A symlink to a file opens the file's folder with the file selected.
+  const reveal = useRef<string | null>(null);
+  const [revealed, setRevealed] = useState("");
+  const select = useCallback((l: Listing, p: string) => {
+    const name = p.slice(p.lastIndexOf("/") + 1);
+    if (!l.entries.some((e) => e.name === name)) return;
+    setSelected(new Set([name]));
+    setRevealed(name);
+  }, []);
+
   const load = useCallback(async () => {
     setLoadError("");
     try {
@@ -126,10 +138,13 @@ export function FileManager({ site, path, onPath }: Props) {
       setListing(l);
       setListed(site.name + "/" + path);
       setSelected((s) => new Set([...s].filter((n) => l.entries.some((e) => e.name === n))));
+      const shown = reveal.current;
+      reveal.current = null;
+      if (shown !== null && parentPath(shown) === path) select(l, shown);
     } catch (err) {
       setLoadError(filesMessage(err));
     }
-  }, [site.name, path]);
+  }, [site.name, path, select]);
 
   // The old listing stays on screen (dimmed, not clickable) until the new
   // folder is read, so switching folders does not make the page jump.
@@ -182,6 +197,26 @@ export function FileManager({ site, path, onPath }: Props) {
   const shown = filter === "" ? entries : entries.filter((e) => e.name.toLowerCase().includes(filter.toLowerCase()));
   const allSelected = shown.length > 0 && shown.every((e) => selected.has(e.name));
   const selectAll = () => setSelected(allSelected ? new Set() : new Set(shown.map((e) => e.name)));
+
+  /** follow opens a symlink's target inside the home: a folder opens, a
+   *  file shows selected in its folder. */
+  const follow = (l: LinkTarget) => {
+    if (l.type === "dir") return onPath(l.path);
+    setFilter("");
+    if (parentPath(l.path) === path && listing) return select(listing, l.path);
+    reveal.current = l.path;
+    onPath(parentPath(l.path));
+  };
+
+  // Bring a revealed file into view once its row is drawn.
+  useEffect(() => {
+    if (revealed === "") return;
+    const label = t("files.selectOne", { name: revealed });
+    const box = [...(rootRef.current?.querySelectorAll<HTMLInputElement>("input.ui-check") ?? [])].find((el) => el.getAttribute("aria-label") === label);
+    box?.closest("tr")?.scrollIntoView?.({ block: "center" });
+    box?.focus({ preventScroll: true });
+    setRevealed("");
+  }, [revealed, t]);
 
   const toggle = (name: string) =>
     setSelected((s) => {
@@ -304,6 +339,7 @@ export function FileManager({ site, path, onPath }: Props) {
             entry={e}
             onOpen={() => onPath(joinPath(path, e.name))}
             onEdit={() => setEditing(e)}
+            onFollow={follow}
             href={e.type === "file" ? downloadUrl(site.name, joinPath(path, e.name)) : ""}
           />
           <span className="ui-phone-only ui-files-meta">{[e.type === "file" ? formatSize(e.size) : "", relativeTime(new Date(e.modified)), e.mode.slice(1)].filter(Boolean).join(" · ")}</span>
@@ -607,9 +643,33 @@ function useStickyBar(root: RefObject<HTMLDivElement | null>, sentinel: RefObjec
   return { stuck, gap };
 }
 
+/** The target of a symlink. A target inside the home opens (a folder) or
+ *  shows in its folder (a file); one outside the home or missing stays text,
+ *  with a hint why it cannot be opened. */
+function LinkTargetView({ entry, onFollow }: { entry: FileEntry; onFollow: (l: LinkTarget) => void }) {
+  const { t } = useTranslation();
+  const link = entry.link;
+  const shown = "→ " + (entry.target ?? "");
+  if (link?.status === "inside") {
+    const label = link.type === "dir" ? (link.path === "" ? t("files.link.openHome") : t("files.link.openFolder", { path: link.path })) : t("files.link.showFile", { path: link.path });
+    return (
+      <button type="button" className="ui-files-target ui-link-btn ui-mono" onClick={() => onFollow(link)} title={label} aria-label={label}>
+        {shown}
+      </button>
+    );
+  }
+  const why = link?.status === "outside" ? t("files.link.outside") : link?.status === "broken" ? t("files.link.broken") : "";
+  return (
+    <span className="ui-files-target ui-hint">
+      <span className="ui-mono">{shown}</span>
+      {why && <> ({why})</>}
+    </span>
+  );
+}
+
 /** The name of an entry: a folder opens, a text file opens in the editor,
  *  a file too large for it downloads. */
-function EntryName({ entry, onOpen, onEdit, href }: { entry: FileEntry; onOpen: () => void; onEdit: () => void; href: string }) {
+function EntryName({ entry, onOpen, onEdit, onFollow, href }: { entry: FileEntry; onOpen: () => void; onEdit: () => void; onFollow: (l: LinkTarget) => void; href: string }) {
   const { t } = useTranslation();
   if (entry.type === "dir") {
     return (
@@ -625,7 +685,7 @@ function EntryName({ entry, onOpen, onEdit, href }: { entry: FileEntry; onOpen: 
         <LinkSimple size={18} aria-hidden="true" />
         <span>
           {entry.name}
-          <span className="ui-files-target ui-hint ui-mono">→ {entry.target}</span>
+          <LinkTargetView entry={entry} onFollow={onFollow} />
         </span>
       </span>
     );

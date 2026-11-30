@@ -72,6 +72,50 @@ describe("FileManager", () => {
     expect(within(crumbs).getByRole("button", { name: "htdocs" })).toHaveAttribute("aria-current", "page");
   });
 
+  it("opens a symlink target inside the home, and leaves outside or broken targets as text", async () => {
+    const links: FileEntry[] = [
+      { name: "htdocs", type: "symlink", size: 20, modified: at, mode: "0777", target: ".deploy/releases/44", link: { status: "inside", path: ".deploy/releases/44", type: "dir" } },
+      { name: "up", type: "symlink", size: 10, modified: at, mode: "0777", target: "..", link: { status: "inside", path: "", type: "dir" } },
+      { name: "conf", type: "symlink", size: 12, modified: at, mode: "0777", target: "shared/wp.php", link: { status: "inside", path: "shared/wp.php", type: "file" } },
+      { name: "here", type: "symlink", size: 9, modified: at, mode: "0777", target: "index.php", link: { status: "inside", path: "index.php", type: "file" } },
+      { name: "index.php", type: "file", size: 10, modified: at, mode: "0644", version: "v1" },
+      { name: "etc", type: "symlink", size: 4, modified: at, mode: "0777", target: "/etc", link: { status: "outside", path: "" } },
+      { name: "gone", type: "symlink", size: 4, modified: at, mode: "0777", target: "missing", link: { status: "broken", path: "" } },
+    ];
+    const wp: FileEntry[] = [
+      { name: "a.php", type: "file", size: 1, modified: at, mode: "0644", version: "v1" },
+      { name: "wp.php", type: "file", size: 1, modified: at, mode: "0644", version: "v1" },
+    ];
+    mockFetch({
+      [list("")]: { body: { path: "", entries: links, truncated: false, unnamed: 0 } },
+      [list("shared")]: { body: { path: "shared", entries: wp, truncated: false, unnamed: 0 } },
+    });
+    const onPath = vi.fn();
+    const { rerender } = render(<FileManager site={site} path="" onPath={onPath} />);
+    const table = await screen.findByRole("table", { name: "Files in the home folder" });
+
+    await userEvent.click(within(table).getByRole("button", { name: "Open the folder .deploy/releases/44" }));
+    expect(onPath).toHaveBeenLastCalledWith(".deploy/releases/44");
+    await userEvent.click(within(table).getByRole("button", { name: "Open the home folder" }));
+    expect(onPath).toHaveBeenLastCalledWith("");
+
+    expect(within(table).getByText("(outside the site)")).toBeInTheDocument();
+    expect(within(table).getByText("(target missing)")).toBeInTheDocument();
+    expect(within(table).queryByRole("button", { name: /\/etc|missing/ })).toBeNull();
+
+    // A file in the same folder is selected in place.
+    await userEvent.click(within(table).getByRole("button", { name: "Show index.php in its folder" }));
+    expect(within(table).getByRole("checkbox", { name: "Select index.php" })).toBeChecked();
+
+    // A file elsewhere opens its folder with the file selected.
+    await userEvent.click(within(table).getByRole("button", { name: "Show shared/wp.php in its folder" }));
+    expect(onPath).toHaveBeenLastCalledWith("shared");
+    rerender(<FileManager site={site} path="shared" onPath={onPath} />);
+    const shared = await screen.findByRole("table", { name: "Files in shared" });
+    expect(await within(shared).findByRole("checkbox", { name: "Select wp.php" })).toBeChecked();
+    expect(within(shared).getByRole("checkbox", { name: "Select a.php" })).not.toBeChecked();
+  });
+
   it("keeps toolbar, filter and selection in a bar that turns compact once stuck", async () => {
     let observe: ((e: Partial<IntersectionObserverEntry>[]) => void) | undefined;
     vi.stubGlobal(

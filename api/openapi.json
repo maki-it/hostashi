@@ -3330,6 +3330,16 @@
       "Entry": {
         "additionalProperties": false,
         "properties": {
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinkTarget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "mode": {
             "type": "string"
           },
@@ -4413,6 +4423,25 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "LinkTarget": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "status"
+        ],
         "type": "object"
       },
       "Listing": {

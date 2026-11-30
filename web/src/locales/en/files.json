@@ -78,7 +78,14 @@
   "empty": "This folder is empty. Drop files here to upload them.",
   "noMatch": "No entry matches the filter.",
   "saved": "{{name}} saved.",
-  "symlink": "Symlinks are shown, not followed",
+  "symlink": "Symlink",
+  "link": {
+    "openHome": "Open the home folder",
+    "openFolder": "Open the folder {{path}}",
+    "showFile": "Show {{path}} in its folder",
+    "outside": "outside the site",
+    "broken": "target missing"
+  },
   "folderNav": "Folder",
   "rename": {
     "label": "Rename {{name}}",
