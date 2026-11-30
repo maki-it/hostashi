@@ -103,11 +103,7 @@
   "default": "Default",
   "defaultChoice": "{{name}} (default)",
   "defaults": {
-    "card": "Default",
-    "isDefault": "This is the default maintenance page. It is chosen in advance when you switch maintenance on or disable a site.",
-    "isDefaultParking": "This is the default parking page. It is chosen in advance when you park a domain or delete a site and park its domains.",
     "notDefault": "Make this page the one chosen in advance for new choices. Sites and domains that already show a page keep it.",
-    "notDefaultBuiltin": "The default is another page. Make the built-in page the default again.",
     "button": "Make default",
     "done": "“{{name}}” is now the default {{kind}} page."
   },

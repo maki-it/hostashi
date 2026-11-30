@@ -206,7 +206,6 @@ describe("openPreview", () => {
     await user.click(await screen.findByRole("button", { name: "Make default" }));
     expect(await screen.findByText("“Summer break” is now the default maintenance page.")).toBeInTheDocument();
     expect(calls.some((c) => c.method === "PUT" && c.path === "/api/v1/status-pages/p1/default")).toBe(true);
-    expect(await screen.findByText(/This is the default maintenance page/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Make default" })).toBeNull();
   });
 });

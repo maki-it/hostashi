@@ -433,6 +433,11 @@ function PageView({ page, back, deleteDialog, onDelete, onChanged, done }: ViewP
         }
         actions={
           <span className="ui-row">
+            {!page.default && (
+              <Button icon={<Star size={16} aria-hidden="true" />} disabled={busy} title={t("pages.defaults.notDefault")} onClick={makeDefault}>
+                {t("pages.defaults.button")}
+              </Button>
+            )}
             <Button icon={<Eye size={16} aria-hidden="true" />} onClick={() => void openPreview(page.id).then(setError)}>
               {t("pages.actions.preview")}
             </Button>
@@ -471,22 +476,6 @@ function PageView({ page, back, deleteDialog, onDelete, onChanged, done }: ViewP
             </>
           )}
         </dl>
-      </Card>
-      <Card title={t("pages.defaults.card")}>
-        <div className="ui-stack">
-          <p className="ui-flush">
-            {page.default
-              ? t(page.kind === "parking" ? "pages.defaults.isDefaultParking" : "pages.defaults.isDefault")
-              : t(page.builtin ? "pages.defaults.notDefaultBuiltin" : "pages.defaults.notDefault")}
-          </p>
-          {!page.default && (
-            <div className="ui-row">
-              <Button icon={<Star size={16} aria-hidden="true" />} disabled={busy} onClick={makeDefault}>
-                {t("pages.defaults.button")}
-              </Button>
-            </div>
-          )}
-        </div>
       </Card>
       {page.builtin ? (
         <Notice tone="info" title={t("pages.view.builtinNotice")} />

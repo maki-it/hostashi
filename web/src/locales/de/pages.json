@@ -103,11 +103,7 @@
   "default": "Standard",
   "defaultChoice": "{{name}} (Standard)",
   "defaults": {
-    "card": "Standard",
-    "isDefault": "Das ist die Standard-Wartungsseite. Sie ist vorausgewählt, wenn du die Wartung einschaltest oder eine Site deaktivierst.",
-    "isDefaultParking": "Das ist die Standard-Parkseite. Sie ist vorausgewählt, wenn du eine Domain parkst oder eine Site löschst und ihre Domains parkst.",
     "notDefault": "Diese Seite wird dann bei neuen Auswahlen vorausgewählt. Sites und Domains, die schon eine Seite zeigen, behalten sie.",
-    "notDefaultBuiltin": "Standard ist gerade eine andere Seite. Mach die mitgelieferte Seite wieder zum Standard.",
     "button": "Als Standard festlegen",
     "done": "„{{name}}“ ist jetzt die Standard-{{kind}}seite."
   },
