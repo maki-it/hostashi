@@ -1801,6 +1801,32 @@ x test -d /srv/vol1/dflt || fail "a site without a pool did not land on the defa
 [ "$(api DELETE /api/v1/sites/dflt)" = 204 ] || fail "delete site dflt: $(x cat /tmp/api.out)"
 x /usr/bin/hostashi pool default default >/dev/null || fail "pool default back"
 [ "$(api POST /api/v1/pools/fast/rename '{"name":"vol1"}')" = 200 ] || fail "rename back: $(x cat /tmp/api.out)"
+# Move big to the default pool and back (ADR-0082): two passes, the
+# switch, the old home put aside below .hostashi-moved.
+move_site() { # site pool
+  [ "$(api POST "/api/v1/sites/$1/move" "{\"pool\":\"$2\",\"allowNoQuota\":true}")" = 202 ] || fail "move $1 to $2: $(x cat /tmp/api.out)"
+  for _ in $(seq 1 120); do
+    [ "$(api GET "/api/v1/sites/$1/move")" = 200 ] || fail "move state of $1: $(x cat /tmp/api.out)"
+    x grep -q '"running":false' /tmp/api.out && break
+    sleep 1
+  done
+  x grep -q '"phase":"done"' /tmp/api.out || fail "move $1 to $2: $(x cat /tmp/api.out)"
+}
+x runuser -u big -- sh -c 'mkdir -p /srv/vol1/big/data && echo kept >/srv/vol1/big/data/note && ln /srv/vol1/big/data/note /srv/vol1/big/data/hard'
+move_site big default
+expect_mode /home/big "750 big:www-data"
+[ "$(x getent passwd big | cut -d: -f6)" = /home/big ] || fail "big's account home after the move: $(x getent passwd big)"
+[ "$(x stat -c %h /home/big/data/note)" = 2 ] || fail "the hard link did not survive the move"
+[ "$(x curl -fsS -H 'Host: big.example.com' http://127.0.0.1/)" = "big on vol1" ] || fail "big does not answer from its new pool"
+x systemctl show -p RequiresMountsFor --value "$bigunit" | grep -w /home/big >/dev/null || fail "big's PHP unit does not require its new home"
+x test ! -e /srv/vol1/big || fail "the old home is still in place"
+x sh -c 'ls -d /srv/vol1/.hostashi-moved/big-*' >/dev/null || fail "the old home was not put aside"
+{ [ "$(api GET /api/v1/sites/big)" = 200 ] && x grep -q '"pool":"default"' /tmp/api.out; } || fail "big's pool in the panel: $(x cat /tmp/api.out)"
+move_site big vol1
+[ "$(x curl -fsS -H 'Host: big.example.com' http://127.0.0.1/)" = "big on vol1" ] || fail "big does not answer after moving back"
+[ "$(x findmnt -no SOURCE -T /srv/vol1/big)" = "$loopdev" ] || fail "big's home is not back on the volume"
+[ "$(x cat /srv/vol1/big/data/note)" = kept ] || fail "big's files after moving back"
+x rm -rf /srv/vol1/.hostashi-moved /srv/vol1/.hostashi-move /home/.hostashi-moved /home/.hostashi-move
 [ "$(api DELETE /api/v1/sites/big)" = 204 ] || fail "delete site big: $(x cat /tmp/api.out)"
 # A missing volume (as after a boot without it): doctor fails the pool and
 # does not report the root disk's free space for its path.
