@@ -151,7 +151,7 @@ var germanTitles = map[string]string{
 	"service.valkey": "Objekt-Cache (Valkey)", "site.home": "Home-Verzeichnis", "site.disk": "Speicherbelegung",
 	"site.database": "Datenbankgröße", "site.limits": "Ressourcen-Limits", "site.tls": "Zertifikat",
 	"site.php": "PHP-Version", "site.cache": "Objekt-Cache", "hostashi.update": "Hostashi-Version",
-	"hostashi.apt": "Hostashi-Paketliste",
+	"hostashi.apt": "Hostashi-Paketliste", "system.backup": "Backups", "system.units": "systemd-Units",
 }
 
 // GermanTitle names a check in German; an unknown one by its ID.

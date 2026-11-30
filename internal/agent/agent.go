@@ -389,7 +389,12 @@ func NewServer(cfg Config, serveUID uint32) *agentrpc.Server {
 	tool.units = cfg.DBToolUnits
 	tool.register(s)
 
-	registerDoctor(s, cfg.Doctor, cfg.StateDir, h, cfg.Firewall, cfg.NodeInstall, cfg.Fail2ban, cfg.DBToolPort > 0)
+	denv := cfg.Doctor
+	if denv.Backup == nil && cfg.Backup != nil {
+		denv.Backup = cfg.Backup
+	}
+
+	registerDoctor(s, denv, cfg.StateDir, h, cfg.Firewall, cfg.NodeInstall, cfg.Fail2ban, cfg.DBToolPort > 0)
 	registerBackup(s, cfg.Backup)
 	registerCloudPanel(s, cfg.CloudPanel, cfg.CloudPanelImport, cfg.CloudPanelScan)
 	registerDBJobs(s, cfg.DBJobs)

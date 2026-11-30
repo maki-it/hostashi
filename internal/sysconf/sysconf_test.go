@@ -22,7 +22,8 @@ type fakeBus struct {
 	calls  []call
 	props  map[string]any // "iface.name" -> value
 	zones  []string
-	fail   string // method that fails
+	failed []string // names ListUnitsFiltered returns
+	fail   string   // method that fails
 	closed int
 }
 
@@ -55,6 +56,15 @@ func (f *fakeBus) call(_ context.Context, dest, path, method string, args []any,
 		}
 
 		*dst = slices.Clone(f.zones)
+	case systemdIface + ".ListUnitsFiltered":
+		dst, ok := out[0].(*[]unitStatus)
+		if !ok {
+			return errors.New("out is not a unit list")
+		}
+
+		for _, n := range f.failed {
+			*dst = append(*dst, unitStatus{Name: n, LoadState: "loaded", ActiveState: "failed", SubState: "failed", Path: "/org/freedesktop/systemd1/unit/x"})
+		}
 	default:
 		if len(out) != 0 {
 			return errors.New("unexpected out values")
@@ -184,5 +194,49 @@ func TestCanceledContextCallsNothing(t *testing.T) {
 
 	if len(f.calls) != 0 {
 		t.Fatalf("calls: %+v", f.calls)
+	}
+}
+
+func TestFailedUnits(t *testing.T) {
+	f := &fakeBus{failed: []string{"freshclam-once.service", "hostashi-cpscan@1.service"}}
+
+	got, err := client(f).FailedUnits(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(got, f.failed) {
+		t.Fatalf("got %v", got)
+	}
+
+	want := []call{{systemdDest, systemdPath, "org.freedesktop.systemd1.Manager.ListUnitsFiltered", []any{[]string{"failed"}}}}
+	if !reflect.DeepEqual(f.calls, want) {
+		t.Fatalf("calls %+v", f.calls)
+	}
+
+	if f.closed != 1 {
+		t.Fatalf("closed %d times", f.closed)
+	}
+}
+
+func TestFailedUnitsNone(t *testing.T) {
+	got, err := client(&fakeBus{}).FailedUnits(t.Context())
+	if err != nil || got == nil || len(got) != 0 {
+		t.Fatalf("got %v, %v", got, err)
+	}
+}
+
+func TestFailedUnitsError(t *testing.T) {
+	f := &fakeBus{fail: systemdIface + ".ListUnitsFiltered"}
+	if _, err := client(f).FailedUnits(t.Context()); err == nil {
+		t.Fatal("no error")
+	}
+}
+
+// The real bus decodes the manager's answer into unitStatus.
+func TestUnitStatusSignature(t *testing.T) {
+	sig := dbus.SignatureOf([]unitStatus{})
+	if sig.String() != "a(ssssssouso)" {
+		t.Fatalf("signature %s", sig)
 	}
 }

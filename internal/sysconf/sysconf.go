@@ -2,7 +2,9 @@
 
 // Package sysconf changes the server's time zone and hostname and reboots
 // it through systemd's own services on the system bus (ADR-0060):
-// systemd-timedated, systemd-hostnamed and systemd-logind.
+// systemd-timedated, systemd-hostnamed and systemd-logind. It also lists
+// the failed units for hostashi doctor (ADR-0083), a read of systemd's
+// manager that changes nothing.
 //
 // It is the only importer of the D-Bus library (depguard). A bus
 // connection could reach any method of any service, so every bus name,
@@ -39,6 +41,10 @@ const (
 	loginDest  = "org.freedesktop.login1"
 	loginPath  = "/org/freedesktop/login1"
 	loginIface = "org.freedesktop.login1.Manager"
+
+	systemdDest  = "org.freedesktop.systemd1"
+	systemdPath  = "/org/freedesktop/systemd1"
+	systemdIface = "org.freedesktop.systemd1.Manager"
 
 	propertiesGet = "org.freedesktop.DBus.Properties.Get"
 )
@@ -186,6 +192,44 @@ func (c *Client) Reboot(ctx context.Context) error {
 
 		return nil
 	})
+}
+
+// unitStatus is one entry of the manager's ListUnitsFiltered, signature
+// (ssssssouso).
+type unitStatus struct {
+	Name        string
+	Description string
+	LoadState   string
+	ActiveState string
+	SubState    string
+	Following   string
+	Path        dbus.ObjectPath
+	JobID       uint32
+	JobType     string
+	JobPath     dbus.ObjectPath
+}
+
+// FailedUnits lists the names of the units systemd shows as failed
+// (systemctl --failed), sorted as systemd returns them.
+func (c *Client) FailedUnits(ctx context.Context) ([]string, error) {
+	var names []string
+
+	err := c.with(ctx, func(conn caller) error {
+		var units []unitStatus
+
+		if err := conn.call(ctx, systemdDest, systemdPath, systemdIface+".ListUnitsFiltered", []any{[]string{"failed"}}, &units); err != nil {
+			return fmt.Errorf("sysconf: list failed units: %w", err)
+		}
+
+		names = make([]string, 0, len(units))
+		for _, u := range units {
+			names = append(names, u.Name)
+		}
+
+		return nil
+	})
+
+	return names, err
 }
 
 // busConn is a real connection.

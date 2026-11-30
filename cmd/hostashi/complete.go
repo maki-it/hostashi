@@ -74,7 +74,7 @@ var completionTree = &compNode{sub: cmds(
 	&compNode{name: "serve", hidden: true},
 	&compNode{name: "agent", hidden: true},
 	leaf("ping", "check that the agent answers"),
-	&compNode{name: "doctor", help: "check the server and every site", flags: []string{"-json"}},
+	&compNode{name: "doctor", help: "check the server and every site", flags: []string{"-json", "-checkmk"}},
 	&compNode{
 		name: "service", help: "list, start, stop, restart or reload services",
 		sub:  cmds(&compNode{name: "list", help: "show the managed services", flags: []string{"-json"}}),

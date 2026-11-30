@@ -64,9 +64,11 @@ commands:
   serve     run the web process (never as root)
   agent     run the privileged agent (root only)
   ping      check that the agent answers
-  doctor [-json]
+  doctor [-json | -checkmk]
             check the server and every site without changing anything (root
-            on the server); exit code 3 if a check failed, 0 otherwise
+            on the server); exit code 3 if a check failed, 0 otherwise.
+            -checkmk prints a Checkmk local check and always exits 0
+            (ADR-0083)
   service list [-json] | service ID [SITE] ACTION
             show the managed services with their state and restarts, or
             start, stop, restart or reload one where the service catalog
@@ -313,11 +315,22 @@ func run(ctx context.Context, args []string, euid int, stdout, stderr io.Writer)
 		}
 	case "doctor":
 		asJSON := fs.Bool("json", false, "print the checks as JSON")
-		if fs.Parse(args) != nil || fs.NArg() != 0 {
+		checkMK := fs.Bool("checkmk", false, "print the checks as a Checkmk local check")
+
+		if fs.Parse(args) != nil || fs.NArg() != 0 || (*asJSON && *checkMK) {
 			return 2
 		}
 
-		return doctorCmd(ctx, agentrpc.NewClient(*socket), *asJSON, stdout, stderr)
+		format := doctorText
+
+		switch {
+		case *asJSON:
+			format = doctorJSON
+		case *checkMK:
+			format = doctorCheckMK
+		}
+
+		return doctorCmd(ctx, agentrpc.NewClient(*socket), format, stdout, stderr)
 	case "site", "web", "db", "pool":
 		if fs.Parse(args) != nil {
 			return 2

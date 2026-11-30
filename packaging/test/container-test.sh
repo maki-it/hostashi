@@ -245,6 +245,13 @@ grep -Eq "^  WARN  system.firewall .*--no-firewall" <<<"$doc" || fail "doctor: n
 grep -Eq "^  (ok  |WARN)  system.ssh " <<<"$doc" || fail "doctor: no SSH check"
 [ "$rc" = 0 ] || fail "doctor exited $rc"
 x /usr/bin/hostashi doctor -json | grep '"id": "service.nginx"' >/dev/null || fail "doctor -json"
+# Failed units come from systemd's manager over D-Bus (ADR-0083): a
+# reading error would mean the call or its decoding is broken.
+grep -Eq "^  (ok    system.units +no failed|WARN  system.units +failed systemd units: )" <<<"$doc" || fail "doctor: system.units"
+grep -Eq "^  WARN  system.backup +backups are not set up" <<<"$doc" || fail "doctor: no backup warning before a target is set"
+cmk=$(x /usr/bin/hostashi doctor -checkmk) || fail "doctor -checkmk exited nonzero"
+grep -Eq '^0 "Hostashi service.nginx" - ' <<<"$cmk" || fail "doctor -checkmk: $cmk"
+grep -Evq '^[0-3] "Hostashi [^"]+" (-|[a-z_]+=-?[0-9]+) ' <<<"$cmk" && fail "doctor -checkmk: a line is not a local check: $cmk"
 
 expect_mode() {
   local got

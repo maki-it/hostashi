@@ -90,7 +90,7 @@ scrape_configs:
 
 Hostashi keeps a scrape result for 15 seconds and serves it again to every scrape in that time, so a shorter interval brings no fresher numbers. The per-site numbers come from the agent with a time limit of 5 seconds each, so set `scrape_timeout` to at least 10 seconds (the Prometheus default is 10).
 
-Monitoring systems that cannot scrape a Prometheus endpoint themselves can usually read the numbers from a Prometheus server instead. Checkmk, for example, has an integration that queries a Prometheus server; this has not been tested with Hostashi.
+Monitoring systems that cannot scrape a Prometheus endpoint themselves can usually read the numbers from a Prometheus server instead. Checkmk, for example, has an integration that queries a Prometheus server; this has not been tested with Hostashi. For Checkmk's states and alerts, the [Checkmk local check](Checkmk.md) is simpler.
 
 ## What is in it
 

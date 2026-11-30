@@ -150,6 +150,9 @@ nfpms:
       - src: packaging/apt/
         dst: /usr/share/hostashi/apt/
         type: tree
+      - src: packaging/checkmk/
+        dst: /usr/share/hostashi/checkmk/
+        type: tree
       - src: packaging/clamav/
         dst: /usr/share/hostashi/clamav/
         type: tree

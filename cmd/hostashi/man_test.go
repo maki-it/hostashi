@@ -103,7 +103,7 @@ func TestManPageEscapes(t *testing.T) {
 
 	for _, want := range []string{
 		`hostashi \- hosting control panel`,
-		`\fBdoctor [\-json]\fP`,
+		`\fBdoctor [\-json | \-checkmk]\fP`,
 		`restore\-<time>`,
 		`{"sites":[{"user":"blog"`,
 		`REMOTE_USER`,
