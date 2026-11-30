@@ -615,11 +615,11 @@ const shots = [
     name: "site-move",
     hash: "#/sites/shop",
     ready: "text=/Actions|Aktionen/",
+    full: true,
     act: async (page) => {
       await page.getByRole("button", { name: /^(Actions|Aktionen)$/ }).click();
       await page.getByRole("menuitem", { name: /pool/i }).click();
       await page.getByRole("textbox", { name: /shop/ }).fill("shop");
-      await page.getByRole("button", { name: /vol1/ }).evaluate((b) => b.scrollIntoView({ block: "center" }));
     },
   },
   {
