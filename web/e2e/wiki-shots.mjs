@@ -43,6 +43,18 @@ const shots = [
       await page.getByLabel(/^Application/).selectOption("laravel");
     },
   },
+  {
+    name: "site-delete-backups",
+    hash: "#/sites/blog",
+    // Also in German, for previews with SHOTS_LOCALE=de-DE.
+    ready: "text=/Delete site|Site löschen/",
+    act: async (page) => {
+      await page.getByRole("button", { name: /^(Delete|Löschen)$/ }).click();
+      await page.getByRole("checkbox", { name: /backups/i }).check();
+      await page.getByRole("textbox", { name: /blog/ }).fill("blog");
+      await page.getByRole("heading", { name: /^(Delete site|Site löschen)$/ }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+    },
+  },
   { name: "site-rename", hash: "#/sites/shop", ready: "text=Save display name", full: true },
   {
     name: "site-clone",

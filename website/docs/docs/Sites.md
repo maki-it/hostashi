@@ -83,6 +83,10 @@ Under **Maintenance pages** you can upload your own page: one `.html` file, or a
 
 ## Delete a site
 
-On **Overview → Delete site**. This deletes the site **with its files and databases** and cannot be undone. Backups stay until they expire.
+On **Overview → Delete site**. This deletes the site **with its files and databases** and cannot be undone. Backups stay until you delete them or they expire, see [Backups of deleted sites](Backups.md#backups-of-deleted-sites).
+
+Administrators can delete the backups in the same step: tick **Also delete the site's backups**. It is off by default and only shown when the site has snapshots. The next backup run removes every snapshot of the site; until then, **Keep backups** on the Backups page takes it back. Once removed, the snapshots cannot be restored.
+
+![Deleting a site together with its backups](images/site-delete-backups.png)
 
 To keep the domains answering, you can park them in the same step: choose the domains to park and a parking page. Domains you leave out are free afterwards. See [Parked domains](Parked-domains.md).

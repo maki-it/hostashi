@@ -287,7 +287,7 @@
   },
   "delete": {
     "title": "Site löschen",
-    "hintAccount": "Löscht die Site mit ihren Dateien und Datenbanken. Backups bleiben, bis sie ablaufen.",
+    "hintAccount": "Löscht die Site mit ihren Dateien und Datenbanken. Backups bleiben, bis du sie löschst oder sie ablaufen.",
     "hintProxy": "Löscht die Site und ihren Reverse Proxy. Sie hat keine Dateien oder Datenbanken.",
     "hintRedirect": "Löscht die Site und ihre Weiterleitung. Sie hat keine Dateien oder Datenbanken.",
     "parkHint": "Damit die Domains weiter antworten, lösch die Site und parke ihre Domains in einem Schritt.",
@@ -300,7 +300,15 @@
     "tls": "HTTPS mit einem Zertifikat von Let's Encrypt",
     "confirmHint": "Die Site wird mit ihren Dateien und Datenbanken gelöscht. Das lässt sich nicht rückgängig machen.",
     "submitPark": "{{site}} löschen und parken",
-    "submit": "{{site}} löschen"
+    "submit": "{{site}} löschen",
+    "backups_one": "Backups der Site auch löschen ({{count}} Snapshot)",
+    "backups_other": "Backups der Site auch löschen ({{count}} Snapshots)",
+    "backupsHint": "Aus: Die Backups bleiben und lassen sich auf der Backup-Seite in eine andere Site wiederherstellen.",
+    "backupsWarn": "Die Backups werden mitgelöscht",
+    "backupsWarnText": "Der nächste Backup-Lauf entfernt alle Snapshots dieser Site, Dateien und Datenbanken. <b>Danach lassen sie sich nicht wiederherstellen.</b> Bis zu diesem Lauf kannst du sie auf der Backup-Seite unter Gelöschte Sites behalten.",
+    "confirmHintBackups": "Die Site wird mit ihren Dateien, Datenbanken und Backups gelöscht. Das lässt sich nicht rückgängig machen.",
+    "backupsFailed": "Die Site ist gelöscht, ihre Backups aber nicht",
+    "backupsFailedText": "Lösch sie auf der <a>Backup-Seite</a> unter Gelöschte Sites."
   },
   "confirm": {
     "type": "Zur Bestätigung <code>{{name}}</code> eingeben",

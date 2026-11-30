@@ -4,6 +4,7 @@ import { ArrowSquareOut } from "@phosphor-icons/react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { formatDate } from "./format";
+import { backupMessage, listDeleted, markRemoval, siteSnapshots } from "./backups";
 import { CertificateCard } from "./Certificate";
 import { canClone, CloneBadge, CloneCard, CloneStatusCard, useClone } from "./Clone";
 import type { Clone } from "./clones";
@@ -463,7 +464,7 @@ function Overview({
           <h2 id={`danger-${site.name}`}>{t("sites.details.danger")}</h2>
           <Availability site={site} onChange={onChange} />
           {hasAccount(site) && ["redirect", "proxy"].includes(siteType(site)) && <RemoveAccountCard site={site} onChange={onChange} />}
-          <DeleteSite site={site} canPark />
+          <DeleteSite site={site} canPark admin={admin} />
         </section>
       )}
     </>
@@ -613,9 +614,15 @@ function Availability({ site, onChange }: TabProps) {
   );
 }
 
-function DeleteSite({ site, canPark }: { site: Site; canPark: boolean }) {
+function DeleteSite({ site, canPark, admin }: { site: Site; canPark: boolean; admin: boolean }) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<"" | "delete" | "park">("");
+  // The snapshots that carry the site's name (ADR-0074). Deleting them
+  // with the site is for administrators only and off at first; the next
+  // backup run removes them, and until then the Backups page keeps them.
+  const [snapshots, setSnapshots] = useState(0);
+  const [dropBackups, setDropBackups] = useState(false);
+  const [backupsError, setBackupsError] = useState("");
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -632,21 +639,42 @@ function DeleteSite({ site, canPark }: { site: Site; canPark: boolean }) {
       .catch(() => setPages([]));
   }, [mode]);
 
+  const withBackups = admin && hasAccount(site);
+  useEffect(() => {
+    if (mode === "" || !withBackups) return;
+    let live = true;
+    // Once the site is gone, its name covers the snapshots of an earlier
+    // site of that name too, so both count.
+    void Promise.all([siteSnapshots(site.name).catch(() => []), listDeleted().catch(() => [])]).then(([own, gone]) => {
+      if (live) setSnapshots(own.length + (gone.find((g) => g.name === site.name)?.snapshots ?? 0));
+    });
+    return () => {
+      live = false;
+    };
+  }, [mode, withBackups, site.name]);
+
   async function drop(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError("");
+    let deleted = false;
     try {
       if (mode === "park") {
         await deleteAndPark(site.name, { domains: chosen, page, tls, confirm: typed });
-        window.location.hash = formatHash({ page: "parked" });
       } else {
         await deleteSite(site.name);
-        window.location.hash = formatHash({ page: "sites" });
       }
+      deleted = true;
+      if (dropBackups && snapshots > 0) await markRemoval(site.name, typed);
+      window.location.hash = formatHash({ page: mode === "park" ? "parked" : "sites" });
     } catch (err) {
-      setError(siteMessage(err));
-      setBusy(false);
+      if (deleted) {
+        // The site is gone; only marking its backups failed.
+        setBackupsError(backupMessage(err));
+      } else {
+        setError(siteMessage(err));
+        setBusy(false);
+      }
     }
   }
 
@@ -655,9 +683,23 @@ function DeleteSite({ site, canPark }: { site: Site; canPark: boolean }) {
     setTyped("");
     setError("");
     setChosen(site.domains);
+    setDropBackups(false);
   }
 
   const toggle = (d: string, on: boolean) => setChosen((c) => (on ? site.domains.filter((x) => x === d || c.includes(x)) : c.filter((x) => x !== d)));
+
+  if (backupsError) {
+    return (
+      <Card title={t("sites.delete.title")}>
+        <Notice tone="err" title={t("sites.delete.backupsFailed")}>
+          <p>{backupsError}</p>
+          <p>
+            <Trans i18nKey="sites.delete.backupsFailedText" components={{ a: <a href={formatHash({ page: "backups" })} /> }} />
+          </p>
+        </Notice>
+      </Card>
+    );
+  }
 
   return (
     <Card title={t("sites.delete.title")}>
@@ -712,10 +754,26 @@ function DeleteSite({ site, canPark }: { site: Site; canPark: boolean }) {
               </label>
             </>
           )}
+          {withBackups && snapshots > 0 && (
+            <div className="ui-stack-tight">
+              <label className="ui-check">
+                <input type="checkbox" checked={dropBackups} onChange={(e) => setDropBackups(e.target.checked)} />
+                {t("sites.delete.backups", { count: snapshots })}
+              </label>
+              {!dropBackups && <p className="ui-hint ui-flush">{t("sites.delete.backupsHint")}</p>}
+              {dropBackups && (
+                <Notice tone="warn" title={t("sites.delete.backupsWarn")}>
+                  <p>
+                    <Trans i18nKey="sites.delete.backupsWarnText" components={{ b: <strong /> }} />
+                  </p>
+                </Notice>
+              )}
+            </div>
+          )}
           <div className="ui-narrow">
             <Field
               label={<Trans i18nKey="sites.confirm.type" values={{ name: site.name }} components={{ code: <code className="ui-confirm-phrase" /> }} />}
-              hint={t("sites.delete.confirmHint")}
+              hint={t(dropBackups && snapshots > 0 ? "sites.delete.confirmHintBackups" : "sites.delete.confirmHint")}
             >
               <input className="ui-input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
             </Field>

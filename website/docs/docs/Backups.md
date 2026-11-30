@@ -115,7 +115,7 @@ On the command line, the same is `hostashi backup restore SITE SNAPSHOT`.
 
 ## Backups of deleted sites
 
-Deleting a site does not delete its snapshots. Administrators find them under **Snapshots** in the site list, in the group **Deleted sites**.
+Deleting a site does not delete its snapshots, unless an administrator ticks **Also delete the site's backups** when deleting it ([Delete a site](Sites.md#delete-a-site)). Administrators find them under **Snapshots** in the site list, in the group **Deleted sites**.
 
 ![Snapshots of a deleted site with the choice of the site to restore into](images/backups-deleted.png)
 

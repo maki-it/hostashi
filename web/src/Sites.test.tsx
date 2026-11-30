@@ -900,6 +900,83 @@ describe("SitePage", () => {
     window.location.hash = "";
   });
 
+  it("deletes the backups with the site only when asked (ADR-0074)", async () => {
+    const user = userEvent.setup();
+    window.location.hash = "#/sites/blog";
+    const snap = { id: "a1", time: "2026-11-29T02:00:00Z", kind: "files" };
+    const calls = mockFetch({
+      ...php,
+      "GET /api/v1/sites": { body: { sites: [blog] } },
+      "GET /api/v1/sites/blog/backups": { body: { snapshots: [snap, { ...snap, id: "a2" }] } },
+      "GET /api/v1/backups/deleted": { body: { sites: [{ name: "blog", earlier: true, snapshots: 1, oldest: "", newest: "" }] } },
+      "DELETE /api/v1/sites/blog": { status: 204 },
+      "PUT /api/v1/backups/deleted/blog/removal": { body: { marks: [] } },
+    });
+    render(<PageHarness />);
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    const box = await screen.findByRole("checkbox", { name: "Also delete the site's backups (3 snapshots)" });
+    expect(box).not.toBeChecked();
+    await user.click(box);
+    expect(screen.getByText("The backups are deleted too")).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Type blog to confirm/), "blog");
+    await user.click(screen.getByRole("button", { name: "Delete blog" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/sites"));
+    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ confirm: "blog" });
+    window.location.hash = "";
+  });
+
+  it("keeps the backups by default and offers nothing without snapshots", async () => {
+    const user = userEvent.setup();
+    window.location.hash = "#/sites/blog";
+    const calls = mockFetch({
+      ...php,
+      "GET /api/v1/sites": { body: { sites: [blog] } },
+      "GET /api/v1/sites/blog/backups": { body: { snapshots: [] } },
+      "GET /api/v1/backups/deleted": { body: { sites: [] } },
+      "DELETE /api/v1/sites/blog": { status: 204 },
+    });
+    render(<PageHarness />);
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(calls.some((c) => c.path === "/api/v1/backups/deleted")).toBe(true));
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Type blog to confirm/), "blog");
+    await user.click(screen.getByRole("button", { name: "Delete blog" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/sites"));
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    window.location.hash = "";
+  });
+
+  it("does not offer managers to delete backups", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [blog] } } });
+    render(<PageHarness role="manager" />);
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(calls.some((c) => c.path.includes("/backups"))).toBe(false);
+  });
+
+  it("says when the site is gone but marking its backups failed", async () => {
+    const user = userEvent.setup();
+    window.location.hash = "#/sites/blog";
+    mockFetch({
+      ...php,
+      "GET /api/v1/sites": { body: { sites: [blog] } },
+      "GET /api/v1/sites/blog/backups": { body: { snapshots: [{ id: "a1", time: "2026-11-29T02:00:00Z", kind: "files" }] } },
+      "GET /api/v1/backups/deleted": { body: { sites: [] } },
+      "DELETE /api/v1/sites/blog": { status: 204 },
+      "PUT /api/v1/backups/deleted/blog/removal": { status: 500, body: { error: { code: "internal", message: "agent down" } } },
+    });
+    render(<PageHarness />);
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Also delete the site's backups (1 snapshot)" }));
+    await user.type(screen.getByLabelText(/Type blog to confirm/), "blog");
+    await user.click(screen.getByRole("button", { name: "Delete blog" }));
+    expect(await screen.findByText("The site is deleted, but its backups are not")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Backups page" })).toHaveAttribute("href", "#/backups");
+    expect(window.location.hash).toBe("#/sites/blog");
+    window.location.hash = "";
+  });
+
   it("deletes a site and parks the chosen domains (ADR-0048)", async () => {
     const user = userEvent.setup();
     window.location.hash = "#/sites/blog";
