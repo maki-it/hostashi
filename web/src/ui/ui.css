@@ -1300,6 +1300,10 @@ html:has(.ui-files) {
   margin-left: var(--space-2);
   font-size: 13px;
 }
+/* .ui-link-btn resets the font; a target that opens stays monospace */
+.ui-files-target.ui-link-btn {
+  font-family: var(--font-mono);
+}
 .ui-files-name svg {
   flex: none;
   color: var(--muted);
