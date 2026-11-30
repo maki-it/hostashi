@@ -1300,9 +1300,12 @@ html:has(.ui-files) {
   margin-left: var(--space-2);
   font-size: 13px;
 }
-/* .ui-link-btn resets the font; a target that opens stays monospace */
+/* .ui-link-btn resets the font; a target that opens looks like one that
+   does not, only in the link colour */
 .ui-files-target.ui-link-btn {
   font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 400;
 }
 .ui-files-name svg {
   flex: none;
