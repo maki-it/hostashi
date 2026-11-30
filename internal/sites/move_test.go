@@ -262,7 +262,8 @@ func TestRootSyncForMove(t *testing.T) {
 
 	must(t, unix.Setxattr(j("attr.txt"), "user.old", []byte("1"), 0))
 
-	time.Sleep(20 * time.Millisecond)
+	// Older than the slack, so same.txt counts as unchanged.
+	time.Sleep(syncSlack + 100*time.Millisecond)
 
 	since := time.Now()
 
@@ -331,6 +332,8 @@ func TestRootSyncForMove(t *testing.T) {
 
 	// A second sync with nothing changed keeps everything.
 	must(t, unix.Lstat(d("edit.txt"), &before))
+
+	time.Sleep(syncSlack + 100*time.Millisecond)
 
 	_, err = e.mgr.syncForMove(context.Background(), "live", dfd, "/srv/vol2/live", time.Now())
 	must(t, err)

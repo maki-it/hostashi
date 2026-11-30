@@ -326,7 +326,7 @@ func (w *copyWalk) job() agentapi.SiteHomeCopyJob {
 // removed from the copy. The site must not write meanwhile.
 func (m *Manager) syncForMove(ctx context.Context, user string, dfd int, dstHome string, since time.Time) (*copyWalk, error) {
 	return m.walkForMove(ctx, user, dfd, dstHome, func(w *copyWalk) {
-		w.sync, w.since = true, unix.NsecToTimespec(since.UnixNano())
+		w.sync, w.since = true, syncSince(since)
 	})
 }
 
@@ -403,6 +403,16 @@ func (w *copyWalk) syncRemoveGone(dfd int, rel string, names []string) error {
 	}
 
 	return nil
+}
+
+// syncSlack is how much earlier than its start a final pass treats
+// entries as changed. The kernel stamps ctime from a coarse clock that can
+// lag the clock of time.Now by a tick, so a change right after the start
+// of the first pass could otherwise carry an earlier ctime.
+const syncSlack = time.Second
+
+func syncSince(since time.Time) unix.Timespec {
+	return unix.NsecToTimespec(since.Add(-syncSlack).UnixNano())
 }
 
 func before(a, b unix.Timespec) bool {
