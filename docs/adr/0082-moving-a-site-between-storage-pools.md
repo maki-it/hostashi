@@ -78,7 +78,7 @@ Options **A, A, A** (downtime decided by Kim, 2026-11-30: A, two passes; old cop
 10. **API and CLI.** `POST /api/v1/sites/{name}/move {pool, allowNoQuota}` (202 with the job), `GET /api/v1/sites/{name}/move`, `POST /api/v1/sites/{name}/move/cancel`, `DELETE /api/v1/pools/{name}/moved/{entry}` for the old copy, all through `mux.Op`. Admins only (new action `sites:move`, token scope `system:write`; decided by Kim, 2026-11-30), because a move costs disk space on another volume and causes downtime, like the pool settings of ADR-0016 addendum 2. The audit log records start, end, cancel and deletion of the old copy with both pools. CLI: `hostashi site move NAME POOL [-wait]` through the API like the other aliases. A mail goes to the admins when a move fails or is reverted; a successful move sends none (as Git deploy).
 11. **UI.** Site settings get "Storage pool" with "Move to another pool": target pool with free space, home size, a rough duration [E], what stays (database) and the warnings of item 8, then a confirm field for the site name, shown highlighted and copyable. During the move the site page shows the phase (copying, final sync, switching), bytes and files, and a cancel button until the commit point. Screenshots (light, dark, phone, EN and DE) before the PR.
 12. **Tests.** Root tests (CI step `TestRoot`) for the move mode: hard links, sparse files, ACLs and xattrs, link rewrite, changes and deletes between the passes, cancel in every phase, a home swapped for a link, an agent restart before and after the commit point, refused moves (full target, unavailable pool, busy site). An installer test moves a PHP site and a Node.js site between two loop-device pools and checks that they answer afterwards.
-13. **Steps** (small PRs): ADR; copy move mode with root tests; agent operation with state file, stop, switch and rollback; `usermod --home`; API, OpenAPI and CLI; old copy cleanup; UI (screenshots first); docs page "Moving a site".
+13. **Steps** (small PRs): ADR; copy move mode with root tests; agent operations for the steps (Addendum 1); panel orchestration with stop, switch and rollback; `usermod --home`; API, OpenAPI and CLI; old copy cleanup; UI (screenshots first); docs page "Moving a site".
 
 ## Consequences
 
@@ -92,3 +92,16 @@ Options **A, A, A** (downtime decided by Kim, 2026-11-30: A, two passes; old cop
 ## Open questions
 
 None.
+
+## Addendum 1: the panel runs the move, not an agent job (2026-11-30)
+
+Decided by Kim on 2026-11-30. Items 1 and 9 change; the rest stays.
+
+- The move runs in the panel, as a clone does (ADR-0070): a table `site_moves` (migration 0078) holds the site, both pools, the phase and the times, and a poller in the panel takes each move one step further. There is no state file in the agent [A: the agent's request timeout is 10 s, so every long step is a job the panel polls anyway, and the panel already keeps the web, app and cron state it has to write again after the switch].
+- The agent offers the single steps, each idempotent and each with only names on the socket:
+  - `site.move.copy {site, pool, sync, since}` starts the first pass, or with `sync` the final pass, as a background job; its status comes from `site.home.copy.status`. The first pass prepares `.hostashi-move/<user>` on the target and checks free bytes and inodes there (item 2).
+  - `site.move.commit {site, pool}` renames the copy into place, moves the disk limit, writes the registry (commit point) and runs `usermod --home`; it answers with the old pool.
+  - `site.move.revert {site, pool}` undoes a commit while the old home is still complete; `site.move.abort {site, pool}` deletes an uncommitted copy; `site.move.retire {site, pool}` renames the old home to `.hostashi-moved/<user>-<UTC time>` and clears its limit.
+- The panel stops the site before the final pass and, after the commit, writes the web state, app units and cron timers again through the operations it already uses, then retires the old home (item 5, steps 4 and 5).
+- Restart (item 9): a panel restart continues from the saved phase. An agent restart loses a running copy job; the panel then aborts the copy and brings the site back on the old pool before the commit point, and after it finishes the switch from the saved phase.
+- Consequences: one panel migration (0078) instead of none, and no agent state for moves.
