@@ -191,6 +191,14 @@ type Service struct {
 	deployKick  chan struct{} // wakes RunDeploys
 	scans       ScanAgent     // nil: no malware scans (ADR-0064)
 	scanKick    chan struct{} // wakes RunScans
+
+	// moves follows moves between pools (ADR-0082); nil: none. moveKick
+	// wakes RunMoves, onMoveFailed is told about a failed move
+	// (ObserveFailedMoves).
+	moves        MoveAgent
+	moveKick     chan struct{}
+	onMoveFailed func(ctx context.Context, site string, m store.SiteMove)
+
 	// scanProgress is the progress of the running scans by run id, as
 	// the last poll got it from the agent.
 	scanProgress sync.Map
@@ -966,11 +974,24 @@ var (
 
 // applyWeb sends the complete web state: every active site with its domains,
 // PHP version and HTTPS when its certificate covers all its domains. A
-// disabled site is sent without PHP, so its pool stops.
+// disabled site is sent without PHP, so its pool stops; so is a site that
+// a move has stopped.
 func (s *Service) applyWeb(ctx context.Context) error {
 	sites, err := s.st.Sites(ctx)
 	if err != nil {
 		return err
+	}
+
+	// A site stopped for a move goes out like a disabled one (ADR-0082).
+	stopped, err := s.moveStopped(ctx)
+	if err != nil {
+		return err
+	}
+
+	for i := range sites {
+		if stopped[sites[i].ID] {
+			sites[i] = stoppedForMove(sites[i])
+		}
 	}
 
 	req := agentapi.WebApplyRequest{Sites: []agentapi.WebSite{}}

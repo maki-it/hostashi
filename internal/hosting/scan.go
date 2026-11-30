@@ -349,6 +349,10 @@ func (s *Service) StartScan(ctx context.Context, actor int64, name, source strin
 		return store.ScanRun{}, ErrState
 	}
 
+	if err := s.MoveRunning(ctx, site.ID); err != nil {
+		return store.ScanRun{}, err
+	}
+
 	eng, err := s.scans.ScanEngineStatus(ctx)
 	if err != nil {
 		return store.ScanRun{}, err
@@ -483,6 +487,11 @@ func (s *Service) pollScans(ctx context.Context) {
 		if site.State != store.SiteActive {
 			s.failScan(ctx, r, "the site is not active")
 
+			continue
+		}
+
+		// A queued scan waits while the site is moved to another pool.
+		if s.MoveRunning(ctx, site.ID) != nil {
 			continue
 		}
 
@@ -779,6 +788,10 @@ func (s *Service) QuarantineFinding(ctx context.Context, actor int64, name strin
 		return store.ScanFinding{}, ErrFindingState
 	}
 
+	if err := s.MoveRunning(ctx, site.ID); err != nil {
+		return store.ScanFinding{}, err
+	}
+
 	it, err := s.scans.ScanQuarantine(ctx, agentapi.ScanQuarantineRequest{Site: site.Name, Path: f.Path, SHA256: f.SHA256})
 	if err != nil {
 		if isCode(err, agentrpc.CodePrecondition) {
@@ -810,6 +823,10 @@ func (s *Service) RestoreFinding(ctx context.Context, actor int64, name string, 
 
 	if f.State != store.FindingQuarantined {
 		return store.ScanFinding{}, ErrFindingState
+	}
+
+	if err := s.MoveRunning(ctx, site.ID); err != nil {
+		return store.ScanFinding{}, err
 	}
 
 	if _, err := s.scans.ScanRestore(ctx, agentapi.ScanRestoreRequest{Site: site.Name, ID: f.QuarantineID}); err != nil {

@@ -171,6 +171,10 @@ func (s *Service) CloneSite(ctx context.Context, actor int64, source string, in 
 		return CloneStarted{}, ErrCloneBusy
 	}
 
+	if err := s.MoveRunning(ctx, src.ID); err != nil {
+		return CloneStarted{}, err
+	}
+
 	if in.Pool == "" {
 		in.Pool = src.Pool
 	}
@@ -288,6 +292,12 @@ func (s *Service) RefreshClone(ctx context.Context, actor int64, name string, ma
 		return err
 	} else if busy {
 		return ErrCloneBusy
+	}
+
+	for _, id := range []int64{src.ID, site.ID} {
+		if err := s.MoveRunning(ctx, id); err != nil {
+			return err
+		}
 	}
 
 	// The pairs of the first copy; a database the clone lost meanwhile is

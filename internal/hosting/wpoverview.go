@@ -203,6 +203,10 @@ func (s *Service) UpdateWordPress(ctx context.Context, actor int64, name string,
 		return agentapi.WPTaskStatus{}, ErrState
 	}
 
+	if err := s.MoveRunning(ctx, site.ID); err != nil {
+		return agentapi.WPTaskStatus{}, err
+	}
+
 	req := agentapi.WPTaskRequest{
 		Site: site.Name, Kind: agentapi.WPTaskUpdate, PHP: site.PHP, WebDir: site.WebDir,
 		Core: u.Core, Plugins: u.Plugins, Themes: u.Themes,
@@ -243,6 +247,10 @@ func (s *Service) SetWordPressAutoUpdates(ctx context.Context, actor int64, name
 
 	if site.State != store.SiteActive {
 		return agentapi.WPTaskStatus{}, ErrState
+	}
+
+	if err := s.MoveRunning(ctx, site.ID); err != nil {
+		return agentapi.WPTaskStatus{}, err
 	}
 
 	req := agentapi.WPTaskRequest{
@@ -323,6 +331,10 @@ func (s *Service) RestoreWordPressDump(ctx context.Context, actor int64, name, d
 
 	if site.State != store.SiteActive {
 		return agentapi.WPTaskStatus{}, ErrState
+	}
+
+	if err := s.MoveRunning(ctx, site.ID); err != nil {
+		return agentapi.WPTaskStatus{}, err
 	}
 
 	if err := agentapi.ValidateWPDumpName(dump); err != nil {

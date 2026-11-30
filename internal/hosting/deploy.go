@@ -116,6 +116,10 @@ func (s *Service) Deploy(ctx context.Context, actor int64, name, source string) 
 		return store.SiteDeploy{}, ErrState
 	}
 
+	if err := s.MoveRunning(ctx, site.ID); err != nil {
+		return store.SiteDeploy{}, err
+	}
+
 	g, err := s.st.SiteGit(ctx, site.ID)
 	if errors.Is(err, store.ErrNotFound) {
 		return store.SiteDeploy{}, ErrGitNotConfigured
@@ -419,6 +423,10 @@ func (s *Service) Rollback(ctx context.Context, actor int64, name string, id int
 
 	if site.State != store.SiteActive {
 		return store.SiteDeploy{}, ErrState
+	}
+
+	if err := s.MoveRunning(ctx, site.ID); err != nil {
+		return store.SiteDeploy{}, err
 	}
 
 	g, err := s.st.SiteGit(ctx, site.ID)

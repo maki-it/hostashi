@@ -140,6 +140,10 @@ func (s *Service) installWordPress(ctx context.Context, actor int64, name string
 		return WordPressStart{}, ErrState
 	}
 
+	if err := s.MoveRunning(ctx, site.ID); err != nil {
+		return WordPressStart{}, err
+	}
+
 	scheme := "http://"
 	if site.TLS {
 		scheme = "https://"
@@ -462,6 +466,10 @@ func (s *Service) SetWordPressCron(ctx context.Context, actor int64, name string
 
 	if site.State != store.SiteActive {
 		return agentapi.WPTaskStatus{}, ErrState
+	}
+
+	if err := s.MoveRunning(ctx, site.ID); err != nil {
+		return agentapi.WPTaskStatus{}, err
 	}
 
 	kind := agentapi.WPTaskCronOff

@@ -303,6 +303,13 @@ func (s *Service) applyApp(ctx context.Context, site store.Site) (_ agentapi.App
 		return agentapi.AppStatus{}, ErrNoApps
 	}
 
+	// A move that has the site stopped keeps its app stopped too.
+	if stopped, err := s.moveStopped(ctx); err != nil {
+		return agentapi.AppStatus{}, err
+	} else if stopped[site.ID] {
+		site = stoppedForMove(site)
+	}
+
 	spec := appSpec(site)
 
 	if spec.Env, err = s.appEnv(ctx, site); err != nil {
@@ -495,6 +502,10 @@ func (s *Service) AppAction(ctx context.Context, actor int64, name, action strin
 		return agentapi.AppStatus{}, fmt.Errorf("%w: set the start command first", ErrInvalid)
 	case action != agentapi.AppActionStop && site.Disabled:
 		return agentapi.AppStatus{}, fmt.Errorf("%w: the site is disabled", ErrState)
+	}
+
+	if err := s.MoveRunning(ctx, site.ID); err != nil {
+		return agentapi.AppStatus{}, err
 	}
 
 	if want := action == agentapi.AppActionStop; want != site.App.Stopped {

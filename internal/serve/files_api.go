@@ -139,6 +139,12 @@ func (p *filesProxy) siteReady(w http.ResponseWriter, r *http.Request) (string, 
 		return "", false
 	}
 
+	if err := p.sites.MoveRunning(r.Context(), site.ID); err != nil {
+		siteFail(p.log, w, err, "files")
+
+		return "", false
+	}
+
 	return name, true
 }
 

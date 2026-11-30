@@ -421,6 +421,10 @@ func siteFail(log *slog.Logger, w http.ResponseWriter, err error, what string) {
 		writeError(w, http.StatusConflict, "certificate_in_use", "turn HTTPS off before deleting the certificate")
 	case errors.Is(err, hosting.ErrNotLetsEncrypt):
 		writeError(w, http.StatusConflict, "not_letsencrypt", "only a site with HTTPS from Let's Encrypt can be renewed")
+	case errors.Is(err, hosting.ErrMoveRunning):
+		writeError(w, http.StatusConflict, "site_moving", "the site is being moved to another storage pool")
+	case errors.Is(err, hosting.ErrMoveBusyWork):
+		writeError(w, http.StatusConflict, "site_work_running", "a deploy, scan or copy of the site runs; try again when it is done")
 	case errors.Is(err, hosting.ErrState):
 		writeError(w, http.StatusConflict, "site_busy", "the site is being created or deleted")
 	case errors.Is(err, hosting.ErrNodeMissing):

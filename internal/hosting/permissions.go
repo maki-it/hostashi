@@ -47,6 +47,10 @@ func (s *Service) ResetPermissions(ctx context.Context, actor int64, name string
 		return agentapi.SitePermissionsResetResponse{}, ErrState
 	}
 
+	if err := s.MoveRunning(ctx, site.ID); err != nil {
+		return agentapi.SitePermissionsResetResponse{}, err
+	}
+
 	res, err := pa.SitePermissionsReset(ctx, site.Name)
 
 	detail := map[string]string{
