@@ -1024,6 +1024,12 @@ func (h *siteOps) accountlessSite(ctx context.Context, s agentapi.WebSite) (web.
 		return web.Site{}, err
 	}
 
+	// Reverse proxy sites have snippets without a home (ADR-0086); package
+	// web checks them again. Not while disabled or in maintenance.
+	if sn := s.Snippets; sn != nil && s.Proxy != nil && !site.Disabled && site.Maintenance == nil {
+		site.Snippets = web.Snippets{Server: sn.Server, Root: sn.Root}
+	}
+
 	return site, nil
 }
 
@@ -1927,19 +1933,29 @@ func Run(ctx context.Context, cfg Config) error {
 // snippetCheck runs the allowlist check (ADR-0029) with the site's home
 // from the registry and reports the problems per line.
 func (h *siteOps) snippetCheck(_ context.Context, _ agentrpc.Caller, req agentapi.SnippetCheckRequest) (agentapi.SnippetCheckResponse, error) {
-	home, ok := h.m.Home(req.User)
-	if !ok {
-		return agentapi.SnippetCheckResponse{}, &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "unknown site " + req.User}
+	res := agentapi.SnippetCheckResponse{Server: []agentapi.SnippetProblem{}, Root: []agentapi.SnippetProblem{}}
+
+	// A reverse proxy site has no account and no files (ADR-0086).
+	var home, socket string
+
+	if req.Proxy == nil {
+		var ok bool
+
+		home, ok = h.m.Home(req.User)
+		if !ok {
+			return agentapi.SnippetCheckResponse{}, &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "unknown site " + req.User}
+		}
+
+		if req.PHP && h.php != nil {
+			socket = h.php.Socket(req.User)
+		}
+
+		res.Home, res.WebRoot, res.PHPSocket = home, home+"/"+sites.WebRootName, socket
 	}
 
-	site := snippet.Site{Home: home}
-	if req.PHP && h.php != nil {
-		site.PHPSocket = h.php.Socket(req.User)
-	}
-
-	res := agentapi.SnippetCheckResponse{
-		Server: []agentapi.SnippetProblem{}, Root: []agentapi.SnippetProblem{},
-		Home: home, WebRoot: home + "/" + sites.WebRootName, PHPSocket: site.PHPSocket,
+	site, err := web.SnippetSite(home, socket, req.Proxy, req.Domains, req.App)
+	if err != nil {
+		return agentapi.SnippetCheckResponse{}, &agentrpc.Error{Code: agentrpc.CodeInvalidArgument, Message: err.Error()}
 	}
 
 	for _, c := range []struct {
