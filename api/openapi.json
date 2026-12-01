@@ -6270,6 +6270,9 @@
               "null"
             ]
           },
+          "exists": {
+            "type": "boolean"
+          },
           "homeBytes": {
             "type": "integer"
           },
@@ -6362,6 +6365,7 @@
           "customSnippets",
           "docRoot",
           "domains",
+          "exists",
           "name",
           "objectCache",
           "objectCacheOn",

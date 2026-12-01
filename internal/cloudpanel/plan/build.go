@@ -110,6 +110,12 @@ type Site struct {
 	PHPSettingsOn bool     `json:"phpSettingsOn"`
 	Action        Action   `json:"action"`
 	Reasons       []Reason `json:"reasons"`
+	// Exists tells that the plan skips the site only because a site of its
+	// name is here already, with its domains: it was created from the plan
+	// (or by hand), and the import copies the old files into it. Review
+	// reasons, such as nginx directives or certificate findings, do not
+	// change that.
+	Exists bool `json:"exists"`
 	// Source is the vhost file on the old server, to find the site in the report.
 	Source string `json:"source"`
 }
@@ -200,7 +206,14 @@ func siteOf(s scan.Site, t Target, users, domains map[string]int) Site {
 		ps.CronImport, ps.SSHKeys, ps.ObjectCache, ps.HomeBytes, ps.HomeInodes = 0, 0, false, 0, 0
 	}
 
-	skip := func(code, msg string) { ps.Reasons = append(ps.Reasons, Reason{code, msg}); ps.Action = ActionSkip }
+	var skipped []string
+
+	skip := func(code, msg string) {
+		ps.Reasons = append(ps.Reasons, Reason{code, msg})
+		ps.Action = ActionSkip
+
+		skipped = append(skipped, code)
+	}
 	review := func(code, msg string) {
 		ps.Reasons = append(ps.Reasons, Reason{code, msg})
 		if ps.Action == ActionImport {
@@ -350,7 +363,25 @@ func siteOf(s scan.Site, t Target, users, domains map[string]int) Site {
 		review(f.Code, f.Msg)
 	}
 
+	ps.Exists = existsHere(skipped)
+
 	return ps
+}
+
+// existsHere tells whether the skip codes of a site say only that it is
+// here already: its name, and maybe its domains, are taken on this server.
+func existsHere(skipped []string) bool {
+	if !slices.Contains(skipped, "site_exists") {
+		return false
+	}
+
+	for _, c := range skipped {
+		if c != "site_exists" && c != "domain_taken" {
+			return false
+		}
+	}
+
+	return true
 }
 
 // ProfileFor is the application profile of an imported site (ADR-0069):

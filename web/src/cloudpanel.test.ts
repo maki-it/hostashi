@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { cronLabel, existsHere, hostProblem, parseDBMap, ttlLabel, type PlanSite } from "./cloudpanel";
 
-const site = (action: PlanSite["action"], codes: string[]): PlanSite => ({
+const site = (action: PlanSite["action"], codes: string[], exists = false): PlanSite => ({
   name: "shop",
   type: "php",
   domains: ["shop.example"],
@@ -16,6 +16,7 @@ const site = (action: PlanSite["action"], codes: string[]): PlanSite => ({
   cronImport: 0,
   action,
   reasons: codes.map((code) => ({ code, msg: code })),
+  exists,
   source: "/etc/nginx/sites-enabled/shop.example.conf",
 });
 
@@ -61,9 +62,10 @@ describe("hostProblem", () => {
 });
 
 describe("existsHere", () => {
-  it("is a skip only because the site is here", () => {
-    expect(existsHere(site("skip", ["site_exists", "domain_taken"]))).toBe(true);
-    expect(existsHere(site("skip", ["site_exists"]))).toBe(true);
+  it("follows the plan's exists flag", () => {
+    expect(existsHere(site("skip", ["site_exists", "domain_taken"], true))).toBe(true);
+    // Review reasons stay in the plan after the site was created.
+    expect(existsHere(site("skip", ["site_exists", "domain_taken", "custom_snippets", "tls_name_mismatch"], true))).toBe(true);
     expect(existsHere(site("skip", ["domain_taken"]))).toBe(false);
     expect(existsHere(site("skip", ["site_exists", "user_twice"]))).toBe(false);
     expect(existsHere(site("import", []))).toBe(false);

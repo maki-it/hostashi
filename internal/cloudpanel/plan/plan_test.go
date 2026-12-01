@@ -177,6 +177,50 @@ func TestBuildSite(t *testing.T) {
 	}
 }
 
+// A site created from the plan is skipped as existing here; its review
+// reasons (nginx directives, certificate findings) must not hide that, or
+// the import page offers no file import for it.
+func TestBuildSiteExists(t *testing.T) {
+	cases := []struct {
+		name   string
+		change func(*scan.Site, *plan.Target)
+		exists bool
+	}{
+		{"not here", func(*scan.Site, *plan.Target) {}, false},
+		{"name and domains here", func(_ *scan.Site, t *plan.Target) {
+			t.Sites, t.Domains = []string{"shop"}, []string{"shop.example.com", "www.shop.example.com"}
+		}, true},
+		{"name here, with review reasons", func(s *scan.Site, t *plan.Target) {
+			t.Sites, t.Domains = []string{"shop"}, []string{"shop.example.com", "www.shop.example.com"}
+			s.Custom = make([]scan.Custom, 10)
+			s.Status = scan.StatusReview
+			s.Findings = []scan.Finding{
+				{Severity: scan.SevReview, Code: "tls_name_mismatch", Msg: "certificate does not cover www1.shop.example.com"},
+				{Severity: scan.SevReview, Code: "tls_key_mode", Msg: "private key mode 0644"},
+			}
+		}, true},
+		{"only a domain here", func(_ *scan.Site, t *plan.Target) { t.Domains = []string{"shop.example.com"} }, false},
+		{"name here, unsupported PHP", func(s *scan.Site, t *plan.Target) {
+			t.Sites = []string{"shop"}
+			s.Pool.Version = "5.6"
+		}, false},
+		{"name here, panel's domain", func(_ *scan.Site, t *plan.Target) {
+			t.Sites, t.Panel = []string{"shop"}, "shop.example.com"
+		}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s, tg := base(), plan.Target{PHP: []string{"8.4"}}
+			s.RedirectFrom = []string{"www.shop.example.com"}
+			tc.change(&s, &tg)
+
+			if got := one(s, tg); got.Exists != tc.exists {
+				t.Fatalf("exists = %v, want %v (%s %v)", got.Exists, tc.exists, got.Action, got.Reasons)
+			}
+		})
+	}
+}
+
 func TestBuildProxySite(t *testing.T) {
 	proxy := func(upstream string) scan.Site {
 		s := base()
