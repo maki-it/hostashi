@@ -315,4 +315,28 @@ var texts = map[string]text{
 	"pgclient.update.hint":  {"Update Hostashi: a newer release brings the client for PostgreSQL {{server}}.", "Aktualisier Hostashi: Eine neuere Version bringt den Client für PostgreSQL {{server}} mit."},
 	"pgclient.install.hint": {"Install the PostgreSQL {{newest}} client with POST /api/v1/db-servers/postgresql-client.", "Installier den PostgreSQL-{{newest}}-Client mit POST /api/v1/db-servers/postgresql-client."},
 	"pgclient.ok":           {"the PostgreSQL client {{client}} can dump database server {{name}} (PostgreSQL {{version}})", "der PostgreSQL-Client {{client}} kann Datenbankserver {{name}} sichern (PostgreSQL {{version}})"},
+
+	// system.backup (ADR-0083)
+	"backup.error":            {"cannot read the backup state: {{error}}", "der Backup-Zustand kann nicht gelesen werden: {{error}}"},
+	"backup.error.hint":       {"Check hostashi-agent.service and the Backups page.", "Prüf hostashi-agent.service und die Seite Backups."},
+	"backup.off":              {"backups are not set up", "Backups sind nicht eingerichtet"},
+	"backup.off.hint":         {"Set up a backup target on the Backups page.", "Richte auf der Seite Backups ein Backup-Ziel ein."},
+	"backup.first":            {"the first backup is running", "das erste Backup läuft"},
+	"backup.none":             {"no backup has finished yet", "es ist noch kein Backup fertig geworden"},
+	"backup.none.hint":        {"The first run starts at the scheduled time. Start one now on the Backups page.", "Der erste Lauf startet zur geplanten Zeit. Starte einen auf der Seite Backups."},
+	"backup.overdue":          {"no backup has finished since {{time}} ({{hours}} hours ago)", "seit {{time}} ist kein Backup fertig geworden (vor {{hours}} Stunden)"},
+	"backup.overdue.hint":     {"Check the timer with: systemctl status hostashi-backup.timer hostashi-backup.service", "Prüf den Timer mit: systemctl status hostashi-backup.timer hostashi-backup.service"},
+	"backup.failed":           {"the backup that finished at {{time}} failed: {{error}}", "das Backup, das um {{time}} fertig wurde, ist fehlgeschlagen: {{error}}"},
+	"backup.failed.items":     {"the backup that finished at {{time}} did not save {{items}} item(s)", "das Backup, das um {{time}} fertig wurde, hat {{items}} Teil(e) nicht gesichert"},
+	"backup.failed.hint":      {"See what failed on the Backups page and in journalctl -u hostashi-backup.", "Was fehlgeschlagen ist, steht auf der Seite Backups und in journalctl -u hostashi-backup."},
+	"backup.maintenance":      {"the last backup at {{time}} worked, but the repository maintenance failed: {{error}}", "das letzte Backup um {{time}} hat geklappt, aber die Wartung des Repositorys ist fehlgeschlagen: {{error}}"},
+	"backup.maintenance.hint": {"Old snapshots are not removed or the repository is not checked. See journalctl -u hostashi-backup.", "Alte Snapshots werden nicht entfernt oder das Repository wird nicht geprüft. Siehe journalctl -u hostashi-backup."},
+	"backup.ok":               {"the last backup finished at {{time}} ({{hours}} hours ago)", "das letzte Backup wurde um {{time}} fertig (vor {{hours}} Stunden)"},
+
+	// system.units (ADR-0083)
+	"units.error":       {"cannot ask systemd for failed units: {{error}}", "systemd kann nicht nach fehlgeschlagenen Units gefragt werden: {{error}}"},
+	"units.error.hint":  {"Check that dbus runs: systemctl status dbus.", "Prüf, ob dbus läuft: systemctl status dbus."},
+	"units.ok":          {"no failed systemd units", "keine fehlgeschlagenen systemd-Units"},
+	"units.failed":      {"failed systemd units: {{units}}", "fehlgeschlagene systemd-Units: {{units}}"},
+	"units.failed.hint": {"See why with systemctl status UNIT and journalctl -u UNIT. After fixing it, clear the state with systemctl reset-failed UNIT.", "Den Grund zeigen systemctl status UNIT und journalctl -u UNIT. Nach der Behebung setzt systemctl reset-failed UNIT den Zustand zurück."},
 }

@@ -70,7 +70,7 @@ hostashi completion fish | source         # in ~/.config/fish/config.fish
 
 | Command | What it does |
 |---------|--------------|
-| `hostashi doctor` | Checks the server and every site without changing anything. Exit code `3` if a check failed, `0` otherwise. `-json` prints the result as JSON. |
+| `hostashi doctor` | Checks the server and every site without changing anything. Exit code `3` if a check failed, `0` otherwise. `-json` prints the result as JSON, `-checkmk` as a [Checkmk](Checkmk.md) local check (always exit code `0`). |
 | `hostashi ping` | Checks that the agent answers. |
 | `hostashi version` | Prints the version. |
 

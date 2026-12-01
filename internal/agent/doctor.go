@@ -18,6 +18,7 @@ import (
 	"github.com/maki-it/hostashi/internal/nodeinstall"
 	"github.com/maki-it/hostashi/internal/php"
 	"github.com/maki-it/hostashi/internal/phpctl"
+	"github.com/maki-it/hostashi/internal/sysconf"
 	"github.com/maki-it/hostashi/internal/updates"
 	"github.com/maki-it/hostashi/internal/web"
 )
@@ -46,6 +47,18 @@ type DoctorEnv struct {
 	// Updates are the apt and dpkg files of the update check (ADR-0050);
 	// the zero value reads the server's.
 	Updates updates.Paths
+	// Backup reads the backup settings and the last run (ADR-0083); nil:
+	// the server has no backup side and gets no backup check.
+	Backup DoctorBackup
+	// FailedUnits lists the units systemd shows as failed (ADR-0083); nil
+	// asks systemd's manager on the system bus.
+	FailedUnits func(ctx context.Context) ([]string, error)
+}
+
+// DoctorBackup is the part of backup.Agent the backup check reads.
+type DoctorBackup interface {
+	Get() (agentapi.BackupInfo, error)
+	Status() (agentapi.BackupStatus, error)
 }
 
 type doctorOps struct {
@@ -174,6 +187,11 @@ func (d *doctorOps) run(ctx context.Context) agentapi.DoctorReport {
 	out = append(out, doctor.Runtimes(st)...)
 	out = append(out, d.valkey(ctx))
 	out = append(out, d.nodeChecks()...)
+	out = append(out, d.units(ctx))
+
+	if d.env.Backup != nil {
+		out = append(out, d.backup())
+	}
 
 	if d.h != nil {
 		out = append(out, d.sites(ctx)...)
@@ -181,6 +199,33 @@ func (d *doctorOps) run(ctx context.Context) agentapi.DoctorReport {
 	}
 
 	return agentapi.DoctorReport{Checks: out}
+}
+
+// units reports the failed systemd units.
+func (d *doctorOps) units(ctx context.Context) agentapi.DoctorCheck {
+	list := d.env.FailedUnits
+	if list == nil {
+		list = sysconf.New().FailedUnits
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	failed, err := list(ctx)
+
+	return doctor.Units(failed, err)
+}
+
+// backup reports the scheduled backup.
+func (d *doctorOps) backup() agentapi.DoctorCheck {
+	info, err := d.env.Backup.Get()
+	if err != nil {
+		return doctor.Backup(info, agentapi.BackupStatus{}, err, d.now())
+	}
+
+	st, err := d.env.Backup.Status()
+
+	return doctor.Backup(info, st, err, d.now())
 }
 
 // nodeChecks checks the installed Node.js lines and the sites on them.

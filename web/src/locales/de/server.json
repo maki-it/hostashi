@@ -63,7 +63,9 @@
       "site_php": "PHP-Version",
       "site_cache": "Objekt-Cache",
       "hostashi_update": "Hostashi-Version",
-      "hostashi_apt": "Hostashi-Paketliste"
+      "hostashi_apt": "Hostashi-Paketliste",
+      "system_backup": "Backups",
+      "system_units": "systemd-Units"
     },
     "errors": {
       "forbidden": "Nur Admins können die Prüfungen ausführen.",

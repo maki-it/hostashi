@@ -34,7 +34,7 @@ const (
 
 // ownCategory lists the checks that have a category of their own, so the
 // daily digest leaves them out.
-var ownCategory = map[string]bool{"site.php": true, "site.disk": true, "site.database": true, "system.disk": true, "site.tls": true, "hostashi.update": true}
+var ownCategory = map[string]bool{"site.php": true, "site.disk": true, "site.database": true, "system.disk": true, "site.tls": true, "hostashi.update": true, "system.backup": true}
 
 // percent reads the "(NN %)" at the end of a disk check's summary.
 var percent = regexp.MustCompile(`\((\d{1,9}) %\)$`)

@@ -56,8 +56,8 @@ run the privileged agent (root only)
 check that the agent answers
 
 .TP
-\fBdoctor [\-json]\fP
-check the server and every site without changing anything (root on the server); exit code 3 if a check failed, 0 otherwise
+\fBdoctor [\-json | \-checkmk]\fP
+check the server and every site without changing anything (root on the server); exit code 3 if a check failed, 0 otherwise. \-checkmk prints a Checkmk local check and always exits 0 (ADR\-0083)
 
 .TP
 \fBservice list [\-json] | service ID [SITE] ACTION\fP

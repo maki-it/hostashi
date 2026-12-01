@@ -16,17 +16,41 @@ import (
 // alone keep 0, so a monitoring check can tell "broken" from "not ideal".
 const exitDoctorFailed = 3
 
-// doctorCmd runs the checks through the agent and prints them, as text
-// for a person or as JSON for a script.
-func doctorCmd(ctx context.Context, c *agentrpc.Client, asJSON bool, stdout, stderr io.Writer) int {
+// doctorFormat is how hostashi doctor prints the checks.
+type doctorFormat int
+
+const (
+	doctorText    doctorFormat = iota // for a person
+	doctorJSON                        // for a script
+	doctorCheckMK                     // a Checkmk local check (ADR-0083)
+)
+
+// doctorCmd runs the checks through the agent and prints them.
+func doctorCmd(ctx context.Context, c *agentrpc.Client, format doctorFormat, stdout, stderr io.Writer) int {
 	r, err := agentapi.Doctor.Call(ctx, c, agentapi.DoctorRequest{})
 	if err != nil {
+		if format == doctorCheckMK {
+			// Checkmk reads only stdout: say it there, as a critical
+			// service, and let the agent plugin succeed.
+			printCheckMKDown(stdout, err)
+
+			return 0
+		}
+
 		fmt.Fprintf(stderr, "hostashi doctor: the agent does not answer: %v\n", err)
 
 		return 1
 	}
 
-	if asJSON {
+	if format == doctorCheckMK {
+		// The states are in the output; a nonzero exit would only make
+		// the Checkmk agent log the plugin as broken.
+		printCheckMK(stdout, r)
+
+		return 0
+	}
+
+	if format == doctorJSON {
 		e := json.NewEncoder(stdout)
 		e.SetIndent("", "  ")
 

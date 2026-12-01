@@ -1,0 +1,10 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Checkmk local check (ADR-0083): prints the checks of hostashi doctor as
+# one Checkmk service each. Nothing runs it until an admin links it into
+# the Checkmk agent's local directory, for example cached for 5 minutes:
+#
+#   install -d /usr/lib/check_mk_agent/local/300
+#   ln -s /usr/share/hostashi/checkmk/hostashi /usr/lib/check_mk_agent/local/300/hostashi
+exec /usr/bin/hostashi doctor -checkmk

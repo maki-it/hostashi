@@ -65,8 +65,19 @@ func doctorEnv(t *testing.T) DoctorEnv {
 		}},
 		ValkeyBinary:  osr, // any file: Valkey counts as installed
 		ValkeyDefault: func(context.Context) (string, string, error) { return "inactive", "masked", nil },
+		FailedUnits:   func(context.Context) ([]string, error) { return []string{"freshclam-once.service"}, nil },
+		Backup:        fakeDoctorBackup{},
 	}
 }
+
+// fakeDoctorBackup is a server whose backups are not set up.
+type fakeDoctorBackup struct{}
+
+func (fakeDoctorBackup) Get() (agentapi.BackupInfo, error) {
+	return agentapi.BackupInfo{Settings: agentapi.DefaultBackupSettings()}, nil
+}
+
+func (fakeDoctorBackup) Status() (agentapi.BackupStatus, error) { return agentapi.BackupStatus{}, nil }
 
 func byID(r agentapi.DoctorReport) map[string][]agentapi.DoctorCheck {
 	m := map[string][]agentapi.DoctorCheck{}
@@ -139,6 +150,8 @@ func TestDoctor(t *testing.T) {
 		"system.php":         agentapi.DoctorOK,
 		"system.ssh":         agentapi.DoctorWarn, // no sshd_config
 		"system.sysctl":      agentapi.DoctorWarn, // no sysctl file
+		"system.units":       agentapi.DoctorWarn, // freshclam-once failed
+		"system.backup":      agentapi.DoctorWarn, // not set up
 		"shop/site.limits":   agentapi.DoctorOK,
 	}
 
