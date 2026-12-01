@@ -10,9 +10,10 @@ import (
 	"github.com/maki-it/hostashi/internal/agentrpc"
 )
 
-// MaxSites bounds the answer of SiteList. A single server hosts tens of sites,
-// the limit only keeps one response below agentrpc.MaxFrame.
-const MaxSites = 500
+// MaxSites is the most sites one server supports: it bounds web.apply and
+// the answers that list every site, so they stay below agentrpc.MaxFrame.
+// Measured up to 1000 sites (docs/performance-baseline.md).
+const MaxSites = 2000
 
 var (
 	siteUserRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{1,31}$`)
