@@ -99,7 +99,7 @@ MODE=plan YES=no BINARY="" PANEL_DOMAIN="" PUBLIC_URL="" LISTEN=127.0.0.1:8080 P
 FW_ALLOW=()
 NO_DB_TOOL=no DB_TOOL_PORT=8444 NO_APT=no
 PHP_REQUEST_SET=no
-CHANGES=0 BINARY_CHANGED=no CONFIG_CHANGED=no
+CHANGES=0 BINARY_CHANGED=no CONFIG_CHANGED=no NGINX_DROPIN_CHANGED=no
 
 log()    { echo "install: $*" >&2; }
 # apt_update is apt-get update with php-install's wait for sury.org's CDN
@@ -1371,7 +1371,11 @@ do_units() {
   done
   install -d -m 0755 -o root -g root "$(dirname "$NGINX_DROPIN")" || return 1
   write_file "$NGINX_DROPIN" 0644 root:root <"$UNIT_DIR/nginx-hostashi.conf"
-  [ $? -le 1 ] || return 1
+  case $? in
+    0) NGINX_DROPIN_CHANGED=yes ;;
+    1) ;;
+    *) return 1 ;;
+  esac
   install -d -m 0755 -o root -g root "$(dirname "$MARIADB_DROPIN")" || return 1
   write_file "$MARIADB_DROPIN" 0644 root:root <"$UNIT_DIR/mariadb-hostashi.conf"
   [ $? -le 1 ] || return 1
@@ -1404,6 +1408,14 @@ do_service() {
     systemctl start hostashi-panel.socket hostashi-agent.service hostashi.service >>"$LOG" 2>&1 || return 1
   fi
   BINARY_CHANGED=no CONFIG_CHANGED=no
+  # A changed drop-in (such as LimitNOFILE) applies only when nginx starts
+  # again; a reload keeps the old limits. Only an nginx that already runs on
+  # a generation: on a first install the agent's first generation restarts
+  # it anyway.
+  if [ "$NGINX_DROPIN_CHANGED" = yes ] && [ -L /var/lib/hostashi-agent/web/current ]; then
+    systemctl try-restart nginx.service >>"$LOG" 2>&1 || return 1
+  fi
+  NGINX_DROPIN_CHANGED=no
   # Give the units a moment (the agent's first generation restarts nginx),
   # then the check verifies they stayed up.
   local _i

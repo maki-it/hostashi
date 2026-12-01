@@ -93,8 +93,16 @@ func (Controller) Test(ctx context.Context, version, conf string) error {
 }
 
 // Start enables the unit and starts it now.
+//
+// --no-reload: enable would otherwise run a full daemon-reload, whose cost
+// grows with the number of units. The agent calls Start for every site
+// when it starts (php.Manager.Recover), so with hundreds of sites the
+// reloads alone kept the agent from listening for minutes. The templates
+// (hostashi-php-<version>@.service) are installed with a reload by the
+// installer, and php.Manager reloads itself after writing a unit's drop-in,
+// so systemd already knows everything Start needs.
 func (Controller) Start(ctx context.Context, unit string) error {
-	return systemctl(ctx, unit, "enable", "--now")
+	return systemctl(ctx, unit, "enable", "--now", "--no-reload")
 }
 
 // Reload makes a running unit re-read its config (php-fpm USR2: graceful,
