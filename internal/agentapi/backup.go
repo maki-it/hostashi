@@ -445,6 +445,31 @@ type BackupInfo struct {
 	// Ready: a target and its host key (SFTP) or secret (S3) are set; the
 	// timer is on.
 	Ready bool `json:"ready"`
+	// Excluded are the sites left out of every run (ADR-0084), sorted by
+	// name; never nil.
+	Excluded []BackupExclusion `json:"excluded"`
+}
+
+// BackupExclusion is a site left out of the backups (ADR-0084) and when
+// it was excluded.
+type BackupExclusion struct {
+	Site  string    `json:"site"`
+	Since time.Time `json:"since"`
+}
+
+// BackupExcludeRequest excludes a site from the backups, or with Excluded
+// false includes it again (ADR-0084). Excluding needs an existing site.
+type BackupExcludeRequest struct {
+	Site     string `json:"site"`
+	Excluded bool   `json:"excluded"`
+}
+
+// Validate checks the site name.
+func (r BackupExcludeRequest) Validate() error { return ValidateSiteUser(r.Site) }
+
+// BackupExcludeResponse lists the excluded sites after the change.
+type BackupExcludeResponse struct {
+	Excluded []BackupExclusion `json:"excluded"`
 }
 
 // BackupRunRequest has no parameters.
@@ -495,6 +520,9 @@ type BackupStatus struct {
 	// RepoSize is the bytes all snapshots take in the target after the
 	// last run, compressed and without duplicates; 0 when unknown.
 	RepoSize int64 `json:"repoSize,omitempty"`
+	// Skipped are the sites the last run left out because they are
+	// excluded (ADR-0084).
+	Skipped []string `json:"skipped,omitempty"`
 }
 
 // overdueMargin is how much later than the interval a run may finish
@@ -637,6 +665,9 @@ var (
 	// BackupForget marks or unmarks a deleted site's snapshots for removal
 	// by the next run (ADR-0074).
 	BackupForget = agentrpc.Op[BackupForgetRequest, BackupForgetResponse]{Name: "backup.forget"}
+	// BackupExclude excludes a site from the backups or includes it again
+	// (ADR-0084).
+	BackupExclude = agentrpc.Op[BackupExcludeRequest, BackupExcludeResponse]{Name: "backup.exclude"}
 )
 
 var (

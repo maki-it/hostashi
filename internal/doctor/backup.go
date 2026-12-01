@@ -58,6 +58,13 @@ func Backup(info agentapi.BackupInfo, st agentapi.BackupStatus, err error, now t
 		return warnT(id, "backup.maintenance", "backup.maintenance.hint", params)
 	}
 
+	// Excluded sites are a decision, not a failure (ADR-0084).
+	if n := len(info.Excluded); n > 0 {
+		params["sites"] = strconv.Itoa(n)
+
+		return okT(id, "backup.ok.excluded", params)
+	}
+
 	return okT(id, "backup.ok", params)
 }
 

@@ -25,6 +25,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -106,22 +107,43 @@ type env struct {
 	dir  string
 }
 
+// handedOut are the ports freePort returned in this test binary. The
+// kernel may give a just closed port out again, so two calls in one test
+// could return the same port and nginx would refuse a duplicate listener.
+var (
+	handedOutMu sync.Mutex
+	handedOut   = map[int]bool{}
+)
+
 func freePort(t *testing.T) int {
 	t.Helper()
 
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	handedOutMu.Lock()
+	defer handedOutMu.Unlock()
+
+	for range 100 {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		addr, ok := l.Addr().(*net.TCPAddr)
+		_ = l.Close()
+
+		if !ok {
+			t.Fatal("not a TCP address")
+		}
+
+		if !handedOut[addr.Port] {
+			handedOut[addr.Port] = true
+
+			return addr.Port
+		}
 	}
 
-	defer l.Close()
+	t.Fatal("no free port that was not handed out before")
 
-	addr, ok := l.Addr().(*net.TCPAddr)
-	if !ok {
-		t.Fatal("not a TCP address")
-	}
-
-	return addr.Port
+	return 0
 }
 
 func newEnv(t *testing.T) *env {

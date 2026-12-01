@@ -135,6 +135,9 @@ commands:
   backup delete-deleted SITE | backup keep-deleted SITE
             delete the backups of a deleted site with the next backup run,
             or keep them after all (admins)
+  backup exclude SITE | backup include SITE
+            leave a site's files and databases out of the backups from the
+            next run on, or back it up again; its snapshots stay (admins)
   backup restore-run ID
             one restore (root; started by hostashi-restore@ID.service)
   backup key show

@@ -170,6 +170,8 @@ These commands go through the panel's API and need `hostashi login`, except `bac
 | `hostashi backup restore-deleted SITE SNAPSHOT TARGET` | Restores a snapshot of a deleted site into a new folder `restore-<time>` in the home of the existing site `TARGET`. Administrators only. |
 | `hostashi backup delete-deleted SITE` | Marks all snapshots of a deleted site, or of an earlier site of a reused name, for removal by the next backup run. Administrators only. |
 | `hostashi backup keep-deleted SITE` | Takes the mark back before the next backup run. Administrators only. |
+| `hostashi backup exclude SITE` | Leaves the site's files and databases out of the backups from the next run on; its snapshots stay. Administrators only. |
+| `hostashi backup include SITE` | Backs up an excluded site again from the next run on. Administrators only. |
 | `hostashi backup key show` | Prints the backup repository password and the panel key. Store them outside the server: without them, backups cannot be restored on a new server. |
 
 ## Moving from CloudPanel

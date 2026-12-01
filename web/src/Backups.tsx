@@ -8,6 +8,9 @@ import {
   confirmHostKey,
   createDatabase,
   deletedSnapshots,
+  excludeSite,
+  exclusionOf,
+  includeSite,
   getBackups,
   getImport,
   getRestore,
@@ -29,6 +32,7 @@ import {
   startRestore,
   type BackupInfo,
   type DeletedSite,
+  type Exclusion,
   type Restore,
   type Settings,
   type Site,
@@ -39,6 +43,7 @@ import { presetOf, S3Fields, s3Form, s3Target, TestConnection, type Preset, type
 import { isPostgres, listServers, type DBServer } from "./databases";
 import { formatBytes, formatCount } from "./format";
 import i18n from "./i18n";
+import { formatHash } from "./routes";
 import { Badge, Button, Card, CopyButton, exactTime, Field, IconButton, Notice, PageHead, RelTime, RowActions, Table, tabPanelProps, Tabs, type Column, type Sort, type Tone } from "./ui";
 
 type QueryProps = {
@@ -138,7 +143,7 @@ export function Backups({ query, onQuery }: QueryProps) {
             {tab === "status" && (
               <>
                 <StatusCard info={info} />
-                <SnapshotsCard query={query} onQuery={onQuery} />
+                <SnapshotsCard query={query} onQuery={onQuery} info={info} onExcluded={(excluded) => setInfo({ ...info, excluded })} />
               </>
             )}
             {/* The settings stay mounted on the other tab: unsaved changes are kept. */}
@@ -223,6 +228,19 @@ function StatusCard({ info }: { info: BackupInfo }) {
           </ul>
         )}
         {st.removeError && <p className="ui-error ui-flush">{t("backups.status.removeFailed", { error: st.removeError })}</p>}
+        {info.excluded && info.excluded.length > 0 && (
+          <p className="ui-flush">
+            {t("backups.status.excluded", { count: info.excluded.length })}{" "}
+            {info.excluded.map((x, i) => (
+              <span key={x.site}>
+                {i > 0 && ", "}
+                <a href={formatHash({ page: "backups", query: new URLSearchParams({ site: x.site }) })}>
+                  <code>{x.site}</code>
+                </a>
+              </span>
+            ))}
+          </p>
+        )}
       </div>
     </Card>
   );
@@ -536,7 +554,7 @@ const snapSize = (s: Snapshot) => (s.bytes ? formatBytes(s.bytes) : "");
 const restoreWhat = (s: Snapshot) =>
   s.kind === "db" ? i18n.t("backups.snapshots.restoreDatabase", { name: s.database ?? "" }) : i18n.t("backups.snapshots.restoreFiles");
 
-function SnapshotsCard({ query, onQuery }: QueryProps) {
+function SnapshotsCard({ query, onQuery, info, onExcluded }: QueryProps & { info: BackupInfo; onExcluded: (x: Exclusion[]) => void }) {
   const { t } = useTranslation();
   const [sites, setSites] = useState<Site[] | null>(null);
   // Deleted sites, and earlier sites of a reused name, with snapshots
@@ -602,6 +620,7 @@ function SnapshotsCard({ query, onQuery }: QueryProps) {
   }
 
   const restoring = active !== null && active.restore?.state !== "done" && active.restore?.state !== "failed";
+  const siteOption = (name: string) => (exclusionOf(info, name) ? t("backups.snapshots.excludedSite", { name }) : name);
   const columns: Column<Snapshot>[] = [
     {
       key: "time",
@@ -673,7 +692,7 @@ function SnapshotsCard({ query, onQuery }: QueryProps) {
             {deleted.length === 0 ? (
               sites.map((s) => (
                 <option key={s.name} value={"s:" + s.name}>
-                  {s.name}
+                  {siteOption(s.name)}
                 </option>
               ))
             ) : (
@@ -682,7 +701,7 @@ function SnapshotsCard({ query, onQuery }: QueryProps) {
                   <optgroup label={t("backups.snapshots.sites")}>
                     {sites.map((s) => (
                       <option key={s.name} value={"s:" + s.name}>
-                        {s.name}
+                        {siteOption(s.name)}
                       </option>
                     ))}
                   </optgroup>
@@ -763,6 +782,7 @@ function SnapshotsCard({ query, onQuery }: QueryProps) {
         />
       )}
       {goneInfo && <DeleteBackups key={goneInfo.name} site={goneInfo} onChange={() => void loadDeleted()} />}
+      {!gone && site && <SiteExclusion key={site} site={site} exclusion={exclusionOf(info, site)} onChange={onExcluded} />}
     </Card>
   );
 }
@@ -832,6 +852,78 @@ function DeleteBackups({ site, onChange }: { site: DeletedSite; onChange: () => 
         </Button>
       </div>
     </form>
+  );
+}
+
+// SiteExclusion leaves a site out of the backups or takes it back in
+// (ADR-0084). Excluding asks first and says plainly what stops; the
+// snapshots that exist stay.
+function SiteExclusion({ site, exclusion, onChange }: { site: string; exclusion: Exclusion | undefined; onChange: (x: Exclusion[]) => void }) {
+  const { t } = useTranslation();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function act(f: () => Promise<Exclusion[]>) {
+    setBusy(true);
+    setError("");
+    try {
+      onChange(await f());
+      setAsking(false);
+    } catch (err) {
+      setError(backupMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (exclusion) {
+    return (
+      <div className="ui-card-body ui-stack">
+        <Notice tone="warn" title={t("backups.exclude.isExcluded")}>
+          <p>
+            <Trans i18nKey="backups.exclude.isExcludedText" values={{ site, since: exactTime(new Date(exclusion.since)) }} components={{ code: <code /> }} />
+          </p>
+        </Notice>
+        {error && <Notice tone="err" title={error} />}
+        <div className="ui-row">
+          <Button disabled={busy} onClick={() => void act(() => includeSite(site))}>
+            {t("backups.exclude.include")}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="ui-card-body ui-stack">
+      <h3 className="ui-flush">{t("backups.exclude.title")}</h3>
+      {!asking ? (
+        <>
+          <p className="ui-hint ui-flush">{t("backups.exclude.hint")}</p>
+          <div className="ui-row">
+            <Button onClick={() => setAsking(true)}>{t("backups.exclude.start")}</Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <Notice tone="warn" title={t("backups.exclude.confirmTitle", { site })}>
+            <p>
+              <Trans i18nKey="backups.exclude.confirmText" values={{ site }} components={{ code: <code className="ui-confirm-phrase" /> }} />
+            </p>
+          </Notice>
+          {error && <Notice tone="err" title={error} />}
+          <div className="ui-row">
+            <Button variant="danger" disabled={busy} onClick={() => void act(() => excludeSite(site))}>
+              {t("backups.exclude.confirm", { site })}
+            </Button>
+            <Button disabled={busy} onClick={() => setAsking(false)}>
+              {t("common.actions.cancel")}
+            </Button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 

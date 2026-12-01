@@ -215,7 +215,12 @@ describe("Sites", () => {
         body: { statusKnown: true, jobs: [{ id: 1, schedule: "@daily", command: "./x.sh", timeoutSec: 0, nice: null, paused: false, createdAt: 1, updatedAt: 1, status: { running: false, result: "exit-code", exitStatus: 3, lastStart: 1795600000 } }] },
       },
       "GET /api/v1/backups": {
-        body: { ready: true, overdue: false, status: { running: false, ok: true, finished: new Date(Date.now() - 2 * 3600e3).toISOString(), items: [{ kind: "files", site: "blog" }, { kind: "files", site: "shop", error: "disk read" }], maintenanceOk: true } },
+        body: {
+          ready: true,
+          overdue: false,
+          excluded: [{ site: "stage", since: "2026-12-01T10:00:00Z" }],
+          status: { running: false, ok: true, finished: new Date(Date.now() - 2 * 3600e3).toISOString(), items: [{ kind: "files", site: "blog" }, { kind: "files", site: "shop", error: "disk read" }], maintenanceOk: true },
+        },
       },
     });
     render(<ListHarness />);
@@ -227,6 +232,7 @@ describe("Sites", () => {
     expect(row("blog").getByText("2 hours ago")).toBeInTheDocument();
     expect(await row("shop").findByText("Failed")).toBeInTheDocument();
     expect(row("stage").getByText("Staging of blog")).toBeInTheDocument();
+    expect(row("stage").getByText("Disabled")).toBeInTheDocument();
     expect(await row("stage").findByRole("link", { name: "1 cron job fails" })).toHaveAttribute("href", "#/sites/stage/cron");
     expect(row("blog").getByText("HTTPS")).toHaveClass("ui-https");
 

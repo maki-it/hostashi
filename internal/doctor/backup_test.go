@@ -28,6 +28,9 @@ func TestBackup(t *testing.T) {
 	failed := done
 	failed.OK, failed.Error = false, "repository locked\nmore"
 
+	excluded := ready
+	excluded.Excluded = []agentapi.BackupExclusion{{Site: "test"}, {Site: "stage"}}
+
 	maint := done
 	maint.MaintenanceOK, maint.Maintenance = false, "prune: no space"
 
@@ -50,6 +53,7 @@ func TestBackup(t *testing.T) {
 		{"overdue but running", hourly, func() agentapi.BackupStatus { s := late; s.Running = true; return s }(), nil, agentapi.DoctorOK, "backup.ok", ""},
 		{"failed", ready, failed, nil, agentapi.DoctorFail, "backup.failed", "repository locked"},
 		{"items", ready, partial, nil, agentapi.DoctorFail, "backup.failed.items", "did not save 2 item(s)"},
+		{"excluded sites", excluded, done, nil, agentapi.DoctorOK, "backup.ok.excluded", "backups of 2 site(s) disabled on purpose"},
 		{"maintenance", ready, maint, nil, agentapi.DoctorWarn, "backup.maintenance", "prune: no space"},
 	}
 

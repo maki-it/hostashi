@@ -113,6 +113,21 @@ You can also import the dump into an existing database yourself, see [Databases]
 
 On the command line, the same is `hostashi backup restore SITE SNAPSHOT`.
 
+## Disable backups of a site
+
+Some sites need no backup, for example a test site or a site whose data is saved elsewhere. Administrators can turn its backups off:
+
+1. Open **Backups** and choose the site under **Snapshots**.
+2. Below its snapshots, choose **Disable backups…** and confirm.
+
+![Confirming that backups of a site are disabled](images/backups-exclude.png)
+
+From the next run on, Hostashi saves neither the site's files nor its databases. The snapshots that exist stay and can be restored as before; the retention policy keeps the newest ones. The site shows **Disabled** as its backup state on its page, in the site list and in the backup status, and it never counts as a failed or missing backup, also not in **Health** or the Checkmk check. **Enable backups** below the snapshots takes the site back from the next run on.
+
+![A site with disabled backups on the Backups page](images/backups-excluded.png)
+
+Deleting an excluded site drops the exclusion, so a new site with the same name is backed up. On the command line: `hostashi backup exclude SITE` and `hostashi backup include SITE`.
+
 ## Backups of deleted sites
 
 Deleting a site does not delete its snapshots, unless an administrator ticks **Also delete the site's backups** when deleting it ([Delete a site](Sites.md#delete-a-site)). Administrators find them under **Snapshots** in the site list, in the group **Deleted sites**.

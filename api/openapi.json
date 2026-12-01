@@ -574,6 +574,15 @@
       "Backup": {
         "additionalProperties": false,
         "properties": {
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/BackupExclusion"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "hostKey": {
             "type": "string"
           },
@@ -597,12 +606,48 @@
           }
         },
         "required": [
+          "excluded",
           "hostKey",
           "overdue",
           "publicKey",
           "ready",
           "settings",
           "status"
+        ],
+        "type": "object"
+      },
+      "BackupExclusion": {
+        "additionalProperties": false,
+        "properties": {
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "site": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "since",
+          "site"
+        ],
+        "type": "object"
+      },
+      "BackupExclusions": {
+        "additionalProperties": false,
+        "properties": {
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/BackupExclusion"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "excluded"
         ],
         "type": "object"
       },
@@ -1055,6 +1100,15 @@
           },
           "running": {
             "type": "boolean"
+          },
+          "skipped": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "started": {
             "format": "date-time",
@@ -20146,6 +20200,110 @@
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "backups:read"
+      }
+    },
+    "/api/v1/sites/{name}/backups/exclusion": {
+      "delete": {
+        "operationId": "includeSiteInBackups",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupExclusions"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "backups:write"
+            ]
+          }
+        ],
+        "summary": "Back up an excluded site again from the next run on",
+        "tags": [
+          "backups"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "backups.server:write"
+      },
+      "put": {
+        "operationId": "excludeSiteFromBackups",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupExclusions"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "backups:write"
+            ]
+          }
+        ],
+        "summary": "Leave a site's files and databases out of the backups from the next run on",
+        "tags": [
+          "backups"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "backups.server:write"
       }
     },
     "/api/v1/sites/{name}/backups/{snapshot}/restore": {
