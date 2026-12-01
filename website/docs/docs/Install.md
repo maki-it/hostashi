@@ -24,6 +24,23 @@ Hostashi installs on a **fresh** server and sets up everything it needs itself: 
 
 The installer refuses to run if it finds another web server (Apache, Caddy, lighttpd) or MySQL. Nothing is changed in that case.
 
+### Server size
+
+Memory grows with the number of sites; the rest stays small. Every PHP site keeps its own PHP-FPM process running, which takes about 12 MB even when nobody visits the site. Hostashi itself (panel and agent) needs under 150 MB, even with 1000 sites. Measured on a test server with idle sites:
+
+| Sites | RAM used by the services, idle | Recommended RAM | vCPU |
+|---|---|---|---|
+| up to 25 | 0.6 GB | 2 to 4 GB | 2 |
+| 50 | 0.9 GB | 4 GB | 2 |
+| 100 | 1.5 GB | 4 to 8 GB | 2 to 4 |
+| 250 | 3.3 GB | 8 GB | 4 |
+| 500 | 6.2 GB | 16 GB | 4 to 8 |
+| 1000 | 12.2 GB | 24 to 32 GB | 8 |
+
+The recommendation leaves room for visitors: every PHP request in progress needs a worker with about 30 to 80 MB, more for large shops. Busy sites need more RAM and CPU than this table; quiet sites less. Add 1.5 GB for the [virus scan](Virus-scan.md), and another 1.5 GB if its real-time mode is on.
+
+A server can have up to 2000 sites. With many sites, adding a site takes longer (about 8 seconds at 1000 sites), and backups save several sites at the same time. The full measurement is in the repository under `docs/performance-baseline.md`.
+
 ## Before you start: the panel address
 
 Pick a host name for the panel, such as `panel.example.com`, and create a DNS `A` record (and `AAAA` for IPv6) that points to the server. Hostashi gets a Let's Encrypt certificate for that name during the install, so the record must already resolve.
