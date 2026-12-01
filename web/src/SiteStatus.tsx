@@ -24,7 +24,7 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formatCount, formatDate } from "./format";
-import { getBackups, type BackupInfo } from "./backups";
+import { everyText, getBackups, siteSnapshots, type BackupInfo } from "./backups";
 import { canClone } from "./Clone";
 import { canMove } from "./Move";
 import { cronFailing, lastRun, listCron, type CronList } from "./cron";
@@ -70,7 +70,15 @@ function Tile({ icon, head, value, sub, tone, bar, href }: { icon: ReactNode; he
 
 // The data of the tiles. Each part stays null until it loaded; a part the
 // account may not read, or that failed, leaves its tile out.
-type Data = { limits: SiteLimits | null; backups: BackupInfo | null; scan: SiteScan | null; cron: CronList | null; git: GitSetting | null; deploy: Deploy | null };
+// snapshot is the time of the newest file snapshot of the site, read only
+// when the last run left the site out: null when there is none.
+type Data = { limits: SiteLimits | null; backups: BackupInfo | null; snapshot?: string | null; scan: SiteScan | null; cron: CronList | null; git: GitSetting | null; deploy: Deploy | null };
+
+// inLastRun reports whether the last backup run included the files of a site.
+const inLastRun = (b: BackupInfo, site: string) => b.status.items.some((i) => i.site === site && i.kind === "files");
+
+// newest is the time of the newest file snapshot, null when there is none.
+const newest = (ss: { time: string; kind: string }[]) => ss.filter((x) => x.kind === "files").reduce<string | null>((m, x) => (m && m > x.time ? m : x.time), null);
 
 function useStatus(site: Site, groups: SiteGroup[], admin: boolean): Data {
   const [d, setD] = useState<Data>({ limits: null, backups: null, scan: null, cron: null, git: null, deploy: null });
@@ -83,7 +91,23 @@ function useStatus(site: Site, groups: SiteGroup[], admin: boolean): Data {
     let live = true;
     const put = (p: Partial<Data>) => live && setD((o) => ({ ...o, ...p }));
     if (account) getSiteLimits(site.name).then((limits) => put({ limits }), () => undefined);
-    if (admin && account) getBackups().then((backups) => put({ backups }), () => undefined);
+    if (admin && account) {
+      getBackups().then(
+        (backups) => {
+          // A site the last run left out, such as one created since, has
+          // its own time: the newest snapshot that holds it, if any.
+          if (backups.ready && !backups.status.running && !inLastRun(backups, site.name)) {
+            siteSnapshots(site.name).then(
+              (ss) => put({ backups, snapshot: newest(ss) }),
+              () => put({ backups, snapshot: null }),
+            );
+            return;
+          }
+          put({ backups });
+        },
+        () => undefined,
+      );
+    }
     if (malware) getSiteScan(site.name).then((scan) => put({ scan }), () => undefined);
     if (cron) listCron(site.name).then((c) => put({ cron: c }), () => undefined);
     if (git) {
@@ -154,27 +178,35 @@ export function StatusTiles({ site, groups, admin }: { site: Site; groups: SiteG
   }
 
   if (d.backups) {
-    const st = d.backups.status;
+    const b = d.backups;
+    const st = b.status;
     const item = st.items.find((i) => i.site === n && i.kind === "files");
     const failed = !!item?.error || (!st.ok && !st.running && !!st.finished);
+    // The time of this site's backup: the last run when it included the
+    // site, else the newest snapshot that holds it. Never the run alone.
+    const at = item ? st.finished : (d.snapshot ?? undefined);
     tiles.push(
       <Tile
         key="backup"
         href={formatHash({ page: "backups" })}
         icon={<ClockCounterClockwise size={14} aria-hidden="true" />}
         head={t("sites.tiles.backup")}
-        tone={!d.backups.ready ? "warn" : failed ? "err" : d.backups.overdue ? "warn" : undefined}
-        value={!d.backups.ready ? t("sites.tiles.notSetUp") : st.running ? t("sites.tiles.running") : st.finished ? ago(st.finished) : t("sites.tiles.noBackup")}
+        tone={!b.ready ? "warn" : failed ? "err" : b.overdue ? "warn" : undefined}
+        value={!b.ready ? t("sites.tiles.notSetUp") : st.running ? t("sites.tiles.running") : at ? ago(at) : t("sites.tiles.noBackup")}
         sub={
-          !d.backups.ready
+          !b.ready
             ? t("sites.tiles.setUp")
             : failed
               ? item?.error || st.error || t("sites.tiles.lastFailed")
-              : d.backups.overdue
+              : b.overdue
                 ? t("sites.tiles.overdue")
                 : item
                   ? t("sites.tiles.included")
-                  : ""
+                  : st.running
+                    ? ""
+                    : at
+                      ? t("sites.tiles.notInLastRun")
+                      : t("sites.tiles.nextRun", { every: everyText(b.settings.intervalHours) })
         }
       />,
     );

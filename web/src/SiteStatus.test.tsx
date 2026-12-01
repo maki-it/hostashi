@@ -79,6 +79,40 @@ describe("StatusTiles", () => {
     expect(await tiles.findByRole("link", { name: /Git deploy/ })).toHaveTextContent("main @ 3f2a1c9");
   });
 
+  it("says a site the last run left out has no backup yet", async () => {
+    const finished = new Date(Date.now() - 6 * 3600e3).toISOString();
+    routes({
+      "GET /api/v1/backups": { body: { ready: true, overdue: false, settings: { intervalHours: 6 }, status: { running: false, ok: true, finished, items: [{ kind: "files", site: "shop" }], maintenanceOk: true } } },
+      ["GET " + base + "/backups"]: { body: { snapshots: [] } },
+    });
+    render(<StatusTiles site={blog} groups={groupsForSite(blog)} admin />);
+    const tiles = within(screen.getByRole("list", { name: "Status of blog" }));
+    const backup = await tiles.findByRole("link", { name: /Backup/ });
+    expect(backup).toHaveTextContent("No backup yet");
+    expect(backup).toHaveTextContent("It is backed up in the next run, every 6 hours");
+    expect(backup).not.toHaveTextContent("6 hours ago");
+  });
+
+  it("dates a site the last run left out by its newest snapshot", async () => {
+    routes({
+      "GET /api/v1/backups": { body: { ready: true, overdue: false, settings: { intervalHours: 24 }, status: { running: false, ok: true, finished: new Date().toISOString(), items: [], maintenanceOk: true } } },
+      ["GET " + base + "/backups"]: {
+        body: {
+          snapshots: [
+            { id: "b", time: new Date(Date.now() - 2 * 86400e3).toISOString(), kind: "files" },
+            { id: "a", time: new Date(Date.now() - 3 * 86400e3).toISOString(), kind: "files" },
+            { id: "c", time: new Date(Date.now() - 3600e3).toISOString(), kind: "database", database: "blog" },
+          ],
+        },
+      },
+    });
+    render(<StatusTiles site={blog} groups={groupsForSite(blog)} admin />);
+    const tiles = within(screen.getByRole("list", { name: "Status of blog" }));
+    const backup = await tiles.findByRole("link", { name: /Backup/ });
+    expect(backup).toHaveTextContent("2 days ago");
+    expect(backup).toHaveTextContent("Not in the last run");
+  });
+
   it("marks a certificate that failed", () => {
     routes();
     render(<StatusTiles site={{ ...blog, tls: { ...blog.tls, active: false, error: "no DNS record" } }} groups={groupsForSite(blog)} admin={false} />);

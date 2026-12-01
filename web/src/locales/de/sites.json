@@ -405,6 +405,8 @@
     "lastFailed": "Der letzte Lauf ist fehlgeschlagen",
     "overdue": "Überfällig",
     "included": "Der letzte Lauf hat diese Site gesichert",
+    "nextRun": "Wird im nächsten Lauf gesichert, {{every}}",
+    "notInLastRun": "Nicht im letzten Lauf",
     "malware": "Virenscan",
     "flagged_one": "{{count}} Datei markiert",
     "flagged_other": "{{count}} Dateien markiert",
