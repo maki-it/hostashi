@@ -63,6 +63,8 @@ func TestResetPermissionsModes(t *testing.T) {
 	must(t, os.Chmod(home, 0o777))
 	must(t, os.MkdirAll(j(".ssh"), 0o755))
 	must(t, os.WriteFile(j(".ssh/id_ed25519"), []byte("k"), 0o644))
+	must(t, os.MkdirAll(j(".sessions"), 0o700))
+	must(t, os.WriteFile(j(".sessions/sess_1"), []byte("s"), 0o600))
 	must(t, os.MkdirAll(j(".venv/bin"), 0o755))
 	must(t, os.WriteFile(j(".venv/bin/python"), []byte("x"), 0o755))
 	mkfifo(t, j("pipe"))
@@ -80,11 +82,14 @@ func TestResetPermissionsModes(t *testing.T) {
 	wantMode(t, j("htdocs/odd-exec"), 0o755)
 	wantMode(t, j(".ssh"), 0o700)
 	wantMode(t, j(".ssh/id_ed25519"), 0o600)
+	wantMode(t, j(".sessions"), 0o700)
+	wantMode(t, j(".sessions/sess_1"), 0o600)
 	wantMode(t, j(".venv/bin/python"), 0o755)
 	wantMode(t, j("pipe"), 0o600) // a FIFO keeps its mode
 
-	// home, htdocs, wp-content, uploads, 4 files, .ssh, key, .venv, bin, python, pipe
-	if res.Checked != 14 || res.Skipped != 0 {
+	// home, htdocs, wp-content, uploads, 4 files, .ssh, key, .sessions,
+	// session, .venv, bin, python, pipe
+	if res.Checked != 16 || res.Skipped != 0 {
 		t.Fatalf("result %+v", res)
 	}
 
@@ -97,7 +102,7 @@ func TestResetPermissionsModes(t *testing.T) {
 	res, err = e.mgr.ResetPermissions(context.Background(), "blog")
 	must(t, err)
 
-	if res.Changed != 0 || res.Checked != 14 {
+	if res.Changed != 0 || res.Checked != 16 {
 		t.Fatalf("second run %+v", res)
 	}
 }

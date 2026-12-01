@@ -116,9 +116,10 @@ type Manager struct {
 	// VersionDir holds <user> with the version of each pool, for the site
 	// users' wp command (ADR-0069); empty writes none (tests).
 	VersionDir string
-	// SessionDirs creates <home>/.sessions of every pool (ADR-0085); false
-	// creates none (tests with homes that do not exist).
-	SessionDirs bool
+	// Account returns the uid and gid of a site user. With it, Ensure and
+	// Recover create <home>/.sessions of every pool (ADR-0085); nil creates
+	// none (tests with homes that do not exist).
+	Account func(user string) (uid, gid int, err error)
 	// Loaded reports whether systemd has a unit loaded. A unit it has not
 	// loaded reads its new drop-in when it starts, so writeDropIn skips
 	// the daemon-reload, which re-reads every unit (about 3 s with 1000
@@ -174,11 +175,16 @@ func (m *Manager) ensureLogDir(user string) error {
 }
 
 func (m *Manager) ensureSessions(p Pool) error {
-	if !m.SessionDirs {
+	if m.Account == nil {
 		return nil
 	}
 
-	return ensureSessionDir(p.Home)
+	uid, gid, err := m.Account(p.User)
+	if err != nil {
+		return fmt.Errorf("php: session directory of %s: %w", p.User, err)
+	}
+
+	return ensureSessionDir(p.Home, uid, gid)
 }
 
 // Socket is the FPM socket of a site.

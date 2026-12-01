@@ -17,12 +17,17 @@ const SessionDirName = ".sessions"
 // sessionDir returns the session directory of a pool with the given home.
 func sessionDir(home string) string { return home + "/" + SessionDirName }
 
-// ensureSessionDir creates <home>/.sessions, owned by the owner of the home
-// (the site user) with mode 0700, and repairs owner and mode of an existing
-// one. The site user owns the home and could put a symlink there, so every
-// step works on file descriptors and never follows one: a symlink or any
-// other non-directory is refused. A home owned by root is refused too.
-func ensureSessionDir(home string) error {
+// ensureSessionDir creates <home>/.sessions, owned by uid:gid (the site
+// user and its group) with mode 0700, and repairs owner and mode of an
+// existing one. The site user owns the home and could put a symlink there,
+// so every step works on file descriptors and never follows one: a symlink
+// or any other non-directory is refused, and so is a home that uid does not
+// own or a uid of root.
+func ensureSessionDir(home string, uid, gid int) error {
+	if uid <= 0 || gid <= 0 {
+		return fmt.Errorf("%w: session directory of %s for %d:%d", ErrInvalid, home, uid, gid)
+	}
+
 	hfd, err := unix.Open(home, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if err != nil {
 		return fmt.Errorf("php: session directory: open %s: %w", home, err)
@@ -34,8 +39,8 @@ func ensureSessionDir(home string) error {
 		return fmt.Errorf("php: session directory: %w", err)
 	}
 
-	if hs.Uid == 0 {
-		return fmt.Errorf("%w: home %s is owned by root", ErrInvalid, home)
+	if int(hs.Uid) != uid {
+		return fmt.Errorf("%w: home %s is owned by uid %d, not %d", ErrInvalid, home, hs.Uid, uid)
 	}
 
 	if err := unix.Mkdirat(hfd, SessionDirName, 0o700); err != nil && !errors.Is(err, unix.EEXIST) {
@@ -53,8 +58,8 @@ func ensureSessionDir(home string) error {
 		return fmt.Errorf("php: session directory: %w", err)
 	}
 
-	if ss.Uid != hs.Uid || ss.Gid != hs.Gid {
-		if err := unix.Fchown(sfd, int(hs.Uid), int(hs.Gid)); err != nil {
+	if int(ss.Uid) != uid || int(ss.Gid) != gid {
+		if err := unix.Fchown(sfd, uid, gid); err != nil {
 			return fmt.Errorf("php: session directory: %w", err)
 		}
 	}

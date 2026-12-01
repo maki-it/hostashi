@@ -27,8 +27,9 @@ const (
 )
 
 // privateDirs are top-level directories of a home whose content stays
-// readable by the site user only: ssh refuses private keys others can read.
-var privateDirs = map[string]bool{".ssh": true, ".gnupg": true}
+// readable by the site user only: ssh refuses private keys others can read,
+// and PHP's sessions (ADR-0085) hold the logins of the site's users.
+var privateDirs = map[string]bool{".ssh": true, ".gnupg": true, ".sessions": true}
 
 // Reasons an entry is left alone.
 const (
