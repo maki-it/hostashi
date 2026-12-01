@@ -48,4 +48,4 @@ Under **Administration → Users** you invite more people with the role `admin`,
 
 ## 7. Choose your language
 
-The panel speaks English and German. Under **Your account → Appearance → Language**, pick **English**, **Deutsch** or **Follow the browser**. The setting belongs to your account, so it applies in every browser you log in with. The login and setup pages follow the browser. Emails use the same setting; with *Follow the browser* they are in English. See [Email notifications](Email-notifications.md#language).
+The panel speaks English and German. Under **Your account → Appearance → Language**, pick **English**, **Deutsch** or **Follow the browser**. The setting belongs to your account, so it applies in every browser you log in with. The login and setup pages follow the browser; the language menu below the login form switches them, and the browser remembers that choice. An account set to *Follow the browser* takes it over after login, an account set to English or German keeps its own. Emails use the same setting; with *Follow the browser* they are in English. See [Email notifications](Email-notifications.md#language).

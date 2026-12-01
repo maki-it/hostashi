@@ -15,6 +15,7 @@ import { Home } from "./Home";
 import { Invite } from "./Invite";
 import { Presets } from "./Limits";
 import { Profiles } from "./Profiles";
+import { LanguagePicker } from "./LanguagePicker";
 import { Login } from "./Login";
 import { Mail } from "./Mail";
 import { DNSAccounts } from "./DNSAccounts";
@@ -123,8 +124,10 @@ export function App() {
   const onScheme = (s: ColorScheme) => setView((v) => (v.kind === "home" ? { ...v, user: { ...v.user, colorScheme: s } } : v));
 
   // The account's language applies once logged in; the login and setup
-  // pages, and the panel after logout, follow the browser (ADR-0071). A
-  // layout effect, so the first frame after login is already in it.
+  // pages, and the panel after logout, follow the browser (ADR-0071), or
+  // the language picked below them in this browser. "auto" accounts follow
+  // that pick too. A layout effect, so the first frame after login is
+  // already in it.
   const language: Language = view.kind === "home" ? (view.user.language ?? "auto") : "auto";
   useLayoutEffect(() => {
     setLanguage(language);
@@ -233,6 +236,13 @@ export function App() {
           <Home user={view.user} onLogout={() => setView({ kind: "login" })} />
           <SecondFactor onDone={() => setView({ kind: "home", user: { ...view.user, secondFactor: true } })} />
         </>
+      )}
+      {/* Logged in (the second factor still to set up), the account's own
+          language applies; it changes on the account page. */}
+      {view.kind !== "home" && (
+        <footer className="ui-auth-foot">
+          <LanguagePicker />
+        </footer>
       )}
     </main>
   );

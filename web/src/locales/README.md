@@ -3,7 +3,9 @@
 The panel speaks English and German ([ADR-0071](../../../docs/adr/0071-panel-ui-in-english-and-german.md)).
 English is the default and the fallback; every account picks `auto`
 (follow the browser), `en` or `de` on its account page. The login and setup
-pages follow the browser.
+pages follow the browser, unless a language is picked below them; that pick
+is kept in the browser (`localStorage`) and also decides for `auto`
+accounts.
 
 ## Files
 
