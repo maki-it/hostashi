@@ -52,6 +52,7 @@ TAGS = {
     "settings": "Settings",
     "system": "System",
     "panel": "Panel",
+    "mcp": "AI assistants (MCP)",
 }
 
 METHODS = ["get", "post", "put", "patch", "delete"]

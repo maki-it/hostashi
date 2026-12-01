@@ -401,6 +401,8 @@ func handler(cfg Config, deps Deps) (http.Handler, *routeMux) {
 			registerAudit(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.AuditLog, log)
 		}
 
+		registerMCP(mux, authn{svc: deps.Auth, fail: newFail(log)}, mcpToolList(), cfg.Version, log)
+
 		if deps.Metrics != nil && deps.Settings != nil {
 			registerMetrics(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Metrics, deps.Settings, log)
 		}

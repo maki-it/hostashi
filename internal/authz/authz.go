@@ -47,6 +47,9 @@ const (
 	UsersWrite Action = "users:write"
 )
 
+// MCPUse lets an API token call the MCP endpoint at all (ADR-0073).
+const MCPUse Action = "mcp:use"
+
 // Rule says who may do an action.
 type Rule struct {
 	// Scope is the token scope the action needs; empty means a browser
@@ -257,6 +260,10 @@ var table = map[Action]Rule{
 	"sites.malware:manage": mgrSite("malware:write"),
 	// The site's own logs (ADR-0053); they hold its visitors' addresses.
 	"sites.logs:read": ownSite("logs:read"),
+
+	// The MCP endpoint for AI assistants (ADR-0073). Every role may use
+	// it; each tool still needs its own action and scope.
+	MCPUse: all("mcp:use"),
 }
 
 // Lookup returns the rule of an action.

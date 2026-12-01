@@ -71,6 +71,8 @@ var routeAccess = map[string]authz.Action{
 	"POST /api/v1/invitations/accept":    accessPublic,
 	"POST /api/v1/account/email/confirm": accessPublic,
 
+	"POST /api/v1/mcp": authz.MCPUse,
+
 	"GET /api/v1/users":             authz.UsersRead,
 	"POST /api/v1/users":            authz.UsersWrite,
 	"GET /api/v1/users/policy":      authz.UsersRead,

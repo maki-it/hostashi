@@ -30,6 +30,22 @@ func ClientIP(ctx context.Context) string {
 	return ip
 }
 
+type mcpToolKey struct{}
+
+// WithMCPTool returns ctx marking the work as a call of an MCP tool
+// (ADR-0073), so that every audit entry written for it records "via": "mcp"
+// and the tool's name in its detail.
+func WithMCPTool(ctx context.Context, tool string) context.Context {
+	return context.WithValue(ctx, mcpToolKey{}, tool)
+}
+
+// MCPTool returns the tool WithMCPTool put in ctx, or "".
+func MCPTool(ctx context.Context) string {
+	t, _ := ctx.Value(mcpToolKey{}).(string)
+
+	return t
+}
+
 // Change is the old and new value of one field. A nil side means the field
 // did not exist on that side.
 type Change struct {

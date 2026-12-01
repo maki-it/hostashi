@@ -83,7 +83,7 @@ func TestDecidedRules(t *testing.T) {
 // A user's actions on one site must be site actions, or a grant would not
 // limit them.
 func TestUserActionsAreSiteBound(t *testing.T) {
-	unbound := []authz.Action{"sites:list", "databases:list", "db_servers:list", "php.versions:read", "node:read", "python:read", "ssh.hostkeys:read", "pages:read", "profiles:read"}
+	unbound := []authz.Action{"sites:list", "databases:list", "db_servers:list", "php.versions:read", "node:read", "python:read", "ssh.hostkeys:read", "pages:read", "profiles:read", authz.MCPUse}
 
 	for _, a := range authz.Actions() {
 		r, _ := authz.Lookup(a)

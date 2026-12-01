@@ -131,6 +131,7 @@ nav = [
       { "Settings" = "docs/api/settings.md" },
       { "System" = "docs/api/system.md" },
       { "Panel" = "docs/api/panel.md" },
+      { "AI assistants (MCP)" = "docs/api/mcp.md" },
     ] },
   ] },
   { "Reference" = [
