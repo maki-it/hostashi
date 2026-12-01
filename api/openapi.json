@@ -6151,6 +6151,18 @@
         },
         "type": "object"
       },
+      "PhpModeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "PhpOnDemand": {
         "additionalProperties": false,
         "properties": {
@@ -7954,8 +7966,8 @@
           "php": {
             "type": "string"
           },
-          "phpKeepRunning": {
-            "type": "boolean"
+          "phpMode": {
+            "type": "string"
           },
           "phpPrograms": {
             "type": "boolean"
@@ -8055,7 +8067,7 @@
           "node",
           "pendingDomains",
           "php",
-          "phpKeepRunning",
+          "phpMode",
           "phpPrograms",
           "pool",
           "proxy",
@@ -24869,9 +24881,9 @@
         "x-hostashi-action": "sites.php:write"
       }
     },
-    "/api/v1/sites/{name}/php-keep-running": {
+    "/api/v1/sites/{name}/php-mode": {
       "put": {
-        "operationId": "setSitePHPKeepRunning",
+        "operationId": "setSitePHPMode",
         "parameters": [
           {
             "in": "path",
@@ -24886,7 +24898,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EnabledRequest"
+                "$ref": "#/components/schemas/PhpModeRequest"
               }
             }
           },
@@ -24924,12 +24936,12 @@
             ]
           }
         ],
-        "summary": "Keep the site's PHP running while the server starts PHP on demand",
+        "summary": "Set whether the site's PHP follows the server, starts on demand or keeps running",
         "tags": [
           "sites"
         ],
         "x-hostashi-access": "action",
-        "x-hostashi-action": "sites.php.keep:write"
+        "x-hostashi-action": "sites.php.mode:write"
       }
     },
     "/api/v1/sites/{name}/php-programs": {

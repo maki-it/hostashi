@@ -48,7 +48,7 @@ func TestDecidedRules(t *testing.T) {
 		},
 		authz.RoleUser: {
 			authz.UsersRead, authz.SettingsRead, "sites:create", "sites:delete", "sites.domains:write",
-			"sites.tls:write", "sites.disabled:write", "sites.programs:write", "sites.php.keep:write", "limits:write",
+			"sites.tls:write", "sites.disabled:write", "sites.programs:write", "sites.php.mode:write", "limits:write",
 			"sites.snippets:write", "parked:write", "pages:write", "backups.server:read", "firewall:read",
 			"sites.pagecache.size:write", "sites.type:write", "sites.account:delete",
 		},

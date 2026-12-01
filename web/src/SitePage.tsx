@@ -34,7 +34,7 @@ import {
   setDisabled,
   setHSTS,
   setPHP,
-  setPHPKeepRunning,
+  setPHPMode,
   setPHPPrograms,
   setTLS,
   siteMessage,
@@ -45,6 +45,7 @@ import {
   maxTitleLength,
   setTitle,
   siteLabel,
+  type PHPMode,
   type PHPVersions,
   type Site,
 } from "./sites";
@@ -958,10 +959,10 @@ function PHPTab({ site, php, onChange, staff }: TabProps & { php: PHPVersions | 
     });
   }
 
-  const toggleKeepRunning = (on: boolean) =>
+  const changeMode = (mode: PHPMode) =>
     k.act(async () => {
-      await setPHPKeepRunning(site.name, on);
-      return on ? t("sites.phpTab.keepOn") : t("sites.phpTab.keepOff");
+      await setPHPMode(site.name, mode);
+      return t(`sites.phpTab.modeSaved.${mode || "server"}`);
     });
 
   const togglePrograms = (on: boolean) =>
@@ -1012,16 +1013,15 @@ function PHPTab({ site, php, onChange, staff }: TabProps & { php: PHPVersions | 
         </Card>
       )}
       {site.php && (
-        <Card title={t("sites.phpTab.keep")} actions={<AppliesAtOnce />}>
+        <Card title={t("sites.phpTab.mode")} actions={<AppliesAtOnce />}>
           <div className="ui-stack">
-            <Switch
-              checked={site.phpKeepRunning}
-              disabled={k.busy || !staff}
-              onChange={(on) => void toggleKeepRunning(on)}
-              hint={(staff ? "" : t("sites.phpTab.programsReadOnly") + " ") + t("sites.phpTab.keepHint")}
-            >
-              {t("sites.phpTab.keepSwitch")}
-            </Switch>
+            <Field label={t("sites.phpTab.modeLabel")} hint={(staff ? "" : t("sites.phpTab.programsReadOnly") + " ") + t("sites.phpTab.modeHint")}>
+              <select className="ui-select" value={site.phpMode} disabled={k.busy || !staff} onChange={(e) => void changeMode(e.target.value as PHPMode)}>
+                <option value="">{t("sites.phpTab.modes.server")}</option>
+                <option value="on_demand">{t("sites.phpTab.modes.on_demand")}</option>
+                <option value="always">{t("sites.phpTab.modes.always")}</option>
+              </select>
+            </Field>
             {k.result}
           </div>
         </Card>

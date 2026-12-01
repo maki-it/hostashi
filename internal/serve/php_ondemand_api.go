@@ -30,7 +30,7 @@ type phpOnDemandRequest struct {
 }
 
 // registerPHPOnDemand adds the server's switch, admins only in the
-// browser like the other server settings, and the per-site exception.
+// browser like the other server settings, and the mode per site.
 func registerPHPOnDemand(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logger) {
 	mux.Op("GET /api/v1/settings/php-on-demand", openapi.Operation{
 		ID: "getPHPOnDemand", Tag: "settings", Summary: "Whether PHP starts on demand and stops when idle", Out: phpOnDemandJSON{},
@@ -83,16 +83,16 @@ func registerPHPOnDemand(mux *routeMux, a authn, svc *hosting.Service, log *slog
 		writeJSON(w, http.StatusOK, phpOnDemandJSON{OnDemand: on})
 	})
 
-	mux.Op("PUT /api/v1/sites/{name}/php-keep-running", openapi.Operation{
-		ID: "setSitePHPKeepRunning", Tag: "sites", Summary: "Keep the site's PHP running while the server starts PHP on demand", In: enabledRequest{}, Out: siteJSON{},
-	}, a.allow("sites.php.keep:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
-		var in enabledRequest
+	mux.Op("PUT /api/v1/sites/{name}/php-mode", openapi.Operation{
+		ID: "setSitePHPMode", Tag: "sites", Summary: "Set whether the site's PHP follows the server, starts on demand or keeps running", In: phpModeRequest{}, Out: siteJSON{},
+	}, a.allow("sites.php.mode:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		var in phpModeRequest
 		if !decodeJSON(w, r, &in) {
 			return
 		}
 
-		if in.Enabled == nil {
-			writeError(w, http.StatusUnprocessableEntity, "invalid_argument", `"enabled" is required`)
+		if in.Mode == nil {
+			writeError(w, http.StatusUnprocessableEntity, "invalid_argument", `"mode" is required`)
 
 			return
 		}
@@ -100,13 +100,19 @@ func registerPHPOnDemand(mux *routeMux, a authn, svc *hosting.Service, log *slog
 		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
 		defer cancel()
 
-		s, err := svc.SetPHPKeepRunning(ctx, p.User.ID, r.PathValue("name"), *in.Enabled)
+		s, err := svc.SetPHPMode(ctx, p.User.ID, r.PathValue("name"), *in.Mode)
 		if err != nil {
-			siteFail(log, w, err, "set php keep running")
+			siteFail(log, w, err, "set php mode")
 
 			return
 		}
 
 		writeJSON(w, http.StatusOK, toSiteJSON(svc, s))
 	}))
+}
+
+// phpModeRequest sets how a site's PHP runs (ADR-0085): "" follows the
+// server's setting, "on_demand" or "always" override it.
+type phpModeRequest struct {
+	Mode *string `json:"mode"`
 }

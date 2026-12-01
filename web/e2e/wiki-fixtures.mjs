@@ -19,7 +19,7 @@ const site = (name, o) => ({
   node: null,
   python: null,
   phpPrograms: false,
-  phpKeepRunning: false,
+  phpMode: "",
   disabled: false,
   disabledPage: "builtin-maintenance",
   maintenance: { enabled: false, page: "builtin-maintenance", allowIps: [] },

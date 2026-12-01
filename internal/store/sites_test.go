@@ -272,7 +272,7 @@ func TestSiteWWWRedirect(t *testing.T) {
 	}
 }
 
-func TestSitePHPKeepRunning(t *testing.T) {
+func TestSitePHPMode(t *testing.T) {
 	s := open(t, dbPath(t))
 	ctx := t.Context()
 	now := time.Unix(2_000_000, 0)
@@ -281,23 +281,27 @@ func TestSitePHPKeepRunning(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if site, err := s.SiteByName(ctx, "blog"); err != nil || site.PHPKeepRunning {
-		t.Fatalf("new site keeps running: %+v %v", site.PHPKeepRunning, err)
+	if site, err := s.SiteByName(ctx, "blog"); err != nil || site.PHPMode != PHPModeServer {
+		t.Fatalf("new site: %q %v", site.PHPMode, err)
 	}
 
-	if old, err := s.SetSitePHPKeepRunning(ctx, "blog", true, now); err != nil || old {
-		t.Fatalf("set: %v %v", old, err)
+	if old, err := s.SetSitePHPMode(ctx, "blog", PHPModeOnDemand, now); err != nil || old != PHPModeServer {
+		t.Fatalf("set: %q %v", old, err)
 	}
 
-	if site, err := s.SiteByName(ctx, "blog"); err != nil || !site.PHPKeepRunning {
-		t.Fatalf("after set: %+v %v", site.PHPKeepRunning, err)
+	if site, err := s.SiteByName(ctx, "blog"); err != nil || site.PHPMode != PHPModeOnDemand {
+		t.Fatalf("after set: %q %v", site.PHPMode, err)
 	}
 
-	if old, err := s.SetSitePHPKeepRunning(ctx, "blog", false, now); err != nil || !old {
-		t.Fatalf("unset: %v %v", old, err)
+	if old, err := s.SetSitePHPMode(ctx, "blog", PHPModeAlways, now); err != nil || old != PHPModeOnDemand {
+		t.Fatalf("always: %q %v", old, err)
 	}
 
-	if _, err := s.SetSitePHPKeepRunning(ctx, "gone", true, now); !errors.Is(err, ErrNotFound) {
+	if _, err := s.SetSitePHPMode(ctx, "blog", "sometimes", now); err == nil {
+		t.Fatal("unknown mode accepted")
+	}
+
+	if _, err := s.SetSitePHPMode(ctx, "gone", PHPModeAlways, now); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown site: %v", err)
 	}
 }

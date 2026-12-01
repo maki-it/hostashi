@@ -14,14 +14,14 @@ describe("PHPOnDemandCard", () => {
       "PUT /api/v1/settings/php-on-demand": (b) => ({ body: b }),
     });
     render(<PHPOnDemandCard />);
-    const sw = await screen.findByRole("switch", { name: /Start each site's PHP on its first request/ });
+    const sw = await screen.findByRole("switch", { name: /Start the PHP of every site on its first request/ });
     expect(sw).not.toBeChecked();
     await user.click(sw);
-    expect(await screen.findByText("PHP now starts on demand.")).toBeInTheDocument();
+    expect(await screen.findByText("PHP now starts on demand, except on sites set to keep running.")).toBeInTheDocument();
     expect(sw).toBeChecked();
     expect(calls.at(-1)).toEqual({ method: "PUT", path: "/api/v1/settings/php-on-demand", body: { onDemand: true } });
     await user.click(sw);
-    expect(await screen.findByText("PHP of every site now keeps running.")).toBeInTheDocument();
+    expect(await screen.findByText("PHP now keeps running, except on sites set to start on demand.")).toBeInTheDocument();
     expect(sw).not.toBeChecked();
   });
 

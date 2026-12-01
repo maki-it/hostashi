@@ -189,7 +189,7 @@ var routeAccess = map[string]authz.Action{
 	"GET /api/v1/sites/{name}/app/env/values":                  "sites.app.env:read",
 	"PUT /api/v1/sites/{name}/app/env":                         "sites.app:write",
 	"PUT /api/v1/sites/{name}/php-programs":                    "sites.programs:write",
-	"PUT /api/v1/sites/{name}/php-keep-running":                "sites.php.keep:write",
+	"PUT /api/v1/sites/{name}/php-mode":                        "sites.php.mode:write",
 	"PUT /api/v1/sites/{name}/disabled":                        "sites.disabled:write",
 	"GET /api/v1/php/versions":                                 "php.versions:read",
 	"GET /api/v1/php/install":                                  "php.install:read",

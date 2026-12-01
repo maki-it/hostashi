@@ -20,7 +20,7 @@ The setting is off by default.
 
 ![The switch under Runtimes › PHP](images/php-on-demand.png)
 
-Hostashi switches the PHP of every site, about a second per site. Switching it off again starts every site's PHP and keeps it running.
+Hostashi switches the PHP of every site that follows the server setting, about a second per site. Switching it off again starts their PHP and keeps it running.
 
 ## What changes for a site
 
@@ -31,11 +31,15 @@ Hostashi switches the PHP of every site, about a second per site. Switching it o
 
 A site counts as idle when it has had no PHP worker and used almost no CPU for 15 minutes. If systemd reports neither number, Hostashi never stops it.
 
-## Keep PHP running for one site
+## Choose per site
 
-For a shop or an API where every request should be fast, open the site, go to **App › PHP** and switch on **Keep PHP running**. That site's PHP then runs all the time, whatever the server setting says.
+Each site can override the server's setting. Open the site, go to **App › PHP** and choose under **PHP on demand**:
 
-![The PHP tab of a site with Keep PHP running](images/site-php-keep-running.png)
+- **As set for the server**: the default, follows **Server → Runtimes › PHP**.
+- **Start on demand, stop when idle**: this site's PHP starts on demand even when the server setting is off. Use it to let only a few quiet sites sleep.
+- **Keep running**: this site's PHP runs all the time even when the server setting is on, for example for a shop or an API where every request should be fast.
+
+![The PHP tab of a site with its PHP mode](images/site-php-mode.png)
 
 ## Services page
 

@@ -1245,7 +1245,7 @@ func (in webInputs) addFiles(ws *agentapi.WebSite, site store.Site, php string) 
 		ws.PHPWorkers = phpWorkers(in.workers, site.ID)
 		ws.PHPPrograms = site.PHPPrograms
 		ws.PHPSettings = webPHPSettings(in.phpSettings, site)
-		ws.PHPOnDemand = in.phpOnDemand && !site.PHPKeepRunning
+		ws.PHPOnDemand = site.PHPMode == store.PHPModeOnDemand || site.PHPMode == store.PHPModeServer && in.phpOnDemand
 	}
 
 	// Sent in maintenance as well, so the agent keeps the cache's

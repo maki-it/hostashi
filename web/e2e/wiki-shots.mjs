@@ -64,9 +64,9 @@ const shots = [
     },
   },
   {
-    name: "site-php-keep-running",
+    name: "site-php-mode",
     hash: "#/sites/shop/php",
-    ready: "text=/Keep PHP running|PHP immer laufen lassen/",
+    ready: "text=/PHP of this site|PHP dieser Site/",
     full: true,
   },
   { name: "site-rename", hash: "#/sites/shop", ready: "text=Save display name", full: true },

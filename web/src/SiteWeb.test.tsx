@@ -21,7 +21,7 @@ const site: Site = {
   php: "",
   web: { dir: "", spa: false, assetCache: false },
   phpPrograms: false,
-  phpKeepRunning: false,
+  phpMode: "",
   disabled: false,
   disabledPage: "builtin-maintenance",
   maintenance: { enabled: false, page: "builtin-maintenance", allowIps: [] },

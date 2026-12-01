@@ -1,6 +1,6 @@
 # ADR-0085 Starting PHP pools on demand
 
-**Status:** Accepted (Kim, 2026-12-01). **Date drafted:** 2026-12-01. **Decides:** Kim. **Related:** ADR-0007 (isolation per site), ADR-0015 (limits per site), ADR-0019/0036 (PHP), ADR-0033 (hardening), ADR-0049 (PHP settings), ADR-0052 (services page), ADR-0083 (Checkmk local check).
+**Status:** Accepted (Kim, 2026-12-01); Addendum 1 Proposed. **Date drafted:** 2026-12-01. **Decides:** Kim. **Related:** ADR-0007 (isolation per site), ADR-0015 (limits per site), ADR-0019/0036 (PHP), ADR-0033 (hardening), ADR-0049 (PHP settings), ADR-0052 (services page), ADR-0083 (Checkmk local check).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
@@ -61,3 +61,13 @@ Recommended next step: one PR for sessions (point 4) on its own, because it help
 - Sessions survive restarts and stops of the pool; existing sessions in the old private `/tmp` are lost once when the change rolls out.
 - Two units per PHP site instead of one; daemon-reload and `systemctl list-units` grow accordingly [E: socket units are cheap to load, not measured].
 - Work: three PRs (sessions, units and idle stop, UI and docs) [E].
+
+## Addendum 1: the mode per site (2026-12-01, Proposed)
+
+Kim wants single sites on demand while all others keep running. The per-site exception (point 5) becomes a choice of three:
+
+- **As set for the server** (default): the server setting decides.
+- **On demand**: the site's PHP starts on demand even with the server setting off.
+- **Always**: the site's PHP keeps running even with the server setting on.
+
+Migration 0080 replaces `sites.php_keep_running` (migration 0079, never released) with `sites.php_mode` (`''`, `on_demand`, `always`); a site marked "keep running" becomes `always`. The API route `PUT /api/v1/sites/{name}/php-mode` replaces `.../php-keep-running`. The agent needs no change: it already gets the decision per pool and checks every pool started on demand for idleness, whatever the server setting is [V: `internal/agent/phpidle.go`].

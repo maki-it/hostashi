@@ -356,11 +356,19 @@
     "programsReadOnly": "An administrator or manager changes this.",
     "programsHint": "Off by default: a hacked plugin then cannot run commands on the server. Turn it on only for software that needs it, for example image optimizers or PDF tools. WP-CLI, Composer and cron jobs are not affected.",
     "programsSwitch": "Allow PHP to start programs (exec, system, shell_exec, proc_open, popen)",
-    "keep": "PHP on demand",
-    "keepSwitch": "Keep PHP running",
-    "keepHint": "Only matters when the server starts PHP on demand (Server → Runtimes › PHP). Then this site's PHP keeps running and its first request after a pause is not slower, for example for a shop or an API.",
-    "keepOn": "PHP of this site keeps running.",
-    "keepOff": "PHP of this site starts on demand when the server does so."
+    "mode": "PHP on demand",
+    "modeLabel": "PHP of this site",
+    "modeHint": "On demand, PHP starts on the first request and stops after 15 minutes without requests: that saves about 12 MB of memory, and the first request after a pause takes 0.1 to 0.5 seconds longer. Keep it running for a shop or an API where every request must be fast.",
+    "modes": {
+      "server": "As set for the server (Server → Runtimes › PHP)",
+      "on_demand": "Start on demand, stop when idle",
+      "always": "Keep running"
+    },
+    "modeSaved": {
+      "server": "PHP of this site now follows the server's setting.",
+      "on_demand": "PHP of this site now starts on demand.",
+      "always": "PHP of this site now keeps running."
+    }
   },
   "maintenance": {
     "off": "Maintenance is off. Everybody sees the site again.",
