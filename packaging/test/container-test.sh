@@ -305,6 +305,9 @@ step "nginx runs on the agent's generation"
 # at about 165 sites (docs/performance-baseline.md).
 lim=$(x grep '^Max open files' "/proc/$(x cat /run/nginx.pid)/limits")
 grep -E '^Max open files +65536 +65536 ' <<<"$lim" >/dev/null || fail "nginx open files: $lim"
+# The agent's nginx -t opens the same files.
+lim=$(x grep '^Max open files' "/proc/$(x systemctl show -p MainPID --value hostashi-agent.service)/limits")
+grep -E '^Max open files +[0-9]+ +65536 ' <<<"$lim" >/dev/null || fail "agent open files: $lim"
 x test -L /var/lib/hostashi-agent/web/current || fail "no web generation"
 code=$(x curl -s -o /dev/null -w '%{http_code}' -H 'Host: unknown.example.com' http://127.0.0.1/ || true)
 [ "$code" = 000 ] || fail "unknown host answered $code, want no answer"
