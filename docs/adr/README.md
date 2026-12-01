@@ -77,6 +77,8 @@ Full drafts for the decisions that need the project owner's input. The overview 
 | [0080](0080-wordpress-management-after-install.md) | WordPress management after the install | Accepted |
 | [0081](0081-s3-object-storage-as-backup-target.md) | S3-compatible object storage as a backup target | Accepted |
 | [0082](0082-moving-a-site-between-storage-pools.md) | Moving a site between storage pools | Accepted |
+| [0083](0083-checkmk-local-check.md) | Checkmk local check from hostashi doctor | Accepted |
+| [0084](0084-excluding-a-site-from-backups.md) | Excluding a site from backups | Proposed |
 
 Only the project owner sets a status to `Accepted`.
 
