@@ -79,6 +79,7 @@ Full drafts for the decisions that need the project owner's input. The overview 
 | [0082](0082-moving-a-site-between-storage-pools.md) | Moving a site between storage pools | Accepted |
 | [0083](0083-checkmk-local-check.md) | Checkmk local check from hostashi doctor | Accepted |
 | [0084](0084-excluding-a-site-from-backups.md) | Excluding a site from backups | Accepted |
+| [0086](0086-snippets-for-reverse-proxy-sites.md) | Custom nginx snippets for reverse proxy sites | Accepted |
 
 Only the project owner sets a status to `Accepted`.
 
