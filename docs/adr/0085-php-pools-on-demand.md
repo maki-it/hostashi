@@ -1,6 +1,6 @@
 # ADR-0085 Starting PHP pools on demand
 
-**Status:** Proposed. **Date drafted:** 2026-12-01. **Decides:** Kim. **Related:** ADR-0007 (isolation per site), ADR-0015 (limits per site), ADR-0019/0036 (PHP), ADR-0033 (hardening), ADR-0049 (PHP settings), ADR-0052 (services page), ADR-0083 (Checkmk local check).
+**Status:** Accepted (Kim, 2026-12-01). **Date drafted:** 2026-12-01. **Decides:** Kim. **Related:** ADR-0007 (isolation per site), ADR-0015 (limits per site), ADR-0019/0036 (PHP), ADR-0033 (hardening), ADR-0049 (PHP settings), ADR-0052 (services page), ADR-0083 (Checkmk local check).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
