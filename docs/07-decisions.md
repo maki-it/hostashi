@@ -86,7 +86,7 @@ Index of all architecture decision records; the full texts are in [`adr/`](adr/)
 | 0080 | WordPress management after the install | Accepted on 2026-11-29 ([adr/0080](adr/0080-wordpress-management-after-install.md)) | |
 | 0081 | S3-compatible object storage as a backup target | Accepted on 2026-11-29 ([adr/0081](adr/0081-s3-object-storage-as-backup-target.md)) | |
 | 0082 | Moving a site between storage pools | Accepted on 2026-11-30 ([adr/0082](adr/0082-moving-a-site-between-storage-pools.md)) | |
-| 0083 | Checkmk local check from hostashi doctor | Proposed ([adr/0083](adr/0083-checkmk-local-check.md)) | |
+| 0083 | Checkmk local check from hostashi doctor | Accepted on 2026-12-01 ([adr/0083](adr/0083-checkmk-local-check.md)) | |
 
 ---
 
@@ -534,4 +534,4 @@ These questions were asked before the first line of code. They are all answered:
 
 ## ADR-0083 Checkmk local check from hostashi doctor
 
-**Full text (status Proposed, 2026-11-30):** [adr/0083](adr/0083-checkmk-local-check.md). Summary: `hostashi doctor -checkmk` prints the doctor checks as Checkmk local check lines, one service per check ID and site, with the worst state of checks that share both. The package ships a script under `/usr/share/hostashi/checkmk/` that the admin links into the Checkmk agent's local directory. Two new checks: `system.backup` (not set up, failed, missing, maintenance) and `system.units` (failed systemd units, read over D-Bus in `internal/sysconf`). No new `os/exec` exception.
+**Full text (status Accepted, 2026-12-01, by Kim):** [adr/0083](adr/0083-checkmk-local-check.md). Summary: `hostashi doctor -checkmk` prints the doctor checks as Checkmk local check lines, one service per check ID and site, with the worst state of checks that share both. The package ships a script under `/usr/share/hostashi/checkmk/` that the admin links into the Checkmk agent's local directory. Two new checks: `system.backup` (not set up, failed, missing, maintenance) and `system.units` (failed systemd units, read over D-Bus in `internal/sysconf`). No new `os/exec` exception.

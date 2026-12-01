@@ -1,6 +1,6 @@
 # ADR-0083 Checkmk local check from hostashi doctor
 
-**Status:** Proposed. **Date drafted:** 2026-11-30. **Decides:** Kim. **Related:** ADR-0008 (backups), ADR-0022 (metrics), ADR-0044 (email notifications), ADR-0055 (service warnings), ADR-0060 (system settings over D-Bus).
+**Status:** Accepted (Kim, 2026-12-01). **Date drafted:** 2026-11-30. **Decides:** Kim. **Related:** ADR-0008 (backups), ADR-0022 (metrics), ADR-0044 (email notifications), ADR-0055 (service warnings), ADR-0060 (system settings over D-Bus).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
