@@ -271,3 +271,33 @@ func TestSiteWWWRedirect(t *testing.T) {
 		t.Errorf("unknown site: %v", err)
 	}
 }
+
+func TestSitePHPKeepRunning(t *testing.T) {
+	s := open(t, dbPath(t))
+	ctx := t.Context()
+	now := time.Unix(2_000_000, 0)
+
+	if _, err := s.CreateSite(ctx, "blog", "default", "8.4", []string{"blog.example.com"}, now); err != nil {
+		t.Fatal(err)
+	}
+
+	if site, err := s.SiteByName(ctx, "blog"); err != nil || site.PHPKeepRunning {
+		t.Fatalf("new site keeps running: %+v %v", site.PHPKeepRunning, err)
+	}
+
+	if old, err := s.SetSitePHPKeepRunning(ctx, "blog", true, now); err != nil || old {
+		t.Fatalf("set: %v %v", old, err)
+	}
+
+	if site, err := s.SiteByName(ctx, "blog"); err != nil || !site.PHPKeepRunning {
+		t.Fatalf("after set: %+v %v", site.PHPKeepRunning, err)
+	}
+
+	if old, err := s.SetSitePHPKeepRunning(ctx, "blog", false, now); err != nil || !old {
+		t.Fatalf("unset: %v %v", old, err)
+	}
+
+	if _, err := s.SetSitePHPKeepRunning(ctx, "gone", true, now); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown site: %v", err)
+	}
+}

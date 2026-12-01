@@ -77,6 +77,9 @@ type Site struct {
 	WWWRedirect string
 	// PHPPrograms lets the site's PHP start programs (ADR-0033).
 	PHPPrograms bool
+	// PHPKeepRunning keeps the site's PHP master running when the
+	// server's pools start on demand (ADR-0085).
+	PHPKeepRunning bool
 	// Disabled: the web server answers with 503 and PHP is stopped; the
 	// account, files, databases and certificate stay.
 	Disabled bool
@@ -710,7 +713,7 @@ func (s *Store) SiteByName(ctx context.Context, name string) (Site, error) {
 
 type scanner interface{ Scan(dest ...any) error }
 
-const siteColumns = `id, name, pool, state, type, php, web_dir, spa, asset_cache, asset_cache_seconds, asset_cache_exts, tls, hsts, www_redirect, php_programs, disabled, tls_live, tls_domains, tls_not_after, tls_error, tls_failed_at,
+const siteColumns = `id, name, pool, state, type, php, web_dir, spa, asset_cache, asset_cache_seconds, asset_cache_exts, tls, hsts, www_redirect, php_programs, php_keep_running, disabled, tls_live, tls_domains, tls_not_after, tls_error, tls_failed_at,
 	maintenance, coalesce(maintenance_page, 0), maintenance_allow, coalesce(disabled_page, 0), tls_source, tls_cert_source, tls_trusted, tls_renew_at, tls_renew_forced, tls_challenge,
 	account, redirect_target, redirect_status, redirect_keep_path, proxy_target, proxy_target_host, proxy_insecure,
 	node_version, python_version, app_workdir, app_start_kind, app_start, app_args, coalesce(app_port, 0), app_stopped, title, created_at, updated_at`
@@ -718,7 +721,7 @@ const siteColumns = `id, name, pool, state, type, php, web_dir, spa, asset_cache
 func scanSite(r scanner) (Site, error) {
 	var (
 		st                         Site
-		tls, hsts, progs           int
+		tls, hsts, progs, keep     int
 		disabled, live             int
 		maint, trusted, forced     int
 		tlsDomains, allow          string
@@ -735,7 +738,7 @@ func scanSite(r scanner) (Site, error) {
 		args                       string
 	)
 
-	err := r.Scan(&st.ID, &st.Name, &st.Pool, &st.State, &st.Type, &st.PHP, &st.WebDir, &spa, &assets, &st.AssetCacheSeconds, &exts, &tls, &hsts, &st.WWWRedirect, &progs, &disabled, &live, &tlsDomains, &notAfter, &st.TLSError, &failed,
+	err := r.Scan(&st.ID, &st.Name, &st.Pool, &st.State, &st.Type, &st.PHP, &st.WebDir, &spa, &assets, &st.AssetCacheSeconds, &exts, &tls, &hsts, &st.WWWRedirect, &progs, &keep, &disabled, &live, &tlsDomains, &notAfter, &st.TLSError, &failed,
 		&maint, &st.MaintenancePage, &allow, &st.DisabledPage, &st.TLSSource, &st.TLSCertSource, &trusted, &renewAt, &forced, &st.TLSChallenge,
 		&account, &redirect.Target, &redirect.Status, &keepPath, &proxy.Target, &proxyHost, &insecure,
 		&app.Node, &app.Python, &app.Workdir, &app.StartKind, &app.Start, &args, &app.Port, &appStopped, &st.Title, &cre, &upd)
@@ -748,7 +751,7 @@ func scanSite(r scanner) (Site, error) {
 	}
 
 	st.TLS, st.HSTS, st.Disabled, st.TLSLive = tls == 1, hsts == 1, disabled == 1, live == 1
-	st.PHPPrograms = progs == 1
+	st.PHPPrograms, st.PHPKeepRunning = progs == 1, keep == 1
 	st.SPA, st.AssetCache = spa == 1, assets == 1
 	st.Account = account == 1
 
@@ -914,6 +917,13 @@ func (s *Store) SetSiteWWWRedirect(ctx context.Context, name, mode string, now t
 	}
 
 	return old, nil
+}
+
+// SetSitePHPKeepRunning sets whether a site's PHP master keeps running
+// when the server's pools start on demand (ADR-0085) and returns the old
+// value.
+func (s *Store) SetSitePHPKeepRunning(ctx context.Context, name string, on bool, now time.Time) (bool, error) {
+	return s.setSiteFlag(ctx, `SELECT php_keep_running FROM sites WHERE name = ?`, `UPDATE sites SET php_keep_running = ?, updated_at = ? WHERE name = ?`, name, on, now)
 }
 
 // SetSitePHPPrograms sets whether a site's PHP may start programs and
