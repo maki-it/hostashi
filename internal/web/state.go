@@ -51,7 +51,8 @@ type Site struct {
 	// its allowlist (ADR-0027). Disabled wins over it.
 	Maintenance *Maintenance `json:"maintenance,omitempty"`
 	// Home is the site's home directory; custom snippets may only point
-	// below it. Required when Snippets is set.
+	// below it. Required when Snippets is set, except on a reverse proxy
+	// site, which has none (ADR-0086).
 	Home string `json:"home,omitempty"`
 	// Snippets are the site's custom nginx snippets (ADR-0029). They are
 	// checked against the allowlist in Validate and rendered from the
@@ -148,7 +149,10 @@ func (s Site) checkSnippets() (server, root []nginxconf.Directive, err error) {
 		return nil, nil, nil
 	}
 
-	ss := snippet.Site{Home: s.Home, PHPSocket: s.PHPSocket}
+	ss, err := SnippetSite(s.Home, s.PHPSocket, s.Proxy, s.Domains, s.App)
+	if err != nil {
+		return nil, nil, err
+	}
 
 	server, err = snippet.Check(s.Snippets.Server, snippet.SlotServer, ss)
 	if err != nil {
@@ -279,8 +283,13 @@ func (d Desired) Validate() error {
 				return fmt.Errorf("site %q: redirect or reverse proxy, not both", s.User)
 			}
 
-			if s.Root != "" || s.Home != "" || s.PHPSocket != "" || s.SPA || s.AssetCache || s.PageCache != nil || !s.Snippets.IsZero() || s.App != nil {
-				return fmt.Errorf("site %q: a redirect or reverse proxy site has no root, PHP, snippets or caches", s.User)
+			if s.Root != "" || s.Home != "" || s.PHPSocket != "" || s.SPA || s.AssetCache || s.PageCache != nil || s.App != nil {
+				return fmt.Errorf("site %q: a redirect or reverse proxy site has no root, PHP or caches", s.User)
+			}
+
+			// Reverse proxy sites have snippets (ADR-0086), redirects not.
+			if s.Redirect != nil && !s.Snippets.IsZero() {
+				return fmt.Errorf("site %q: a redirect site has no snippets", s.User)
 			}
 
 			if err := s.validateTarget(); err != nil {

@@ -56,6 +56,15 @@ type Site struct {
 	// PHPSocket is the site's own PHP-FPM socket; empty means fastcgi_pass
 	// is not allowed.
 	PHPSocket string
+	// NoFiles marks a reverse proxy site (ADR-0086): nginx serves no files
+	// for it, so file directives are refused and Home may be empty.
+	NoFiles bool
+	// Upstream is the base URL ("scheme://host[:port]") that the site's own
+	// "location /" passes to: a reverse proxy site's target or an app's
+	// loopback port. A snippet's proxy_pass to it is the site's own target,
+	// which Hostashi renders with its own connection settings (ADR-0086).
+	// Empty for sites that serve files or PHP.
+	Upstream string
 }
 
 // Problem is one rejected line.
@@ -97,8 +106,14 @@ func Check(src string, slot Slot, site Site) ([]nginxconf.Directive, error) {
 		return nil, fmt.Errorf("%w: unknown slot %q", ErrInvalidSite, slot)
 	}
 
-	if !cleanPath(site.Home) || site.Home == "/" {
+	if site.NoFiles {
+		site.Home = ""
+	} else if !cleanPath(site.Home) || site.Home == "/" {
 		return nil, fmt.Errorf("%w: home %q", ErrInvalidSite, site.Home)
+	}
+
+	if site.Upstream != "" && !upstreamRe.MatchString(site.Upstream) {
+		return nil, fmt.Errorf("%w: upstream %q", ErrInvalidSite, site.Upstream)
 	}
 
 	if site.PHPSocket != "" && !cleanPath(site.PHPSocket) {
@@ -121,6 +136,7 @@ func Check(src string, slot Slot, site Site) ([]nginxconf.Directive, error) {
 
 	c := &checker{site: site}
 	c.list(ds, 0)
+	c.context(ds, slot)
 
 	if c.count > MaxDirectives {
 		c.add(1, fmt.Sprintf("snippet has more than %d directives", MaxDirectives))
@@ -178,6 +194,12 @@ func (c *checker) directive(d nginxconf.Directive, depth int) {
 		} else {
 			c.add(d.Line, d.Name+" takes no block")
 		}
+
+		return
+	}
+
+	if c.site.NoFiles && fileDirectives[d.Name] {
+		c.add(d.Line, d.Name+": a reverse proxy site has no files")
 
 		return
 	}
@@ -257,7 +279,7 @@ var rules = map[string]rule{
 	"client_body_timeout":  {check: anyArgs(1, 1)},
 
 	// Upstreams.
-	"proxy_pass":            {check: checkProxyPass},
+	"proxy_pass":            {check: checkSiteProxyPass},
 	"proxy_set_header":      {check: anyArgs(2, 2)},
 	"proxy_hide_header":     {check: anyArgs(1, 1)},
 	"proxy_redirect":        {check: anyArgs(1, 2)},

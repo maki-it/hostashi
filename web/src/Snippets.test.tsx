@@ -3,7 +3,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { SnippetSettings } from "./Snippets";
+import { groupsForSite } from "./SiteNav";
+import { ownTarget, SnippetSettings } from "./Snippets";
 import type { Site } from "./sites";
 import { sizeProblem } from "./snippets";
 import { mockFetch } from "./test-utils";
@@ -85,5 +86,42 @@ describe("sizeProblem", () => {
     expect(sizeProblem({ server: "a".repeat(64 * 1024), root: "" })).toBe("");
     expect(sizeProblem({ server: "", root: "a".repeat(64 * 1024 + 1) })).toContain("64 KiB");
     expect(sizeProblem({ server: "ä".repeat(32 * 1024 + 1), root: "" })).toContain("64 KiB");
+  });
+
+  it("offers the own target on a reverse proxy site (ADR-0086)", async () => {
+    const proxy: Site = { ...site, name: "app", php: "", type: "proxy", proxy: { target: "https://backend.example.net:8443/base", targetHost: false, insecure: false } };
+    const calls = mockFetch({
+      "GET /api/v1/sites/app/snippets": { body: { server: "", root: "" } },
+      "PUT /api/v1/sites/app/snippets": (b) => ({ body: { ...(b as object), updatedAt: "2026-12-01T16:00:00Z" } }),
+    });
+    const user = userEvent.setup();
+    render(<SnippetSettings site={proxy} />);
+    expect(screen.getByText(/A reverse proxy site has no files/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Edit snippets" }));
+    expect(await screen.findByText("https://backend.example.net:8443")).toBeInTheDocument();
+    expect(screen.getByText(/Before Hostashi's proxy_pass/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Insert example" }));
+    await user.click(screen.getByRole("button", { name: "Save snippets" }));
+    expect(calls.at(-1)).toEqual({
+      method: "PUT",
+      path: "/api/v1/sites/app/snippets",
+      body: { server: "location /ws/ {\n    proxy_pass https://backend.example.net:8443;\n    proxy_read_timeout 1h;\n}\n", root: "" },
+    });
+  });
+
+  it("has the nginx tab on reverse proxy sites but not on redirects", () => {
+    const tabs = (s: Site) => groupsForSite(s).flatMap((g) => g.tabs.map((t) => t.id));
+    expect(tabs({ ...site, php: "", type: "proxy", proxy: { target: "http://10.0.0.5", targetHost: false, insecure: false } })).toContain("nginx");
+    expect(tabs({ ...site, php: "", type: "redirect", redirect: { target: "https://new.example.com", status: 301, keepPath: false } })).not.toContain("nginx");
+    expect(tabs(site)).toContain("nginx");
+  });
+
+  it("takes the own target as the check matches it", () => {
+    const at = (target: string) => ownTarget({ ...site, type: "proxy", proxy: { target, targetHost: false, insecure: false } });
+    expect(at("http://10.0.0.5")).toBe("http://10.0.0.5");
+    expect(at("https://a.example:8443/x/y")).toBe("https://a.example:8443");
+    expect(ownTarget(site)).toBe("");
   });
 });

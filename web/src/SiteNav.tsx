@@ -55,8 +55,9 @@ const noAccount: readonly SiteTab[] = ["files", "malware", "php", "cache", "word
  * WordPress runs on it (ADR-0069, ADR-0080). The WordPress tab only when
  * the caller found WordPress or an empty web root (useWordPressTab). A redirect or
  * reverse proxy that kept its account after a type change keeps the account
- * tabs. Redirect and reverse proxy have no nginx snippets, and a redirect
- * answers before nginx checks access, so it has no access tab (ADR-0066).
+ * tabs. A redirect has no nginx snippets (reverse proxy sites have them
+ * since ADR-0086), and it answers before nginx checks access, so it has no
+ * access tab (ADR-0066).
  * Profiles and hardening are for static and PHP sites (ADR-0069).
  */
 export function groupsForSite(site: Site, wordpress = false): SiteGroup[] {
@@ -67,8 +68,7 @@ export function groupsForSite(site: Site, wordpress = false): SiteGroup[] {
       (t !== "wordpress" || wordpress) &&
       (t !== "git" || canDeploy(site)) &&
       (hasAccount(site) || !noAccount.includes(t)) &&
-      (!["redirect", "proxy"].includes(type) || t !== "nginx") &&
-      (type !== "redirect" || t !== "access") &&
+      (type !== "redirect" || (t !== "nginx" && t !== "access")) &&
       (t !== "hardening" || ["static", "php"].includes(type)),
   );
 }

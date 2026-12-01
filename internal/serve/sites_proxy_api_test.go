@@ -121,7 +121,6 @@ func TestProxySiteOverHTTP(t *testing.T) {
 		{method: "PUT", path: "/api/v1/sites/app/php", body: `{"php":"8.4"}`},
 		{method: "PUT", path: "/api/v1/sites/app/web", body: `{"dir":"","spa":false,"assetCache":false}`},
 		{method: "PUT", path: "/api/v1/sites/app/php-programs", body: `{"enabled":true}`},
-		{method: "PUT", path: "/api/v1/sites/app/snippets", body: `{"server":"","root":""}`},
 		{method: "PUT", path: "/api/v1/sites/app/redirect", body: `{"target":"https://x.example.com","status":301}`},
 		{method: "GET", path: "/api/v1/sites/app/files?path=/"},
 	} {
@@ -129,6 +128,15 @@ func TestProxySiteOverHTTP(t *testing.T) {
 		if rec := e.do(t, req); rec.Code != http.StatusConflict || errCode(t, rec) != "wrong_site_type" {
 			t.Errorf("%s %s: %d %s", req.method, req.path, rec.Code, rec.Body)
 		}
+	}
+
+	// Snippets work on a reverse proxy site (ADR-0086).
+	if rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/sites/app/snippets", cookie: c, body: `{"server":"add_header X-A b;","root":""}`}); rec.Code != http.StatusOK {
+		t.Errorf("snippets: %d %s", rec.Code, rec.Body)
+	}
+
+	if ws := ag.web.Sites[0]; ws.Snippets == nil || ws.Snippets.Server != "add_header X-A b;" {
+		t.Errorf("snippets in the web state: %+v", ws)
 	}
 
 	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites", cookie: c, body: `{"name":"blog","domains":["blog.example.com"]}`}); rec.Code != http.StatusCreated {

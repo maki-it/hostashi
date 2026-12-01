@@ -533,8 +533,13 @@ func (r WebApplyRequest) Validate() error {
 				return fmt.Errorf("site %q: redirect or reverse proxy, not both", s.User)
 			}
 
-			if s.PHP != "" || s.WebDir != "" || s.SPA || s.AssetCache || s.PageCache != nil || s.Snippets != nil || s.PHPWorkers != 0 || s.PHPPrograms || s.PHPSettings != nil {
-				return fmt.Errorf("site %q: a redirect or reverse proxy site has no files, PHP or snippets", s.User)
+			if s.PHP != "" || s.WebDir != "" || s.SPA || s.AssetCache || s.PageCache != nil || s.PHPWorkers != 0 || s.PHPPrograms || s.PHPSettings != nil {
+				return fmt.Errorf("site %q: a redirect or reverse proxy site has no files or PHP", s.User)
+			}
+
+			// Reverse proxy sites have snippets (ADR-0086), redirects not.
+			if s.Redirect != nil && s.Snippets != nil {
+				return fmt.Errorf("site %q: a redirect site has no snippets", s.User)
 			}
 		}
 
