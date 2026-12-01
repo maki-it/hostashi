@@ -209,7 +209,7 @@ preflight() {
   [ "$ARCH" != unsupported ] || fail "unsupported architecture '$RAW_ARCH' (amd64 and arm64 only)"
   [ -d /run/systemd/system ] || fail "systemd is not running as PID 1"
   [ -d "$UNIT_DIR" ] && [ -f "$UNIT_DIR/hostashi.service" ] && [ -f "$UNIT_DIR/hostashi-agent.service" ] &&
-    [ -f "$UNIT_DIR/hostashi-php@.service" ] && [ -f "$UNIT_DIR/hostashi-panel.socket" ] ||
+    [ -f "$UNIT_DIR/hostashi-php@.service" ] && [ -f "$UNIT_DIR/hostashi-php@.socket" ] && [ -f "$UNIT_DIR/hostashi-panel.socket" ] ||
     fail "systemd units not found in $UNIT_DIR"
 
   case "$LISTEN" in
@@ -1348,6 +1348,7 @@ do_runtimes() {
 }
 
 php_unit() { sed "s/@VERSION@/$1/g" "$UNIT_DIR/hostashi-php@.service"; }
+php_socket() { sed "s/@VERSION@/$1/g" "$UNIT_DIR/hostashi-php@.socket"; }
 
 chk_units() {
   local u
@@ -1361,6 +1362,7 @@ chk_units() {
   local v
   for v in "${PHP_VERSIONS[@]}"; do
     php_unit "$v" | file_matches "/etc/systemd/system/hostashi-php-$v@.service" 0644 root:root || { echo "PHP $v unit differs"; return 1; }
+    php_socket "$v" | file_matches "/etc/systemd/system/hostashi-php-$v@.socket" 0644 root:root || { echo "PHP $v socket differs"; return 1; }
   done
 }
 do_units() {
@@ -1382,6 +1384,8 @@ do_units() {
   local v
   for v in "${PHP_VERSIONS[@]}"; do
     php_unit "$v" | write_file "/etc/systemd/system/hostashi-php-$v@.service" 0644 root:root
+    [ $? -le 1 ] || return 1
+    php_socket "$v" | write_file "/etc/systemd/system/hostashi-php-$v@.socket" 0644 root:root
     [ $? -le 1 ] || return 1
   done
   CONFIG_CHANGED=yes

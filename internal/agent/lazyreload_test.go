@@ -70,3 +70,34 @@ func TestLazyReload(t *testing.T) {
 		t.Fatalf("%d reloads after an error, want 1", n)
 	}
 }
+
+func TestLazyCtlSchedulesReload(t *testing.T) {
+	done := make(chan struct{}, 2)
+
+	l := &lazyReload{
+		loaded: func(context.Context, string) (bool, error) { return true, nil },
+		reload: func(context.Context) error {
+			done <- struct{}{}
+
+			return nil
+		},
+		delay: 10 * time.Millisecond,
+	}
+	c := lazyCtl{lazy: l}
+
+	// The unit name is refused before systemctl runs; the reload is
+	// scheduled anyway, as after any enable or disable.
+	if err := c.Stop(t.Context(), "nginx.service"); err == nil {
+		t.Fatal("no error")
+	}
+
+	if err := c.Start(t.Context(), "nginx.service"); err == nil {
+		t.Fatal("no error")
+	}
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no deferred reload")
+	}
+}

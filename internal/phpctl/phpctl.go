@@ -66,7 +66,9 @@ const commandTimeout = 60 * time.Second
 
 var (
 	confRe = regexp.MustCompile(`^/[A-Za-z0-9_./-]+\.conf$`)
-	unitRe = regexp.MustCompile(`^hostashi-php-[0-9]\.[0-9]@[a-z][a-z0-9_-]{1,31}\.service$`)
+	// A site's FPM master, or its socket unit when it starts on demand
+	// (ADR-0085).
+	unitRe = regexp.MustCompile(`^hostashi-php-[0-9]\.[0-9]@[a-z][a-z0-9_-]{1,31}\.(?:service|socket)$`)
 	// A site slice: the user with "-" escaped as \x2d (siteslice.Name), or
 	// the user slice of a site user, uid 1000 and up (siteslice.UserSlice).
 	sliceRe = regexp.MustCompile(`^(?:hostashi-site-[a-z](?:[a-z0-9_]|\\x2d){1,31}|user-[1-9][0-9]{3,9})\.slice$`)
@@ -161,9 +163,20 @@ func (Controller) StopSlice(ctx context.Context, slice string) error {
 	return err
 }
 
+// TryRestart restarts the unit if it runs; a stopped one stays stopped.
+func (Controller) TryRestart(ctx context.Context, unit string) error {
+	return systemctl(ctx, unit, "try-restart")
+}
+
+// Sleep stops the unit and leaves it enabled: the master of an idle pool
+// started on demand, which its socket unit starts again (ADR-0085).
+func (Controller) Sleep(ctx context.Context, unit string) error {
+	return systemctl(ctx, unit, "stop")
+}
+
 // Stop stops the unit now and disables it.
 func (Controller) Stop(ctx context.Context, unit string) error {
-	return systemctl(ctx, unit, "disable", "--now")
+	return systemctl(ctx, unit, "disable", "--now", "--no-reload")
 }
 
 func systemctl(ctx context.Context, unit string, args ...string) error {

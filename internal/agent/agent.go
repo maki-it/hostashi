@@ -786,7 +786,7 @@ func (h *siteOps) webApply(ctx context.Context, _ agentrpc.Caller, req agentapi.
 				return agentapi.WebApplyResponse{}, &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: "PHP is not available on this server"}
 			}
 
-			pools = append(pools, php.Pool{User: s.User, Version: s.PHP, Home: home, Workers: s.PHPWorkers, Programs: s.PHPPrograms, Settings: s.PHPSettings})
+			pools = append(pools, php.Pool{User: s.User, Version: s.PHP, Home: home, Workers: s.PHPWorkers, Programs: s.PHPPrograms, Settings: s.PHPSettings, OnDemand: s.PHPOnDemand})
 			keep[s.User] = true
 			site.PHPSocket = h.php.Socket(s.User)
 
@@ -1524,7 +1524,7 @@ const PHPSocketDir = "/run/hostashi-php"
 
 // openPHP builds the production PHP manager. Without systemctl (not a
 // systemd host) PHP is unavailable.
-func openPHP(stateDir string, loaded func(context.Context, string) (bool, error), log *slog.Logger) *php.Manager {
+func openPHP(stateDir string, lazy *lazyReload, log *slog.Logger) *php.Manager {
 	if _, err := os.Stat(phpctl.Systemctl); err != nil {
 		if log != nil {
 			log.Warn("systemctl not found, PHP disabled", "path", phpctl.Systemctl)
@@ -1542,14 +1542,14 @@ func openPHP(stateDir string, loaded func(context.Context, string) (bool, error)
 		SocketDir:  PHPSocketDir,
 		LogDir:     php.LogDir,
 		WebGroup:   WebUser,
-		Ctl:        phpctl.Controller{},
+		Ctl:        lazyCtl{lazy: lazy},
 		Units:      phpctl.Controller{},
 		UnitDir:    siteslice.DefaultDir,
 		Slice:      siteslice.Name,
 		Installed:  phpctl.Installed,
 		VersionDir: php.VersionDir,
 		Account:    lookupAccount,
-		Loaded:     loaded,
+		Loaded:     lazy.Loaded,
 		Running:    runningUnits(sysconf.New()),
 		Log:        log,
 	}
@@ -1651,7 +1651,7 @@ func Run(ctx context.Context, cfg Config) error {
 	lazy := &lazyReload{loaded: sysconf.New().UnitLoaded, reload: phpctl.Controller{}.DaemonReload, delay: lazyReloadDelay, log: cfg.Log}
 
 	if cfg.PHP == nil {
-		cfg.PHP = openPHP(cfg.StateDir, lazy.Loaded, cfg.Log)
+		cfg.PHP = openPHP(cfg.StateDir, lazy, cfg.Log)
 	}
 
 	if cfg.Certs == nil {
@@ -1876,6 +1876,10 @@ func Run(ctx context.Context, cfg Config) error {
 		if err := cfg.PHP.Recover(ctx); err != nil && cfg.Log != nil {
 			cfg.Log.ErrorContext(ctx, "php pool recovery failed", "err", err)
 		}
+
+		// Idle masters of pools started on demand stop (ADR-0085).
+		idle := &phpIdle{units: cfg.PHP.OnDemandUnits, states: sysconf.New().ServiceStates, sleep: cfg.PHP.Sleep, after: phpIdleAfter, log: cfg.Log}
+		go idle.run(ctx)
 	}
 
 	if cfg.Web != nil {

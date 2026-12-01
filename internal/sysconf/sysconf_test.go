@@ -299,6 +299,8 @@ func TestServiceStates(t *testing.T) {
 			serviceIface + ".MainPID":                uint32(812),
 			serviceIface + ".MemoryCurrent":          uint64(10 << 20),
 			serviceIface + ".ExecMainStartTimestamp": "wrong type", // dropped
+			serviceIface + ".TasksCurrent":           uint64(3),
+			serviceIface + ".CPUUsageNSec":           uint64(1_500_000_000),
 		}},
 	}
 
@@ -310,13 +312,14 @@ func TestServiceStates(t *testing.T) {
 	none := ^uint64(0)
 
 	want := []UnitState{
-		{Name: "gone.service", Load: "not-found", Active: "inactive", Sub: "dead", MemoryCurrent: none},
+		{Name: "gone.service", Load: "not-found", Active: "inactive", Sub: "dead", MemoryCurrent: none, TasksCurrent: none, CPUUsageNSec: none},
 		{
 			Name: "nginx.service", Load: "loaded", Active: "active", Sub: "running", UnitFile: "enabled", Result: "success",
 			NRestarts: 2, MainPID: 812, MemoryCurrent: 10 << 20, ActiveEnter: 1_763_737_445_000_000,
+			TasksCurrent: 3, CPUUsageNSec: 1_500_000_000,
 		},
-		{Name: "missing.service", Load: "not-found", MemoryCurrent: none},
-		{Name: "odd.service", Load: "loaded", Active: "active", Sub: "running", MemoryCurrent: none},
+		{Name: "missing.service", Load: "not-found", MemoryCurrent: none, TasksCurrent: none, CPUUsageNSec: none},
+		{Name: "odd.service", Load: "loaded", Active: "active", Sub: "running", MemoryCurrent: none, TasksCurrent: none, CPUUsageNSec: none},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got  %+v\nwant %+v", got, want)
@@ -326,8 +329,8 @@ func TestServiceStates(t *testing.T) {
 		t.Fatalf("first call %+v", f.calls[0])
 	}
 
-	// One list, then the seven properties of nginx in one batch.
-	if len(f.calls) != 8 || f.batches != 1 || f.closed != 1 {
+	// One list, then the nine properties of nginx in one batch.
+	if len(f.calls) != 10 || f.batches != 1 || f.closed != 1 {
 		t.Fatalf("%d calls, %d batches, closed %d", len(f.calls), f.batches, f.closed)
 	}
 

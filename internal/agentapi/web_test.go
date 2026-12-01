@@ -48,6 +48,7 @@ func TestWebApplyRequestValidate(t *testing.T) {
 		"php path":          {Sites: []WebSite{{User: "blog", Domains: []string{"a.example.com"}, PHP: "../8.4"}}},
 		"negative workers":  {Sites: []WebSite{{User: "blog", Domains: []string{"a.example.com"}, PHP: "8.4", PHPWorkers: -1}}},
 		"programs, no PHP":  {Sites: []WebSite{{User: "blog", Domains: []string{"a.example.com"}, PHPPrograms: true}}},
+		"on demand, no PHP": {Sites: []WebSite{{User: "blog", Domains: []string{"a.example.com"}, PHPOnDemand: true}}},
 		"too many workers":  {Sites: []WebSite{{User: "blog", Domains: []string{"a.example.com"}, PHP: "8.4", PHPWorkers: MaxPHPWorkers + 1}}},
 		"disabled with php": {Sites: []WebSite{{User: "blog", Domains: []string{"a.example.com"}, PHP: "8.4", Disabled: true}}},
 	} {

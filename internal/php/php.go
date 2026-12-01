@@ -40,6 +40,11 @@ type Controller interface {
 	Reload(ctx context.Context, unit string) error
 	// Stop stops and disables a unit.
 	Stop(ctx context.Context, unit string) error
+	// TryRestart restarts a unit if it runs and leaves a stopped one alone.
+	TryRestart(ctx context.Context, unit string) error
+	// Sleep stops a unit and leaves it enabled: an idle pool started on
+	// demand (ADR-0085), whose socket unit starts it again.
+	Sleep(ctx context.Context, unit string) error
 }
 
 // SliceUnits makes systemd read changed drop-ins and moves a running unit
@@ -62,6 +67,10 @@ type Pool struct {
 	// Settings are the site's PHP ini settings (ADR-0049), rendered as
 	// php_value defaults; nil renders the Hostashi defaults.
 	Settings *agentapi.PHPSettings `json:"settings,omitempty"`
+	// OnDemand starts the master on the first request and lets the agent
+	// stop it when idle (ADR-0085): a socket unit holds the socket nginx
+	// connects to and hands it to PHP-FPM.
+	OnDemand bool `json:"onDemand,omitempty"`
 }
 
 // DisabledFunctions are the PHP functions that start programs. A pool
@@ -83,6 +92,12 @@ var (
 // Unit is the systemd unit of a site's FPM master.
 func Unit(version, user string) string {
 	return "hostashi-php-" + version + "@" + user + ".service"
+}
+
+// SocketUnit is the socket unit of a site's FPM master started on demand
+// (ADR-0085).
+func SocketUnit(version, user string) string {
+	return "hostashi-php-" + version + "@" + user + ".socket"
 }
 
 // Manager keeps the pool files and units in line with the desired state.
@@ -192,6 +207,22 @@ func (m *Manager) Socket(user string) string {
 	return m.SocketDir + "/" + user + "/php-fpm.sock"
 }
 
+// innerSocket is the listen path of a pool started on demand. It never
+// exists: PHP-FPM takes the socket unit's socket from FPM_SOCKETS under
+// this name and deletes this path, not Socket, when it stops.
+func (m *Manager) innerSocket(user string) string {
+	return m.SocketDir + "/" + user + "/fpm.sock"
+}
+
+// listen is the listen path of the pool file.
+func (m *Manager) listen(p Pool) string {
+	if p.OnDemand {
+		return m.innerSocket(p.User)
+	}
+
+	return m.Socket(p.User)
+}
+
 func (m *Manager) check(p Pool) error {
 	if err := agentapi.ValidateSiteUser(p.User); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalid, err)
@@ -297,7 +328,7 @@ func (m *Manager) Render(p Pool) ([]byte, error) {
 		settings = *p.Settings
 	}
 
-	if err := poolTmpl.Execute(&b, map[string]any{"Ini": settings.IniValues(), "LogDir": m.logDir(), "P": p, "Sessions": sessionDir(p.Home), "Socket": m.Socket(p.User), "Group": m.WebGroup, "Workers": workers, "Disabled": DisabledFunctions}); err != nil {
+	if err := poolTmpl.Execute(&b, map[string]any{"Ini": settings.IniValues(), "LogDir": m.logDir(), "P": p, "Sessions": sessionDir(p.Home), "Socket": m.listen(p), "Group": m.WebGroup, "Workers": workers, "Disabled": DisabledFunctions}); err != nil {
 		return nil, fmt.Errorf("php: render pool %s: %w", p.User, err)
 	}
 
@@ -314,6 +345,25 @@ func (m *Manager) log() *slog.Logger {
 
 func (m *Manager) statePath() string       { return filepath.Join(m.Dir, "state.json") }
 func (m *Manager) conf(user string) string { return filepath.Join(m.Dir, user+".conf") }
+func (m *Manager) env(user string) string  { return filepath.Join(m.Dir, user+".env") }
+
+// writeEnv writes <Dir>/<user>.env, which the unit reads at every start
+// (EnvironmentFile=-), for a pool started on demand and removes it for any
+// other: FPM_SOCKETS hands PHP-FPM the socket unit's socket, fd 3, under
+// the pool's listen path (ADR-0085). It must not be set without a socket
+// unit, because PHP-FPM then takes whatever fd 3 is for its socket. A file
+// read at start needs no daemon-reload, so switching a pool costs none.
+func (m *Manager) writeEnv(p Pool) error {
+	if !p.OnDemand {
+		if err := os.Remove(m.env(p.User)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("php: %w", err)
+		}
+
+		return nil
+	}
+
+	return writeAtomic(m.env(p.User), []byte("FPM_SOCKETS="+m.innerSocket(p.User)+"=3\n"))
+}
 
 // loadState returns the pools that are set up, by user.
 func (m *Manager) loadState() (map[string]Pool, error) {
@@ -479,7 +529,7 @@ func (m *Manager) ensure(ctx context.Context, st map[string]Pool, p Pool) error 
 
 	switched := had && cur.Version != p.Version
 	if switched {
-		if err := m.Ctl.Stop(ctx, Unit(cur.Version, p.User)); err != nil {
+		if err := m.stopPool(ctx, cur); err != nil {
 			_ = os.Remove(next)
 
 			return err
@@ -499,14 +549,41 @@ func (m *Manager) ensure(ctx context.Context, st map[string]Pool, p Pool) error 
 		return fmt.Errorf("php: %w", err)
 	}
 
+	if err := m.writeEnv(p); err != nil {
+		return err
+	}
+
 	st[p.User] = p
 	if err := m.saveState(st); err != nil {
 		return err
 	}
 
-	unit := Unit(p.Version, p.User)
+	unit, sock := Unit(p.Version, p.User), SocketUnit(p.Version, p.User)
+	wasOnDemand := had && !switched && cur.OnDemand
 
 	switch {
+	case p.OnDemand && !wasOnDemand:
+		// The master on its own socket stops first, which deletes that
+		// socket file; then the socket unit creates it and holds it. The
+		// next request starts the master.
+		if had && !switched {
+			err = m.Ctl.Stop(ctx, unit)
+		}
+
+		if err == nil {
+			err = m.Ctl.Start(ctx, sock)
+		}
+	case p.OnDemand:
+		// A sleeping master reads the new files when it next starts.
+		err = m.Ctl.Start(ctx, sock)
+		if err == nil {
+			err = m.Ctl.TryRestart(ctx, unit)
+		}
+	case wasOnDemand:
+		err = m.stopPool(ctx, cur)
+		if err == nil {
+			err = m.Ctl.Start(ctx, unit)
+		}
 	case had && !switched && dropChanged:
 		err = m.Units.Restart(ctx, unit)
 	case had && !switched:
@@ -534,8 +611,8 @@ func (m *Manager) ensure(ctx context.Context, st map[string]Pool, p Pool) error 
 func (m *Manager) undo(ctx context.Context, st map[string]Pool, p, cur Pool, had bool) {
 	undo := context.WithoutCancel(ctx)
 
-	if p.Version != cur.Version || !had {
-		if err := m.Ctl.Stop(undo, Unit(p.Version, p.User)); err != nil {
+	if p.Version != cur.Version || !had || p.OnDemand != cur.OnDemand {
+		if err := m.stopPool(undo, p); err != nil {
 			m.log().ErrorContext(ctx, "stop failed pool", "site", p.User, "err", err)
 		}
 	}
@@ -547,6 +624,7 @@ func (m *Manager) undo(ctx context.Context, st map[string]Pool, p, cur Pool, had
 	if !had {
 		delete(st, p.User)
 		_ = os.Remove(m.conf(p.User))
+		_ = os.Remove(m.env(p.User))
 		m.removeVersion(ctx, p.User)
 
 		if err := m.saveState(st); err != nil {
@@ -562,6 +640,10 @@ func (m *Manager) undo(ctx context.Context, st map[string]Pool, p, cur Pool, had
 	}
 
 	if err == nil {
+		err = m.writeEnv(cur)
+	}
+
+	if err == nil {
 		st[p.User] = cur
 		err = m.saveState(st)
 	}
@@ -572,7 +654,7 @@ func (m *Manager) undo(ctx context.Context, st map[string]Pool, p, cur Pool, had
 
 	if err == nil {
 		m.writeVersion(undo, cur)
-		err = m.Ctl.Start(undo, Unit(cur.Version, p.User))
+		err = m.startPool(undo, cur)
 	}
 
 	if err != nil {
@@ -600,11 +682,15 @@ func (m *Manager) Prune(ctx context.Context, keep map[string]bool) error {
 	slices.Sort(users)
 
 	for _, u := range users {
-		if err := m.Ctl.Stop(ctx, Unit(st[u].Version, u)); err != nil {
+		if err := m.stopPool(ctx, st[u]); err != nil {
 			return err
 		}
 
 		if err := os.Remove(m.conf(u)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("php: %w", err)
+		}
+
+		if err := os.Remove(m.env(u)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("php: %w", err)
 		}
 
@@ -646,6 +732,10 @@ func (m *Manager) Recover(ctx context.Context) error {
 			errs = append(errs, err)
 		}
 
+		if err := m.writeEnv(p); err != nil {
+			errs = append(errs, err)
+		}
+
 		// A unit from before ADR-0015 gets its slice drop-in and a restart.
 		changed, err := m.writeDropIn(ctx, p)
 		if err != nil {
@@ -654,7 +744,13 @@ func (m *Manager) Recover(ctx context.Context) error {
 			continue
 		}
 
-		switch unit := Unit(p.Version, u); {
+		switch unit, sock := Unit(p.Version, u), SocketUnit(p.Version, u); {
+		case p.OnDemand && running[sock]:
+			if changed {
+				err = m.Ctl.TryRestart(ctx, unit)
+			}
+		case p.OnDemand:
+			err = m.Ctl.Start(ctx, sock)
 		case changed:
 			err = m.Units.Restart(ctx, unit)
 		case running[unit]:
@@ -673,7 +769,8 @@ func (m *Manager) Recover(ctx context.Context) error {
 }
 
 // running returns the units of st that are enabled and active, or none if
-// Running is nil or fails.
+// Running is nil or fails: the service of a pool, the socket unit of one
+// started on demand.
 func (m *Manager) running(ctx context.Context, st map[string]Pool) map[string]bool {
 	if m.Running == nil || len(st) == 0 {
 		return nil
@@ -681,7 +778,11 @@ func (m *Manager) running(ctx context.Context, st map[string]Pool) map[string]bo
 
 	units := make([]string, 0, len(st))
 	for u, p := range st {
-		units = append(units, Unit(p.Version, u))
+		if p.OnDemand {
+			units = append(units, SocketUnit(p.Version, u))
+		} else {
+			units = append(units, Unit(p.Version, u))
+		}
 	}
 
 	sort.Strings(units)
@@ -807,6 +908,7 @@ func (m *Manager) writeDropIn(ctx context.Context, p Pool) (bool, error) {
 	}
 
 	unit, service := sites.UnitIsolation(p.Home, hidden)
+
 	content := []byte("# Generated by hostashi for site " + p.User + " (ADR-0015, ADR-0033). Do not edit: changes are overwritten.\n" +
 		"[Unit]\n" + unit +
 		"[Service]\nSlice=" + m.Slice(p.User) + "\nBindPaths=" + p.Home + "\nReadWritePaths=" + p.Home + "\n" + service)
@@ -866,11 +968,80 @@ func (m *Manager) moveIntoSlice(ctx context.Context, p Pool) error {
 		return err
 	}
 
-	if err := m.Units.Restart(ctx, Unit(p.Version, p.User)); err != nil {
+	restart := m.Units.Restart
+	if p.OnDemand {
+		// A sleeping master reads the drop-in when it next starts.
+		restart = m.Ctl.TryRestart
+	}
+
+	if err := restart(ctx, Unit(p.Version, p.User)); err != nil {
 		return fmt.Errorf("%w: site %s: %w", ErrStartFailed, p.User, err)
 	}
 
 	m.log().InfoContext(ctx, "php pool moved into its slice", "site", p.User, "version", p.Version)
+
+	return nil
+}
+
+// stopPool stops and disables the units of p: the socket unit first for
+// a pool started on demand, so no request starts the master again.
+func (m *Manager) stopPool(ctx context.Context, p Pool) error {
+	if p.OnDemand {
+		if err := m.Ctl.Stop(ctx, SocketUnit(p.Version, p.User)); err != nil {
+			return err
+		}
+	}
+
+	return m.Ctl.Stop(ctx, Unit(p.Version, p.User))
+}
+
+// startPool enables and starts the units of p: the socket unit of a pool
+// started on demand, the master of any other.
+func (m *Manager) startPool(ctx context.Context, p Pool) error {
+	if p.OnDemand {
+		return m.Ctl.Start(ctx, SocketUnit(p.Version, p.User))
+	}
+
+	return m.Ctl.Start(ctx, Unit(p.Version, p.User))
+}
+
+// OnDemandUnits lists the services of the pools started on demand, sorted.
+func (m *Manager) OnDemandUnits() ([]string, error) {
+	st, err := m.Current()
+	if err != nil {
+		return nil, err
+	}
+
+	var units []string
+
+	for u, p := range st {
+		if p.OnDemand {
+			units = append(units, Unit(p.Version, u))
+		}
+	}
+
+	slices.Sort(units)
+
+	return units, nil
+}
+
+// Sleep stops the master of an idle pool started on demand (ADR-0085).
+// Its socket unit stays and starts it on the next request. A unit that is
+// not, or no longer, of such a pool is left alone.
+func (m *Manager) Sleep(ctx context.Context, unit string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	st, err := m.loadState()
+	if err != nil {
+		return err
+	}
+
+	for u, p := range st {
+		if p.OnDemand && Unit(p.Version, u) == unit {
+			return m.Ctl.Sleep(ctx, unit)
+		}
+	}
 
 	return nil
 }

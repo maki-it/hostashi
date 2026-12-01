@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# The socket of a site's PHP-FPM master that starts on demand (ADR-0085).
+# The installer writes one copy per PHP version as
+# hostashi-php-<version>@.socket and replaces @VERSION@. The agent enables
+# hostashi-php-<version>@<site>.socket instead of the service when the
+# server's PHP pools start on demand; systemd starts the master on the
+# first connection and hands it this socket (the agent's <site>.env names
+# it in FPM_SOCKETS). The agent stops an idle master; this socket stays.
+#
+# Same path, owner and mode as the socket the master opens itself: nginx
+# and the site see no difference.
+
+[Unit]
+Description=PHP @VERSION@ FastCGI socket for Hostashi site %i
+Documentation=https://github.com/maki-it/hostashi
+ConditionPathExists=/var/lib/hostashi-agent/php/%i.conf
+
+[Socket]
+ListenStream=/run/hostashi-php/%i/php-fpm.sock
+SocketUser=%i
+SocketGroup=www-data
+SocketMode=0660
+DirectoryMode=0755
+Service=hostashi-php-@VERSION@@%i.service
+
+[Install]
+WantedBy=sockets.target

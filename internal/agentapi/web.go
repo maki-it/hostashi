@@ -103,6 +103,9 @@ type WebSite struct {
 	// PHPSettings are the site's PHP ini settings (ADR-0049); nil uses
 	// the defaults. They need a PHP version.
 	PHPSettings *PHPSettings `json:"phpSettings,omitempty"`
+	// PHPOnDemand starts the site's PHP master on the first request and
+	// stops it when idle (ADR-0085). It needs a PHP version.
+	PHPOnDemand bool `json:"phpOnDemand,omitempty"`
 	// TLS serves the site over HTTPS with its live certificate (tls.install)
 	// and redirects HTTP to HTTPS. The certificate must name every domain.
 	TLS bool `json:"tls,omitempty"`
@@ -586,6 +589,10 @@ func (r WebApplyRequest) Validate() error {
 
 		if s.PHPPrograms && s.PHP == "" {
 			return fmt.Errorf("site %q: php programs need a PHP version", s.User)
+		}
+
+		if s.PHPOnDemand && s.PHP == "" {
+			return fmt.Errorf("site %q: php on demand needs a PHP version", s.User)
 		}
 
 		if ps := s.PHPSettings; ps != nil {

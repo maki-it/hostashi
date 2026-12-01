@@ -280,6 +280,11 @@ type UnitState struct {
 	// for never.
 	ActiveEnter   uint64
 	ExecMainStart uint64
+	// TasksCurrent and CPUUsageNSec are ^uint64(0) when systemd has no
+	// number (accounting off); the agent reads them to find idle PHP pools
+	// (ADR-0085).
+	TasksCurrent uint64
+	CPUUsageNSec uint64
 }
 
 // ServiceStates reads the state of the named service units: one
@@ -317,7 +322,7 @@ func (c *Client) ServiceStates(ctx context.Context, names []string) ([]UnitState
 		)
 
 		for i, n := range names {
-			res[i] = UnitState{Name: n, Load: "not-found", MemoryCurrent: ^uint64(0)}
+			res[i] = UnitState{Name: n, Load: "not-found", MemoryCurrent: ^uint64(0), TasksCurrent: ^uint64(0), CPUUsageNSec: ^uint64(0)}
 
 			u, ok := byName[n]
 			if !ok {
@@ -338,6 +343,8 @@ func (c *Client) ServiceStates(ctx context.Context, names []string) ([]UnitState
 				{serviceIface, "MainPID"},
 				{serviceIface, "MemoryCurrent"},
 				{serviceIface, "ExecMainStartTimestamp"},
+				{serviceIface, "TasksCurrent"},
+				{serviceIface, "CPUUsageNSec"},
 			} {
 				calls = append(calls, multiCall{path: string(u.Path), method: propertiesGet, args: []any{p.iface, p.name}})
 				props = append(props, unitProp{unit: i, name: p.name})
@@ -434,6 +441,10 @@ func (p unitProp) store(st *UnitState, v dbus.Variant) {
 			st.ActiveEnter = v
 		case "ExecMainStartTimestamp":
 			st.ExecMainStart = v
+		case "TasksCurrent":
+			st.TasksCurrent = v
+		case "CPUUsageNSec":
+			st.CPUUsageNSec = v
 		}
 	}
 }
