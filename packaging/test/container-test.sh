@@ -828,6 +828,15 @@ ver=$(x cat /tmp/api.out | sed -n 's/.*"installed":\["\([0-9.]*\)".*/\1/p')
   fail "create PHP site: $(x cat /tmp/api.out)"
 x systemctl is-active --quiet "hostashi-php-$ver@wp.service" || fail "PHP unit of the site not running"
 x systemctl is-enabled --quiet "hostashi-php-$ver@wp.service" || fail "PHP unit of the site not enabled"
+# The services page reads the units over the system bus.
+[ "$(api GET /api/v1/services)" = 200 ] || fail "services: $(x cat /tmp/api.out)"
+x cat /tmp/api.out | python3 -c '
+import json, sys
+rows = {(r["id"], r.get("site", "")): r for r in json.load(sys.stdin)["services"]}
+php, nginx = rows[("php", "wp")], rows[("nginx", "")]
+assert php["installed"] and php["active"] == "active" and php["unitFile"] == "enabled" and php["mainPid"] > 0, php
+assert nginx["active"] == "active" and nginx["sub"] == "running" and nginx["activeSince"], nginx
+' || fail "services list: $(x cat /tmp/api.out)"
 [ "$(x stat -c '%a %U:%G' /run/hostashi-php/wp/php-fpm.sock)" = "660 wp:www-data" ] || fail "PHP socket has the wrong owner or mode"
 # The master sees only its own site's home (ADR-0033); another home on the
 # server stays hidden.
