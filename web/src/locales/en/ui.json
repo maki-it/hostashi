@@ -1,6 +1,7 @@
 {
   "chart": {
     "empty": "No data yet. The panel takes a sample every 15 seconds.",
+    "peak": "Peak {{value}} · {{time}}",
     "noData": "no data",
     "showTable": "Show as table",
     "time": "Time"

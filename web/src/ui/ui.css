@@ -1558,12 +1558,28 @@ html:has(.ui-files) {
   min-height: 1.5em;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
   font-size: 13px;
   color: var(--muted);
+}
+.ui-chart-legend ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The highest point of the range, so a spike can be read without aiming. */
+.ui-chart-peak {
+  margin: 0 0 0 auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .ui-chart-legend li {
   display: inline-flex;
@@ -1580,6 +1596,9 @@ html:has(.ui-files) {
 }
 .ui-chart-legend .ui-chart-key {
   margin-right: 0;
+}
+.ui-chart-legend .ui-chart-peak .ui-chart-key {
+  margin-right: 6px;
 }
 .ui-chart-key.ui-series-1 {
   background: var(--series-1);
@@ -1640,6 +1659,35 @@ html:has(.ui-files) {
 }
 .ui-chart-line.ui-series-2 {
   stroke: var(--series-2);
+}
+/* A light area below each line: a spike of one sample shows as a shape. */
+.ui-chart-fill {
+  stroke: none;
+  opacity: 0.14;
+}
+.ui-chart-fill.ui-series-1 {
+  fill: var(--series-1);
+}
+.ui-chart-fill.ui-series-2 {
+  fill: var(--series-2);
+}
+/* The point the tooltip shows, on its line. */
+.ui-chart-dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  box-sizing: content-box;
+  pointer-events: none;
+  z-index: 1;
+}
+.ui-chart-dot.ui-series-1 {
+  background: var(--series-1);
+}
+.ui-chart-dot.ui-series-2 {
+  background: var(--series-2);
 }
 .ui-chart-cross {
   position: absolute;
