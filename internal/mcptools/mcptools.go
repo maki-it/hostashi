@@ -87,6 +87,14 @@ var catalog = []spec{
 		Description: "The live TLS certificate of one site: issuer, names and expiry date.",
 	},
 	{
+		Name: "get_panel_certificate", Op: "getPanelTLS",
+		Description: "The HTTPS of the panel itself: its domain, the certificate's source and expiry date, and whether a renewal is pending or failed.",
+	},
+	{
+		Name: "list_parked_domains", Op: "listParkedDomains",
+		Description: "The parked domains (domains that show a parking page instead of a site), each with its certificate and expiry date.",
+	},
+	{
 		Name: "get_site_page_cache", Op: "getSitePageCache",
 		Description: "Whether the page cache (FastCGI cache) of one site is on, and its settings.",
 	},
