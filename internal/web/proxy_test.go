@@ -39,7 +39,7 @@ func TestProxyRender(t *testing.T) {
 		}
 	}
 
-	if strings.Contains(app, "root ") || strings.Contains(app, "fastcgi") {
+	if strings.Contains(strings.ReplaceAll(app, "root /nonexistent;", ""), "root ") || strings.Contains(app, "fastcgi") {
 		t.Errorf("app.conf serves files:\n%s", app)
 	}
 

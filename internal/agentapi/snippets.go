@@ -3,6 +3,7 @@
 package agentapi
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/maki-it/hostashi/internal/agentrpc"
@@ -17,6 +18,12 @@ type SnippetCheckRequest struct {
 	// socket is allowed.
 	PHP      bool        `json:"php,omitempty"`
 	Snippets WebSnippets `json:"snippets"`
+	// Proxy and Domains are set for a reverse proxy site, which has no
+	// account: its target is the own target of the snippets (ADR-0086).
+	Proxy   *WebProxy `json:"proxy,omitempty"`
+	Domains []string  `json:"domains,omitempty"`
+	// App is set for an app site: its port is the own target.
+	App *WebApp `json:"app,omitempty"`
 }
 
 // Validate checks the site name and the sizes.
@@ -27,6 +34,22 @@ func (r SnippetCheckRequest) Validate() error {
 
 	if len(r.Snippets.Server) > MaxSnippetBytes || len(r.Snippets.Root) > MaxSnippetBytes {
 		return fmt.Errorf("a snippet is larger than %d bytes", MaxSnippetBytes)
+	}
+
+	if r.Proxy != nil && (r.PHP || r.App != nil) {
+		return errors.New("a reverse proxy site has no PHP and no app")
+	}
+
+	if r.Proxy != nil {
+		if err := r.Proxy.Validate(r.Domains); err != nil {
+			return err
+		}
+	}
+
+	if r.App != nil {
+		if err := ValidateAppPort(r.App.Port); err != nil {
+			return err
+		}
 	}
 
 	return nil

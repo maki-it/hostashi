@@ -18,6 +18,7 @@ import (
 	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/snippet"
 	"github.com/maki-it/hostashi/internal/store"
+	"github.com/maki-it/hostashi/internal/web"
 )
 
 // fakeAgent keeps accounts and the live web state in memory, like the real
@@ -25,8 +26,10 @@ import (
 type fakeAgent struct {
 	mu       sync.Mutex
 	accounts map[string]bool
-	web      agentapi.WebApplyRequest
-	applies  int
+	// snippetReqs are the snippet checks the service asked for.
+	snippetReqs []agentapi.SnippetCheckRequest
+	web         agentapi.WebApplyRequest
+	applies     int
 
 	createErr, deleteErr, webErr, tlsErr error
 	installed                            int
@@ -1086,18 +1089,28 @@ func (f *fakeAgent) SnippetCheck(_ context.Context, req agentapi.SnippetCheckReq
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	if !f.accounts[req.User] {
-		return agentapi.SnippetCheckResponse{}, &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "unknown site"}
+	f.snippetReqs = append(f.snippetReqs, req)
+
+	res := agentapi.SnippetCheckResponse{Server: []agentapi.SnippetProblem{}, Root: []agentapi.SnippetProblem{}}
+
+	var home, socket string
+
+	if req.Proxy == nil {
+		if !f.accounts[req.User] {
+			return agentapi.SnippetCheckResponse{}, &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "unknown site"}
+		}
+
+		home = "/home/" + req.User
+		if req.PHP {
+			socket = "/run/hostashi-php/" + req.User + "/php-fpm.sock"
+		}
+
+		res.Home, res.WebRoot, res.PHPSocket = home, home+"/htdocs", socket
 	}
 
-	site := snippet.Site{Home: "/home/" + req.User}
-	if req.PHP {
-		site.PHPSocket = "/run/hostashi-php/" + req.User + "/php-fpm.sock"
-	}
-
-	res := agentapi.SnippetCheckResponse{
-		Server: []agentapi.SnippetProblem{}, Root: []agentapi.SnippetProblem{},
-		Home: site.Home, WebRoot: site.Home + "/htdocs", PHPSocket: site.PHPSocket,
+	site, err := web.SnippetSite(home, socket, req.Proxy, req.Domains, req.App)
+	if err != nil {
+		return agentapi.SnippetCheckResponse{}, &agentrpc.Error{Code: agentrpc.CodeInvalidArgument, Message: err.Error()}
 	}
 
 	for _, c := range []struct {

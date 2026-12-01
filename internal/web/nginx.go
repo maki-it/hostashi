@@ -837,9 +837,14 @@ server {
         return {{.S.Redirect.Status}} {{$.RedirectURL}};
     }
     {{- else if .S.Proxy}}
+    # A reverse proxy site has no files: a snippet location without a
+    # proxy_pass answers 404 instead of nginx's built-in pages (ADR-0086).
+    root /nonexistent;
+    {{- if not $.OwnBody}}
     # The visitor's upload goes to the target as it arrives; the target
     # decides how large it may be.
     client_max_body_size 0;
+    {{- end}}
     {{- with .M}}
 
     # Maintenance (ADR-0027): the page's files for everyone, and the page
@@ -855,6 +860,13 @@ server {
         if (${{.Open}} = 0) {
             return 503;
         }
+        {{- end}}
+        {{- with $.SnipRoot}}
+        {{- if $.RootHdrs}}
+        # The snippet adds headers, so nginx would drop the server's.
+        {{- template "sitehdrs" $.RootHdrs}}
+        {{- end}}
+        include {{.}};
         {{- end}}
         {{- with $.Proxy}}
         proxy_pass {{.Scheme}}://{{.Upstream}}{{.Path}};
@@ -892,8 +904,10 @@ server {
     }
     {{- else if .S.App}}
     root {{.S.Root}};
+    {{- if not $.OwnBody}}
     # The app decides how large an upload may be.
     client_max_body_size 0;
+    {{- end}}
     {{- with .M}}
 
     # Maintenance (ADR-0027): the page's files for everyone, and the page
@@ -1006,11 +1020,11 @@ server {
         deny all;
     }
     {{- end}}
+    {{- end}}
     {{- with $.SnipServer}}
 
     # Custom snippet (ADR-0029), after Hostashi's own locations.
     include {{.}};
-    {{- end}}
     {{- end}}
 }
 {{- template "www" .}}
@@ -1251,10 +1265,36 @@ func (n *Nginx) Render(d Desired, gen int) (Files, error) {
 			data["C"] = &v
 		}
 
+		av, err := n.newAccessView(s)
+		if err != nil {
+			return Files{}, fmt.Errorf("web: site %s: %w", s.User, err)
+		}
+
+		data["A"] = av
+
 		if !s.Disabled && s.Maintenance == nil {
 			server, root, err := s.checkSnippets()
 			if err != nil {
 				return Files{}, fmt.Errorf("web: site %s: %w", s.User, err)
+			}
+
+			// A proxy_pass to the site's own target gets the lines of its
+			// "location /" (ADR-0086).
+			ss, err := SnippetSite(s.Home, s.PHPSocket, s.Proxy, s.Domains, s.App)
+			if err != nil {
+				return Files{}, fmt.Errorf("web: site %s: %w", s.User, err)
+			}
+
+			pv, _ := data["Proxy"].(*proxyView)
+			conn := n.connLines(s, pv, av)
+			server, root = expandOwn(server, ss, conn), expandOwn(root, ss, conn)
+
+			// A server snippet may set the upload limit of a proxy or app
+			// site; nginx refuses a second one at the same level.
+			for _, d := range server {
+				if d.Name == "client_max_body_size" {
+					data["OwnBody"] = true
+				}
 			}
 
 			// Snippets live in their own files outside sites/, so the
@@ -1275,13 +1315,6 @@ func (n *Nginx) Render(d Desired, gen int) (Files, error) {
 		n.headers(data, s)
 		data["RealIP"] = newRealIPView(s.RealIP)
 		n.wwwData(data, s)
-
-		av, err := n.newAccessView(s)
-		if err != nil {
-			return Files{}, fmt.Errorf("web: site %s: %w", s.User, err)
-		}
-
-		data["A"] = av
 
 		if err := siteTmpl.Execute(&b, data); err != nil {
 			return Files{}, fmt.Errorf("web: render site %s: %w", s.User, err)

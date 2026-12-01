@@ -216,3 +216,40 @@ func TestSnippetCheck(t *testing.T) {
 	_, err = agentapi.SnippetCheck.Call(ctx, c, agentapi.SnippetCheckRequest{User: "blog", Snippets: agentapi.WebSnippets{Root: strings.Repeat("#", agentapi.MaxSnippetBytes+1)}})
 	wantCode(t, err, agentrpc.CodeInvalidArgument)
 }
+
+// TestSnippetCheckProxy checks the snippets of a reverse proxy site, which
+// has no account, against its target (ADR-0086).
+func TestSnippetCheckProxy(t *testing.T) {
+	c, _ := startSiteAgent(t)
+	ctx := context.Background()
+
+	proxy := &agentapi.WebProxy{Target: "http://10.0.0.5:8080"}
+	domains := []string{"app.example.com"}
+
+	res, err := agentapi.SnippetCheck.Call(ctx, c, agentapi.SnippetCheckRequest{User: "app", Proxy: proxy, Domains: domains, Snippets: agentapi.WebSnippets{
+		Server: "location /ws/ { proxy_pass http://10.0.0.5:8080/ws/; proxy_read_timeout 1h; }\n",
+		Root:   "proxy_read_timeout 120s;",
+	}})
+	if err != nil || !res.OK() || res.Home != "" {
+		t.Fatalf("valid snippets: %+v %v", res, err)
+	}
+
+	res, err = agentapi.SnippetCheck.Call(ctx, c, agentapi.SnippetCheckRequest{User: "app", Proxy: proxy, Domains: domains, Snippets: agentapi.WebSnippets{
+		Server: "location /x/ { alias /etc/; }\n",
+		Root:   "proxy_set_header Host evil.example;",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(res.Server) != 1 || !strings.Contains(res.Server[0].Msg, "no files") || len(res.Root) != 1 || !strings.Contains(res.Root[0].Msg, "Host header") {
+		t.Fatalf("problems: %+v", res)
+	}
+
+	// A target that points at this server is refused before any check.
+	_, err = agentapi.SnippetCheck.Call(ctx, c, agentapi.SnippetCheckRequest{User: "app", Proxy: &agentapi.WebProxy{Target: "http://127.0.0.1:8080"}, Domains: domains})
+	wantCode(t, err, agentrpc.CodeInvalidArgument)
+
+	_, err = agentapi.SnippetCheck.Call(ctx, c, agentapi.SnippetCheckRequest{User: "app", Proxy: proxy, Domains: domains, PHP: true})
+	wantCode(t, err, agentrpc.CodeInvalidArgument)
+}

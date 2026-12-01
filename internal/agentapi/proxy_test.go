@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/netip"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -113,9 +114,21 @@ func TestWebProxyInSite(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// A reverse proxy site has snippets (ADR-0086), a redirect site not.
+	if err := site(func(s *WebSite) { s.Snippets = &WebSnippets{Server: "gzip on;"} }).Validate(); err != nil {
+		t.Errorf("proxy with snippets: %v", err)
+	}
+
+	redirect := WebApplyRequest{Sites: []WebSite{{
+		User: "app", Domains: []string{"app.example.com"}, Redirect: &WebRedirect{Target: "https://new.example.com", Status: 301},
+		Snippets: &WebSnippets{Server: "gzip on;"},
+	}}}
+	if err := redirect.Validate(); err == nil || !strings.Contains(err.Error(), "redirect site has no snippets") {
+		t.Errorf("redirect with snippets: %v", err)
+	}
+
 	for name, r := range map[string]WebApplyRequest{
 		"php":      site(func(s *WebSite) { s.PHP = "8.4" }),
-		"snippets": site(func(s *WebSite) { s.Snippets = &WebSnippets{Server: "gzip on;"} }),
 		"both":     site(func(s *WebSite) { s.Redirect = &WebRedirect{Target: "https://new.example.com", Status: 301} }),
 		"loopback": site(func(s *WebSite) { s.Proxy.Target = "http://127.0.0.1:8444" }),
 		"loop":     site(func(s *WebSite) { s.Proxy.Target = "https://app.example.com" }),
