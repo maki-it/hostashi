@@ -211,6 +211,7 @@ func siteOf(s scan.Site, t Target, users, domains map[string]int) Site {
 	skip := func(code, msg string) {
 		ps.Reasons = append(ps.Reasons, Reason{code, msg})
 		ps.Action = ActionSkip
+
 		skipped = append(skipped, code)
 	}
 	review := func(code, msg string) {
