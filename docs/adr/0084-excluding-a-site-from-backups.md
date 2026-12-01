@@ -1,6 +1,6 @@
 # ADR-0084 Excluding a site from backups
 
-**Status:** Proposed. **Date drafted:** 2026-12-01. **Decides:** Kim. **Related:** ADR-0008 (backups), ADR-0035 (roles), ADR-0073 (MCP server), ADR-0074 (backups of deleted sites), ADR-0083 (Checkmk local check).
+**Status:** Accepted (Kim, 2026-12-01). **Date drafted:** 2026-12-01. **Decides:** Kim. **Related:** ADR-0008 (backups), ADR-0035 (roles), ADR-0073 (MCP server), ADR-0074 (backups of deleted sites), ADR-0083 (Checkmk local check).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
