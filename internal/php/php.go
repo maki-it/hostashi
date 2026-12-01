@@ -116,7 +116,15 @@ type Manager struct {
 	// VersionDir holds <user> with the version of each pool, for the site
 	// users' wp command (ADR-0069); empty writes none (tests).
 	VersionDir string
-	Log        *slog.Logger
+	// Loaded reports whether systemd has a unit loaded. A unit it has not
+	// loaded reads its new drop-in when it starts, so writeDropIn skips
+	// the daemon-reload, which re-reads every unit (about 3 s with 1000
+	// sites). Nil, or an error, reloads.
+	Loaded func(ctx context.Context, unit string) (bool, error)
+	// Running returns the units of the list that are enabled and active;
+	// Recover starts only the others. Nil, or an error, starts all.
+	Running func(ctx context.Context, units []string) (map[string]bool, error)
+	Log     *slog.Logger
 
 	mu sync.Mutex
 }
@@ -599,6 +607,8 @@ func (m *Manager) Recover(ctx context.Context) error {
 		return err
 	}
 
+	running := m.running(ctx, st)
+
 	var errs []error
 
 	for u, p := range st {
@@ -612,10 +622,14 @@ func (m *Manager) Recover(ctx context.Context) error {
 			continue
 		}
 
-		if changed {
-			err = m.Units.Restart(ctx, Unit(p.Version, u))
-		} else {
-			err = m.Ctl.Start(ctx, Unit(p.Version, u))
+		switch unit := Unit(p.Version, u); {
+		case changed:
+			err = m.Units.Restart(ctx, unit)
+		case running[unit]:
+			// Enabled and active: enable --now would change nothing and
+			// cost one systemctl run per site on every agent start.
+		default:
+			err = m.Ctl.Start(ctx, unit)
 		}
 
 		if err != nil {
@@ -624,6 +638,30 @@ func (m *Manager) Recover(ctx context.Context) error {
 	}
 
 	return errors.Join(errs...)
+}
+
+// running returns the units of st that are enabled and active, or none if
+// Running is nil or fails.
+func (m *Manager) running(ctx context.Context, st map[string]Pool) map[string]bool {
+	if m.Running == nil || len(st) == 0 {
+		return nil
+	}
+
+	units := make([]string, 0, len(st))
+	for u, p := range st {
+		units = append(units, Unit(p.Version, u))
+	}
+
+	sort.Strings(units)
+
+	r, err := m.Running(ctx, units)
+	if err != nil {
+		m.log().WarnContext(ctx, "cannot read the state of the php units, starting all", "err", err)
+
+		return nil
+	}
+
+	return r
 }
 
 // VersionDir holds one file per site, <user>, with the PHP version of its
@@ -760,11 +798,32 @@ func (m *Manager) writeDropIn(ctx context.Context, p Pool) (bool, error) {
 		return false, fmt.Errorf("php: %w", err)
 	}
 
+	if !m.loaded(ctx, Unit(p.Version, p.User)) {
+		return true, nil
+	}
+
 	if err := m.Units.DaemonReload(ctx); err != nil {
 		return false, err
 	}
 
 	return true, nil
+}
+
+// loaded reports whether systemd may hold an old copy of unit: true unless
+// Loaded says it has not loaded the unit.
+func (m *Manager) loaded(ctx context.Context, unit string) bool {
+	if m.Loaded == nil {
+		return true
+	}
+
+	ok, err := m.Loaded(ctx, unit)
+	if err != nil {
+		m.log().WarnContext(ctx, "cannot tell whether systemd has the unit loaded, reloading", "unit", unit, "err", err)
+
+		return true
+	}
+
+	return ok
 }
 
 // moveIntoSlice handles an unchanged pool whose unit has no drop-in yet

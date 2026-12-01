@@ -29,6 +29,7 @@ type fakeBus struct {
 	batches   int // callMany calls
 	zones     []string
 	failed    []string // names ListUnitsFiltered returns
+	loaded    []string // names GetUnit finds
 	fail      string   // method that fails
 	closed    int
 }
@@ -74,6 +75,17 @@ func (f *fakeBus) call(_ context.Context, dest, path, method string, args []any,
 		}
 
 		*dst = slices.Clone(f.units)
+	case systemdIface + ".GetUnit":
+		if name, ok := args[0].(string); !ok || !slices.Contains(f.loaded, name) {
+			return dbus.Error{Name: noSuchUnit}
+		}
+
+		dst, ok := out[0].(*dbus.ObjectPath)
+		if !ok {
+			return errors.New("out is not an object path")
+		}
+
+		*dst = dbus.ObjectPath(unitPathPrefix + "x")
 	case systemdIface + ".ListUnitsFiltered":
 		dst, ok := out[0].(*[]unitStatus)
 		if !ok {
@@ -353,5 +365,45 @@ func TestServiceStatesNoBus(t *testing.T) {
 	c := &Client{dial: func() (caller, error) { return nil, errors.New("no socket") }}
 	if _, err := c.ServiceStates(t.Context(), []string{"nginx.service"}); !errors.Is(err, ErrNoBus) {
 		t.Fatalf("err %v", err)
+	}
+}
+
+func TestUnitLoaded(t *testing.T) {
+	f := &fakeBus{loaded: []string{"hostashi-site-s0001.slice"}}
+
+	got, err := client(f).UnitLoaded(t.Context(), "hostashi-site-s0001.slice")
+	if err != nil || !got {
+		t.Fatalf("loaded unit: %v, %v", got, err)
+	}
+
+	got, err = client(f).UnitLoaded(t.Context(), "hostashi-site-s0002.slice")
+	if err != nil || got {
+		t.Fatalf("unit systemd has not loaded: %v, %v", got, err)
+	}
+
+	if c := f.calls[0]; c.method != systemdIface+".GetUnit" || c.path != systemdPath || c.dest != systemdDest {
+		t.Fatalf("call %+v", c)
+	}
+
+	if f.closed != 2 {
+		t.Fatalf("closed %d connections, want 2", f.closed)
+	}
+}
+
+func TestUnitLoadedErrors(t *testing.T) {
+	f := &fakeBus{fail: systemdIface + ".GetUnit"}
+	if _, err := client(f).UnitLoaded(t.Context(), "nginx.service"); err == nil {
+		t.Fatal("a bus error must not read as not loaded")
+	}
+
+	for _, n := range []string{"", "a/b.service", "a\x00.service", strings.Repeat("a", 257)} {
+		f := &fakeBus{}
+		if _, err := client(f).UnitLoaded(t.Context(), n); err == nil || len(f.calls) != 0 {
+			t.Errorf("%q: err %v, %d calls", n, err, len(f.calls))
+		}
+	}
+
+	if _, err := (&Client{dial: func() (caller, error) { return nil, errors.New("no socket") }}).UnitLoaded(t.Context(), "nginx.service"); !errors.Is(err, ErrNoBus) {
+		t.Fatalf("no bus: %v", err)
 	}
 }

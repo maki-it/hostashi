@@ -18,7 +18,8 @@
 #   SETTLE     seconds to wait after the last create before measuring
 #              (default 60; PHP workers end after 10 s idle)
 #   WINDOW     seconds over which idle CPU is measured (default 60)
-#   KEEP=1     leaves the container running afterwards
+#   KEEP=1     leaves the container running afterwards; the API token is
+#              in /root/perf-token there
 #   HOSTASHI_TEST_CA  as in container-test.sh, for a TLS-intercepting proxy
 #
 # Not a CI test: the full run takes about an hour and needs about 16 GB RAM
@@ -125,6 +126,8 @@ scopes=$(x cat /tmp/api.out | python3 -c 'import json,sys; print(json.dumps([s["
 [ "$(api POST /api/v1/tokens "{\"name\":\"perf\",\"scopes\":$scopes,\"expiresInDays\":2}")" = 201 ] || fail "token: $(x cat /tmp/api.out)"
 bearer=$(x cat /tmp/api.out | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
 cookie=""
+# For more requests in a container kept with KEEP=1.
+printf '%s\n' "$bearer" | xi sh -c 'umask 077; cat >/root/perf-token'
 [ "$(api GET /api/v1/php/versions)" = 200 ] || fail "php versions: $(x cat /tmp/api.out)"
 ver=$(x cat /tmp/api.out | sed -n 's/.*"installed":\["\([0-9.]*\)".*/\1/p')
 [ -n "$ver" ] || fail "no PHP version installed"

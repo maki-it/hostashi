@@ -4,8 +4,8 @@
 // it through systemd's own services on the system bus (ADR-0060):
 // systemd-timedated, systemd-hostnamed and systemd-logind. It also lists
 // the failed units for hostashi doctor (ADR-0083) and reads the state of
-// service units for the services page (ADR-0052); both are reads of
-// systemd's manager that change nothing.
+// service units for the services page (ADR-0052) and whether a unit is
+// loaded; all are reads of systemd's manager that change nothing.
 //
 // It is the only importer of the D-Bus library (depguard). A bus
 // connection could reach any method of any service, so every bus name,
@@ -363,6 +363,43 @@ func (c *Client) ServiceStates(ctx context.Context, names []string) ([]UnitState
 	}
 
 	return res, nil
+}
+
+// noSuchUnit is systemd's answer to GetUnit for a unit it has not loaded.
+const noSuchUnit = "org.freedesktop.systemd1.NoSuchUnit"
+
+// UnitLoaded reports whether systemd has the named unit loaded. GetUnit,
+// unlike ListUnitsByNames, does not load it. A unit systemd has not
+// loaded is read from its files, with their drop-ins, when it is first
+// used, so writing those files needs no daemon-reload; a reload re-reads
+// every unit and takes about 3 s with 1000 sites
+// (docs/performance-baseline.md).
+func (c *Client) UnitLoaded(ctx context.Context, name string) (bool, error) {
+	if name == "" || len(name) > 256 || strings.ContainsAny(name, "/\x00") {
+		return false, fmt.Errorf("sysconf: invalid unit name %q", name)
+	}
+
+	loaded := false
+
+	err := c.with(ctx, func(conn caller) error {
+		var path dbus.ObjectPath
+
+		err := conn.call(ctx, systemdDest, systemdPath, systemdIface+".GetUnit", []any{name}, &path)
+
+		var de dbus.Error
+
+		switch {
+		case err == nil:
+			loaded = true
+		case errors.As(err, &de) && de.Name == noSuchUnit:
+		default:
+			return fmt.Errorf("sysconf: get unit %s: %w", name, err)
+		}
+
+		return nil
+	})
+
+	return loaded, err
 }
 
 // unitProp names the unit and property of one read.

@@ -4,6 +4,7 @@ package php
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -186,5 +187,112 @@ func TestRefreshHidesANewPool(t *testing.T) {
 
 	if calls := ctl.take(); calls != "" {
 		t.Errorf("second refresh: %s", calls)
+	}
+}
+
+// A unit systemd has not loaded reads its drop-in when it starts: no
+// daemon-reload. A loaded one, or an unknown state, still reloads.
+func TestSliceDropInSkipsReloadForUnloadedUnit(t *testing.T) {
+	ctx := context.Background()
+	m, ctl := newManager(t)
+	m.Units, m.UnitDir, m.Slice = ctl, t.TempDir(), sliceOf
+
+	loaded := map[string]bool{}
+
+	var asked []string
+
+	var loadErr error
+
+	m.Loaded = func(_ context.Context, unit string) (bool, error) {
+		asked = append(asked, unit)
+
+		return loaded[unit], loadErr
+	}
+
+	p := Pool{User: "shop", Version: "8.4", Home: t.TempDir()}
+	if err := m.Ensure(ctx, []Pool{p}); err != nil {
+		t.Fatal(err)
+	}
+
+	if calls := ctl.take(); calls != "test 8.4 shop.next.conf; start hostashi-php-8.4@shop.service" {
+		t.Errorf("new pool, unit not loaded: %s", calls)
+	}
+
+	if strings.Join(asked, " ") != "hostashi-php-8.4@shop.service" {
+		t.Errorf("asked about %q", asked)
+	}
+
+	// Loaded: the changed drop-in needs the reload.
+	loaded["hostashi-php-8.4@shop.service"] = true
+	p.Home = t.TempDir()
+
+	if err := m.Ensure(ctx, []Pool{p}); err != nil {
+		t.Fatal(err)
+	}
+
+	if calls := ctl.take(); calls != "test 8.4 shop.next.conf; daemon-reload; restart hostashi-php-8.4@shop.service" {
+		t.Errorf("changed pool, unit loaded: %s", calls)
+	}
+
+	// The bus cannot answer: reload to be safe.
+	loaded = map[string]bool{}
+	loadErr = errors.New("no bus")
+	p.Home = t.TempDir()
+
+	if err := m.Ensure(ctx, []Pool{p}); err != nil {
+		t.Fatal(err)
+	}
+
+	if calls := ctl.take(); !strings.Contains(calls, "daemon-reload") {
+		t.Errorf("unknown state did not reload: %s", calls)
+	}
+}
+
+// Recover starts only the units that are not enabled and active.
+func TestRecoverStartsOnlyStoppedUnits(t *testing.T) {
+	ctx := context.Background()
+	m, ctl := newManager(t)
+	m.Units, m.UnitDir, m.Slice = ctl, t.TempDir(), sliceOf
+
+	pools := []Pool{
+		{User: "aa", Version: "8.4", Home: t.TempDir()},
+		{User: "bb", Version: "8.4", Home: t.TempDir()},
+		{User: "cc", Version: "8.3", Home: t.TempDir()},
+	}
+	if err := m.Ensure(ctx, pools); err != nil {
+		t.Fatal(err)
+	}
+
+	ctl.take()
+
+	var asked []string
+
+	m.Running = func(_ context.Context, units []string) (map[string]bool, error) {
+		asked = units
+
+		return map[string]bool{"hostashi-php-8.4@aa.service": true, "hostashi-php-8.3@cc.service": true}, nil
+	}
+
+	if err := m.Recover(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if calls := ctl.take(); calls != "start hostashi-php-8.4@bb.service" {
+		t.Errorf("recover: %s", calls)
+	}
+
+	if strings.Join(asked, " ") != "hostashi-php-8.3@cc.service hostashi-php-8.4@aa.service hostashi-php-8.4@bb.service" {
+		t.Errorf("asked about %q", asked)
+	}
+
+	// Without an answer every unit is started, as before.
+	m.Running = func(context.Context, []string) (map[string]bool, error) { return nil, errors.New("no bus") }
+
+	if err := m.Recover(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if calls := ctl.take(); strings.Count(calls, "start ") != 3 {
+		t.Errorf("recover without states: %s", calls)
 	}
 }

@@ -666,6 +666,16 @@ func (s *Service) Create(ctx context.Context, actor int64, req CreateRequest) (s
 		limits, caches, hasLimits = s.storeDefaultLimits(ctx, created, req.Usage)
 	}
 
+	// The slice before the PHP pool and the app: systemd has not loaded
+	// the new site's units yet, so the agent needs no daemon-reload for
+	// either (docs/performance-baseline.md), and both start inside their
+	// limits.
+	if hasLimits {
+		if err := s.applyLimits(ctx, created, limits); err != nil {
+			s.log.WarnContext(ctx, "apply limits of a new site", "site", created.Name, "err", err)
+		}
+	}
+
 	// The app is set up before nginx passes requests to its port.
 	if created.App != nil {
 		created.State = store.SiteActive
@@ -712,10 +722,6 @@ func (s *Service) Create(ctx context.Context, actor int64, req CreateRequest) (s
 	}
 
 	if hasLimits {
-		if err := s.applyLimits(ctx, site, limits); err != nil {
-			s.log.WarnContext(ctx, "apply limits of a new site", "site", site.Name, "err", err)
-		}
-
 		// After the limits, so the cache starts inside the site's slice.
 		s.presetCaches(ctx, actor, site, caches)
 	}
