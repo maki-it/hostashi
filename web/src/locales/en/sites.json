@@ -405,6 +405,8 @@
     "lastFailed": "The last run failed",
     "overdue": "Overdue",
     "included": "The last run included this site",
+    "nextRun": "It is backed up in the next run, {{every}}",
+    "notInLastRun": "Not in the last run",
     "malware": "Virus scan",
     "flagged_one": "{{count}} file flagged",
     "flagged_other": "{{count}} files flagged",
