@@ -296,6 +296,7 @@ func TestServiceStates(t *testing.T) {
 	}
 
 	none := ^uint64(0)
+
 	want := []UnitState{
 		{Name: "gone.service", Load: "not-found", Active: "inactive", Sub: "dead", MemoryCurrent: none},
 		{
