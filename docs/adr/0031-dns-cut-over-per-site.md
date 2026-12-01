@@ -64,4 +64,3 @@ The watch uses the system resolver of the new server. A caching resolver there m
 **Decision.** Each lookup finds the zone of the domain (the closest name with `NS` records) and the addresses of its name servers through the server's resolver, then asks those servers without recursion, IPv4 first, at most four, three seconds each. A `CNAME` into another zone is followed at that zone's servers [V: `internal/dnsq/auth.go`]. When none of them can be reached, the watch falls back to the resolver's answer, so a firewall that blocks outgoing DNS to the internet only brings back the delay [V: `internal/serve/migrations_api.go`].
 
 **Consequences.** The TTL shown is the one set in the zone, not the time left in a cache. The domains' name servers see one query per domain and type each minute while a watch runs [V: one lookup per minute]. Still no new dependency and no `os/exec` exception.
-
