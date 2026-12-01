@@ -1193,11 +1193,13 @@ describe("SitePage", () => {
         cur = { ...cur, phpMode: (b as { mode: Site["phpMode"] }).mode };
         return { body: cur };
       },
+      "GET /api/v1/sites/blog/php-mode": () => ({ body: { mode: cur.phpMode, serverOnDemand: false, onDemand: cur.phpMode === "on_demand" } }),
     });
     render(<PageHarness tab="php" />);
     const box = within(await screen.findByRole("region", { name: "PHP on demand" }));
     const mode = box.getByLabelText("PHP of this site");
     expect(mode).toHaveValue("");
+    expect(await box.findByRole("option", { name: "As set for the server (now: keep running)" })).toBeInTheDocument();
     await user.selectOptions(mode, "on_demand");
     expect(await box.findByText("PHP of this site now starts on demand.")).toBeInTheDocument();
     await user.selectOptions(box.getByLabelText("PHP of this site"), "always");

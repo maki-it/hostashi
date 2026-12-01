@@ -362,7 +362,9 @@
     "modes": {
       "server": "As set for the server (Server → Runtimes › PHP)",
       "on_demand": "Start on demand, stop when idle",
-      "always": "Keep running"
+      "always": "Keep running",
+      "serverOnDemand": "As set for the server (now: start on demand)",
+      "serverAlways": "As set for the server (now: keep running)"
     },
     "modeSaved": {
       "server": "PHP of this site now follows the server's setting.",

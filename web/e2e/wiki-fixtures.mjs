@@ -654,6 +654,7 @@ const routes = [
     }),
   ],
   ["GET", /^\/settings\/php-on-demand$/, () => ({ onDemand: true })],
+  ["GET", /^\/sites\/[a-z0-9_-]+\/php-mode$/, () => ({ mode: "", serverOnDemand: true, onDemand: true })],
   [
     "GET",
     /^\/sites\/[a-z0-9_-]+\/php\/settings$/,

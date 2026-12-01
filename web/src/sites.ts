@@ -458,6 +458,9 @@ export const setHSTS = (name: string, enabled: boolean) => request<Site>("PUT", 
 export const setPHPPrograms = (name: string, enabled: boolean) =>
   request<Site>("PUT", sitePath(name) + "/php-programs", { enabled });
 export const setPHPMode = (name: string, mode: PHPMode) => request<Site>("PUT", sitePath(name) + "/php-mode", { mode });
+/** The site's PHP mode with the server's setting that "" follows. */
+export type PHPModeView = { mode: PHPMode; serverOnDemand: boolean; onDemand: boolean };
+export const getPHPMode = (name: string) => request<PHPModeView>("GET", sitePath(name) + "/php-mode");
 
 // Mirrors of the agent's rules (internal/agentapi) so a form can say what is
 // wrong before a request. The server checks again.

@@ -35,7 +35,7 @@ A site counts as idle when it has had no PHP worker and used almost no CPU for 1
 
 Each site can override the server's setting. Open the site, go to **App › PHP** and choose under **PHP on demand**:
 
-- **As set for the server**: the default, follows **Server → Runtimes › PHP**.
+- **As set for the server**: the default, follows **Server → Runtimes › PHP**. The choice names what the server does now.
 - **Start on demand, stop when idle**: this site's PHP starts on demand even when the server setting is off. Use it to let only a few quiet sites sleep.
 - **Keep running**: this site's PHP runs all the time even when the server setting is on, for example for a shop or an API where every request should be fast.
 

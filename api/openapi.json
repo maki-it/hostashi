@@ -6151,6 +6151,26 @@
         },
         "type": "object"
       },
+      "PhpMode": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "onDemand": {
+            "type": "boolean"
+          },
+          "serverOnDemand": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "onDemand",
+          "serverOnDemand"
+        ],
+        "type": "object"
+      },
       "PhpModeRequest": {
         "additionalProperties": false,
         "properties": {
@@ -24882,6 +24902,57 @@
       }
     },
     "/api/v1/sites/{name}/php-mode": {
+      "get": {
+        "operationId": "getSitePHPMode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhpMode"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:read"
+            ]
+          }
+        ],
+        "summary": "How the site's PHP runs, with the server's setting it may follow",
+        "tags": [
+          "sites"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites:read"
+      },
       "put": {
         "operationId": "setSitePHPMode",
         "parameters": [

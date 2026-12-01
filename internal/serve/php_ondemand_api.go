@@ -12,6 +12,7 @@ import (
 	"github.com/maki-it/hostashi/internal/authz"
 	"github.com/maki-it/hostashi/internal/hosting"
 	"github.com/maki-it/hostashi/internal/openapi"
+	"github.com/maki-it/hostashi/internal/store"
 )
 
 // phpOnDemandJSON is the server's switch for PHP pools (ADR-0085).
@@ -83,6 +84,30 @@ func registerPHPOnDemand(mux *routeMux, a authn, svc *hosting.Service, log *slog
 		writeJSON(w, http.StatusOK, phpOnDemandJSON{OnDemand: on})
 	})
 
+	mux.Op("GET /api/v1/sites/{name}/php-mode", openapi.Operation{
+		ID: "getSitePHPMode", Tag: "sites", Summary: "How the site's PHP runs, with the server's setting it may follow", Out: phpModeJSON{},
+	}, a.allow("sites:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+		site, err := svc.Get(r.Context(), r.PathValue("name"))
+		if err != nil {
+			siteFail(log, w, err, "read php mode")
+
+			return
+		}
+
+		on, err := svc.PHPOnDemand(r.Context())
+		if err != nil {
+			log.ErrorContext(r.Context(), "read the php on demand setting", "err", err)
+			writeError(w, http.StatusInternalServerError, "internal", "internal error")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, phpModeJSON{
+			Mode: site.PHPMode, ServerOnDemand: on,
+			OnDemand: site.PHPMode == store.PHPModeOnDemand || site.PHPMode == store.PHPModeServer && on,
+		})
+	}))
+
 	mux.Op("PUT /api/v1/sites/{name}/php-mode", openapi.Operation{
 		ID: "setSitePHPMode", Tag: "sites", Summary: "Set whether the site's PHP follows the server, starts on demand or keeps running", In: phpModeRequest{}, Out: siteJSON{},
 	}, a.allow("sites.php.mode:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
@@ -109,6 +134,17 @@ func registerPHPOnDemand(mux *routeMux, a authn, svc *hosting.Service, log *slog
 
 		writeJSON(w, http.StatusOK, toSiteJSON(svc, s))
 	}))
+}
+
+// phpModeJSON is how a site's PHP runs (ADR-0085).
+type phpModeJSON struct {
+	// Mode is the site's choice: "" follows the server, "on_demand" or
+	// "always" override it.
+	Mode string `json:"mode"`
+	// ServerOnDemand is the server's setting, which Mode "" follows.
+	ServerOnDemand bool `json:"serverOnDemand"`
+	// OnDemand is what applies: PHP starts on demand and stops when idle.
+	OnDemand bool `json:"onDemand"`
 }
 
 // phpModeRequest sets how a site's PHP runs (ADR-0085): "" follows the

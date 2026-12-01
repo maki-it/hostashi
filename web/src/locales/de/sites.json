@@ -362,7 +362,9 @@
     "modes": {
       "server": "Wie für den Server eingestellt (Server → Runtimes › PHP)",
       "on_demand": "Bei Bedarf starten, im Leerlauf stoppen",
-      "always": "Dauerhaft laufen lassen"
+      "always": "Dauerhaft laufen lassen",
+      "serverOnDemand": "Wie für den Server eingestellt (zurzeit: bei Bedarf starten)",
+      "serverAlways": "Wie für den Server eingestellt (zurzeit: dauerhaft laufen)"
     },
     "modeSaved": {
       "server": "PHP dieser Site folgt jetzt der Einstellung des Servers.",
