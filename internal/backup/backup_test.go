@@ -325,6 +325,13 @@ type fakeRepo struct {
 	failIDs   error
 	snaps     []resticctl.Snapshot
 	forgotten []string
+	size      int64
+	failSize  error
+}
+
+func (f *fakeRepo) Size(context.Context) (int64, error) {
+	f.calls = append(f.calls, "size")
+	return f.size, f.failSize
 }
 
 func (f *fakeRepo) ForgetIDs(_ context.Context, ids []string) error {
@@ -480,6 +487,7 @@ func TestRunAllGood(t *testing.T) {
 		"prune",
 		"check 1/12",
 		"snapshots",
+		"size",
 	}
 
 	if !reflect.DeepEqual(repo.calls, want) {
@@ -496,9 +504,9 @@ func TestRunAllGood(t *testing.T) {
 		after time.Duration
 		want  []string
 	}{
-		{24 * time.Hour, []string{"snapshots"}},
-		{7 * 24 * time.Hour, []string{"prune", "check 0/0", "snapshots"}},
-		{30 * 24 * time.Hour, []string{"prune", "check 2/12", "snapshots"}},
+		{24 * time.Hour, []string{"snapshots", "size"}},
+		{7 * 24 * time.Hour, []string{"prune", "check 0/0", "snapshots", "size"}},
+		{30 * 24 * time.Hour, []string{"prune", "check 2/12", "snapshots", "size"}},
 	} {
 		repo2 := &fakeRepo{}
 		later := now.Add(c.after)
@@ -509,6 +517,23 @@ func TestRunAllGood(t *testing.T) {
 		if !reflect.DeepEqual(got, c.want) {
 			t.Errorf("after %v: got %q, want %q", c.after, got, c.want)
 		}
+	}
+}
+
+func TestRunRepoSize(t *testing.T) {
+	repo := &fakeRepo{size: 69206016}
+	r := &Runner{Repo: repo, Settings: settingsWithTarget(), Lstat: fakeFS(nil, nil)}
+
+	if st := r.Run(context.Background(), nil); !st.OK || st.RepoSize != 69206016 {
+		t.Fatalf("status %+v", st)
+	}
+
+	// A failed size does not fail the backups; the size is then unknown.
+	repo = &fakeRepo{size: 5, failSize: errors.New("stats failed")}
+	r.Repo = repo
+
+	if st := r.Run(context.Background(), nil); !st.OK || st.RepoSize != 0 {
+		t.Fatalf("status after a failed size %+v", st)
 	}
 }
 

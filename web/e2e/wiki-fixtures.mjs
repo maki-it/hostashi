@@ -108,7 +108,7 @@ const backups = {
   publicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExample hostashi-backup",
   hostKey: "SHA256:Ex4mpleHostKeyFingerprintOnlyForTheWikiPictures0",
   ready: true,
-  status: { running: false, started: day(0), finished: day(0), ok: true, items: backupItems, lastPrune: day(0), lastCheck: day(3), lastReadCheck: day(3), maintenanceOk: true },
+  status: { running: false, started: day(0), finished: day(0), ok: true, items: backupItems, lastPrune: day(0), lastCheck: day(3), lastReadCheck: day(3), maintenanceOk: true, repoSize: 4_350_000_000 },
 };
 
 // The site grew a little every day; the oldest snapshot is from before restic recorded sizes.

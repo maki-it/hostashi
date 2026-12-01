@@ -142,8 +142,39 @@
 .ui-icon-btn:hover::after,
 .ui-icon-btn:focus-visible::after,
 .ui-time:hover::after,
-.ui-time:focus-visible::after {
+.ui-time:focus-visible::after,
+.ui-tip:hover::after,
+.ui-tip:focus-visible::after {
   opacity: 1;
+}
+/* A longer hint on a value at the right edge of a card: it opens to the
+   left and wraps. */
+.ui-tip {
+  position: relative;
+  text-decoration: underline dotted var(--line-strong);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.ui-tip::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  z-index: 10;
+  width: max-content;
+  max-width: 240px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: left;
+  white-space: normal;
+  color: var(--tip-fg);
+  background: var(--tip-bg);
+  border-radius: var(--radius);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.1s;
 }
 /* A longer hint on hover or focus of a checkbox label (data-tip). */
 .ui-check[data-tip] {

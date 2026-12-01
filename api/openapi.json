@@ -1050,6 +1050,9 @@
               "null"
             ]
           },
+          "repoSize": {
+            "type": "integer"
+          },
           "running": {
             "type": "boolean"
           },

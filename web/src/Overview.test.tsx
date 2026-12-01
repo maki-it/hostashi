@@ -45,8 +45,12 @@ const backups = (ok: boolean): BackupInfo =>
       finished: "2026-11-20T02:10:00Z",
       ok,
       error: ok ? "" : "repository locked",
-      items: [{ kind: "files", site: "shop", bytes: 3 * 2 ** 30 }],
+      items: [
+        { kind: "files", site: "shop", bytes: 3 * 2 ** 30, dataAdded: 2 * 2 ** 20 },
+        { kind: "panel", bytes: 2 ** 30, dataAdded: 2 ** 20 },
+      ],
       maintenanceOk: true,
+      repoSize: 12 * 2 ** 30,
     },
   }) as unknown as BackupInfo;
 
@@ -132,7 +136,11 @@ describe("Overview", () => {
     expect(backupCard.getByText("OK")).toBeInTheDocument();
     expect(backupCard.getByText("Target").nextElementSibling).toHaveTextContent("SFTP");
     expect(backupCard.getByText("Schedule").nextElementSibling).toHaveTextContent("once a day");
-    expect(backupCard.getByText("Backup size").nextElementSibling).toHaveTextContent("3.0 GiB");
+    // The last run's content and what all backups take in the target.
+    const last = backupCard.getByText("Last backup size").nextElementSibling?.firstElementChild;
+    expect(last).toHaveTextContent("4.0 GiB");
+    expect(last).toHaveAttribute("data-tip", "Size of all content in the last run; 3.0 MiB of it was new");
+    expect(backupCard.getByText("All backups").nextElementSibling).toHaveTextContent("12 GiB");
     const pools = within(screen.getByRole("region", { name: "Storage pools" }));
     expect(pools.getByRole("meter", { name: "default (default)" })).toHaveAttribute("aria-valuenow", "75");
     // The default pool carries a badge, not "(default)" in its name.
@@ -161,6 +169,26 @@ describe("Overview", () => {
     expect(within(screen.getByRole("region", { name: "Sites" })).getByText("1 deaktiviert")).toBeInTheDocument();
     const pools = within(screen.getByRole("region", { name: "Storage-Pools" }));
     expect(pools.getByRole("meter", { name: "default (Standard)" })).toHaveAttribute("aria-valuetext", "7,5 GiB von 10 GiB belegt, 2,5 GiB frei · 1 Site");
+    const backupCard = within(screen.getByRole("region", { name: "Backups" }));
+    expect(backupCard.getByText("Größe letztes Backup").nextElementSibling).toHaveTextContent("4,0 GiB");
+    expect(backupCard.getByText("Alle Backups").nextElementSibling).toHaveTextContent("12 GiB");
+  });
+
+  it("keeps the total size in place while it is unknown", async () => {
+    const info = backups(true);
+    delete info.status.repoSize;
+    mockFetch({
+      "GET /api/v1/sites": { body: { sites: [] } },
+      "GET /api/v1/doctor?lang=en": { body: doctor },
+      "GET /api/v1/backups": { body: info },
+      "GET /api/v1/parked-domains": { body: { parkedDomains: [] } },
+      "GET /api/v1/pools": { body: { pools: [] } },
+    });
+    render(<Overview user={{ username: "kim", role: "admin", secondFactor: true } as never} />);
+    const backupCard = within(await screen.findByRole("region", { name: "Backups" }));
+    const total = backupCard.getByText("All backups").nextElementSibling?.firstElementChild;
+    expect(total).toHaveTextContent("—");
+    expect(total).toHaveAttribute("data-tip", "Measured by the next backup run");
   });
 
   it("asks only for what a user may see", async () => {

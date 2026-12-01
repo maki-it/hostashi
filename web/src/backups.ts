@@ -68,6 +68,9 @@ export type Status = {
   // Snapshots of deleted sites the last run removed (ADR-0074).
   removed?: { site: string; snapshots: number; expired?: boolean }[];
   removeError?: string;
+  // Bytes all snapshots take in the target after the last run, compressed
+  // and without duplicates; missing when unknown.
+  repoSize?: number;
 };
 
 export type BackupInfo = {

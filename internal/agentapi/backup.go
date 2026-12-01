@@ -492,6 +492,9 @@ type BackupStatus struct {
 	// RemoveError why removing failed (ADR-0074).
 	Removed     []BackupRemoved `json:"removed,omitempty"`
 	RemoveError string          `json:"removeError,omitempty"`
+	// RepoSize is the bytes all snapshots take in the target after the
+	// last run, compressed and without duplicates; 0 when unknown.
+	RepoSize int64 `json:"repoSize,omitempty"`
 }
 
 // overdueMargin is how much later than the interval a run may finish

@@ -54,7 +54,11 @@
     "targetSftp": "SFTP",
     "targetS3": "S3",
     "schedule": "Zeitplan",
-    "lastRun": "Backup-Größe"
+    "lastSize": "Größe letztes Backup",
+    "lastSizeTip": "Größe aller Inhalte des letzten Laufs; davon neu: {{added}}",
+    "totalSize": "Alle Backups",
+    "totalSizeTip": "Platz aller Snapshots im Ziel, komprimiert und ohne Doppelungen",
+    "totalSizeUnknown": "Wird beim nächsten Backup-Lauf ermittelt"
   },
   "sitesFailed": "Die Sites konnten nicht geladen werden. Lade die Seite neu.",
   "pools": {

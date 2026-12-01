@@ -612,6 +612,43 @@ func (r *Repo) ForgetIDs(ctx context.Context, ids []string) error {
 	return err
 }
 
+// Size returns the bytes the repository's snapshots take in the target:
+// restic stats --mode raw-data, which counts every blob once, as stored
+// (compressed and encrypted). Data that only forgotten snapshots refer to
+// is not counted; prune frees it.
+func (r *Repo) Size(ctx context.Context) (int64, error) {
+	out, err := r.run(ctx, "stats", "--mode", "raw-data")
+	if err != nil {
+		return 0, err
+	}
+
+	return parseSize(out)
+}
+
+// parseSize reads total_size from the last JSON object restic stats
+// printed.
+func parseSize(out []byte) (int64, error) {
+	lines := bytes.Split(bytes.TrimSpace(out), []byte("\n"))
+
+	for i := len(lines) - 1; i >= 0; i-- {
+		var s struct {
+			TotalSize *int64 `json:"total_size"`
+		}
+
+		if json.Unmarshal(lines[i], &s) != nil || s.TotalSize == nil {
+			continue
+		}
+
+		if *s.TotalSize < 0 {
+			return 0, errors.New("resticctl: stats: negative size")
+		}
+
+		return *s.TotalSize, nil
+	}
+
+	return 0, errors.New("resticctl: stats printed no size")
+}
+
 // Prune removes data no snapshot refers to.
 func (r *Repo) Prune(ctx context.Context) error {
 	_, err := r.run(ctx, "prune")
