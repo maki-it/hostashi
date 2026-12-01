@@ -1392,11 +1392,28 @@ do_units() {
   systemctl daemon-reload >>"$LOG" 2>&1
 }
 
+# unit_state prints a unit's state once it has settled. The agent reloads
+# nginx when it starts and again when the panel sends the sites, and systemd
+# reports such a unit as "reloading" (or "activating" during a restart) for
+# a moment; read at that moment, a healthy nginx failed the upgrade
+# (1.10.0 -> 1.11.0). A unit that stays in a transition is reported as is.
+unit_state() {
+  local s _i
+  for _i in $(seq 1 "${HOSTASHI_SETTLE_SECONDS:-30}"); do
+    s=$(systemctl is-active "$1" 2>/dev/null)
+    case $s in
+      activating | deactivating | reloading | refreshing) sleep 1 ;;
+      *) break ;;
+    esac
+  done
+  echo "$s"
+}
+
 chk_service() {
   local u
   for u in hostashi-agent.service hostashi.service nginx.service hostashi-panel.socket; do
     [ "$(systemctl is-enabled "$u" 2>/dev/null)" = enabled ] || { echo "$u not enabled"; return 1; }
-    [ "$(systemctl is-active "$u" 2>/dev/null)" = active ] || { echo "$u not running"; return 1; }
+    [ "$(unit_state "$u")" = active ] || { echo "$u not running"; return 1; }
   done
   # The agent puts nginx on its own config at start (first generation).
   [ -L /var/lib/hostashi-agent/web/current ] || { echo "nginx not on a Hostashi generation yet"; return 1; }
@@ -1404,6 +1421,16 @@ chk_service() {
 }
 do_service() {
   systemctl enable nginx.service hostashi-agent.service hostashi-panel.socket hostashi.service >>"$LOG" 2>&1 || return 1
+  # A changed drop-in (such as LimitNOFILE) applies only when nginx starts
+  # again; a reload keeps the old limits. Only an nginx that already runs on
+  # a generation: on a first install the agent's first generation restarts
+  # it anyway. This comes before the agent restarts: an agent that starts
+  # while nginx restarts finds no live generation and restarts nginx a
+  # second time.
+  if [ "$NGINX_DROPIN_CHANGED" = yes ] && [ -L /var/lib/hostashi-agent/web/current ]; then
+    systemctl try-restart nginx.service >>"$LOG" 2>&1 || return 1
+  fi
+  NGINX_DROPIN_CHANGED=no
   if [ "$BINARY_CHANGED" = yes ] || [ "$CONFIG_CHANGED" = yes ]; then
     systemctl stop hostashi.service >>"$LOG" 2>&1
     systemctl restart hostashi-panel.socket hostashi-agent.service >>"$LOG" 2>&1 || return 1
@@ -1412,14 +1439,6 @@ do_service() {
     systemctl start hostashi-panel.socket hostashi-agent.service hostashi.service >>"$LOG" 2>&1 || return 1
   fi
   BINARY_CHANGED=no CONFIG_CHANGED=no
-  # A changed drop-in (such as LimitNOFILE) applies only when nginx starts
-  # again; a reload keeps the old limits. Only an nginx that already runs on
-  # a generation: on a first install the agent's first generation restarts
-  # it anyway.
-  if [ "$NGINX_DROPIN_CHANGED" = yes ] && [ -L /var/lib/hostashi-agent/web/current ]; then
-    systemctl try-restart nginx.service >>"$LOG" 2>&1 || return 1
-  fi
-  NGINX_DROPIN_CHANGED=no
   # Give the units a moment (the agent's first generation restarts nginx),
   # then the check verifies they stayed up.
   local _i

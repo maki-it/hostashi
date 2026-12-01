@@ -140,9 +140,20 @@ x mariadb -u blog_db "-p$dbpw" blog_db -e 'CREATE TABLE t (v TEXT); INSERT INTO 
 sites_before=$(x cat /tmp/api.out | python3 -c 'import json,sys; d=json.load(sys.stdin); d=d.get("sites", d) if isinstance(d, dict) else d; print(sorted(s["name"] for s in d))')
 
 step "upgrade to $new"
+# An upgrade that changes the nginx drop-in restarts nginx (1.10.0 -> 1.11.0
+# added LimitNOFILE). Take the line out again so that this path runs on
+# every upgrade: the agent used to restart nginx a second time while it came
+# up, and the installer read nginx as "reloading" and failed.
+x sed -i '/^LimitNOFILE=/d' /etc/systemd/system/nginx.service.d/hostashi.conf
+x systemctl daemon-reload
+since=$(x date +%s)
 docker cp "${debs[0]}" "$NAME:/root/hostashi-new.deb"
 out=$(x env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends /root/hostashi-new.deb 2>&1) ||
   { echo "$out" >&2; fail "upgrade"; }
+starts=$(x journalctl -u nginx.service --since "@$since" --no-pager -o cat | grep -c '^Started nginx' || true)
+[ "$starts" -le 1 ] || fail "nginx started $starts times during the upgrade, expected one restart: $(x journalctl -u nginx.service --since "@$since" --no-pager)"
+x grep -q '^LimitNOFILE=65536$' /etc/systemd/system/nginx.service.d/hostashi.conf || fail "nginx drop-in not restored"
+[ "$(x systemctl show -P LimitNOFILE nginx.service)" = 65536 ] || fail "nginx runs without the drop-in's open-file limit"
 [ "$(x dpkg-query -W -f '${Status} ${Version}' hostashi)" = "install ok installed $new" ] || fail "not configured at $new"
 x grep -qF "hostashi $old -> " /var/log/hostashi-upgrade.log || fail "upgrade log"
 x test -f "/var/lib/hostashi-installer/upgrade/hostashi-$old.db" || fail "no database copy of $old"
