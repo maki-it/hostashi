@@ -896,7 +896,7 @@ func TestRunParallelStopsOnCancel(t *testing.T) {
 	st := r.Run(ctx, items)
 
 	if st.OK || st.Error == "" {
-		t.Fatalf("cancelled run: ok %v, error %q", st.OK, st.Error)
+		t.Fatalf("canceled run: ok %v, error %q", st.OK, st.Error)
 	}
 
 	if len(st.Items) == 0 || len(st.Items) >= len(items) {
