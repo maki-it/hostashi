@@ -1532,19 +1532,20 @@ func openPHP(stateDir string, loaded func(context.Context, string) (bool, error)
 	}
 
 	return &php.Manager{
-		Dir:        filepath.Join(stateDir, "php"),
-		SocketDir:  PHPSocketDir,
-		LogDir:     php.LogDir,
-		WebGroup:   WebUser,
-		Ctl:        phpctl.Controller{},
-		Units:      phpctl.Controller{},
-		UnitDir:    siteslice.DefaultDir,
-		Slice:      siteslice.Name,
-		Installed:  phpctl.Installed,
-		VersionDir: php.VersionDir,
-		Loaded:     loaded,
-		Running:    runningUnits(sysconf.New()),
-		Log:        log,
+		Dir:         filepath.Join(stateDir, "php"),
+		SocketDir:   PHPSocketDir,
+		LogDir:      php.LogDir,
+		WebGroup:    WebUser,
+		Ctl:         phpctl.Controller{},
+		Units:       phpctl.Controller{},
+		UnitDir:     siteslice.DefaultDir,
+		Slice:       siteslice.Name,
+		Installed:   phpctl.Installed,
+		VersionDir:  php.VersionDir,
+		SessionDirs: true,
+		Loaded:      loaded,
+		Running:     runningUnits(sysconf.New()),
+		Log:         log,
 	}
 }
 

@@ -126,6 +126,7 @@ func TestRender(t *testing.T) {
 		"listen = /run/hostashi-php/blog/php-fpm.sock\n", "listen.owner = blog\n", "listen.group = www-data\n", "listen.mode = 0660\n",
 		"pm = ondemand\n", "php_admin_value[open_basedir] = /home/blog/:/tmp/\n", "daemonize = no\n", "security.limit_extensions = .php\n",
 		"error_log = /var/log/hostashi/php/blog/error.log\n", "catch_workers_output = yes\n",
+		"php_admin_value[session.save_path] = /home/blog/.sessions\n", "php_admin_value[session.gc_probability] = 1\n",
 	} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("missing %q in\n%s", want, b)
