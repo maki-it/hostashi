@@ -74,6 +74,7 @@ nav = [
     { "Access" = [
       { "Users and roles" = "docs/Users-and-roles.md" },
       { "API tokens" = "docs/API-tokens.md" },
+      { "AI assistants (MCP)" = "docs/AI-assistants.md" },
     ] },
     { "Data" = [
       { "Backups" = "docs/Backups.md" },

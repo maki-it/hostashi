@@ -27,6 +27,7 @@ export function Audit({ query = new URLSearchParams(), onQuery = () => undefined
     actor: query.get("actor") ?? "",
     target: query.get("target") ?? "",
     ip: query.get("ip") ?? "",
+    via: query.get("via") ?? "",
     from: query.get("from") ?? "",
     to: query.get("to") ?? "",
   };
@@ -215,6 +216,10 @@ export function Audit({ query = new URLSearchParams(), onQuery = () => undefined
             value={filter.ip}
             onChange={(e) => set({ ip: e.target.value })}
           />
+          <select className="ui-select" aria-label={t("audit.filters.via")} value={filter.via} onChange={(e) => set({ via: e.target.value })}>
+            <option value="">{t("audit.filters.viaAll")}</option>
+            <option value="mcp">{t("audit.filters.viaMCP")}</option>
+          </select>
           <div className="ui-audit-dates">
             <label className="ui-audit-date">
               {t("audit.filters.from")}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it } from "vitest";
-import { groupScopes, scopeRows } from "./TokenGrant";
+import { aiReadOnly, aiWrites, groupScopes, scopeRows } from "./TokenGrant";
 
 const s = (name: string) => ({ name, description: name, highRisk: false });
 
@@ -29,5 +29,25 @@ describe("scopeRows", () => {
       ["cron:read", 6],
       ["cron:write", 6],
     ]);
+  });
+});
+
+describe("AI assistant tokens", () => {
+  it("puts the MCP scope in its own group", () => {
+    expect(groupScopes([s("mcp:use"), s("sites:read")]).map((g) => [g.label, g.scopes.map((x) => x.name)])).toEqual([
+      ["Sites", ["sites:read"]],
+      ["AI assistants (MCP)", ["mcp:use"]],
+    ]);
+  });
+
+  it("picks the MCP scope and every reading scope for the read-only preset", () => {
+    const picked = [s("mcp:use"), s("sites:read"), s("sites:write"), s("logs:read"), s("pagecache:purge")].filter(aiReadOnly).map((x) => x.name);
+    expect(picked).toEqual(["mcp:use", "sites:read", "logs:read"]);
+  });
+
+  it("warns only when an AI token may change something", () => {
+    expect(aiWrites(new Set(["mcp:use", "sites:read"]))).toBe(false);
+    expect(aiWrites(new Set(["sites:write", "sites:read"]))).toBe(false);
+    expect(aiWrites(new Set(["mcp:use", "pagecache:purge"]))).toBe(true);
   });
 });

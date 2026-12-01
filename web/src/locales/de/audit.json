@@ -23,6 +23,9 @@
     "target": "Ziel",
     "targetPlaceholder": "Ziel enthält, zum Beispiel eine Site",
     "ip": "IP-Adresse",
+    "via": "Gemacht über",
+    "viaAll": "Panel, API und KI-Assistenten",
+    "viaMCP": "Nur KI-Assistenten (MCP)",
     "from": "Von",
     "to": "Bis"
   },

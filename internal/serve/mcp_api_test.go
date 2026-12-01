@@ -386,3 +386,66 @@ func TestMCPRecorderLimit(t *testing.T) {
 		t.Fatal("limit not enforced")
 	}
 }
+
+func TestMCPWriteTools(t *testing.T) {
+	e, _ := newFullAPI(t)
+	c := e.adminCookie(t)
+
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites", cookie: c, body: `{"name":"alpha","php":"8.4","domains":["alpha.example"]}`}); rec.Code >= 300 {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+
+	// Read scopes alone offer no write tool.
+	ro := e.createToken(t, c, mcpTokenBody("mcp:use", "sites:read"))
+	if n := e.mcpTools(t, ro.Token).names(); slices.Contains(n, "set_site_maintenance") || slices.Contains(n, "purge_site_page_cache") {
+		t.Fatalf("write tool without its scope: %v", n)
+	}
+
+	tok := e.createToken(t, c, mcpTokenBody("mcp:use", "sites:read", "sites.maintenance:write", "pagecache:purge", "audit:read"))
+	l := e.mcpTools(t, tok.Token)
+
+	for _, x := range l.Tools {
+		if x.Name == "set_site_maintenance" && x.Annotations.ReadOnly {
+			t.Error("set_site_maintenance is marked read-only")
+		}
+	}
+
+	r := e.mcpCall(t, tok.Token, "set_site_maintenance", map[string]any{"site": "alpha", "body": map[string]any{"enabled": true}})
+	if r.IsError || r.Structured == nil || r.Structured.Panel != testPublicURL+"/#/sites/alpha" {
+		t.Fatalf("maintenance on: %+v", r)
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/alpha", cookie: c}); !strings.Contains(rec.Body.String(), `"maintenance":{"enabled":true`) {
+		t.Fatalf("site after the call: %s", rec.Body)
+	}
+
+	// The body is checked by the route as for any API call.
+	if r := e.mcpCall(t, tok.Token, "set_site_maintenance", map[string]any{"site": "alpha", "body": map[string]any{"enabled": true, "nope": 1}}); !r.IsError || r.Structured == nil || r.Structured.Panel != "" {
+		t.Fatalf("bad body: %+v", r)
+	}
+
+	// A route's refusal reaches the model: the page cache is off.
+	if r := e.mcpCall(t, tok.Token, "purge_site_page_cache", map[string]any{"site": "alpha"}); !r.IsError || r.Structured.Status != http.StatusUnprocessableEntity {
+		t.Fatalf("purge while off: %+v", r)
+	}
+
+	// The change is in the audit log, marked as made through MCP, and the
+	// filter finds it.
+	rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/audit?via=mcp", cookie: c})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"mcpTool":"set_site_maintenance"`) || !strings.Contains(rec.Body.String(), `"via":"mcp"`) {
+		t.Fatalf("audit via=mcp: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/audit?via=panel", cookie: c}); rec.Code != http.StatusBadRequest {
+		t.Fatalf("via=panel: %d %s", rec.Code, rec.Body)
+	}
+
+	// The model can read the audit log through MCP as well.
+	if r := e.mcpCall(t, tok.Token, "list_audit_log", map[string]any{"action": "site"}); r.IsError || !strings.Contains(r.Content[0].Text, "set_site_maintenance") {
+		t.Fatalf("audit through mcp: %+v", r)
+	}
+
+	if r := e.mcpCall(t, tok.Token, "set_site_maintenance", map[string]any{"site": "alpha", "body": map[string]any{"enabled": false}}); r.IsError {
+		t.Fatalf("maintenance off: %+v", r)
+	}
+}

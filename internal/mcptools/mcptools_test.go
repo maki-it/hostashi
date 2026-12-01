@@ -97,8 +97,8 @@ func TestCatalogLoadsAgainstTheAPI(t *testing.T) {
 			t.Errorf("%s: %v", tl.Name, err)
 		}
 
-		if tl.Write {
-			t.Errorf("%s: no write tools yet", tl.Name)
+		if tl.Write && !strings.HasPrefix(tl.PanelHash(json.RawMessage(`{"site":"alpha"}`)), "#/") {
+			t.Errorf("%s: write tool without a panel page", tl.Name)
 		}
 	}
 }
@@ -110,10 +110,11 @@ func TestLoadRefuses(t *testing.T) {
 		want string
 	}{
 		{"unknown operation", spec{Name: "x", Op: "nope", Description: "d"}, "no operation"},
-		{"high-risk scope", spec{Name: "delete_site", Op: "deleteSite", Description: "d", Write: true}, "high-risk"},
+		{"high-risk scope", spec{Name: "delete_site", Op: "deleteSite", Description: "d", Write: true, Panel: "sites"}, "high-risk"},
 		{"session only", spec{Name: "list_tokens", Op: "listTokens", Description: "d"}, "not guarded"},
 		{"write marked as read", spec{Name: "m", Op: "setSiteMaintenance", Description: "d"}, "not marked as a write"},
-		{"read marked as write", spec{Name: "g", Op: "getSite", Description: "d", Write: true}, "marked as a write"},
+		{"read marked as write", spec{Name: "g", Op: "getSite", Description: "d", Write: true, Panel: "sites"}, "marked as a write"},
+		{"write without panel", spec{Name: "m", Op: "setSiteMaintenance", Description: "d", Write: true}, "panel page"},
 		{"bad name", spec{Name: "Get-Site", Op: "getSite", Description: "d"}, "snake_case"},
 		{"no description", spec{Name: "g", Op: "getSite"}, "description"},
 		{"unknown param doc", spec{Name: "g", Op: "getSite", Description: "d", Params: map[string]string{"nope": "x"}}, "not a parameter"},
@@ -137,7 +138,7 @@ func TestLoadRefuses(t *testing.T) {
 	}
 
 	lax := func(string) (bool, bool) { return true, false }
-	if _, err := load([]spec{{Name: "s", Op: "saveFile", Description: "d", Write: true}}, []byte(doc), lax); err == nil || !strings.Contains(err.Error(), "other than JSON") {
+	if _, err := load([]spec{{Name: "s", Op: "saveFile", Description: "d", Write: true, Panel: "sites"}}, []byte(doc), lax); err == nil || !strings.Contains(err.Error(), "other than JSON") {
 		t.Fatalf("binary body: %v", err)
 	}
 }
@@ -203,7 +204,7 @@ func TestSchemaAndRequest(t *testing.T) {
 }
 
 func TestBodySchema(t *testing.T) {
-	m := one(t, spec{Name: "set_site_maintenance", Op: "setSiteMaintenance", Description: "Switch it.", Write: true, Idempotent: true})
+	m := one(t, spec{Name: "set_site_maintenance", Op: "setSiteMaintenance", Description: "Switch it.", Write: true, Idempotent: true, Panel: "sites/{site}/cache"})
 
 	if !m.Write || !m.Idempotent || m.Method != "PUT" {
 		t.Fatalf("tool: %+v", m)
@@ -222,6 +223,10 @@ func TestBodySchema(t *testing.T) {
 	got, body, err := m.Request(json.RawMessage(`{"site":"alpha","body":{"enabled":true}}`))
 	if err != nil || got != "/api/v1/sites/alpha/maintenance" || string(body) != `{"enabled":true}` {
 		t.Fatalf("request: %q %s %v", got, body, err)
+	}
+
+	if got := m.PanelHash(json.RawMessage(`{"site":"a b"}`)); got != "#/sites/a%20b/cache" {
+		t.Errorf("panel: %q", got)
 	}
 
 	for _, bad := range []string{`{"site":"alpha","body":[1]}`, `{"site":"alpha","body":"x"}`} {

@@ -46,6 +46,9 @@ type spec struct {
 	// Params describes inputs whose meaning the API leaves implicit, by
 	// their name in the tool's input.
 	Params map[string]string
+	// Panel is the panel page that shows what a write tool changed, as a
+	// hash route with {site} for the site, e.g. "sites/{site}/cache".
+	Panel string
 }
 
 // siteParam is how a tool names the site of a /sites/{name} route. "name"
@@ -152,6 +155,32 @@ var catalog = []spec{
 		Name: "list_audit_log", Op: "listAudit",
 		Description: "Entries of the panel's audit log, newest first: who did what, to which target, from which address. Filter by action, actor, target or time.", Untrusted: true,
 	},
+
+	// Writes: each one can be undone in the panel (ADR-0073).
+	{
+		Name: "set_site_maintenance", Op: "setSiteMaintenance", Write: true, Idempotent: true, Panel: "sites/{site}",
+		Description: "Turn the maintenance page of one site on (visitors see it, except the listed IP addresses) or off. Undo by calling it again with the other state.",
+	},
+	{
+		Name: "purge_site_page_cache", Op: "purgeSitePageCache", Write: true, Idempotent: true, Panel: "sites/{site}/cache",
+		Description: "Empty the page cache (FastCGI cache) of one site, so visitors get fresh pages. Only works while the cache is on; the cache fills again by itself.",
+	},
+	{
+		Name: "flush_site_object_cache", Op: "flushSiteObjectCache", Write: true, Idempotent: true, Panel: "sites/{site}/cache",
+		Description: "Empty the object cache (Valkey) of one site. The application fills it again by itself.",
+	},
+	{
+		Name: "start_backup", Op: "runBackup", Write: true, Panel: "backups",
+		Description: "Start a backup of the server now, outside the schedule. It runs in the background; check it with get_backup_status.",
+	},
+	{
+		Name: "start_site_deploy", Op: "startSiteDeploy", Write: true, Panel: "sites/{site}/git",
+		Description: "Deploy the head of the site's Git branch with its stored build commands, then make it live. It runs in the background; check it with list_site_deploys. A deploy can be rolled back in the panel.",
+	},
+	{
+		Name: "restart_site_app", Op: "restartSiteApp", Write: true, Panel: "sites/{site}",
+		Description: "Restart the app process of a Node.js or app site, for example after it hangs. Visitors may see errors for a few seconds.",
+	},
 }
 
 // Tool is a tool of the catalog, resolved against the OpenAPI document.
@@ -170,6 +199,8 @@ type Tool struct {
 	Scope      string
 	Write      bool
 	Idempotent bool
+	// Panel is the panel page of a write tool (see spec.Panel), or "".
+	Panel string
 	// InputSchema is the JSON Schema of the tool's arguments.
 	InputSchema map[string]any
 
@@ -333,6 +364,11 @@ func resolve(s spec, ops map[string]located, schemas map[string]json.RawMessage,
 		Scope:       scope,
 		Write:       s.Write,
 		Idempotent:  s.Idempotent || !s.Write,
+		Panel:       s.Panel,
+	}
+
+	if s.Write && s.Panel == "" {
+		return Tool{}, errors.New("a write tool needs its panel page")
 	}
 
 	desc := s.Description
@@ -563,6 +599,31 @@ func bodySchema(raw json.RawMessage, schemas map[string]json.RawMessage) (map[st
 
 // ErrInput is returned by Request for arguments that do not fit the tool.
 var ErrInput = errors.New("invalid arguments")
+
+// PanelHash returns the panel's hash route for a write tool's result, with
+// the site filled in from args, or "" if the tool has none. Call it only
+// after Request accepted args.
+func (t Tool) PanelHash(args json.RawMessage) string {
+	if t.Panel == "" {
+		return ""
+	}
+
+	page := t.Panel
+
+	if strings.Contains(page, "{"+siteParam+"}") {
+		var in struct {
+			Site string `json:"site"`
+		}
+
+		if json.Unmarshal(args, &in) != nil || in.Site == "" {
+			return ""
+		}
+
+		page = strings.ReplaceAll(page, "{"+siteParam+"}", url.PathEscape(in.Site))
+	}
+
+	return "#/" + page
+}
 
 // Request turns the arguments of a call into the API request that serves
 // it: the path with its placeholders filled and escaped, the query, and the

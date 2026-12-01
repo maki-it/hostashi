@@ -185,6 +185,7 @@ const scopes = [
   { name: "limits:write", description: "Change the limit presets and the resource limits of sites", highRisk: false },
   { name: "git:write", description: "Set the Git repository, token, deploy key and build commands of sites (the commands run as the site user)", highRisk: true },
   { name: "logs:read", description: "Read and follow the access, error and PHP logs of sites (they hold visitors' IP addresses)", highRisk: false },
+  { name: "mcp:use", description: "Let an AI assistant use the token through the MCP endpoint; it gets only the tools the token's other scopes allow", highRisk: false },
   { name: "metrics:read", description: "Read the Prometheus metrics endpoint", highRisk: false },
   { name: "migrations:read", description: "List uploaded CloudPanel scan reports and read their migration plans", highRisk: false },
   { name: "migrations:write", description: "Upload and delete CloudPanel scan reports", highRisk: false },

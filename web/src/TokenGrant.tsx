@@ -26,7 +26,7 @@ export function grantReady(g: Grant): boolean {
 // scopeGroups sorts the scope catalog into areas by the part before the
 // colon. A scope no group names lands in "Other", so a new one never hides.
 // The label of a group is tokens.grant.groups.<id>.
-type GroupID = "sites" | "databases" | "backups" | "server" | "panel" | "other";
+type GroupID = "sites" | "databases" | "backups" | "server" | "panel" | "ai" | "other";
 const scopeGroups: { id: GroupID; areas: string[] }[] = [
   {
     id: "sites",
@@ -36,7 +36,19 @@ const scopeGroups: { id: GroupID; areas: string[] }[] = [
   { id: "backups", areas: ["backups"] },
   { id: "server", areas: ["services", "system", "firewall", "doctor", "metrics", "php", "node", "python"] },
   { id: "panel", areas: ["audit", "migrations"] },
+  { id: "ai", areas: ["mcp"] },
 ];
+
+/** mcpScope lets an AI assistant use a token (ADR-0073). It is never ticked by a shortcut except the AI preset. */
+export const mcpScope = "mcp:use";
+
+/** aiReadOnly is the preset for an AI assistant: the MCP scope and every reading scope. */
+export const aiReadOnly = (s: Scope) => s.name === mcpScope || s.name.endsWith(":read");
+
+/** aiWrites reports whether a grant lets an AI assistant change something. */
+export function aiWrites(scopes: Set<string>): boolean {
+  return scopes.has(mcpScope) && [...scopes].some((s) => s !== mcpScope && !s.endsWith(":read"));
+}
 
 const actionOrder = ["read", "write", "purge", "install", "restore", "delete"];
 
@@ -102,8 +114,8 @@ function toggle(set: Set<string>, name: string, on: boolean): Set<string> {
 
 /**
  * useGrant loads the scopes the account's role can use and its sites. Every
- * scope but the high-risk ones starts ticked; those must be chosen on
- * purpose.
+ * scope but the high-risk ones and the MCP scope starts ticked; those must
+ * be chosen on purpose.
  */
 export function useGrant(days = "90") {
   const [scopes, setScopes] = useState<Scope[] | null>(null);
@@ -115,7 +127,7 @@ export function useGrant(days = "90") {
     listScopes()
       .then((s) => {
         setScopes(s);
-        setGrant((g) => ({ ...g, scopes: new Set(s.filter((x) => !x.highRisk).map((x) => x.name)) }));
+        setGrant((g) => ({ ...g, scopes: new Set(s.filter((x) => !x.highRisk && x.name !== mcpScope).map((x) => x.name)) }));
       })
       .catch((err: unknown) => setError(err));
     listSites()
@@ -151,7 +163,8 @@ export function GrantFields({
         {scopes !== null && scopes.length > 0 && (
           <div className="ui-row">
             <Button onClick={() => pick((s) => s.name.endsWith(":read"))}>{t("tokens.grant.onlyReading")}</Button>
-            <Button onClick={() => pick((s) => !s.highRisk)}>{t("tokens.grant.allButHighRisk")}</Button>
+            <Button onClick={() => pick((s) => !s.highRisk && s.name !== mcpScope)}>{t("tokens.grant.allButHighRisk")}</Button>
+            {scopes.some((s) => s.name === mcpScope) && <Button onClick={() => pick(aiReadOnly)}>{t("tokens.grant.aiReadOnly")}</Button>}
             <Button onClick={() => pick(() => false)}>{t("tokens.grant.none")}</Button>
           </div>
         )}
@@ -193,6 +206,11 @@ export function GrantFields({
               </div>
             </div>
           ))}
+        {aiWrites(grant.scopes) && (
+          <Notice tone="warn" title={t("tokens.grant.aiWritesTitle")}>
+            {t("tokens.grant.aiWritesText")}
+          </Notice>
+        )}
       </fieldset>
       <fieldset className="ui-fieldset ui-stack-tight">
         <legend>{t("tokens.grant.sites")}</legend>

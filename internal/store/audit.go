@@ -40,6 +40,9 @@ type AuditFilter struct {
 	Target string
 	// IP is the exact client address.
 	IP string
+	// Via "mcp" keeps the entries written during a tool call of an AI
+	// assistant (ADR-0073); empty keeps every entry.
+	Via string
 	// Since and Until limit the time: Since <= at < Until.
 	Since, Until time.Time
 }
@@ -83,6 +86,11 @@ func (f AuditFilter) where(before int64) (string, []any) {
 	if f.IP != "" {
 		conds = append(conds, "ip = ?")
 		args = append(args, f.IP)
+	}
+
+	if f.Via != "" {
+		conds = append(conds, "json_extract(detail, '$.via') = ?")
+		args = append(args, f.Via)
 	}
 
 	if !f.Since.IsZero() {
