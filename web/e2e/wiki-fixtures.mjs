@@ -3,6 +3,20 @@
 // Sample data for the wiki screenshots (wiki-shots.mjs). Made-up names on
 // example.com/example.net only; nothing here comes from a real server.
 
+import { execFileSync } from "node:child_process";
+
+// The version the panel shows: the newest release tag, so the pictures do
+// not keep an old number. SHOTS_VERSION overrides it; a checkout without
+// tags falls back to a fixed one.
+const version = (() => {
+  if (process.env.SHOTS_VERSION) return process.env.SHOTS_VERSION;
+  try {
+    return execFileSync("git", ["describe", "--tags", "--abbrev=0"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim().replace(/^v/, "");
+  } catch {
+    return "1.10.0";
+  }
+})();
+
 const day = (d) => new Date(Date.UTC(2026, 10, 22 - d, 3, 12)).toISOString();
 
 const tls = (domains, extra = {}) => ({ enabled: true, active: true, hsts: true, domains, notAfter: "2027-02-14T00:00:00Z", source: "letsencrypt", certSource: "letsencrypt", trusted: true, ...extra });
@@ -686,6 +700,7 @@ const routes = [
   ["GET", /^\/account\/email$/, () => ({ email: "kim@example.com", pending: "", mail_enabled: true })],
   ["GET", /^\/account\/notifications$/, () => ({ mail_enabled: true, email: "kim@example.com", categories: [{ id: "backups", enabled: true }, { id: "certificates", enabled: true }, { id: "services", enabled: true }] })],
   ["GET", /^\/users$/, () => ({ users: accounts })],
+  ["GET", /^\/users\/policy$/, () => ({ requireSecondFactor: false })],
   ["GET", /^\/databases$/, () => ({ databases })],
   ["GET", /^\/db-servers$/, () => ({ servers: dbServers })],
   ["GET", /^\/backups$/, () => backups],
@@ -785,7 +800,7 @@ const routes = [
     certificate: { domains: ["panel.example.com"], issuer: "Let's Encrypt (E7)", notBefore: "2026-11-16T03:12:00Z", notAfter: "2027-02-14T00:00:00Z", fingerprint: "9d2e7b1a".repeat(8), trusted: true },
   })],
   ["GET", /^\/settings\/panel-real-ip$/, () => ({ realIp: {}, headers: ["X-Forwarded-For", "X-Real-IP", "CF-Connecting-IP"], cloudflare: [], cloudflareDate: "2026-11-16", maxRanges: 64 })],
-  ["GET", /^\/health$/, () => ({ status: "ok", version: "0.6.0" })],
+  ["GET", /^\/health$/, () => ({ status: "ok", version })],
   ["GET", /^\/sites\/[^/]+\/services$/, () => ({ services: [] })],
   [
     "GET",

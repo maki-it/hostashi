@@ -28,6 +28,12 @@ const locale = process.env.SHOTS_LOCALE || "en-GB";
 // Each shot opens a hash route, optionally does something, and takes the
 // page (or one element) as it is then; full takes the whole page, height
 // a taller window for one shot.
+// siteAction opens an entry of a site's Actions menu.
+const siteAction = async (page, item) => {
+  await page.getByRole("button", { name: /^Actions/ }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+};
+
 const shots = [
   { name: "sites", hash: "#/sites", ready: "table" },
   { name: "services", hash: "#/services", ready: "text=Real-time virus scan (clamonacc)", full: true },
@@ -69,13 +75,19 @@ const shots = [
     ready: "text=/PHP of this site|PHP dieser Site/",
     full: true,
   },
-  { name: "site-rename", hash: "#/sites/shop", ready: "text=Save display name", full: true },
+  {
+    name: "site-rename",
+    hash: "#/sites/shop",
+    ready: "text=Actions",
+    full: true,
+    act: (page) => siteAction(page, "Rename…"),
+  },
   {
     name: "site-clone",
     hash: "#/sites/blog",
-    ready: "text=Copy this site",
+    ready: "text=Actions",
     act: async (page) => {
-      await page.getByRole("button", { name: "Copy site" }).click();
+      await siteAction(page, "Copy site…");
       await page.getByLabel(/^System name of the copy/).fill("staging");
       await page.getByLabel(/^Domain of the copy/).fill("staging.example.com");
       await page.getByRole("heading", { name: "Copy this site" }).evaluate((h) => h.scrollIntoView({ block: "start" }));
@@ -84,9 +96,9 @@ const shots = [
   {
     name: "site-clone-password",
     hash: "#/sites/blog",
-    ready: "text=Copy this site",
+    ready: "text=Actions",
     act: async (page) => {
-      await page.getByRole("button", { name: "Copy site" }).click();
+      await siteAction(page, "Copy site…");
       await page.getByLabel(/^System name of the copy/).fill("staging");
       await page.getByLabel(/^Domain of the copy/).fill("staging.example.com");
       await page.getByRole("button", { name: "Create staging copy" }).click();
@@ -735,12 +747,19 @@ try {
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     await page.clock.setFixedTime(new Date("2026-11-22T18:00:00Z"));
-    await page.goto(`http://${host}:5179/` + s.hash);
-    await page.waitForSelector(s.ready, { timeout: 10000 });
-    if (s.act) await s.act(page);
-    await page.waitForLoadState("networkidle");
-    await page.screenshot({ path: resolve(out, s.name + ".png"), animations: "disabled", fullPage: s.full === true });
-    console.log("wrote images/" + s.name + ".png");
+    // A shot that no longer finds its page is reported and the run goes
+    // on, so one run lists every shot the UI has outgrown.
+    try {
+      await page.goto(`http://${host}:5179/` + s.hash);
+      await page.waitForSelector(s.ready, { timeout: 10000 });
+      if (s.act) await s.act(page);
+      await page.waitForLoadState("networkidle");
+      await page.screenshot({ path: resolve(out, s.name + ".png"), animations: "disabled", fullPage: s.full === true });
+      console.log("wrote images/" + s.name + ".png");
+    } catch (e) {
+      failed = true;
+      console.error(s.name + ": " + String(e).split("\n")[0]);
+    }
     if (errors.length) {
       failed = true;
       console.error(s.name + ": " + errors.join("\n"));
