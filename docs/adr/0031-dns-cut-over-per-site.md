@@ -49,10 +49,18 @@ The watch uses the system resolver of the new server. A caching resolver there m
 
 - New per-site state in the panel database: the cut-over (waiting for DNS, switched, failed after 48 hours) with the last answer per domain. It survives a panel restart, unlike the in-memory load watch of ADR-0030 [A].
 - New API: `GET` and `POST /api/v1/migrations/cloudpanel/sites/{name}/cutover` (scopes `migrations:read` and `migrations:write`) to start, read and cancel the watch [A].
-- No new dependency and no new `os/exec` exception: the watch uses Go's resolver [A].
+- No new dependency and no new `os/exec` exception: the watch uses Go's resolver [A]. (Addendum 1: it asks the zone's name servers through `internal/dnsq`.)
 - No credential for a DNS account in Hostashi [A].
 
 ## Open questions
 
 1. ~~Does Kim change the records by hand with the panel watching (A now, C later), or should Hostashi change them through INWX right away (B)?~~ Decided by Kim (2026-11-19): by hand, the panel watches [V: Kim, thread].
 2. ~~Are the zones of all 22 sites at INWX, or are some at customers' providers?~~ Not needed with option A; it matters again when a provider API comes.
+
+## Addendum 1: ask the zone's name servers (Accepted, Kim, 2026-12-01)
+
+**Context.** The watch asked the server's resolver, which may answer from its cache for up to the old TTL, so HTTPS can come late after the records were changed [U]. The Context above left the authoritative lookup out because it seemed to need a DNS library [A]; `internal/dnsq` already speaks DNS with `golang.org/x/net/dns/dnsmessage` [V].
+
+**Decision.** Each lookup finds the zone of the domain (the closest name with `NS` records) and the addresses of up to four of its name servers through the server's resolver, then asks **all** of them at once, without recursion, three seconds each. The answer is the union of their addresses, so a secondary that still has the old address keeps the domain waiting; a server that answers "no such name" while another has addresses, or a `CNAME` elsewhere, is reported as "the zone's name servers do not agree yet". A server that cannot be reached is left out, since it cannot hand out the old address to Let's Encrypt either. A `CNAME` into another zone is followed at that zone's servers [V: `internal/dnsq/auth.go`]. When none of them can be reached, the watch falls back to the resolver's answer, so a firewall that blocks outgoing DNS to the internet only brings back the delay [V: `internal/serve/migrations_api.go`].
+
+**Consequences.** The TTL shown is the one set in the zone, not the time left in a cache. Each name server of a domain's zone sees one query per domain and type each minute while a watch runs [V: one lookup per minute]. Still no new dependency and no `os/exec` exception.

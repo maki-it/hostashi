@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Package dnsq asks the server's recursive resolver for the A and AAAA
-// records of a name and reports their TTL (ADR-0031). Go's resolver hides
-// the TTL; the cut-over shows it so that the admin lowers it in time.
+// Package dnsq looks up the A and AAAA records of a name and reports their
+// TTL (ADR-0031). Go's resolver hides the TTL; the cut-over shows it so
+// that the admin lowers it in time.
 //
-// The answer of a caching resolver carries the time left in its cache, so
-// the TTL shown is at most the one set in the zone.
+// Lookup asks the server's recursive resolver; its answer may come from a
+// cache and carries the time left there. Authoritative asks the name
+// servers of the name's zone, so a change shows at once and the TTL is the
+// one set in the zone.
 package dnsq
 
 import (
@@ -35,6 +37,9 @@ var (
 // maxCNAMEs bounds the chain followed inside one answer.
 const maxCNAMEs = 8
 
+// exchangeTimeout bounds one query to one server.
+const exchangeTimeout = 3 * time.Second
+
 // Result is the addresses of a name and the largest TTL of the records
 // that led to them.
 type Result struct {
@@ -47,6 +52,9 @@ type Client struct {
 	Servers []netip.AddrPort
 	// Dial opens a connection, net.Dialer.DialContext if nil.
 	Dial func(ctx context.Context, network, addr string) (net.Conn, error)
+
+	// noRecursion asks without recursion: the servers are authoritative.
+	noRecursion bool
 }
 
 // FromResolvConf returns a client for the name servers of a resolv.conf.
@@ -89,52 +97,71 @@ func FromResolvConf(path string) (*Client, error) {
 // Lookup returns the A and AAAA addresses of name. A name without any
 // address is ErrNotFound.
 func (c *Client) Lookup(ctx context.Context, name string) (Result, error) {
+	r, _, err := c.addresses(ctx, name)
+
+	return r, err
+}
+
+// addresses asks the servers for the A and AAAA records of name. When the
+// answers end in a CNAME whose target they do not resolve, as an
+// authoritative server does for a target outside its zone, alias is that
+// target and the error ErrNotFound.
+func (c *Client) addresses(ctx context.Context, name string) (out Result, alias string, err error) {
 	if len(c.Servers) == 0 {
-		return Result{}, ErrNoServer
+		return Result{}, "", ErrNoServer
 	}
 
-	if !strings.HasSuffix(name, ".") {
-		name += "."
-	}
-
-	n, err := dnsmessage.NewName(name)
+	n, err := dnsmessage.NewName(fqdn(name))
 	if err != nil {
-		return Result{}, fmt.Errorf("dnsq: %w", err)
+		return Result{}, "", fmt.Errorf("dnsq: %w", err)
 	}
-
-	var out Result
 
 	for _, t := range []dnsmessage.Type{dnsmessage.TypeA, dnsmessage.TypeAAAA} {
-		r, err := c.query(ctx, n, t)
+		m, err := c.query(ctx, n, t)
 		if errors.Is(err, ErrNotFound) {
 			continue
 		}
 
 		if err != nil {
-			return Result{}, err
+			return Result{}, "", err
 		}
 
+		r, next := parse(m, n, t)
 		out.Addrs = append(out.Addrs, r.Addrs...)
 		out.TTL = max(out.TTL, r.TTL)
+
+		if len(r.Addrs) == 0 && next != "" {
+			alias = next
+		}
 	}
 
 	if len(out.Addrs) == 0 {
-		return Result{}, ErrNotFound
+		return out, alias, ErrNotFound
 	}
 
 	slices.SortFunc(out.Addrs, netip.Addr.Compare)
 	out.Addrs = slices.Compact(out.Addrs)
 
-	return out, nil
+	return out, "", nil
 }
 
-func (c *Client) query(ctx context.Context, n dnsmessage.Name, t dnsmessage.Type) (Result, error) {
+func fqdn(name string) string {
+	if strings.HasSuffix(name, ".") {
+		return name
+	}
+
+	return name + "."
+}
+
+// query asks the servers in order until one answers. A name that does
+// not exist is ErrNotFound.
+func (c *Client) query(ctx context.Context, n dnsmessage.Name, t dnsmessage.Type) (*dnsmessage.Message, error) {
 	var last error
 
 	for _, s := range c.Servers {
-		r, err := c.ask(ctx, s, n, t)
+		m, err := c.ask(ctx, s, n, t)
 		if err == nil || errors.Is(err, ErrNotFound) {
-			return r, err
+			return m, err
 		}
 
 		last = err
@@ -144,7 +171,7 @@ func (c *Client) query(ctx context.Context, n dnsmessage.Name, t dnsmessage.Type
 		}
 	}
 
-	return Result{}, last
+	return nil, last
 }
 
 func (c *Client) dial(ctx context.Context, network, addr string) (net.Conn, error) {
@@ -158,8 +185,8 @@ func (c *Client) dial(ctx context.Context, network, addr string) (net.Conn, erro
 }
 
 // ask sends one query over UDP and repeats it over TCP if the answer was
-// truncated.
-func (c *Client) ask(ctx context.Context, server netip.AddrPort, n dnsmessage.Name, t dnsmessage.Type) (Result, error) {
+// truncated. It checks that the answer belongs to the question.
+func (c *Client) ask(ctx context.Context, server netip.AddrPort, n dnsmessage.Name, t dnsmessage.Type) (*dnsmessage.Message, error) {
 	var idb [2]byte
 
 	_, _ = rand.Read(idb[:]) // crypto/rand.Read never fails on Linux (Go 1.24+)
@@ -167,36 +194,40 @@ func (c *Client) ask(ctx context.Context, server netip.AddrPort, n dnsmessage.Na
 	id := binary.BigEndian.Uint16(idb[:])
 
 	q := dnsmessage.Message{
-		Header:    dnsmessage.Header{ID: id, RecursionDesired: true},
+		Header:    dnsmessage.Header{ID: id, RecursionDesired: !c.noRecursion},
 		Questions: []dnsmessage.Question{{Name: n, Type: t, Class: dnsmessage.ClassINET}},
 	}
 
 	b, err := q.Pack()
 	if err != nil {
-		return Result{}, fmt.Errorf("dnsq: %w", err)
+		return nil, fmt.Errorf("dnsq: %w", err)
 	}
 
 	resp, err := c.exchange(ctx, "udp", server, b)
 	if err != nil {
-		return Result{}, err
+		return nil, err
 	}
 
 	var m dnsmessage.Message
 	if err := m.Unpack(resp); err != nil {
-		return Result{}, fmt.Errorf("dnsq: bad answer: %w", err)
+		return nil, fmt.Errorf("dnsq: bad answer: %w", err)
 	}
 
 	if m.Truncated {
 		if resp, err = c.exchange(ctx, "tcp", server, b); err != nil {
-			return Result{}, err
+			return nil, err
 		}
 
 		if err := m.Unpack(resp); err != nil {
-			return Result{}, fmt.Errorf("dnsq: bad answer: %w", err)
+			return nil, fmt.Errorf("dnsq: bad answer: %w", err)
 		}
 	}
 
-	return parse(&m, id, n, t)
+	if err := check(&m, id, n, t); err != nil {
+		return nil, err
+	}
+
+	return &m, nil
 }
 
 func (c *Client) exchange(ctx context.Context, network string, server netip.AddrPort, q []byte) ([]byte, error) {
@@ -207,9 +238,10 @@ func (c *Client) exchange(ctx context.Context, network string, server netip.Addr
 
 	defer func() { _ = conn.Close() }()
 
-	deadline, ok := ctx.Deadline()
-	if !ok {
-		deadline = time.Now().Add(5 * time.Second)
+	// A server that does not answer must leave time for the next one.
+	deadline := time.Now().Add(exchangeTimeout)
+	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
+		deadline = d
 	}
 
 	if err := conn.SetDeadline(deadline); err != nil {
@@ -249,29 +281,32 @@ func (c *Client) exchange(ctx context.Context, network string, server netip.Addr
 	return buf[:k], nil
 }
 
-// parse takes the records of type t for n, following CNAMEs inside the
-// answer section.
-func parse(m *dnsmessage.Message, id uint16, n dnsmessage.Name, t dnsmessage.Type) (Result, error) {
-	if !m.Response || m.ID != id || len(m.Questions) != 1 || m.Questions[0].Name != n || m.Questions[0].Type != t {
-		return Result{}, errors.New("dnsq: answer does not match the question")
+// check refuses an answer to another question and maps the error codes.
+func check(m *dnsmessage.Message, id uint16, n dnsmessage.Name, t dnsmessage.Type) error {
+	if !m.Response || m.ID != id || len(m.Questions) != 1 || !strings.EqualFold(m.Questions[0].Name.String(), n.String()) || m.Questions[0].Type != t {
+		return errors.New("dnsq: answer does not match the question")
 	}
 
 	switch m.RCode {
 	case dnsmessage.RCodeSuccess:
+		return nil
 	case dnsmessage.RCodeNameError:
-		return Result{}, ErrNotFound
+		return ErrNotFound
 	case dnsmessage.RCodeFormatError, dnsmessage.RCodeServerFailure, dnsmessage.RCodeNotImplemented, dnsmessage.RCodeRefused:
-		return Result{}, fmt.Errorf("dnsq: server answered %v", m.RCode)
+		return fmt.Errorf("dnsq: server answered %v", m.RCode)
 	default:
-		return Result{}, fmt.Errorf("dnsq: server answered %v", m.RCode)
+		return fmt.Errorf("dnsq: server answered %v", m.RCode)
 	}
+}
 
-	var out Result
-
+// parse takes the records of type t for n, following CNAMEs inside the
+// answer section. When the chain ends in a name the answer has no records
+// for, next is that name.
+func parse(m *dnsmessage.Message, n dnsmessage.Name, t dnsmessage.Type) (out Result, next string) {
 	want := n
 
 	for range maxCNAMEs + 1 {
-		next := want
+		nx := want
 
 		for _, a := range m.Answers {
 			if !strings.EqualFold(a.Header.Name.String(), want.String()) || a.Header.Class != dnsmessage.ClassINET {
@@ -292,21 +327,21 @@ func parse(m *dnsmessage.Message, id uint16, n dnsmessage.Name, t dnsmessage.Typ
 					out.TTL = max(out.TTL, ttl)
 				}
 			case *dnsmessage.CNAMEResource:
-				next = b.CNAME
+				nx = b.CNAME
 				out.TTL = max(out.TTL, ttl)
 			}
 		}
 
-		if len(out.Addrs) > 0 || next == want {
+		if len(out.Addrs) > 0 || nx == want {
 			break
 		}
 
-		want = next
+		want = nx
 	}
 
-	if len(out.Addrs) == 0 {
-		return Result{}, ErrNotFound
+	if len(out.Addrs) == 0 && !strings.EqualFold(want.String(), n.String()) {
+		return out, want.String()
 	}
 
-	return out, nil
+	return out, ""
 }

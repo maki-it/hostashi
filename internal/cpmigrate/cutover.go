@@ -33,6 +33,9 @@ var (
 	ErrCutoverRunning = errors.New("cpmigrate: a cut-over of this site is still waiting")
 	// ErrDomainNotFound means a domain does not exist or has no address.
 	ErrDomainNotFound = errors.New("cpmigrate: no such domain or no address")
+	// ErrNameServersDisagree is a domain the zone's name servers answer
+	// differently for: a secondary has not taken the change yet.
+	ErrNameServersDisagree = errors.New("cpmigrate: the zone's name servers do not agree yet")
 	// ErrSiteState means the site does not exist or is not active.
 	ErrSiteState = errors.New("cpmigrate: the site does not exist or is not active")
 )
@@ -59,8 +62,10 @@ type DomainAnswer struct {
 	Addrs  []string `json:"addrs"`
 	// Here is true when the domain resolves only to this server.
 	Here bool `json:"here"`
-	// TTL is the time in seconds a resolver may keep the answer; nil
-	// when the lookup failed. A caching resolver reports what is left.
+	// TTL is the time in seconds a resolver may keep the answer, as the
+	// zone sets it; nil when the lookup failed. When the zone's name
+	// servers cannot be reached, a caching resolver answers and reports
+	// what is left.
 	TTL   *int64 `json:"ttl,omitempty"`
 	Error string `json:"error,omitempty"`
 }
@@ -356,6 +361,8 @@ func lookupError(err error) string {
 	switch {
 	case errors.Is(err, ErrDomainNotFound), errors.As(err, &de) && de.IsNotFound:
 		return "no such domain or no address"
+	case errors.Is(err, ErrNameServersDisagree):
+		return "the zone's name servers do not agree yet"
 	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &ne) && ne.Timeout():
 		return "lookup timed out"
 	default:
