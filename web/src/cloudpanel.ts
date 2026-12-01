@@ -32,6 +32,9 @@ export type PlanSite = {
   homeInodes?: number; // files and directories in the old home, missing if not measured
   action: PlanAction;
   reasons: PlanReason[];
+  // The plan skips the site only because it is here already: it was created
+  // from the plan (or by hand), and the import copies the old files into it.
+  exists?: boolean;
   source: string;
 };
 
@@ -224,9 +227,10 @@ export const trustSourceHostKey = (key: string) => request<SourceInfo>("PUT", so
 export const newDBPassword = () => request<DBCredentials>("POST", source + "/database");
 
 // A site the plan skips only because it exists here was created from the
-// plan (or by hand): the import copies the old files into it.
-export const existsHere = (s: PlanSite) =>
-  s.action === "skip" && s.reasons.some((r) => r.code === "site_exists") && s.reasons.every((r) => r.code === "site_exists" || r.code === "domain_taken");
+// plan (or by hand): the import copies the old files into it. The server
+// decides, since only it knows which reasons skip a site and which only
+// ask for a review.
+export const existsHere = (s: PlanSite) => s.action === "skip" && s.exists === true;
 
 const hostRe = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
 const ipv4Re = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;

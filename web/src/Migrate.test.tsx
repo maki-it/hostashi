@@ -149,7 +149,8 @@ describe("Migrate", () => {
       [`GET ${base}/reports/r1`]: () => ({ body: { ...report, plan: plan(sites) } }),
       "GET /api/v1/php/versions": { body: { installed: ["8.3", "8.4"], supported: ["8.3", "8.4", "8.5"], legacy: ["8.2"] } },
       [`POST ${base}/reports/r1/sites/shop`]: () => {
-        sites = [{ ...sites[0]!, action: "skip", reasons: exists }, sites[1]!];
+        // The plan keeps the review reasons next to the skip ones.
+        sites = [{ ...sites[0]!, action: "skip", reasons: [...exists, ...sites[0]!.reasons], exists: true }, sites[1]!];
         return { status: 201, body: sites[0] };
       },
       "GET /api/v1/databases": { body: { databases: [{ name: "shop", site: "shop", users: [], createdAt: "" }] } },
@@ -434,7 +435,7 @@ describe("Migrate", () => {
     mockFetch({
       [`GET ${base}/source`]: { body: readySource },
       [`GET ${base}/reports`]: { body: { reports: [report] } },
-      [`GET ${base}/reports/r1`]: { body: { ...report, plan: plan([{ ...planSite("shop", "skip"), reasons: exists }]) } },
+      [`GET ${base}/reports/r1`]: { body: { ...report, plan: plan([{ ...planSite("shop", "skip"), reasons: exists, exists: true }]) } },
       "GET /api/v1/php/versions": { body: { installed: ["8.3"], supported: ["8.3"], legacy: [] } },
       "GET /api/v1/databases": { body: { databases: [] } },
       [`GET ${base}/imports?site=shop`]: { body: { imports: [{ ...done, skippedPaths: undefined }] } },
@@ -502,7 +503,7 @@ describe("Migrate", () => {
           releases: ["22", "24", "26"].map((major) => ({ major, version: major + ".0.0", codename: "", end: "2029-04-30" })),
         },
       },
-      [`POST ${base}/reports/r1/sites/api`]: { status: 201, body: { ...api, action: "skip", reasons: exists } },
+      [`POST ${base}/reports/r1/sites/api`]: { status: 201, body: { ...api, action: "skip", reasons: exists, exists: true } },
       "GET /api/v1/databases": { body: { databases: [] } },
       [`GET ${base}/imports?site=api`]: { body: { imports: [] } },
       [`GET ${base}/sites/api/cutover`]: noCutover,
@@ -538,7 +539,7 @@ describe("Migrate", () => {
           releases: ["3.12", "3.13", "3.14"].map((line) => ({ line, version: line + ".0", build: "20261110", end: "2030-10-31" })),
         },
       },
-      [`POST ${base}/reports/r1/sites/blog`]: { status: 201, body: { ...blog, action: "skip", reasons: exists } },
+      [`POST ${base}/reports/r1/sites/blog`]: { status: 201, body: { ...blog, action: "skip", reasons: exists, exists: true } },
       "GET /api/v1/databases": { body: { databases: [] } },
       [`GET ${base}/imports?site=blog`]: { body: { imports: [] } },
       [`GET ${base}/sites/blog/cutover`]: noCutover,
@@ -556,7 +557,7 @@ describe("Migrate", () => {
 
   it("tells that a created Python site needs its packages", async () => {
     const report = { id: "r1", sites: 1, createdAt: "2026-11-19T09:00:00Z" };
-    const blog: PlanSite = { ...planSite("blog", "skip", exists), type: "python", php: "", python: "3.13", customSnippets: 0 };
+    const blog: PlanSite = { ...planSite("blog", "skip", exists), exists: true, type: "python", php: "", python: "3.13", customSnippets: 0 };
     mockFetch({
       [`GET ${base}/source`]: { body: readySource },
       [`GET ${base}/reports`]: { body: { reports: [report] } },
@@ -572,7 +573,7 @@ describe("Migrate", () => {
 
   it("shows a created reverse proxy site without a file import", async () => {
     const report = { id: "r1", sites: 1, createdAt: "2026-11-19T09:00:00Z" };
-    const portal: PlanSite = { ...planSite("portal", "skip", exists), type: "proxy", php: "", proxy: "http://10.0.0.5:8080", customSnippets: 1 };
+    const portal: PlanSite = { ...planSite("portal", "skip", exists), exists: true, type: "proxy", php: "", proxy: "http://10.0.0.5:8080", customSnippets: 1 };
     mockFetch({
       [`GET ${base}/source`]: { body: readySource },
       [`GET ${base}/reports`]: { body: { reports: [report] } },
@@ -595,7 +596,7 @@ describe("Migrate", () => {
     const calls = mockFetch({
       [`GET ${base}/source`]: { body: readySource },
       [`GET ${base}/reports`]: { body: { reports: [report] } },
-      [`GET ${base}/reports/r1`]: { body: { ...report, plan: plan([{ ...planSite("shop", "skip"), customSnippets: 3, reasons: exists }]) } },
+      [`GET ${base}/reports/r1`]: { body: { ...report, plan: plan([{ ...planSite("shop", "skip"), customSnippets: 3, reasons: exists, exists: true }]) } },
       "GET /api/v1/php/versions": { body: { installed: ["8.3"], supported: ["8.3"], legacy: [] } },
       "GET /api/v1/databases": { body: { databases: [] } },
       [`GET ${base}/imports?site=shop`]: { body: { imports: [] } },
