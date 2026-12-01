@@ -339,3 +339,50 @@ func TestStop(t *testing.T) {
 		t.Fatalf("without a stopper: %v", err)
 	}
 }
+
+// Set reloads systemd only when a changed file belongs to a unit it has
+// loaded; a new site's slices are read when they are first used.
+func TestSetSkipsReloadForUnloadedSlices(t *testing.T) {
+	ctx := context.Background()
+	ctl := &countCtl{}
+	loaded := map[string]bool{}
+
+	var loadErr error
+
+	m := &Manager{Dir: t.TempDir(), Ctl: ctl, Loaded: func(_ context.Context, unit string) (bool, error) {
+		return loaded[unit], loadErr
+	}}
+
+	l := Limits{MemoryMax: 1 << 30, TasksMax: 256}
+	if err := m.Set(ctx, "shop", 1234, l); err != nil {
+		t.Fatal(err)
+	}
+
+	if ctl.reloads != 0 || len(ctl.sets) != 2 {
+		t.Fatalf("new site: %d reloads, applied %q", ctl.reloads, ctl.sets)
+	}
+
+	// The site slice is loaded now: a change reloads.
+	loaded["hostashi-site-shop.slice"] = true
+	l.TasksMax = 512
+
+	if err := m.Set(ctx, "shop", 1234, l); err != nil || ctl.reloads != 1 {
+		t.Fatalf("loaded slice changed: %d reloads, %v", ctl.reloads, err)
+	}
+
+	// Only the user slice is loaded (an SSH session): it reloads too.
+	loaded = map[string]bool{"user-1234.slice": true}
+	l.TasksMax = 1024
+
+	if err := m.Set(ctx, "shop", 1234, l); err != nil || ctl.reloads != 2 {
+		t.Fatalf("loaded user slice changed: %d reloads, %v", ctl.reloads, err)
+	}
+
+	// The bus cannot answer: reload.
+	loaded, loadErr = map[string]bool{}, errors.New("no bus")
+	l.TasksMax = 2048
+
+	if err := m.Set(ctx, "shop", 1234, l); err != nil || ctl.reloads != 3 {
+		t.Fatalf("unknown state: %d reloads, %v", ctl.reloads, err)
+	}
+}

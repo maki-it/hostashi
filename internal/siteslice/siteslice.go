@@ -97,6 +97,12 @@ type Manager struct {
 	// ControlDir holds the runtime drop-ins of SetSliceProperties, removed
 	// with the slice. Empty: leave them (they vanish on reboot).
 	ControlDir string
+	// Loaded reports whether systemd has a unit loaded. Set skips the
+	// daemon-reload when no changed file belongs to a loaded unit: systemd
+	// reads the files of a unit when it first loads it, and a reload
+	// re-reads every unit (about 3 s with 1000 sites). Nil, or an error,
+	// reloads.
+	Loaded func(ctx context.Context, unit string) (bool, error)
 
 	mu sync.Mutex
 }
@@ -232,7 +238,7 @@ func (m *Manager) Set(ctx context.Context, user string, uid uint32, l Limits) er
 		return err
 	}
 
-	if changed || userChanged {
+	if (changed && m.loaded(ctx, Name(user))) || (userChanged && m.loaded(ctx, UserSlice(uid))) {
 		if err := m.Ctl.DaemonReload(ctx); err != nil {
 			return err
 		}
@@ -243,6 +249,18 @@ func (m *Manager) Set(ctx context.Context, user string, uid uint32, l Limits) er
 	}
 
 	return m.Ctl.SetSliceProperties(ctx, UserSlice(uid), l.properties())
+}
+
+// loaded reports whether systemd may hold an old copy of unit: true unless
+// Loaded says it has not loaded the unit.
+func (m *Manager) loaded(ctx context.Context, unit string) bool {
+	if m.Loaded == nil {
+		return true
+	}
+
+	ok, err := m.Loaded(ctx, unit)
+
+	return err != nil || ok
 }
 
 func writeIfChanged(name string, content []byte) (bool, error) {

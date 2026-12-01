@@ -1518,7 +1518,7 @@ const PHPSocketDir = "/run/hostashi-php"
 
 // openPHP builds the production PHP manager. Without systemctl (not a
 // systemd host) PHP is unavailable.
-func openPHP(stateDir string, log *slog.Logger) *php.Manager {
+func openPHP(stateDir string, loaded func(context.Context, string) (bool, error), log *slog.Logger) *php.Manager {
 	if _, err := os.Stat(phpctl.Systemctl); err != nil {
 		if log != nil {
 			log.Warn("systemctl not found, PHP disabled", "path", phpctl.Systemctl)
@@ -1542,7 +1542,29 @@ func openPHP(stateDir string, log *slog.Logger) *php.Manager {
 		Slice:      siteslice.Name,
 		Installed:  phpctl.Installed,
 		VersionDir: php.VersionDir,
+		Loaded:     loaded,
+		Running:    runningUnits(sysconf.New()),
 		Log:        log,
+	}
+}
+
+// runningUnits returns the php.Manager.Running of the system bus: the
+// units systemd reports enabled and active.
+func runningUnits(bus *sysconf.Client) func(context.Context, []string) (map[string]bool, error) {
+	return func(ctx context.Context, units []string) (map[string]bool, error) {
+		st, err := bus.ServiceStates(ctx, units)
+		if err != nil {
+			return nil, err
+		}
+
+		r := make(map[string]bool, len(st))
+		for _, u := range st {
+			if u.Load == "loaded" && u.Active == "active" && u.UnitFile == "enabled" {
+				r[u.Name] = true
+			}
+		}
+
+		return r, nil
 	}
 }
 
@@ -1599,8 +1621,12 @@ func Run(ctx context.Context, cfg Config) error {
 		cfg.LogRotate = logrotate.File
 	}
 
+	// One deferred daemon-reload for the units the PHP pools and the
+	// slices did not reload at once.
+	lazy := &lazyReload{loaded: sysconf.New().UnitLoaded, reload: phpctl.Controller{}.DaemonReload, delay: lazyReloadDelay, log: cfg.Log}
+
 	if cfg.PHP == nil {
-		cfg.PHP = openPHP(cfg.StateDir, cfg.Log)
+		cfg.PHP = openPHP(cfg.StateDir, lazy.Loaded, cfg.Log)
 	}
 
 	if cfg.Certs == nil {
@@ -1633,7 +1659,10 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 
 	if cfg.Slices == nil {
-		cfg.Slices = &siteslice.Manager{Dir: siteslice.DefaultDir, Ctl: phpctl.Controller{}, ControlDir: siteslice.DefaultControlDir}
+		cfg.Slices = &siteslice.Manager{
+			Dir: siteslice.DefaultDir, Ctl: phpctl.Controller{}, ControlDir: siteslice.DefaultControlDir,
+			Loaded: lazy.Loaded,
+		}
 	}
 
 	if cfg.SSH == nil {
