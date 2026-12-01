@@ -297,11 +297,8 @@ func siteOf(s scan.Site, t Target, users, domains map[string]int) Site {
 		pythonPlan(&ps, s, t, review)
 	}
 
-	switch {
-	case ps.Custom == 0:
-	case s.Type == typeProxy:
-		review("custom_snippets_proxy", fmt.Sprintf("%d nginx directives are not carried over: reverse proxy sites take no snippets yet", ps.Custom))
-	default:
+	// Reverse proxy sites take snippets too (ADR-0086).
+	if ps.Custom > 0 {
 		review("custom_snippets", fmt.Sprintf("%d nginx directives need a one-time review (ADR-0017 Part 2)", ps.Custom))
 	}
 

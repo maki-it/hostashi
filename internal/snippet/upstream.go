@@ -113,15 +113,28 @@ func (c *checker) walk(ds []nginxconf.Directive, parent string) {
 	}
 }
 
+// Owned reports whether d is a line that Hostashi renders itself next to
+// a proxy_pass to the site's upstream: proxy_http_version or one of the
+// forwarded headers, and with pass also proxy_pass. It returns what the
+// line sets, for a message. The CloudPanel importer drops such lines from
+// a draft instead of refusing it.
+func Owned(d nginxconf.Directive, pass bool) (string, bool) {
+	switch {
+	case d.Name == "proxy_pass" && pass, d.Name == "proxy_http_version":
+		return d.Name, true
+	case d.Name == "proxy_set_header" && len(d.Args) > 0 && ownedHeaders[strings.ToLower(d.Args[0])]:
+		return "the " + d.Args[0] + " header", true
+	}
+
+	return "", false
+}
+
 // owned refuses Hostashi's own proxy lines in ds; pass also refuses
 // proxy_pass itself.
 func (c *checker) owned(ds []nginxconf.Directive, format string, pass bool) {
 	for _, d := range ds {
-		switch {
-		case d.Name == "proxy_pass" && pass, d.Name == "proxy_http_version":
-			c.add(d.Line, d.Name+": "+fmt.Sprintf(format, d.Name))
-		case d.Name == "proxy_set_header" && len(d.Args) > 0 && ownedHeaders[strings.ToLower(d.Args[0])]:
-			c.add(d.Line, d.Name+": "+fmt.Sprintf(format, "the "+d.Args[0]+" header"))
+		if what, ok := Owned(d, pass); ok {
+			c.add(d.Line, d.Name+": "+fmt.Sprintf(format, what))
 		}
 	}
 }

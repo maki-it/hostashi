@@ -119,3 +119,64 @@ func TestDraftKeepsUnparsable(t *testing.T) {
 		t.Fatalf("%+v", r.Items)
 	}
 }
+
+// TestDraftProxy carries a reverse proxy site's directives over
+// (ADR-0086): no files, and the connection lines next to the own target
+// are left to Hostashi.
+func TestDraftProxy(t *testing.T) {
+	s := scan.Site{User: "app", Type: "proxy", Upstream: "http://10.0.0.5:8080", Custom: []scan.Custom{
+		custom("location /", "location / {\n proxy_pass http://10.0.0.5:8080;\n proxy_http_version 1.1;\n proxy_set_header Host $host;\n proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n proxy_read_timeout 300s;\n proxy_set_header X-Tenant shop;\n}", 5),
+		custom("location /ws/", "location /ws/ {\n proxy_pass http://10.0.0.5:8080/socket/;\n proxy_set_header Upgrade $http_upgrade;\n proxy_set_header Connection \"upgrade\";\n proxy_read_timeout 1h;\n}", 6),
+		custom("location /static/", "location /static/ { alias /home/app/static/; }", 7),
+		custom("location /api/", "location /api/ { proxy_pass https://api.example.com/; proxy_set_header Host api.example.com; }", 8),
+		custom("server: add_header", "add_header X-A b;", 9),
+	}}
+	tg := Target{NoFiles: true, Upstream: "http://10.0.0.5:8080"}
+
+	r := Draft(s, tg)
+
+	want := map[int]Action{5: Rewritten, 6: Rewritten, 7: Dropped, 8: Kept, 9: Kept}
+	for _, it := range r.Items {
+		if it.Action != want[it.Line] {
+			t.Errorf("line %d (%s): %s %q, want %s", it.Line, it.Context, it.Action, it.Reason, want[it.Line])
+		}
+	}
+
+	if strings.Contains(r.Root, "proxy_pass") || strings.Contains(r.Root, "Host") || !strings.Contains(r.Root, "proxy_read_timeout 300s;") || !strings.Contains(r.Root, "X-Tenant") {
+		t.Errorf("root draft:\n%s", r.Root)
+	}
+
+	if !strings.Contains(r.Server, "proxy_pass http://10.0.0.5:8080/socket/;") || strings.Contains(r.Server, "Upgrade") || strings.Contains(r.Server, "upgrade") {
+		t.Errorf("server draft:\n%s", r.Server)
+	}
+
+	// Another host keeps its own Host header.
+	if !strings.Contains(r.Server, "proxy_set_header Host api.example.com;") {
+		t.Errorf("other host lost its header:\n%s", r.Server)
+	}
+
+	for slot, src := range map[snippet.Slot]string{snippet.SlotServer: r.Server, snippet.SlotRoot: r.Root} {
+		if _, err := snippet.Check(src, slot, tg.Site()); err != nil {
+			t.Errorf("%s draft fails the check: %v", slot, err)
+		}
+	}
+}
+
+// TestDraftNodePort points a CloudPanel Node.js site's old port at the
+// app's new one.
+func TestDraftNodePort(t *testing.T) {
+	s := scan.Site{User: "node", Type: "nodejs", Upstream: "http://127.0.0.1:3000", Custom: []scan.Custom{
+		custom("location /ws/", "location /ws/ { proxy_pass http://127.0.0.1:3000/ws/; proxy_set_header Connection \"upgrade\"; proxy_read_timeout 1h; }", 4),
+		custom("location /other/", "location /other/ { proxy_pass http://127.0.0.1:4000; }", 5),
+	}}
+	tg := Target{Home: "/home/node", WebRoot: "/home/node/htdocs", Upstream: "http://127.0.0.1:20001"}
+
+	r := Draft(s, tg)
+	if len(r.Items) != 2 || r.Items[0].Action != Rewritten || r.Items[1].Action != Kept {
+		t.Fatalf("%+v", r.Items)
+	}
+
+	if !strings.Contains(r.Server, "proxy_pass http://127.0.0.1:20001/ws/;") || strings.Contains(r.Server, "Connection") || !strings.Contains(r.Server, "proxy_pass http://127.0.0.1:4000;") {
+		t.Errorf("server draft:\n%s", r.Server)
+	}
+}

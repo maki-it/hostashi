@@ -586,7 +586,8 @@ describe("Migrate", () => {
     expect(screen.getByText("http://10.0.0.5:8080")).toBeInTheDocument();
     expect(screen.getByText(/no files or databases to copy/)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Files and databases" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Custom nginx" })).not.toBeInTheDocument();
+    // Its nginx directives are reviewed like those of other sites (ADR-0086).
+    expect(screen.getByRole("heading", { name: "Custom nginx" })).toBeInTheDocument();
     expect(screen.queryByText("Old files")).not.toBeInTheDocument();
   });
 

@@ -12,6 +12,7 @@ import (
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/cloudpanel/snippetdraft"
 	"github.com/maki-it/hostashi/internal/store"
+	"github.com/maki-it/hostashi/internal/web"
 )
 
 // SnippetCheck calls site.snippets.check.
@@ -121,8 +122,10 @@ func (s *Service) SetSnippets(ctx context.Context, actor int64, name, server, ro
 	return s.st.SiteSnippets(ctx, site.ID)
 }
 
-// SnippetTarget returns the paths of an active site on this server that
-// snippets may use: home, document root and own PHP socket (ADR-0029).
+// SnippetTarget returns what snippets of an active site on this server may
+// use: home, document root and own PHP socket (ADR-0029), and the own target
+// of a reverse proxy or app site, which has no home on a proxy site
+// (ADR-0086).
 func (s *Service) SnippetTarget(ctx context.Context, name string) (snippetdraft.Target, error) {
 	site, err := s.Get(ctx, name)
 	if err != nil {
@@ -133,16 +136,23 @@ func (s *Service) SnippetTarget(ctx context.Context, name string) (snippetdraft.
 		return snippetdraft.Target{}, ErrState
 	}
 
-	if noFiles(site.Type) {
+	if site.Type == store.SiteTypeRedirect {
 		return snippetdraft.Target{}, ErrSiteType
 	}
 
-	res, err := s.ag.SnippetCheck(ctx, agentapi.SnippetCheckRequest{User: site.Name, PHP: site.PHP != ""})
+	req := snippetCheckRequest(site, "", "")
+
+	res, err := s.ag.SnippetCheck(ctx, req)
 	if err != nil {
 		return snippetdraft.Target{}, err
 	}
 
-	return snippetdraft.Target{Home: res.Home, WebRoot: res.WebRoot, PHPSocket: res.PHPSocket}, nil
+	ss, err := web.SnippetSite(res.Home, res.PHPSocket, req.Proxy, req.Domains, req.App)
+	if err != nil {
+		return snippetdraft.Target{}, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+
+	return snippetdraft.Target{Home: res.Home, WebRoot: res.WebRoot, PHPSocket: res.PHPSocket, NoFiles: ss.NoFiles, Upstream: ss.Upstream}, nil
 }
 
 // snippetCheckRequest is the agent's check of a site's snippets: a

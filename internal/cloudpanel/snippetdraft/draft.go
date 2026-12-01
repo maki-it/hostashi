@@ -8,13 +8,17 @@
 // The draft drops what Hostashi renders itself (ACME, listen, TLS) or no
 // longer ships (pagespeed), moves the body of a custom "location /" into the
 // location / slot, points paths from the old document root and home at the
-// new ones and fastcgi_pass at the site's own socket. Every directive is then
+// new ones and fastcgi_pass at the site's own socket. On a reverse proxy or
+// app site, a proxy_pass to the old upstream points at the site's own target
+// and the connection lines that Hostashi renders next to it are left out
+// (ADR-0086). Every directive is then
 // checked on its own, so one rejected line does not take the others with it.
 // Every entry of the scan is accounted for in Items.
 package snippetdraft
 
 import (
 	"path"
+	"regexp"
 	"strings"
 
 	"github.com/maki-it/hostashi/internal/cloudpanel/scan"
@@ -56,6 +60,16 @@ type Target struct {
 	WebRoot string
 	// PHPSocket is the site's own PHP-FPM socket, empty for no PHP.
 	PHPSocket string
+	// NoFiles marks a reverse proxy site, which has no home (ADR-0086).
+	NoFiles bool
+	// Upstream is the base URL of the site's own target: the reverse
+	// proxy's target or the app's loopback port; empty for other sites.
+	Upstream string
+}
+
+// Site is what the snippet check needs to know about the target.
+func (t Target) Site() snippet.Site {
+	return snippet.Site{Home: t.Home, PHPSocket: t.PHPSocket, NoFiles: t.NoFiles, Upstream: t.Upstream}
 }
 
 // Draft builds the snippet draft of one scanned site.
@@ -65,6 +79,7 @@ func Draft(s scan.Site, t Target) Result {
 		oldRoot: s.DocRoot,
 		oldHome: "/home/" + s.User,
 		newRoot: t.WebRoot,
+		oldUp:   upstreamBase(s.Upstream),
 		seen:    map[string]bool{},
 		res:     Result{Items: []Item{}},
 	}
@@ -82,6 +97,7 @@ func Draft(s scan.Site, t Target) Result {
 type builder struct {
 	t                         Target
 	oldRoot, oldHome, newRoot string
+	oldUp                     string
 	seen                      map[string]bool
 	server, root              []nginxconf.Directive
 	res                       Result
@@ -129,16 +145,26 @@ func (b *builder) entry(c scan.Custom) {
 	}
 
 	slot, body := snippet.SlotServer, ds
+	rootOwned := false
 
 	if d.Name == "location" && len(d.Args) == 1 && d.Args[0] == "/" {
 		// Hostashi owns location /; its body goes into the location /
-		// slot, without the try_files Hostashi renders itself.
+		// slot, without the try_files Hostashi renders itself and, on a
+		// proxy or app site, without its proxy_pass and connection lines.
 		slot, body = snippet.SlotRoot, nil
 
 		for _, x := range d.Block {
-			if x.Name != "try_files" {
-				body = append(body, x)
+			if x.Name == "try_files" {
+				continue
 			}
+
+			if _, owned := snippet.Owned(x, true); b.t.Upstream != "" && owned {
+				rootOwned = true
+
+				continue
+			}
+
+			body = append(body, x)
 		}
 
 		if len(body) == 0 {
@@ -153,9 +179,12 @@ func (b *builder) entry(c scan.Custom) {
 		changed = b.rewrite(&body[i]) || changed
 	}
 
+	body, stripped := b.strip(body)
+	stripped = stripped || rootOwned
+
 	text := snippet.Render(body, "")
 
-	checked, err := snippet.Check(text, slot, snippet.Site{Home: b.t.Home, PHPSocket: b.t.PHPSocket})
+	checked, err := snippet.Check(text, slot, b.t.Site())
 	if err != nil {
 		b.item(c, slot, Dropped, strings.TrimPrefix(err.Error(), "snippet: "))
 
@@ -168,9 +197,12 @@ func (b *builder) entry(c scan.Custom) {
 		b.server = append(b.server, checked...)
 	}
 
-	if changed {
-		b.item(c, slot, Rewritten, "paths or the PHP socket point at the new server")
-	} else {
+	switch {
+	case stripped:
+		b.item(c, slot, Rewritten, "points at the site's own target; Hostashi adds the connection lines itself")
+	case changed:
+		b.item(c, slot, Rewritten, "paths, the PHP socket or the app port point at the new server")
+	default:
 		b.item(c, slot, Kept, "")
 	}
 }
@@ -202,6 +234,13 @@ func (b *builder) rewrite(d *nginxconf.Directive) bool {
 		if len(d.Args) == 1 {
 			if p, ok := b.movePath(d.Args[0]); ok {
 				d.Args = []string{p}
+				changed = true
+			}
+		}
+	case "proxy_pass":
+		if b.oldUp != "" && b.t.Upstream != "" && len(d.Args) == 1 {
+			if base, rest := splitUpstream(d.Args[0]); base != "" && strings.EqualFold(base, b.oldUp) && d.Args[0] != b.t.Upstream+rest {
+				d.Args = []string{b.t.Upstream + rest}
 				changed = true
 			}
 		}
@@ -239,4 +278,64 @@ func (b *builder) movePath(p string) (string, bool) {
 	}
 
 	return out, out != p
+}
+
+// upstreamRe splits a proxy_pass URL into its base (scheme, host, port)
+// and the rest.
+var upstreamRe = regexp.MustCompile(`^(https?://[^/?#$]+)(.*)$`)
+
+func splitUpstream(u string) (string, string) {
+	m := upstreamRe.FindStringSubmatch(u)
+	if m == nil {
+		return "", ""
+	}
+
+	return m[1], m[2]
+}
+
+func upstreamBase(u string) string {
+	base, _ := splitUpstream(u)
+
+	return base
+}
+
+// strip leaves out the lines that Hostashi renders next to a proxy_pass to
+// the site's own target, in every block that has one, and reports whether
+// it left out any.
+func (b *builder) strip(ds []nginxconf.Directive) ([]nginxconf.Directive, bool) {
+	site := b.t.Site()
+	if site.Upstream == "" {
+		return ds, false
+	}
+
+	own, stripped := false, false
+
+	for _, d := range ds {
+		if d.Name == "proxy_pass" && len(d.Args) == 1 {
+			if _, ok := snippet.Own(d.Args[0], site); ok {
+				own = true
+			}
+		}
+	}
+
+	out := make([]nginxconf.Directive, 0, len(ds))
+
+	for _, d := range ds {
+		if _, owned := snippet.Owned(d, false); own && owned {
+			stripped = true
+
+			continue
+		}
+
+		if d.IsBlock() {
+			var s bool
+
+			d.Block, s = b.strip(d.Block)
+			stripped = stripped || s
+		}
+
+		out = append(out, d)
+	}
+
+	return out, stripped
 }

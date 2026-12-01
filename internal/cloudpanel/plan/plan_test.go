@@ -262,7 +262,7 @@ func TestBuildProxySite(t *testing.T) {
 	s := proxy("http://10.0.0.5")
 	s.Custom = []scan.Custom{{Raw: "add_header X-A b;"}}
 
-	if got := one(s, plan.Target{}); !hasCode(got, "custom_snippets_proxy") || hasCode(got, "custom_snippets") {
+	if got := one(s, plan.Target{}); !hasCode(got, "custom_snippets") {
 		t.Errorf("snippets: %v", got.Reasons)
 	}
 }

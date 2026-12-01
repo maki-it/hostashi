@@ -186,7 +186,7 @@ Notes on how the reverse proxy decision above is built; they change no decision.
 - The name is resolved when the site is saved (an error then refuses the change) and on every apply. A name that does not resolve on a later apply keeps the live addresses of the same target; a refused address leaves none, and the site answers 502. Neither stops the apply of the other sites. Like nginx's own lookup, a DNS change takes effect at the next apply [A: a periodic re-check may follow].
 - One refused address among several refuses the whole answer, as a sign of a name that points back here.
 - Request bodies go to the target as they arrive (`proxy_request_buffering off`) with no size limit in nginx; the target decides.
-- Site snippets for reverse proxy sites come later: the snippet check (ADR-0029) works on a site's home, which a proxy site does not have.
+- Site snippets for reverse proxy sites come later: the snippet check (ADR-0029) works on a site's home, which a proxy site does not have. Decided in ADR-0086: proxy sites have snippets without file directives.
 
 ## Implementation notes: Node.js install (2026-11-22)
 
@@ -258,7 +258,7 @@ Notes on how the daily check of nodejs.org is built; they change no decision.
 Notes on how the import rules above are built; they change no decision.
 
 - The plan takes `proxy` and `nodejs` sites; `python` stays `type_unsupported` [V: `internal/cloudpanel/plan/plan_test.go`].
-- A `proxy` site's target is the old `proxy_pass`, checked by `agentapi.ParseProxyTarget` against the site's own domains. A refused target (loopback, link-local, the site itself, not http or https) skips the site with `proxy_target`. The site gets no account, so cron jobs, SSH keys, the home's size and nginx snippets stay behind, each with a review reason, and files cannot be imported (422). An `https` target is verified, with a review reason: nginx does not verify by default, so the old site likely did not [A].
+- A `proxy` site's target is the old `proxy_pass`, checked by `agentapi.ParseProxyTarget` against the site's own domains. A refused target (loopback, link-local, the site itself, not http or https) skips the site with `proxy_target`. The site gets no account, so cron jobs, SSH keys and the home's size stay behind, each with a review reason (nginx directives become a snippet draft since ADR-0086), and files cannot be imported (422). An `https` target is verified, with a review reason: nginx does not verify by default, so the old site likely did not [A].
 - The scan does not read the old Node.js version, so "nearest supported LTS line" becomes: the newest line Hostashi pins that is installed here, or, if none is, the newest pinned line with `node_missing` (creating the site then answers 409 until it is installed). The request may name another line (`node`). The app gets `htdocs` as working directory, where the imported files land, a new port, and no start command, so it stays stopped; `node_start` says so and names the old port [V: `internal/serve/migrations_api_test.go`].
 
 ## Implementation notes: environment variables (2026-11-22)
