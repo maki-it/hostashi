@@ -40,7 +40,9 @@
     "removed_other": "Removed {{count}} snapshots of the deleted site <code>{{site}}</code>.",
     "removedExpired_one": "Removed {{count}} snapshot of the deleted site <code>{{site}}</code> (expired).",
     "removedExpired_other": "Removed {{count}} snapshots of the deleted site <code>{{site}}</code> (expired).",
-    "removeFailed": "Removing backups of deleted sites failed: {{error}}"
+    "removeFailed": "Removing backups of deleted sites failed: {{error}}",
+    "excluded_one": "Excluded from backups ({{count}} site):",
+    "excluded_other": "Excluded from backups ({{count}} sites):"
   },
   "target": {
     "title": "Target and schedule",
@@ -177,6 +179,7 @@
     "deletedSites": "Deleted sites",
     "earlierSite": "{{name}} (earlier site)",
     "deletedSite": "{{name}} (deleted)",
+    "excludedSite": "{{name}} (excluded)",
     "restoreInto": "Restore into",
     "earlierNote": "These snapshots are from an earlier site named <code>{{site}}</code>, from before the current site was created. Only administrators see them. A restore writes into a new directory <code>restore-&lt;time&gt;</code> in the home of the current site.",
     "deletedNote": "The site <code>{{site}}</code> was deleted; its snapshots stay until you delete them. A restore writes into a new directory <code>restore-&lt;time&gt;</code> in the home of the site you pick and never changes live files.",
@@ -204,6 +207,17 @@
     "hint": "The next backup run removes all snapshots of this site ({{n}}). Once removed, they cannot be restored.",
     "hintEarlier": "The next backup run removes the earlier site's snapshots ({{n}}). Once removed, they cannot be restored.",
     "submit": "Delete backups of {{name}}"
+  },
+  "exclude": {
+    "title": "Exclude from backups",
+    "hint": "New backups leave out this site's files and databases. Snapshots that exist stay and can still be restored.",
+    "start": "Exclude from backups…",
+    "confirmTitle": "Exclude {{site}} from backups?",
+    "confirmText": "From the next run on, Hostashi no longer backs up <code>{{site}}</code>: neither its files nor its databases. If the server or the site is lost, only the snapshots from before today can be restored. You can include the site again at any time.",
+    "confirm": "Exclude {{site}}",
+    "isExcluded": "This site is excluded from backups",
+    "isExcludedText": "Since {{since}}, new backups leave out <code>{{site}}</code> with its files and databases. The snapshots below are from before that.",
+    "include": "Back up again"
   },
   "import": {
     "needPostgres": "This is a PostgreSQL dump. Add a PostgreSQL server under Databases to import it.",

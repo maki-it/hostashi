@@ -177,6 +177,8 @@ func TestBackupOverAPI(t *testing.T) {
 		"POST /api/v1/backups/deleted/old/abc/restore": `{"id":"r2","site":"bk","source":"old"}`,
 		"PUT /api/v1/backups/deleted/old/removal":      `{"marks":[{"site":"old"}]}`,
 		"DELETE /api/v1/backups/deleted/old/removal":   `{"marks":[]}`,
+		"PUT /api/v1/sites/bk/backups/exclusion":       `{"excluded":[{"site":"bk"}]}`,
+		"DELETE /api/v1/sites/bk/backups/exclusion":    `{"excluded":[]}`,
 	})
 
 	for _, c := range []struct {
@@ -196,6 +198,8 @@ func TestBackupOverAPI(t *testing.T) {
 		{"", []string{"restore-deleted", "old", "abc", "bk"}, `"source": "old"`},
 		{"", []string{"delete-deleted", "old"}, `"site": "old"`},
 		{"", []string{"keep-deleted", "old"}, `"marks": []`},
+		{"", []string{"exclude", "bk"}, `"site": "bk"`},
+		{"", []string{"include", "bk"}, `"excluded": []`},
 	} {
 		code, out, errOut := runCLI(t, c.in, append([]string{"backup"}, c.args...)...)
 		if code != 0 || !strings.Contains(out, c.want) {

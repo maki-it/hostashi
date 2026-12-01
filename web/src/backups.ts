@@ -71,7 +71,12 @@ export type Status = {
   // Bytes all snapshots take in the target after the last run, compressed
   // and without duplicates; missing when unknown.
   repoSize?: number;
+  // Excluded sites the last run left out (ADR-0084).
+  skipped?: string[];
 };
+
+/** A site left out of the backups since a time (ADR-0084). */
+export type Exclusion = { site: string; since: string };
 
 export type BackupInfo = {
   settings: Settings;
@@ -83,7 +88,12 @@ export type BackupInfo = {
   overdue?: boolean;
   // An S3 secret is stored; its value never leaves the agent (ADR-0081).
   s3SecretSet?: boolean;
+  // Sites left out of the backups (ADR-0084); missing from an older panel.
+  excluded?: Exclusion[];
 };
+
+/** exclusionOf returns when a site was excluded from the backups, if it is. */
+export const exclusionOf = (info: BackupInfo | null | undefined, site: string) => info?.excluded?.find((x) => x.site === site);
 
 /** The result of a connection test (ADR-0081, recommendation 6). */
 export type TestResult = "ready" | "empty" | "auth" | "notFound" | "tls" | "network" | "wrongPassword" | "hostKey" | "error";
@@ -163,6 +173,10 @@ export const startDeletedRestore = (site: string, snapshot: string, target: stri
 export const markRemoval = (site: string, confirm: string) =>
   request<unknown>("PUT", "/backups/deleted/" + encodeURIComponent(site) + "/removal", { confirm });
 export const keepBackups = (site: string) => request<unknown>("DELETE", "/backups/deleted/" + encodeURIComponent(site) + "/removal");
+export const excludeSite = (site: string) =>
+  request<{ excluded: Exclusion[] }>("PUT", "/sites/" + encodeURIComponent(site) + "/backups/exclusion").then((r) => r.excluded);
+export const includeSite = (site: string) =>
+  request<{ excluded: Exclusion[] }>("DELETE", "/sites/" + encodeURIComponent(site) + "/backups/exclusion").then((r) => r.excluded);
 export const getRestore = (id: string) => request<Restore>("GET", "/backups/restores/" + id);
 export const createDatabase = (site: string, name: string, server = "") =>
   request<unknown>("POST", "/sites/" + encodeURIComponent(site) + "/databases", { name, ...(server ? { server } : {}) });

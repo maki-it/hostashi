@@ -488,6 +488,23 @@ const shots = [
   { name: "backups", hash: "#/backups", ready: "text=Snapshots" },
   { name: "backups-deleted", hash: "#/backups?deleted=oldshop", ready: "text=Restore into" },
   {
+    // Excluding a site (ADR-0084): the confirmation, then an excluded site.
+    name: "backups-exclude",
+    hash: "#/backups?site=shop",
+    ready: "text=/Exclude from backups|Von Backups ausnehmen/",
+    act: async (page) => {
+      await page.getByRole("button", { name: /^(Exclude from backups|Von Backups ausnehmen)…$/ }).click();
+      await page.getByRole("heading", { name: /^(Exclude from backups|Von Backups ausnehmen)$/ }).evaluate((h) => h.scrollIntoView({ block: "center" }));
+    },
+  },
+  {
+    name: "backups-excluded",
+    hash: "#/backups?site=staging",
+    ready: "text=/is excluded from backups|von Backups ausgenommen/",
+    full: true,
+  },
+  { name: "site-backup-excluded", hash: "#/sites/staging", ready: "text=/Not backed up on purpose|Bewusst nicht gesichert/" },
+  {
     name: "backups-deleted-remove",
     hash: "#/backups?deleted=oldshop",
     ready: "text=Delete backups",

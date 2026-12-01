@@ -26,6 +26,7 @@ import (
 //	backup deleted [SITE]
 //	backup restore-deleted SITE SNAPSHOT TARGET
 //	backup delete-deleted SITE | backup keep-deleted SITE
+//	backup exclude SITE | backup include SITE
 func backupCmd(ctx context.Context, args []string, out io.Writer) error {
 	switch {
 	case len(args) == 3 && args[0] == "restore":
@@ -42,6 +43,13 @@ func backupCmd(ctx context.Context, args []string, out io.Writer) error {
 		return apiPrint(ctx, out, http.MethodPut, path, map[string]string{"confirm": args[1]})
 	case len(args) == 2 && args[0] == "keep-deleted":
 		return apiPrint(ctx, out, http.MethodDelete, "/backups/deleted/"+url.PathEscape(args[1])+"/removal", nil)
+	case len(args) == 2 && (args[0] == "exclude" || args[0] == "include"):
+		method := http.MethodPut
+		if args[0] == "include" {
+			method = http.MethodDelete
+		}
+
+		return apiPrint(ctx, out, method, "/sites/"+url.PathEscape(args[1])+"/backups/exclusion", nil)
 	case len(args) == 2 && args[0] == "deleted":
 		return apiPrint(ctx, out, http.MethodGet, "/backups/deleted/"+url.PathEscape(args[1]), nil)
 	case len(args) == 2 && args[0] == "restore-status":
