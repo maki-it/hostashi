@@ -1555,20 +1555,31 @@ html:has(.ui-files) {
   gap: var(--space-2);
 }
 .ui-chart-legend {
-  min-height: 1.5em;
+  /* Two rows, so charts with one and two series line up in the grid. */
+  min-height: calc(2 * 1.45em + 2px);
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
   font-size: 13px;
+  line-height: 1.45;
   color: var(--muted);
 }
 .ui-chart-legend li {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  column-gap: 6px;
+}
+/* Average and peak of the range, so a spike can be read without aiming. */
+.ui-chart-stats {
+  margin-left: auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .ui-chart-key {
   display: inline-block;
@@ -1640,6 +1651,46 @@ html:has(.ui-files) {
 }
 .ui-chart-line.ui-series-2 {
   stroke: var(--series-2);
+}
+/* A light area below each line: a spike of one sample shows as a shape. */
+.ui-chart-fill {
+  stroke: none;
+  opacity: 0.1;
+}
+.ui-chart-fill.ui-series-1 {
+  fill: var(--series-1);
+}
+.ui-chart-fill.ui-series-2 {
+  fill: var(--series-2);
+}
+/* From the average up to the highest 15 s value of each point. */
+.ui-chart-band {
+  stroke: none;
+  opacity: 0.32;
+}
+.ui-chart-band.ui-series-1 {
+  fill: var(--series-1);
+}
+.ui-chart-band.ui-series-2 {
+  fill: var(--series-2);
+}
+/* The point the tooltip shows, on its line. */
+.ui-chart-dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  box-sizing: content-box;
+  pointer-events: none;
+  z-index: 1;
+}
+.ui-chart-dot.ui-series-1 {
+  background: var(--series-1);
+}
+.ui-chart-dot.ui-series-2 {
+  background: var(--series-2);
 }
 .ui-chart-cross {
   position: absolute;

@@ -4161,14 +4161,22 @@
           "rx": {
             "type": "number"
           },
+          "rxMax": {
+            "type": "number"
+          },
           "tx": {
+            "type": "number"
+          },
+          "txMax": {
             "type": "number"
           }
         },
         "required": [
           "name",
           "rx",
-          "tx"
+          "rxMax",
+          "tx",
+          "txMax"
         ],
         "type": "object"
       },
@@ -4182,7 +4190,13 @@
           "cpuBusy": {
             "type": "number"
           },
+          "cpuBusyMax": {
+            "type": "number"
+          },
           "cpuIowait": {
+            "type": "number"
+          },
+          "cpuIowaitMax": {
             "type": "number"
           },
           "cpuSteal": {
@@ -4200,11 +4214,18 @@
           "load1": {
             "type": "number"
           },
+          "load1Max": {
+            "type": "number"
+          },
           "memTotal": {
             "minimum": 0,
             "type": "integer"
           },
           "memUsed": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "memUsedMax": {
             "minimum": 0,
             "type": "integer"
           },
@@ -4229,12 +4250,16 @@
         "required": [
           "at",
           "cpuBusy",
+          "cpuBusyMax",
           "cpuIowait",
+          "cpuIowaitMax",
           "cpuSteal",
           "disks",
           "load1",
+          "load1Max",
           "memTotal",
           "memUsed",
+          "memUsedMax",
           "net",
           "swapTotal",
           "swapUsed"
@@ -8554,10 +8579,19 @@
           "cpu": {
             "type": "number"
           },
+          "cpuMax": {
+            "type": "number"
+          },
           "httpIn": {
             "type": "number"
           },
+          "httpInMax": {
+            "type": "number"
+          },
           "httpOut": {
+            "type": "number"
+          },
+          "httpOutMax": {
             "type": "number"
           },
           "httpReq": {
@@ -8566,10 +8600,20 @@
           "ioRead": {
             "type": "number"
           },
+          "ioReadMax": {
+            "type": "number"
+          },
           "ioWrite": {
             "type": "number"
           },
+          "ioWriteMax": {
+            "type": "number"
+          },
           "mem": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "memMax": {
             "minimum": 0,
             "type": "integer"
           },
@@ -8582,12 +8626,18 @@
           "at",
           "cache",
           "cpu",
+          "cpuMax",
           "httpIn",
+          "httpInMax",
           "httpOut",
+          "httpOutMax",
           "httpReq",
           "ioRead",
+          "ioReadMax",
           "ioWrite",
+          "ioWriteMax",
           "mem",
+          "memMax",
           "tasks"
         ],
         "type": "object"

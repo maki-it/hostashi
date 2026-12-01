@@ -19,6 +19,13 @@ export type SitePoint = {
   httpReq: number; // requests per second
   httpIn: number; // bytes per second
   httpOut: number;
+  // The highest 15 s values of a 5 min or 1 h point; a 15 s point repeats its values.
+  cpuMax: number;
+  memMax: number;
+  ioReadMax: number;
+  ioWriteMax: number;
+  httpInMax: number;
+  httpOutMax: number;
 };
 
 // cpus is the number of CPU cores of the server, cores how many the site

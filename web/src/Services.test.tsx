@@ -173,11 +173,15 @@ const point = (at: string, busy: number): HostPoint => ({
   cpuSteal: 0,
   load1: 0.42,
   memUsed: 2 * 1024 ** 3,
+  cpuBusyMax: busy,
+  cpuIowaitMax: 1,
+  load1Max: 0.42,
+  memUsedMax: 2 * 1024 ** 3,
   memTotal: 8 * 1024 ** 3,
   swapUsed: 0,
   swapTotal: 0,
   disks: [{ name: "/", used: 36 * 1024 ** 3, total: 38 * 1024 ** 3 }],
-  net: [{ name: "eth0", rx: 1000, tx: 2000 }],
+  net: [{ name: "eth0", rx: 1000, tx: 2000, rxMax: 1000, txMax: 2000 }],
 });
 
 describe("ServerDashboard", () => {

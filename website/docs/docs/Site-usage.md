@@ -19,6 +19,7 @@ Open the site and the tab **Operations › Usage**. Pick the range at the top ri
 - **Memory**: memory the site's processes use, without the file cache. With a memory limit the chart goes up to it.
 - **Web traffic**: bytes per second that visitors sent to the site and that nginx sent back.
 - **Disk I/O**: bytes per second read from and written to disk.
+- Above each chart: the average (Ø) and the peak of every line over the range. In the longer ranges a light band above the line shows the highest 15-second value within each point, as on the [server dashboard](Services-and-dashboard.md).
 - The line below the charts shows the cores in use now, requests per second, processes and the file cache.
 
 Counted are the site's PHP, Node.js or Python processes, its cron jobs, Git deploys and the SSH and SFTP sessions of its user. Not counted are queries in the shared database server and nginx's own work.
@@ -33,7 +34,7 @@ CPU in each row is measured against the cores that site may use, so a site close
 
 The agent reads each site's cgroup every 15 seconds. Web traffic comes from a small extra nginx log per site, `traffic.log`, with only time, status and sizes: no addresses and no paths. It rotates with the site's logs.
 
-The last hour is kept in memory; 5-minute averages are kept for 48 hours and hourly averages for 30 days, as for the [server dashboard](Services-and-dashboard.md). Samples of a deleted site are deleted with it.
+The last hour is kept in memory; 5-minute averages are kept for 48 hours and hourly averages for 30 days, each with its highest 15-second value, as for the [server dashboard](Services-and-dashboard.md). Samples of a deleted site are deleted with it.
 
 ## API and metrics
 

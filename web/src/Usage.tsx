@@ -108,7 +108,7 @@ export function SiteUsageCard({ site }: { site: string }) {
                 days={days}
                 max={100}
                 format={percent}
-                series={[{ label: "CPU", values: points.map((p) => ofCores(p.cpu, avail)) }]}
+                series={[{ label: "CPU", values: points.map((p) => ofCores(p.cpu, avail)), peaks: points.map((p) => ofCores(p.cpuMax, avail)) }]}
               />
             </section>
             <section className="ui-stack-tight" aria-label={t("usage.memory")}>
@@ -122,7 +122,7 @@ export function SiteUsageCard({ site }: { site: string }) {
                 days={days}
                 {...(memLimit > 0 ? { max: memLimit } : {})}
                 format={bytes}
-                series={[{ label: t("usage.inUse"), values: points.map((p) => p.mem) }]}
+                series={[{ label: t("usage.inUse"), values: points.map((p) => p.mem), peaks: points.map((p) => p.memMax) }]}
               />
             </section>
             <section className="ui-stack-tight" aria-label={t("usage.traffic")}>
@@ -133,8 +133,8 @@ export function SiteUsageCard({ site }: { site: string }) {
                 days={days}
                 format={rate}
                 series={[
-                  { label: t("usage.in"), values: points.map((p) => p.httpIn) },
-                  { label: t("usage.out"), values: points.map((p) => p.httpOut) },
+                  { label: t("usage.in"), values: points.map((p) => p.httpIn), peaks: points.map((p) => p.httpInMax) },
+                  { label: t("usage.out"), values: points.map((p) => p.httpOut), peaks: points.map((p) => p.httpOutMax) },
                 ]}
               />
             </section>
@@ -146,8 +146,8 @@ export function SiteUsageCard({ site }: { site: string }) {
                 days={days}
                 format={bytesPerSecond}
                 series={[
-                  { label: t("usage.read"), values: points.map((p) => p.ioRead) },
-                  { label: t("usage.write"), values: points.map((p) => p.ioWrite) },
+                  { label: t("usage.read"), values: points.map((p) => p.ioRead), peaks: points.map((p) => p.ioReadMax) },
+                  { label: t("usage.write"), values: points.map((p) => p.ioWrite), peaks: points.map((p) => p.ioWriteMax) },
                 ]}
               />
             </section>

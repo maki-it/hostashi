@@ -46,6 +46,16 @@ func TestDeriveSite(t *testing.T) {
 		t.Fatal("no point")
 	}
 
+	// A 15 s point is its own peak.
+	want0 := p
+	want0.FillPeaks()
+
+	if p != want0 {
+		t.Fatalf("peaks not filled: %+v", p)
+	}
+
+	p.CPUMax, p.MemMax, p.IOReadMax, p.IOWriteMax, p.HTTPInMax, p.HTTPOutMax = 0, 0, 0, 0, 0, 0
+
 	// 7.5 s of CPU in 15 s is half a core.
 	want := store.SiteSample{Site: "shop", At: at.Add(15 * time.Second), CPU: 50, Mem: 64, Cache: 8, Tasks: 5, IORead: 100, IOWrite: 10, HTTPReq: 1, HTTPIn: 20, HTTPOut: 1000}
 	if p != want {

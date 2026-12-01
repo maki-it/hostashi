@@ -45,11 +45,16 @@ export type HostPoint = {
   cpuSteal: number;
   load1: number;
   memUsed: number;
+  // The highest 15 s values of a 5 min or 1 h point; a 15 s point repeats its values.
+  cpuBusyMax: number;
+  cpuIowaitMax: number;
+  load1Max: number;
+  memUsedMax: number;
   memTotal: number;
   swapUsed: number;
   swapTotal: number;
   disks: { name: string; used: number; total: number }[];
-  net: { name: string; rx: number; tx: number }[];
+  net: { name: string; rx: number; tx: number; rxMax: number; txMax: number }[];
 };
 
 export type Range = "1h" | "24h" | "7d" | "30d";

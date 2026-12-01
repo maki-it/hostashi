@@ -71,14 +71,18 @@ func DeriveSite(prevAt time.Time, prev agentapi.SiteUsage, at time.Time, cur age
 		p.Mem, p.Cache = cur.MemoryBytes, cur.CacheBytes
 	}
 
+	p.FillPeaks()
+
 	return p, true
 }
 
-// siteBucket averages the points of one site in one tier step.
+// siteBucket averages the points of one site in one tier step and keeps
+// their highest values.
 type siteBucket struct {
 	start time.Time
 	n     int
 	sum   store.SiteSample
+	peak  store.SiteSample // the highest values, in the *Max fields
 	memF  float64
 	cache float64
 	tasks float64
@@ -86,8 +90,16 @@ type siteBucket struct {
 
 func (b *siteBucket) add(p store.SiteSample) {
 	if b.n == 0 {
-		b.sum, b.memF, b.cache, b.tasks = store.SiteSample{Site: p.Site}, 0, 0, 0
+		b.sum, b.peak, b.memF, b.cache, b.tasks = store.SiteSample{Site: p.Site}, store.SiteSample{}, 0, 0, 0
 	}
+
+	p.FillPeaks()
+	b.peak.CPUMax = max(b.peak.CPUMax, p.CPUMax)
+	b.peak.MemMax = max(b.peak.MemMax, p.MemMax)
+	b.peak.IOReadMax = max(b.peak.IOReadMax, p.IOReadMax)
+	b.peak.IOWriteMax = max(b.peak.IOWriteMax, p.IOWriteMax)
+	b.peak.HTTPInMax = max(b.peak.HTTPInMax, p.HTTPInMax)
+	b.peak.HTTPOutMax = max(b.peak.HTTPOutMax, p.HTTPOutMax)
 
 	b.n++
 	b.sum.CPU += p.CPU
@@ -109,6 +121,8 @@ func (b *siteBucket) avg() store.SiteSample {
 		CPU: b.sum.CPU / n, Mem: uint64(b.memF / n), Cache: uint64(b.cache / n), Tasks: uint64(b.tasks/n + 0.5),
 		IORead: b.sum.IORead / n, IOWrite: b.sum.IOWrite / n,
 		HTTPReq: b.sum.HTTPReq / n, HTTPIn: b.sum.HTTPIn / n, HTTPOut: b.sum.HTTPOut / n,
+		CPUMax: b.peak.CPUMax, MemMax: b.peak.MemMax, IOReadMax: b.peak.IOReadMax, IOWriteMax: b.peak.IOWriteMax,
+		HTTPInMax: b.peak.HTTPInMax, HTTPOutMax: b.peak.HTTPOutMax,
 	}
 }
 

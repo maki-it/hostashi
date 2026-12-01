@@ -97,3 +97,24 @@ None left.
 
 1. ~~Is the catalog right, in particular no stop for nginx, SSH and the firewall, and stop for MariaDB only with a typed confirmation?~~ Decided (Kim, 2026-11-21): yes, as drafted.
 2. ~~Drop-ins with `Restart=on-failure` for the distribution's nginx and MariaDB units: yes?~~ Decided (Kim, 2026-11-21): yes.
+
+## Addendum 1: keep the peak of each 5 min and 1 h point
+
+**Status:** Accepted (Kim, 2026-12-01, decision card in the project thread). **Decides:** Kim. **Related:** ADR-0063 (resource usage per site), which uses the same tiers.
+
+### Context
+
+- The 5 min and 1 h tiers store averages of the 15 s samples [V: `internal/servermon`]. A spike of one or two samples, such as a large download, all but disappears in a 5 min average and fully in a 1 h one, so the 24 h, 7 d and 30 d charts hide it [V: tier code]. In the 1 h range one spike is one point, one or two pixels wide, and the tooltip almost always lands next to it [V: Kim's screenshots, 2026-12-01].
+- Options were numbers only (average and peak of the range above the chart, from the stored averages), a band per point (needs the peak per point stored), or both. Kim chose both.
+
+### Decision
+
+- Migration 0081 adds nullable peak columns: `cpu_busy_max`, `cpu_iowait_max`, `load1_max`, `mem_used_max` to `host_samples`, and `cpu_max`, `mem_max`, `io_read_max`, `io_write_max`, `http_in_max`, `http_out_max` to `site_samples`. The `net` JSON of `host_samples` gains `rxMax` and `txMax` per interface. Each holds the highest 15 s value within the point's step. Rows from before the migration have NULL and read back with their average as peak. Steal, swap, file cache, tasks and requests keep averages only.
+- The API returns the peaks next to the averages (`cpuBusyMax`, `memMax`, …). A 15 s point repeats its values. The ranking of sites (`/usage/sites`) takes its CPU and memory peaks from the stored peaks.
+- The dashboard sums the interfaces' peaks for the network chart. That is at most the peak of the sum and the same with one interface [A: most servers have one].
+- Charts: the line stays the average. A light band above it reaches up to the peak of each point. Above each chart every series shows its average over the range and its peak with the time. The tooltip shows average and peak where they differ and snaps to a spike within 8 px of the pointer.
+
+### Consequences
+
+- Ten more columns, about 80 bytes per row [E]; with roughly 1,300 host rows and as many per site the database grows by well under 1 MB per 10 sites [E].
+- Tests: tier peaks for host and site buckets, the store round trip including rows without peaks, and the ranking's peaks.
