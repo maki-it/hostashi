@@ -35,17 +35,19 @@ What exists:
 5. **Run.** `Plan` leaves excluded sites out. The run's status names the sites it left out, so the result shows what was skipped on purpose.
 6. **Who.** Admins only (ADR-0035), API scope `backups:write`. Routes: `PUT` and `DELETE /api/v1/sites/{name}/backups/exclusion`. Every change goes to the audit log (`backup.exclude`, `backup.include`).
 7. **How it is shown.**
-   - Site page: the backup tile shows "Excluded" without a warning colour; the switch sits on the Backups page next to the site's snapshots, with a confirmation that says what is no longer saved.
-   - Site list: "Excluded" instead of the time of the last backup, not counted as a problem.
-   - Backups page: a list of excluded sites, each with "Back up again".
+   - Site page: the backup tile shows "Disabled" without a warning colour; the switch ("Disable backups" / "Enable backups") sits on the Backups page next to the site's snapshots, with a confirmation that says what is no longer saved.
+   - Site list: "Disabled" instead of the time of the last backup, not counted as a problem.
+   - Backups page: a list of sites with disabled backups, each linking to its switch.
    - Health, the overview and the Checkmk check `system.backup` (ADR-0083): an excluded site is never a failure. `system.backup` stays ok and names the number of excluded sites in its summary.
    - No email: excluding is a decision, not an incident.
 8. **MCP (ADR-0073).** The read tools show which sites are excluded. There is no write tool for it, because turning backups off reduces protection and ADR-0073 limits write tools to small, harmless changes.
 
+In the UI the feature is called "disable backups" ("Backups deaktivieren"), not "exclude", by Kim's wish (2026-12-01); API, agent and files keep the word "exclusion".
+
 ## Consequences
 
 - One new agent operation, no new `os/exec` exception, no new dependency, no migration.
-- An excluded site is not protected by Hostashi; the UI says so where the switch is turned on, and the site keeps showing "Excluded" everywhere its backup state appears.
+- An excluded site is not protected by Hostashi; the UI says so where the switch is turned on, and the site keeps showing "Disabled" everywhere its backup state appears.
 - A site that is excluded for a long time keeps its old snapshots indefinitely; they take space in the target until they are deleted by hand.
 - Including the site again takes effect with the next run; there is no backfill.
 - Work: two PRs, backend (agent, API, OpenAPI, doctor, MCP read) and UI (tile, list, Backups page, docs) [E].
