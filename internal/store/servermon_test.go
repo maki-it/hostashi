@@ -137,7 +137,12 @@ func TestHostSamples(t *testing.T) {
 		t.Fatalf("%+v %v", got, err)
 	}
 
-	if g := got[0]; g.CPUBusy != 20 || g.MemTotal != 4<<30 || len(g.Disks) != 1 || g.Disks[0] != h.Disks[0] || g.Net[0] != h.Net[0] {
+	// A point without peaks reads back with its values as peaks.
+	wantNet := h.Net[0]
+	wantNet.RxMax, wantNet.TxMax = wantNet.Rx, wantNet.Tx
+
+	if g := got[0]; g.CPUBusy != 20 || g.MemTotal != 4<<30 || len(g.Disks) != 1 || g.Disks[0] != h.Disks[0] || g.Net[0] != wantNet ||
+		g.CPUBusyMax != 20 || g.MemUsedMax != g.MemUsed || g.Load1Max != g.Load1 {
 		t.Fatalf("first %+v", g)
 	}
 

@@ -42,6 +42,15 @@ func TestDeriveSite(t *testing.T) {
 	}
 
 	p, ok := DeriveSite(at, prev, at.Add(15*time.Second), cur)
+	// A 15 s point is its own peak.
+	want0 := p
+	want0.FillPeaks()
+
+	if p != want0 {
+		t.Fatalf("peaks not filled: %+v", p)
+	}
+
+	p.CPUMax, p.MemMax, p.IOReadMax, p.IOWriteMax, p.HTTPInMax, p.HTTPOutMax = 0, 0, 0, 0, 0, 0
 	if !ok {
 		t.Fatal("no point")
 	}

@@ -18,6 +18,12 @@ const point = (at: string, cpu: number): SitePoint => ({
   httpReq: 2.5,
   httpIn: 500,
   httpOut: 40000,
+  cpuMax: cpu,
+  memMax: 256 * 1024 ** 2,
+  ioReadMax: 1000,
+  ioWriteMax: 2000,
+  httpInMax: 500,
+  httpOutMax: 40000,
 });
 
 const total = (site: string, cpuAvg: number, memAvg: number, out: number): SiteTotal => ({

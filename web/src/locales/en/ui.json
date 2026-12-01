@@ -1,7 +1,8 @@
 {
   "chart": {
     "empty": "No data yet. The panel takes a sample every 15 seconds.",
-    "peak": "Peak {{value}} · {{time}}",
+    "summary": "Ø {{avg}} · peak {{peak}} ({{time}})",
+    "avgPeak": "Ø {{avg}} · peak {{peak}}",
     "noData": "no data",
     "showTable": "Show as table",
     "time": "Time"

@@ -42,7 +42,10 @@ func TestSiteSamples(t *testing.T) {
 		t.Fatalf("%+v %v", got, err)
 	}
 
-	if got[0] != samples[0] || got[1].CPU != 150 || got[1].IORead != 0 || got[1].HTTPOut != 0 {
+	want0 := samples[0]
+	want0.FillPeaks()
+
+	if got[0] != want0 || got[1].CPU != 150 || got[1].IORead != 0 || got[1].HTTPOut != 0 {
 		t.Fatalf("%+v", got)
 	}
 

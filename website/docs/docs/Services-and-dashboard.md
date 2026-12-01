@@ -20,9 +20,11 @@ The **Overview** shows the card **Server load** below the site and health cards.
 - **Memory** shows memory in use out of the server's total.
 - **Network** shows incoming and outgoing traffic of all interfaces together, in bits per second.
 - **Disks** shows each file system and the swap as they are now. A bar turns orange at 80 % and red at 90 %.
-- Point at a chart, or tap it on a phone, to see the values at that time. **Show as table** lists every value.
+- Above each chart, every line shows its average (Ø) and its peak over the range, with the time of the peak.
+- In the 24-hour, 7-day and 30-day ranges each point is an average. A light band above the line reaches up to the highest 15-second value within that point, so a short spike stays visible.
+- Point at a chart, or tap it on a phone, to see the values at that time. Near a spike the pointer jumps to it. **Show as table** lists every value.
 
-The panel takes a sample every 15 seconds. The last hour is kept in memory; 5-minute averages are kept for 48 hours and hourly averages for 30 days. After a restart of the panel the last hour starts empty again.
+The panel takes a sample every 15 seconds. The last hour is kept in memory; 5-minute averages are kept for 48 hours and hourly averages for 30 days, each with the highest 15-second value within it. After a restart of the panel the last hour starts empty again.
 
 ## Services
 

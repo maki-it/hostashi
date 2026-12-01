@@ -22,6 +22,25 @@ type SiteSample struct {
 	HTTPReq float64   `json:"httpReq"` // requests per second
 	HTTPIn  float64   `json:"httpIn"`  // bytes per second from clients
 	HTTPOut float64   `json:"httpOut"` // bytes per second to clients
+	// The highest 15 s values of a 5 min or 1 h point (ADR-0052 addendum
+	// 1); a 15 s point has its own values here.
+	CPUMax     float64 `json:"cpuMax"`
+	MemMax     uint64  `json:"memMax"`
+	IOReadMax  float64 `json:"ioReadMax"`
+	IOWriteMax float64 `json:"ioWriteMax"`
+	HTTPInMax  float64 `json:"httpInMax"`
+	HTTPOutMax float64 `json:"httpOutMax"`
+}
+
+// FillPeaks raises every peak to at least its value, as
+// HostSample.FillPeaks does.
+func (p *SiteSample) FillPeaks() {
+	p.CPUMax = max(p.CPUMax, p.CPU)
+	p.MemMax = max(p.MemMax, p.Mem)
+	p.IOReadMax = max(p.IOReadMax, p.IORead)
+	p.IOWriteMax = max(p.IOWriteMax, p.IOWrite)
+	p.HTTPInMax = max(p.HTTPInMax, p.HTTPIn)
+	p.HTTPOutMax = max(p.HTTPOutMax, p.HTTPOut)
 }
 
 // SiteTotal sums up a site over a range: averages and peaks of the rates
@@ -75,11 +94,15 @@ func (s *Store) PutSiteSamples(ctx context.Context, tier int, samples []SiteSamp
 	defer tx.Rollback() //nolint:errcheck // no-op after Commit
 
 	for _, p := range samples {
+		p.FillPeaks()
+
 		_, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO site_samples
-			(site_id, tier, at, cpu, mem, cache, tasks, io_read, io_write, http_req, http_in, http_out)
-			SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM sites WHERE name = ?`,
+			(site_id, tier, at, cpu, mem, cache, tasks, io_read, io_write, http_req, http_in, http_out,
+			cpu_max, mem_max, io_read_max, io_write_max, http_in_max, http_out_max)
+			SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM sites WHERE name = ?`,
 			tier, p.At.Unix(), finite(p.CPU), clampInt64(p.Mem), clampInt64(p.Cache), clampInt64(p.Tasks),
-			finite(p.IORead), finite(p.IOWrite), finite(p.HTTPReq), finite(p.HTTPIn), finite(p.HTTPOut), p.Site)
+			finite(p.IORead), finite(p.IOWrite), finite(p.HTTPReq), finite(p.HTTPIn), finite(p.HTTPOut),
+			finite(p.CPUMax), clampInt64(p.MemMax), finite(p.IOReadMax), finite(p.IOWriteMax), finite(p.HTTPInMax), finite(p.HTTPOutMax), p.Site)
 		if err != nil {
 			return fmt.Errorf("store: %w", err)
 		}
@@ -99,7 +122,9 @@ func (s *Store) SiteSamples(ctx context.Context, tier int, site string, since ti
 		return nil, err
 	}
 
-	rows, err := s.db.QueryContext(ctx, `SELECT p.at, p.cpu, p.mem, p.cache, p.tasks, p.io_read, p.io_write, p.http_req, p.http_in, p.http_out
+	rows, err := s.db.QueryContext(ctx, `SELECT p.at, p.cpu, p.mem, p.cache, p.tasks, p.io_read, p.io_write, p.http_req, p.http_in, p.http_out,
+		COALESCE(p.cpu_max, 0), COALESCE(p.mem_max, 0), COALESCE(p.io_read_max, 0), COALESCE(p.io_write_max, 0),
+		COALESCE(p.http_in_max, 0), COALESCE(p.http_out_max, 0)
 		FROM site_samples p JOIN sites s ON s.id = p.site_id
 		WHERE s.name = ? AND p.tier = ? AND p.at >= ? ORDER BY p.at`, site, tier, since.Unix())
 	if err != nil {
@@ -114,14 +139,18 @@ func (s *Store) SiteSamples(ctx context.Context, tier int, site string, since ti
 		var (
 			p                   SiteSample
 			at, mem, cache, tsk int64
+			memMax              int64
 		)
 
-		if err := rows.Scan(&at, &p.CPU, &mem, &cache, &tsk, &p.IORead, &p.IOWrite, &p.HTTPReq, &p.HTTPIn, &p.HTTPOut); err != nil {
+		if err := rows.Scan(&at, &p.CPU, &mem, &cache, &tsk, &p.IORead, &p.IOWrite, &p.HTTPReq, &p.HTTPIn, &p.HTTPOut,
+			&p.CPUMax, &memMax, &p.IOReadMax, &p.IOWriteMax, &p.HTTPInMax, &p.HTTPOutMax); err != nil {
 			return nil, fmt.Errorf("store: %w", err)
 		}
 
 		p.Site, p.At = site, time.Unix(at, 0).UTC()
 		p.Mem, p.Cache, p.Tasks = uint64(max(mem, 0)), uint64(max(cache, 0)), uint64(max(tsk, 0))
+		p.MemMax = uint64(max(memMax, 0))
+		p.FillPeaks()
 		out = append(out, p)
 	}
 
@@ -141,7 +170,7 @@ func (s *Store) SiteTotals(ctx context.Context, tier int, since time.Time) ([]Si
 
 	step := float64(tier)
 
-	rows, err := s.db.QueryContext(ctx, `SELECT s.name, AVG(p.cpu), MAX(p.cpu), AVG(p.mem), MAX(p.mem),
+	rows, err := s.db.QueryContext(ctx, `SELECT s.name, AVG(p.cpu), MAX(max(p.cpu, COALESCE(p.cpu_max, 0))), AVG(p.mem), MAX(max(p.mem, COALESCE(p.mem_max, 0))),
 		SUM(p.io_read), SUM(p.io_write), SUM(p.http_req), SUM(p.http_in), SUM(p.http_out)
 		FROM site_samples p JOIN sites s ON s.id = p.site_id
 		WHERE p.tier = ? AND p.at >= ? GROUP BY s.name ORDER BY s.name`, tier, since.Unix())

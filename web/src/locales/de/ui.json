@@ -1,7 +1,8 @@
 {
   "chart": {
     "empty": "Noch keine Daten. Das Panel nimmt alle 15 Sekunden einen Messwert.",
-    "peak": "Spitze {{value}} · {{time}}",
+    "summary": "Ø {{avg}} · Spitze {{peak}} ({{time}})",
+    "avgPeak": "Ø {{avg}} · Spitze {{peak}}",
     "noData": "keine Daten",
     "showTable": "Als Tabelle zeigen",
     "time": "Zeit"

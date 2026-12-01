@@ -8,6 +8,12 @@ export type Series = {
   label: string;
   /** One value per time; null where there is no point (a gap). */
   values: readonly (number | null)[];
+  /**
+   * The highest value within each point's step, such as the highest 15 s
+   * value of a 5 min average (ADR-0052 addendum 1). Drawn as a band from
+   * the line up to it; without it each value is its own peak.
+   */
+  peaks?: readonly (number | null)[];
 };
 
 type LineChartProps = {
@@ -19,7 +25,7 @@ type LineChartProps = {
   series: readonly Series[];
   /** Formats a value for the axis and the tooltip. */
   format: (v: number) => string;
-  /** Upper end of the axis; the largest value (at least 1) by default. */
+  /** Upper end of the axis; the largest peak (at least 1) by default. */
   max?: number;
   /** Shows dates instead of times of day on the axis and in the tooltip. */
   days?: boolean;
@@ -35,46 +41,62 @@ function timeLabel(iso: string, days: boolean): string {
     : formatDateTime(d, { hour: "2-digit", minute: "2-digit" });
 }
 
-// segments splits a series into runs of points without a gap, as [x, y]
-// in the coordinates of the SVG; a null value breaks the line.
-function segments(values: readonly (number | null)[], max: number): [number, number][][] {
-  const n = values.length;
-  const out: [number, number][][] = [];
-  let run: [number, number][] | null = null;
-  values.forEach((v, i) => {
+/** peakAt is a series' peak at point i: its peak, else its value, or null in a gap. */
+export function peakAt(s: Series, i: number): number | null {
+  const v = s.values[i];
+  if (v === null || v === undefined) return null;
+  const p = s.peaks?.[i];
+  return p === null || p === undefined ? v : Math.max(p, v);
+}
+
+type Pt = [number, number];
+
+const px = (i: number, n: number) => (n === 1 ? W / 2 : (i / (n - 1)) * W);
+const py = (v: number, max: number) => H - (Math.min(v, max) / max) * H;
+const xy = ([x, y]: Pt) => `${x.toFixed(1)},${y.toFixed(1)}`;
+
+// runsOf splits a series into runs of points without a gap; at(i) is the
+// value to draw, null for a gap.
+function runsOf(n: number, at: (i: number) => number | null, max: number): Pt[][] {
+  const out: Pt[][] = [];
+  let run: Pt[] | null = null;
+  for (let i = 0; i < n; i++) {
+    const v = at(i);
     if (v === null) {
       run = null;
-      return;
+      continue;
     }
     if (!run) {
       run = [];
       out.push(run);
     }
-    const x = n === 1 ? W / 2 : (i / (n - 1)) * W;
-    run.push([x, H - (Math.min(v, max) / max) * H]);
-  });
+    run.push([px(i, n), py(v, max)]);
+  }
   return out;
 }
 
-const xy = ([x, y]: [number, number]) => `${x.toFixed(1)},${y.toFixed(1)}`;
-
-// path draws one series as line segments.
-function path(runs: [number, number][][]): string {
+// path draws runs as line segments.
+function path(runs: Pt[][]): string {
   return runs.map((r) => r.map((p, i) => (i === 0 ? "M" : "L") + xy(p)).join("")).join("");
 }
 
-// area closes each segment down to the axis, so a short spike shows as a
-// filled shape and not only as a hairline.
-function area(runs: [number, number][][]): string {
+// area closes each run down to the axis: a faint shape below the line.
+function area(runs: Pt[][]): string {
   return runs.map((r) => `M${r[0]![0].toFixed(1)},${H}` + r.map((p) => "L" + xy(p)).join("") + `L${r[r.length - 1]![0].toFixed(1)},${H}Z`).join("");
 }
 
-// highest is the largest value of all series at point i, or null.
+// band is the shape between the line (bottom) and the peaks (top) of each
+// run: where the band is tall, the average hides a short spike.
+function band(low: Pt[][], high: Pt[][]): string {
+  return high.map((r, k) => "M" + r.map(xy).join("L") + "L" + [...low[k]!].reverse().map(xy).join("L") + "Z").join("");
+}
+
+// highest is the largest peak of all series at point i, or null.
 function highest(series: readonly Series[], i: number): number | null {
   let top: number | null = null;
   for (const s of series) {
-    const v = s.values[i];
-    if (v !== null && v !== undefined && (top === null || v > top)) top = v;
+    const v = peakAt(s, i);
+    if (v !== null && (top === null || v > top)) top = v;
   }
   return top;
 }
@@ -105,32 +127,50 @@ export function snap(series: readonly Series[], i: number, radius: number, top: 
   return bestV - here > top / 10 ? best : i;
 }
 
-/** peak is the highest point of all series: its index and series, or null when every value is zero or missing. */
-export function peak(series: readonly Series[]): { index: number; series: number; value: number } | null {
-  let out: { index: number; series: number; value: number } | null = null;
-  series.forEach((s, si) =>
-    s.values.forEach((v, i) => {
-      if (v !== null && v > 0 && (out === null || v > out.value)) out = { index: i, series: si, value: v };
-    }),
-  );
-  return out;
+export type Summary = { avg: number; peak: number; index: number };
+
+/**
+ * summary is a series over the whole range: the average of its values and
+ * its highest peak with the point it belongs to; null without any value
+ * above zero.
+ */
+export function summary(s: Series): Summary | null {
+  let sum = 0;
+  let count = 0;
+  let out: Summary | null = null;
+  s.values.forEach((v, i) => {
+    if (v === null) return;
+    sum += v;
+    count++;
+    const p = peakAt(s, i)!;
+    if (out === null || p > out.peak) out = { avg: 0, peak: p, index: i };
+  });
+  // A series that stays at zero has nothing to tell.
+  if (out === null || (out as Summary).peak === 0) return null;
+  return { ...(out as Summary), avg: sum / count };
 }
 
 /**
- * LineChart draws one or two series over time (ADR-0052): a thin line per
- * series on one axis that starts at zero with a light area below it, a
- * legend for two series, the highest point of the range above the plot, and
- * a crosshair with a tooltip on hover or touch that snaps to a spike close
- * to the pointer. A table with the same
- * numbers is available below it for screen readers and copying.
+ * LineChart draws one or two series over time (ADR-0052): a line per series
+ * on one axis that starts at zero, with a faint area below it and, where
+ * the points are averages, a band up to the highest value of each point.
+ * Each series has a row with its key, its average over the range and its
+ * peak. A crosshair with a tooltip follows the pointer and snaps to a spike
+ * close to it. A table with the same numbers is available below it for
+ * screen readers and copying.
  */
 export function LineChart({ title, times, series, format, max, days = false }: LineChartProps) {
   const { t } = useTranslation();
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<number | null>(null);
-  const top = max ?? Math.max(1, ...series.flatMap((s) => s.values.filter((v): v is number => v !== null)));
   const n = times.length;
+  const top =
+    max ??
+    Math.max(
+      1,
+      ...series.flatMap((s) => s.values.map((_, i) => peakAt(s, i)).filter((v): v is number => v !== null)),
+    );
 
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const r = box.current?.getBoundingClientRect();
@@ -156,38 +196,32 @@ export function LineChart({ title, times, series, format, max, days = false }: L
   }
 
   const x = hover === null ? 0 : n === 1 ? 50 : (hover / (n - 1)) * 100;
-  const runs = series.map((s) => segments(s.values, top));
-  const high = peak(series);
-  // With two series a key in the series' colour says which one peaked; its
-  // label would make the row wrap next to the legend.
-  const peakNote = high !== null && (
-    <p className="ui-chart-peak">
-      {series.length > 1 && <span className={`ui-chart-key ui-series-${high.series + 1}`} role="img" aria-label={series[high.series]!.label} />}
-      {t("ui.chart.peak", { value: format(high.value), time: timeLabel(times[high.index]!, days) })}
-    </p>
-  );
+  const lines = series.map((s) => runsOf(n, (i) => s.values[i] ?? null, top));
+  const tops = series.map((s) => runsOf(n, (i) => peakAt(s, i), top));
+  // A point shows its peak next to its value when the two differ visibly.
+  const showPeak = (v: number, p: number) => format(p) !== format(v);
 
   return (
     <figure className="ui-chart" aria-labelledby={id}>
       <figcaption id={id} className="ui-sr-only">
         {title}
       </figcaption>
-      {series.length < 2 ? (
-        // An empty row keeps the plot in line with charts that have a legend.
-        <div className="ui-chart-legend">{peakNote}</div>
-      ) : (
-        <div className="ui-chart-legend">
-          <ul>
-            {series.map((s, i) => (
-              <li key={s.label}>
-                <span className={`ui-chart-key ui-series-${i + 1}`} aria-hidden="true" />
-                {s.label}
-              </li>
-            ))}
-          </ul>
-          {peakNote}
-        </div>
-      )}
+      <ul className="ui-chart-legend">
+        {series.map((s, i) => {
+          const sum = summary(s);
+          return (
+            <li key={s.label}>
+              <span className={`ui-chart-key ui-series-${i + 1}`} aria-hidden="true" />
+              <span className="ui-chart-label">{s.label}</span>
+              {sum && (
+                <span className="ui-chart-stats">
+                  {t("ui.chart.summary", { avg: format(sum.avg), peak: format(sum.peak), time: timeLabel(times[sum.index]!, days) })}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
       <div className="ui-chart-plot">
         <div className="ui-chart-axis" aria-hidden="true">
           <span>{format(top)}</span>
@@ -199,28 +233,40 @@ export function LineChart({ title, times, series, format, max, days = false }: L
             <line className="ui-chart-grid" x1="0" x2={W} y1={H / 2} y2={H / 2} />
             <line className="ui-chart-base" x1="0" x2={W} y1={H} y2={H} />
             {series.map((s, i) => (
-              <path key={`a-${s.label}`} className={`ui-chart-fill ui-series-${i + 1}`} d={area(runs[i]!)} />
+              <path key={`a-${s.label}`} className={`ui-chart-fill ui-series-${i + 1}`} d={area(lines[i]!)} />
             ))}
+            {series.map((s, i) =>
+              s.peaks ? <path key={`b-${s.label}`} className={`ui-chart-band ui-series-${i + 1}`} d={band(lines[i]!, tops[i]!)} /> : null,
+            )}
             {series.map((s, i) => (
-              <path key={s.label} className={`ui-chart-line ui-series-${i + 1}`} d={path(runs[i]!)} />
+              <path key={s.label} className={`ui-chart-line ui-series-${i + 1}`} d={path(lines[i]!)} />
             ))}
           </svg>
           {hover !== null && (
             <>
               <div className="ui-chart-cross" style={{ left: `${x}%` }} />
               {series.map((s, i) => {
-                const v = s.values[hover];
-                if (v === null || v === undefined) return null;
-                return <div key={s.label} className={`ui-chart-dot ui-series-${i + 1}`} style={{ left: `${x}%`, top: `${100 - (Math.min(v, top) / top) * 100}%` }} />;
+                const p = peakAt(s, hover);
+                if (p === null) return null;
+                return <div key={s.label} className={`ui-chart-dot ui-series-${i + 1}`} style={{ left: `${x}%`, top: `${100 - (Math.min(p, top) / top) * 100}%` }} />;
               })}
               <div className={x > 60 ? "ui-chart-tip ui-chart-tip-left" : "ui-chart-tip"} style={{ left: `${x}%` }} role="status">
                 <strong>{timeLabel(times[hover]!, days)}</strong>
-                {series.map((s, i) => (
-                  <span key={s.label}>
-                    <span className={`ui-chart-key ui-series-${i + 1}`} aria-hidden="true" />
-                    {s.label}: {s.values[hover] === null ? t("ui.chart.noData") : format(s.values[hover]!)}
-                  </span>
-                ))}
+                {series.map((s, i) => {
+                  const v = s.values[hover] ?? null;
+                  const p = peakAt(s, hover);
+                  return (
+                    <span key={s.label}>
+                      <span className={`ui-chart-key ui-series-${i + 1}`} aria-hidden="true" />
+                      {s.label}:{" "}
+                      {v === null
+                        ? t("ui.chart.noData")
+                        : p !== null && showPeak(v, p)
+                          ? t("ui.chart.avgPeak", { avg: format(v), peak: format(p) })
+                          : format(v)}
+                    </span>
+                  );
+                })}
               </div>
             </>
           )}
@@ -244,12 +290,18 @@ export function LineChart({ title, times, series, format, max, days = false }: L
             </tr>
           </thead>
           <tbody>
-            {times.map((t, i) => (
-              <tr key={t}>
-                <td>{timeLabel(t, days)}</td>
-                {series.map((s) => (
-                  <td key={s.label}>{s.values[i] === null ? "–" : format(s.values[i]!)}</td>
-                ))}
+            {times.map((tm, i) => (
+              <tr key={tm}>
+                <td>{timeLabel(tm, days)}</td>
+                {series.map((s) => {
+                  const v = s.values[i] ?? null;
+                  const p = peakAt(s, i);
+                  return (
+                    <td key={s.label}>
+                      {v === null ? "–" : p !== null && showPeak(v, p) ? t("ui.chart.avgPeak", { avg: format(v), peak: format(p) }) : format(v)}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>

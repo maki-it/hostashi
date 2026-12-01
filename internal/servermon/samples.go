@@ -61,6 +61,8 @@ func Derive(prevAt time.Time, prev agentapi.HostStats, at time.Time, cur agentap
 		})
 	}
 
+	h.FillPeaks()
+
 	return h, true
 }
 
@@ -74,21 +76,30 @@ func sub(a, b uint64) uint64 {
 
 func clampPct(v float64) float64 { return min(max(v, 0), 100) }
 
-// bucket averages the points of one tier step.
+// bucket averages the points of one tier step and keeps their highest
+// values (ADR-0052 addendum 1).
 type bucket struct {
 	start time.Time
 	n     int
 	sum   store.HostSample
+	peak  store.HostSample // the highest values, in the *Max fields
 	last  store.HostSample // disks and memory totals come from the last point
 	nets  map[string][2]float64
+	peaks map[string][2]float64 // highest rx and tx per interface
 	order []string
 }
 
 func (b *bucket) add(h store.HostSample) {
 	if b.n == 0 {
-		b.nets, b.order = map[string][2]float64{}, nil
-		b.sum = store.HostSample{}
+		b.nets, b.peaks, b.order = map[string][2]float64{}, map[string][2]float64{}, nil
+		b.sum, b.peak = store.HostSample{}, store.HostSample{}
 	}
+
+	h.FillPeaks()
+	b.peak.CPUBusyMax = max(b.peak.CPUBusyMax, h.CPUBusyMax)
+	b.peak.CPUIOWaitMax = max(b.peak.CPUIOWaitMax, h.CPUIOWaitMax)
+	b.peak.Load1Max = max(b.peak.Load1Max, h.Load1Max)
+	b.peak.MemUsedMax = max(b.peak.MemUsedMax, h.MemUsedMax)
 
 	b.n++
 	b.sum.CPUBusy += h.CPUBusy
@@ -106,6 +117,8 @@ func (b *bucket) add(h store.HostSample) {
 		}
 
 		b.nets[n.Name] = [2]float64{v[0] + n.Rx, v[1] + n.Tx}
+		pk := b.peaks[n.Name]
+		b.peaks[n.Name] = [2]float64{max(pk[0], n.RxMax), max(pk[1], n.TxMax)}
 	}
 }
 
@@ -118,12 +131,14 @@ func (b *bucket) avg() store.HostSample {
 		At: b.start, CPUBusy: b.sum.CPUBusy / n, CPUIOWait: b.sum.CPUIOWait / n, CPUSteal: b.sum.CPUSteal / n,
 		Load1: b.sum.Load1 / n, MemUsed: b.sum.MemUsed / cnt, MemTotal: b.last.MemTotal,
 		SwapUsed: b.sum.SwapUsed / cnt, SwapTotal: b.last.SwapTotal, Disks: b.last.Disks,
+		CPUBusyMax: b.peak.CPUBusyMax, CPUIOWaitMax: b.peak.CPUIOWaitMax, Load1Max: b.peak.Load1Max, MemUsedMax: b.peak.MemUsedMax,
 		Net: make([]store.HostNetSample, 0, len(b.order)),
 	}
 
 	for _, name := range b.order {
 		v := b.nets[name]
-		out.Net = append(out.Net, store.HostNetSample{Name: name, Rx: v[0] / n, Tx: v[1] / n})
+		pk := b.peaks[name]
+		out.Net = append(out.Net, store.HostNetSample{Name: name, Rx: v[0] / n, Tx: v[1] / n, RxMax: pk[0], TxMax: pk[1]})
 	}
 
 	return out

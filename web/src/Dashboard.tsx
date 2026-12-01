@@ -69,6 +69,10 @@ export function ServerDashboard() {
   // direction stays readable.
   const rx = points.map((p) => p.net.reduce((s, n) => s + n.rx, 0));
   const tx = points.map((p) => p.net.reduce((s, n) => s + n.tx, 0));
+  // Peaks of the interfaces add up to at most the peak of their sum; with
+  // one interface, as on most servers, they are the same.
+  const rxMax = points.map((p) => p.net.reduce((s, n) => s + n.rxMax, 0));
+  const txMax = points.map((p) => p.net.reduce((s, n) => s + n.txMax, 0));
   const memTotal = last?.memTotal ?? 0;
 
   return (
@@ -88,8 +92,8 @@ export function ServerDashboard() {
                 max={100}
                 format={pct}
                 series={[
-                  { label: t("overview.dashboard.busy"), values: points.map((p) => p.cpuBusy) },
-                  { label: t("overview.dashboard.iowait"), values: points.map((p) => p.cpuIowait) },
+                  { label: t("overview.dashboard.busy"), values: points.map((p) => p.cpuBusy), peaks: points.map((p) => p.cpuBusyMax) },
+                  { label: t("overview.dashboard.iowait"), values: points.map((p) => p.cpuIowait), peaks: points.map((p) => p.cpuIowaitMax) },
                 ]}
               />
             </section>
@@ -103,7 +107,7 @@ export function ServerDashboard() {
                 times={times}
                 days={days}
                 format={load}
-                series={[{ label: t("overview.dashboard.load1"), values: points.map((p) => p.load1) }]}
+                series={[{ label: t("overview.dashboard.load1"), values: points.map((p) => p.load1), peaks: points.map((p) => p.load1Max) }]}
               />
             </section>
             <section className="ui-stack-tight" aria-label={t("overview.dashboard.memory")}>
@@ -117,7 +121,7 @@ export function ServerDashboard() {
                 days={days}
                 {...(memTotal > 0 ? { max: memTotal } : {})}
                 format={bytes}
-                series={[{ label: t("overview.dashboard.inUse"), values: points.map((p) => p.memUsed) }]}
+                series={[{ label: t("overview.dashboard.inUse"), values: points.map((p) => p.memUsed), peaks: points.map((p) => p.memUsedMax) }]}
               />
             </section>
             <section className="ui-stack-tight" aria-label={t("overview.dashboard.network")}>
@@ -128,8 +132,8 @@ export function ServerDashboard() {
                 days={days}
                 format={rate}
                 series={[
-                  { label: t("overview.dashboard.in"), values: rx },
-                  { label: t("overview.dashboard.out"), values: tx },
+                  { label: t("overview.dashboard.in"), values: rx, peaks: rxMax },
+                  { label: t("overview.dashboard.out"), values: tx, peaks: txMax },
                 ]}
               />
             </section>
