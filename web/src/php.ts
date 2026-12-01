@@ -26,6 +26,11 @@ export const installPHP = (version: string, confirmEol: boolean) =>
 
 export const removePHP = (version: string) => request<PHPInstall>("POST", "/php/remove", { version });
 
+// PHP started on demand (ADR-0085): the server's switch, admins only.
+export type PHPOnDemand = { onDemand: boolean };
+export const getPHPOnDemand = () => request<PHPOnDemand>("GET", "/settings/php-on-demand");
+export const setPHPOnDemand = (onDemand: boolean) => request<PHPOnDemand>("PUT", "/settings/php-on-demand", { onDemand });
+
 export type Support = "active" | "security" | "eol";
 
 // support says what upstream still does for a version on day today

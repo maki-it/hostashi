@@ -22,6 +22,8 @@ describe("services helpers", () => {
   it("words states, events and sizes", () => {
     expect(stateWord({ installed: false })).toEqual({ word: "Not installed", tone: "off" });
     expect(stateWord({ installed: true, active: "failed" }).tone).toBe("err");
+    expect(stateWord({ installed: true, active: "inactive", onDemand: true })).toEqual({ word: "Idle", tone: "off" });
+    expect(stateWord({ installed: true, active: "inactive" }).word).toBe("Stopped");
     expect(eventText({ at: "", service: "nginx", kind: "action", detail: "reload", user: "kim" })).toBe("Reload by kim");
     expect(eventText({ at: "", service: "nginx", kind: "crash-restart", restarts: 3 })).toBe("Restarted by systemd 3 times after a crash");
     expect(eventText({ at: "", service: "nginx", kind: "recovered" })).toBe("Running again after a failure");

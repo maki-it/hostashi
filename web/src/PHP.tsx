@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { PHPOnDemandCard } from "./PHPOnDemand";
 import { RuntimesHead } from "./Runtimes";
 import { DownloadSimple, Trash } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
@@ -278,6 +279,8 @@ export function PHPPage({
           <p>{t("server.runtimes.php.newerText", { count: inst.newer.length })}</p>
         </Notice>
       )}
+
+      <PHPOnDemandCard />
     </>
   );
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
@@ -92,9 +93,11 @@ func (o *serviceOps) mounts() []hoststats.Mount {
 	return out
 }
 
-// ref is one unit the status lists.
+// ref is one unit the status lists. onDemand marks the master of a PHP
+// pool started on demand (ADR-0085).
 type ref struct {
 	id, site, unit string
+	onDemand       bool
 }
 
 // siteUnits returns the PHP and Valkey units per site, sorted by site.
@@ -110,7 +113,7 @@ func (o *serviceOps) siteUnits(ctx context.Context) (phpUnits, cacheUnits []ref)
 		}
 
 		for site, p := range pools {
-			phpUnits = append(phpUnits, ref{"php", site, php.Unit(p.Version, site)})
+			phpUnits = append(phpUnits, ref{"php", site, php.Unit(p.Version, site), p.OnDemand})
 		}
 	}
 
@@ -121,7 +124,7 @@ func (o *serviceOps) siteUnits(ctx context.Context) (phpUnits, cacheUnits []ref)
 		}
 
 		for site := range caches {
-			cacheUnits = append(cacheUnits, ref{"valkey", site, objcache.Unit(site)})
+			cacheUnits = append(cacheUnits, ref{id: "valkey", site: site, unit: objcache.Unit(site)})
 		}
 	}
 
@@ -209,11 +212,11 @@ func (o *serviceOps) status(ctx context.Context, req agentapi.ServicesStatusRequ
 			unit = objcache.Unit(req.Site) // a paused cache still has a state
 		}
 
-		refs = []ref{{svc.ID, req.Site, unit}}
+		refs = []ref{{svc.ID, req.Site, unit, o.phpOnDemand(ctx, svc.ID, req.Site)}}
 	} else {
 		for _, svc := range agentapi.Services {
 			if !svc.PerSite {
-				refs = append(refs, ref{svc.ID, "", svc.Unit})
+				refs = append(refs, ref{id: svc.ID, unit: svc.Unit})
 			}
 		}
 
@@ -239,12 +242,70 @@ func (o *serviceOps) status(ctx context.Context, req agentapi.ServicesStatusRequ
 		}
 
 		for i, st := range states {
-			st.ID, st.Site = chunk[i].id, chunk[i].site
-			out.Services = append(out.Services, st)
+			st.ID, st.Site, st.OnDemand = chunk[i].id, chunk[i].site, chunk[i].onDemand
+			states[i] = st
 		}
+
+		if err := o.sleeping(ctx, chunk, states); err != nil {
+			return agentapi.ServicesStatusResponse{}, err
+		}
+
+		out.Services = append(out.Services, states...)
 	}
 
 	return out, nil
+}
+
+// phpOnDemand reports whether a site's PHP pool starts on demand.
+func (o *serviceOps) phpOnDemand(ctx context.Context, id, site string) bool {
+	if id != "php" || o.h == nil || o.h.php == nil {
+		return false
+	}
+
+	pools, err := o.h.php.Current()
+	if err != nil {
+		o.log.WarnContext(ctx, "services: read php state", "err", err)
+
+		return false
+	}
+
+	return pools[site].OnDemand
+}
+
+// sleeping looks at the socket units of masters started on demand that do
+// not run (ADR-0085). The master is then idle as long as its socket
+// listens; a failed socket unit means requests fail, so the master counts
+// as failed with the socket's result.
+func (o *serviceOps) sleeping(ctx context.Context, chunk []ref, states []agentapi.ServiceState) error {
+	var (
+		idx     []int
+		sockets []string
+	)
+
+	for i, st := range states {
+		if chunk[i].onDemand && st.Installed && st.Active == "inactive" {
+			idx = append(idx, i)
+			sockets = append(sockets, strings.TrimSuffix(chunk[i].unit, ".service")+".socket")
+		}
+	}
+
+	if len(sockets) == 0 {
+		return nil
+	}
+
+	socks, err := o.ctl.Show(ctx, sockets)
+	if err != nil {
+		return err
+	}
+
+	for j, sock := range socks {
+		if sock.Active == "failed" {
+			st := &states[idx[j]]
+			st.Active, st.Result = "failed", sock.Result
+		}
+	}
+
+	return nil
 }
 
 func (o *serviceOps) action(ctx context.Context, req agentapi.ServiceActionRequest) (agentapi.ServiceState, error) {

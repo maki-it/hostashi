@@ -95,7 +95,8 @@
       "starting": "Startet",
       "stopping": "Stoppt",
       "failed": "Fehlgeschlagen",
-      "stopped": "Gestoppt"
+      "stopped": "Gestoppt",
+      "idle": "Ruht"
     },
     "actions": {
       "start": "Starten",
@@ -512,6 +513,14 @@
         "notStarted": "Die Installation konnte nicht starten.",
         "php_default": "Das PHP der Distribution bleibt installiert.",
         "timeout": "Der Server hat nicht geantwortet. Versuch es gleich noch einmal."
+      },
+      "onDemand": {
+        "title": "PHP bei Bedarf starten",
+        "switch": "PHP aller Sites erst bei der ersten Anfrage starten und nach 15 Minuten ohne Anfragen stoppen",
+        "hint": "Spart etwa 12 MB Arbeitsspeicher pro ruhender Site. Die erste Anfrage nach einer Pause dauert etwa 0,1 bis 0,5 Sekunden länger. Sitzungen bleiben erhalten. Jede Site kann im Tab PHP selbst festlegen, ob ihr PHP immer bei Bedarf startet oder dauerhaft läuft.",
+        "busy": "PHP aller Sites wird umgestellt. Das dauert etwa eine Sekunde pro Site.",
+        "on": "PHP startet jetzt bei Bedarf, außer bei Sites, die auf „dauerhaft“ stehen.",
+        "off": "PHP läuft jetzt dauerhaft, außer bei Sites, die auf „bei Bedarf“ stehen."
       }
     },
     "node": {

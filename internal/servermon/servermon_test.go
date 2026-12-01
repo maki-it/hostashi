@@ -217,6 +217,16 @@ func TestChanges(t *testing.T) {
 		t.Fatalf("started %+v", ev)
 	}
 
+	// A master started on demand starts on each first request: no event.
+	idle := base
+	idle.ID, idle.Site, idle.OnDemand, idle.Active = "php", "shop", true, "inactive"
+	woke := idle
+	woke.Active, woke.StartedAt, woke.NRestarts = "active", at, 0
+
+	if ev := Changes(&idle, woke, at); ev != nil {
+		t.Fatalf("started on demand %+v", ev)
+	}
+
 	failed := base
 	failed.Active, failed.Result = "failed", "exit-code"
 

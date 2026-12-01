@@ -62,9 +62,15 @@ func (s *Service) SetPHPOnDemand(ctx context.Context, actor int64, on bool) (boo
 	return on, nil
 }
 
-// SetPHPKeepRunning keeps a site's PHP master running when the server's
-// pools start on demand, or lets it stop when idle again (ADR-0085).
-func (s *Service) SetPHPKeepRunning(ctx context.Context, actor int64, name string, on bool) (store.Site, error) {
+// SetPHPMode sets how a site's PHP master runs (ADR-0085):
+// store.PHPModeServer follows the server's setting, PHPModeOnDemand
+// starts it on the first request and stops it when idle, PHPModeAlways
+// keeps it running.
+func (s *Service) SetPHPMode(ctx context.Context, actor int64, name, mode string) (store.Site, error) {
+	if !store.ValidPHPMode(mode) {
+		return store.Site{}, fmt.Errorf("%w: php mode must be \"\", \"on_demand\" or \"always\"", ErrInvalid)
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -77,28 +83,37 @@ func (s *Service) SetPHPKeepRunning(ctx context.Context, actor int64, name strin
 		return store.Site{}, ErrState
 	}
 
-	if noFiles(site.Type) || hasApp(site) {
+	if site.PHP == "" || noFiles(site.Type) || hasApp(site) {
 		return store.Site{}, ErrSiteType
 	}
 
-	old, err := s.st.SetSitePHPKeepRunning(ctx, name, on, s.now())
+	old, err := s.st.SetSitePHPMode(ctx, name, mode, s.now())
 	if err != nil {
 		return store.Site{}, err
 	}
 
-	if old == on {
+	if old == mode {
 		return s.Get(ctx, name)
 	}
 
 	if err := s.applyWeb(ctx); err != nil {
-		if _, rerr := s.st.SetSitePHPKeepRunning(context.WithoutCancel(ctx), name, old, s.now()); rerr != nil {
-			s.log.ErrorContext(ctx, "restore php keep running after failed change", "site", name, "err", rerr)
+		if _, rerr := s.st.SetSitePHPMode(context.WithoutCancel(ctx), name, old, s.now()); rerr != nil {
+			s.log.ErrorContext(ctx, "restore php mode after failed change", "site", name, "err", rerr)
 		}
 
 		return store.Site{}, err
 	}
 
-	s.auditChange(ctx, actor, "site.php_keep_running", name, nil, map[string]string{"keepRunning": strconv.FormatBool(old)}, map[string]string{"keepRunning": strconv.FormatBool(on)})
+	s.auditChange(ctx, actor, "site.php_mode", name, nil, map[string]string{"mode": phpModeName(old)}, map[string]string{"mode": phpModeName(mode)})
 
 	return s.Get(ctx, name)
+}
+
+// phpModeName is the mode for the audit log, "server" for the default.
+func phpModeName(mode string) string {
+	if mode == store.PHPModeServer {
+		return "server"
+	}
+
+	return mode
 }

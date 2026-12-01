@@ -201,7 +201,10 @@ func (a *ServiceAlerts) poll(p servermon.ServicePoll) []Event {
 			continue
 		}
 
-		if st.Active != "active" || crashed[k] {
+		// An idle master started on demand (ADR-0085) is fine: its socket
+		// listens and the next request starts it.
+		up := st.Active == "active" || st.OnDemand && st.Active == "inactive"
+		if !up || crashed[k] {
 			o.ok = 0
 
 			continue

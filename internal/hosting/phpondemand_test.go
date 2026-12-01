@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/maki-it/hostashi/internal/agentrpc"
+	"github.com/maki-it/hostashi/internal/store"
 )
 
 // onDemandOf returns what the last web state sent for each site.
@@ -45,9 +46,18 @@ func TestPHPOnDemand(t *testing.T) {
 		t.Fatalf("sent %v", got)
 	}
 
-	// The shop keeps its master; a static site has none.
-	if site, err := s.SetPHPKeepRunning(ctx, 1, "shop", true); err != nil || !site.PHPKeepRunning {
-		t.Fatalf("keep running %+v %v", site.PHPKeepRunning, err)
+	// Server off: only a site set to on demand starts on demand.
+	if site, err := s.SetPHPMode(ctx, 1, "blog", store.PHPModeOnDemand); err != nil || site.PHPMode != store.PHPModeOnDemand {
+		t.Fatalf("on demand %+v %v", site.PHPMode, err)
+	}
+
+	if got := onDemandOf(ag); !got["blog"] || got["shop"] {
+		t.Fatalf("sent %v", got)
+	}
+
+	// Server on: the shop keeps its master; a static site has none.
+	if _, err := s.SetPHPMode(ctx, 1, "shop", store.PHPModeAlways); err != nil {
+		t.Fatal(err)
 	}
 
 	if _, err := s.SetPHPOnDemand(ctx, 1, true); err != nil {
@@ -58,7 +68,7 @@ func TestPHPOnDemand(t *testing.T) {
 		t.Fatalf("sent %v", got)
 	}
 
-	// The agent refuses: the switch stays as it was.
+	// The agent refuses: nothing changes.
 	ag.webErr = &agentrpc.Error{Code: agentrpc.CodeInternal, Message: "php down"}
 
 	if _, err := s.SetPHPOnDemand(ctx, 1, false); err == nil {
@@ -69,17 +79,18 @@ func TestPHPOnDemand(t *testing.T) {
 		t.Fatal("failed change was stored")
 	}
 
-	if _, err := s.SetPHPKeepRunning(ctx, 1, "blog", true); err == nil {
+	if _, err := s.SetPHPMode(ctx, 1, "blog", store.PHPModeAlways); err == nil {
 		t.Fatal("no error")
 	}
 
-	if site, _ := s.Get(ctx, "blog"); site.PHPKeepRunning {
-		t.Fatal("failed keep running was stored")
+	if site, _ := s.Get(ctx, "blog"); site.PHPMode != store.PHPModeOnDemand {
+		t.Fatal("failed mode was stored")
 	}
 
 	ag.webErr = nil
 
-	if _, err := s.SetPHPKeepRunning(ctx, 1, "shop", false); err != nil {
+	// Back to the server's setting.
+	if _, err := s.SetPHPMode(ctx, 1, "shop", store.PHPModeServer); err != nil {
 		t.Fatal(err)
 	}
 
@@ -87,12 +98,21 @@ func TestPHPOnDemand(t *testing.T) {
 		t.Fatalf("sent %v", got)
 	}
 
-	if _, err := s.SetPHPKeepRunning(ctx, 1, "nope", true); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("unknown site: %v", err)
+	for _, tc := range []struct {
+		name, mode string
+		want       error
+	}{
+		{"nope", store.PHPModeAlways, ErrNotFound},
+		{"blog", "sometimes", ErrInvalid},
+		{"docs", store.PHPModeOnDemand, ErrSiteType},
+	} {
+		if _, err := s.SetPHPMode(ctx, 1, tc.name, tc.mode); !errors.Is(err, tc.want) {
+			t.Errorf("%s %s: %v", tc.name, tc.mode, err)
+		}
 	}
 
 	var n int
-	if err := st.RawCount(ctx, `SELECT count(*) FROM audit_log WHERE action IN ('settings.php_on_demand', ?)`, "site.php_keep_running", &n); err != nil || n != 3 {
+	if err := st.RawCount(ctx, `SELECT count(*) FROM audit_log WHERE action IN ('settings.php_on_demand', ?)`, "site.php_mode", &n); err != nil || n != 4 {
 		t.Fatalf("audit entries %d %v", n, err)
 	}
 }

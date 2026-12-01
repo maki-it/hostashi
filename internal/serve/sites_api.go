@@ -69,11 +69,11 @@ type siteJSON struct {
 	WWW wwwJSON `json:"www"`
 	// PHPPrograms: the site's PHP may start programs (ADR-0033).
 	PHPPrograms bool `json:"phpPrograms"`
-	// PHPKeepRunning: the site's PHP master keeps running when the
-	// server's pools start on demand (ADR-0085).
-	PHPKeepRunning bool      `json:"phpKeepRunning"`
-	CreatedAt      time.Time `json:"createdAt"`
-	UpdatedAt      time.Time `json:"updatedAt"`
+	// PHPMode: how the site's PHP master runs (ADR-0085): "" follows
+	// the server's setting, "on_demand" or "always".
+	PHPMode   string    `json:"phpMode"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 type redirectJSON struct {
@@ -382,7 +382,7 @@ func toSiteJSON(svc *hosting.Service, s store.Site) siteJSON {
 			Source: s.TLSSource, CertSource: s.TLSCertSource, Trusted: s.TLSTrusted,
 			RenewAt: timeOrNil(s.TLSRenewAt), RenewPending: s.TLSRenewForced, Challenge: s.TLSChallenge,
 		},
-		PHPPrograms: s.PHPPrograms, PHPKeepRunning: s.PHPKeepRunning,
+		PHPPrograms: s.PHPPrograms, PHPMode: s.PHPMode,
 		CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
 	}
 }

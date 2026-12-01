@@ -117,6 +117,10 @@ type ServiceState struct {
 	// current main process (ExecMainStartTimestamp); zero for never.
 	ActiveSince time.Time `json:"activeSince,omitzero"`
 	StartedAt   time.Time `json:"startedAt,omitzero"`
+	// OnDemand: a PHP master started on its first request and stopped
+	// when idle (ADR-0085). Inactive then means idle, not stopped; a
+	// failed socket unit shows as failed.
+	OnDemand bool `json:"onDemand,omitempty"`
 }
 
 // ServicesStatusRequest asks for every catalog unit (ID empty) or one

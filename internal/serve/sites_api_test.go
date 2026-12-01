@@ -597,3 +597,55 @@ func TestPanelNameOwner(t *testing.T) {
 		t.Fatalf("parked: %q %v", owner, err)
 	}
 }
+
+func TestSitePHPModeOverHTTP(t *testing.T) {
+	ag := &stubAgent{}
+	e := newAPIWithAgent(t, ag)
+	c := e.adminCookie(t)
+
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites", cookie: c, body: `{"name":"blog","php":"8.4","domains":["blog.example.org"]}`}); rec.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+
+	get := func() string {
+		t.Helper()
+
+		rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/blog/php-mode", cookie: c})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("get: %d %s", rec.Code, rec.Body)
+		}
+
+		return strings.TrimSpace(rec.Body.String())
+	}
+
+	if got := get(); got != `{"mode":"","serverOnDemand":false,"onDemand":false}` {
+		t.Fatalf("default: %s", got)
+	}
+
+	if rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/settings/php-on-demand", cookie: c, body: `{"onDemand":true}`}); rec.Code != http.StatusOK || !ag.web.Sites[0].PHPOnDemand {
+		t.Fatalf("server on: %d %s", rec.Code, rec.Body)
+	}
+
+	if got := get(); got != `{"mode":"","serverOnDemand":true,"onDemand":true}` {
+		t.Fatalf("server on: %s", got)
+	}
+
+	rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/sites/blog/php-mode", cookie: c, body: `{"mode":"always"}`})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"phpMode":"always"`) || ag.web.Sites[0].PHPOnDemand {
+		t.Fatalf("always: %d %s", rec.Code, rec.Body)
+	}
+
+	if got := get(); got != `{"mode":"always","serverOnDemand":true,"onDemand":false}` {
+		t.Fatalf("always: %s", got)
+	}
+
+	for _, body := range []string{`{}`, `{"mode":"sometimes"}`} {
+		if rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/sites/blog/php-mode", cookie: c, body: body}); rec.Code < 400 {
+			t.Errorf("%s: %d", body, rec.Code)
+		}
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/nope/php-mode", cookie: c}); rec.Code != http.StatusNotFound {
+		t.Errorf("missing site: %d", rec.Code)
+	}
+}

@@ -19,6 +19,7 @@ const blog: Site = {
   state: "active",
   php: "8.4",
   phpPrograms: false,
+  phpMode: "",
   disabled: false,
   disabledPage: "builtin-maintenance",
   maintenance: { enabled: false, page: "builtin-maintenance", allowIps: [] },
@@ -1179,6 +1180,34 @@ describe("SitePage", () => {
     expect(calls.filter((c) => c.method === "PUT").map((c) => [c.path, c.body])).toEqual([
       ["/api/v1/sites/blog/php-programs", { enabled: true }],
       ["/api/v1/sites/blog/php-programs", { enabled: false }],
+    ]);
+  });
+
+  it("lets one site start PHP on demand and another keep it running", async () => {
+    const user = userEvent.setup();
+    let cur: Site = { ...blog };
+    const calls = mockFetch({
+      ...php,
+      "GET /api/v1/sites": () => ({ body: { sites: [cur] } }),
+      "PUT /api/v1/sites/blog/php-mode": (b: unknown) => {
+        cur = { ...cur, phpMode: (b as { mode: Site["phpMode"] }).mode };
+        return { body: cur };
+      },
+      "GET /api/v1/sites/blog/php-mode": () => ({ body: { mode: cur.phpMode, serverOnDemand: false, onDemand: cur.phpMode === "on_demand" } }),
+    });
+    render(<PageHarness tab="php" />);
+    const box = within(await screen.findByRole("region", { name: "PHP on demand" }));
+    const mode = box.getByLabelText("PHP of this site");
+    expect(mode).toHaveValue("");
+    expect(await box.findByRole("option", { name: "As set for the server (now: keep running)" })).toBeInTheDocument();
+    await user.selectOptions(mode, "on_demand");
+    expect(await box.findByText("PHP of this site now starts on demand.")).toBeInTheDocument();
+    await user.selectOptions(box.getByLabelText("PHP of this site"), "always");
+    expect(await box.findByText("PHP of this site now keeps running.")).toBeInTheDocument();
+    expect(box.getByLabelText("PHP of this site")).toHaveValue("always");
+    expect(calls.filter((c) => c.method === "PUT").map((c) => [c.path, c.body])).toEqual([
+      ["/api/v1/sites/blog/php-mode", { mode: "on_demand" }],
+      ["/api/v1/sites/blog/php-mode", { mode: "always" }],
     ]);
   });
 

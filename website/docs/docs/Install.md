@@ -26,7 +26,7 @@ The installer refuses to run if it finds another web server (Apache, Caddy, ligh
 
 ### Server size
 
-Memory grows with the number of sites; the rest stays small. Every PHP site keeps its own PHP-FPM process running, which takes about 12 MB even when nobody visits the site. Hostashi itself (panel and agent) needs under 150 MB, even with 1000 sites. Measured on a test server with idle sites:
+Memory grows with the number of sites; the rest stays small. Every PHP site keeps its own PHP-FPM process running, which takes about 12 MB even when nobody visits the site. With [PHP on demand](PHP-on-demand.md), idle sites need far less (1.1 instead of 4.2 GB at 250 sites). Hostashi itself (panel and agent) needs under 150 MB, even with 1000 sites. Measured on a test server with idle sites:
 
 | Sites | RAM used by the services, idle | Recommended RAM | vCPU |
 |---|---|---|---|

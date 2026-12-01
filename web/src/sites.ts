@@ -39,6 +39,9 @@ export type SiteWWW = {
   missing: string[]; // names whose adding would make a further pair
 };
 
+/** How a site's PHP runs (ADR-0085): "" follows the server's setting. */
+export type PHPMode = "" | "on_demand" | "always";
+
 export type Site = {
   name: string;
   // Display name (ADR-0072), "" for none; name stays the system name
@@ -65,6 +68,7 @@ export type Site = {
   // The app of a Python site (ADR-0061), null otherwise.
   python?: PythonApp | null;
   phpPrograms: boolean; // PHP may start programs (exec, system, ...)
+  phpMode: PHPMode; // how PHP runs: "" as the server says, or on demand or always (ADR-0085)
   disabled: boolean; // answers 503, PHP stopped
   disabledPage: string; // maintenance page shown while disabled (ADR-0047)
   maintenance: SiteMaintenance;
@@ -453,6 +457,10 @@ export const setWWW = (name: string, mode: WWWMode) => request<Site>("PUT", site
 export const setHSTS = (name: string, enabled: boolean) => request<Site>("PUT", sitePath(name) + "/hsts", { enabled });
 export const setPHPPrograms = (name: string, enabled: boolean) =>
   request<Site>("PUT", sitePath(name) + "/php-programs", { enabled });
+export const setPHPMode = (name: string, mode: PHPMode) => request<Site>("PUT", sitePath(name) + "/php-mode", { mode });
+/** The site's PHP mode with the server's setting that "" follows. */
+export type PHPModeView = { mode: PHPMode; serverOnDemand: boolean; onDemand: boolean };
+export const getPHPMode = (name: string) => request<PHPModeView>("GET", sitePath(name) + "/php-mode");
 
 // Mirrors of the agent's rules (internal/agentapi) so a form can say what is
 // wrong before a request. The server checks again.

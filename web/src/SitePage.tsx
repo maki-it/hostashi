@@ -34,6 +34,8 @@ import {
   setDisabled,
   setHSTS,
   setPHP,
+  setPHPMode,
+  getPHPMode,
   setPHPPrograms,
   setTLS,
   siteMessage,
@@ -44,6 +46,8 @@ import {
   maxTitleLength,
   setTitle,
   siteLabel,
+  type PHPMode,
+  type PHPModeView,
   type PHPVersions,
   type Site,
 } from "./sites";
@@ -956,6 +960,7 @@ function PHPTab({ site, php, onChange, staff }: TabProps & { php: PHPVersions | 
     });
   }
 
+
   const togglePrograms = (on: boolean) =>
     p.act(async () => {
       await setPHPPrograms(site.name, on);
@@ -1003,7 +1008,47 @@ function PHPTab({ site, php, onChange, staff }: TabProps & { php: PHPVersions | 
           </div>
         </Card>
       )}
+      {site.php && (
+        <PHPModeCard site={site} onChange={onChange} staff={staff} />
+      )}
     </>
+  );
+}
+
+// PHPModeCard chooses how the site's PHP runs (ADR-0085). The first
+// choice follows the server and names what the server does now.
+function PHPModeCard({ site, onChange, staff }: TabProps & { staff: boolean }) {
+  const { t } = useTranslation();
+  const [view, setView] = useState<PHPModeView | null>(null);
+  const k = useAction(onChange);
+  const { setError } = k;
+
+  useEffect(() => {
+    getPHPMode(site.name)
+      .then(setView)
+      .catch((err: unknown) => setError(siteMessage(err)));
+  }, [site.name, site.phpMode, setError]);
+
+  const changeMode = (mode: PHPMode) =>
+    k.act(async () => {
+      await setPHPMode(site.name, mode);
+      return t(`sites.phpTab.modeSaved.${mode || "server"}`);
+    });
+
+  const server = view ? t(view.serverOnDemand ? "sites.phpTab.modes.serverOnDemand" : "sites.phpTab.modes.serverAlways") : t("sites.phpTab.modes.server");
+  return (
+    <Card title={t("sites.phpTab.mode")} actions={<AppliesAtOnce />}>
+      <div className="ui-stack">
+        <Field label={t("sites.phpTab.modeLabel")} hint={(staff ? "" : t("sites.phpTab.programsReadOnly") + " ") + t("sites.phpTab.modeHint")}>
+          <select className="ui-select" value={site.phpMode} disabled={k.busy || !staff} onChange={(e) => void changeMode(e.target.value as PHPMode)}>
+            <option value="">{server}</option>
+            <option value="on_demand">{t("sites.phpTab.modes.on_demand")}</option>
+            <option value="always">{t("sites.phpTab.modes.always")}</option>
+          </select>
+        </Field>
+        {k.result}
+      </div>
+    </Card>
   );
 }
 

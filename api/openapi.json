@@ -6151,6 +6151,38 @@
         },
         "type": "object"
       },
+      "PhpMode": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "onDemand": {
+            "type": "boolean"
+          },
+          "serverOnDemand": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "onDemand",
+          "serverOnDemand"
+        ],
+        "type": "object"
+      },
+      "PhpModeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "PhpOnDemand": {
         "additionalProperties": false,
         "properties": {
@@ -7686,6 +7718,9 @@
             "minimum": 0,
             "type": "integer"
           },
+          "onDemand": {
+            "type": "boolean"
+          },
           "restarts24h": {
             "type": "integer"
           },
@@ -7830,6 +7865,9 @@
             "minimum": 0,
             "type": "integer"
           },
+          "onDemand": {
+            "type": "boolean"
+          },
           "result": {
             "type": "string"
           },
@@ -7948,8 +7986,8 @@
           "php": {
             "type": "string"
           },
-          "phpKeepRunning": {
-            "type": "boolean"
+          "phpMode": {
+            "type": "string"
           },
           "phpPrograms": {
             "type": "boolean"
@@ -8049,7 +8087,7 @@
           "node",
           "pendingDomains",
           "php",
-          "phpKeepRunning",
+          "phpMode",
           "phpPrograms",
           "pool",
           "proxy",
@@ -24863,9 +24901,60 @@
         "x-hostashi-action": "sites.php:write"
       }
     },
-    "/api/v1/sites/{name}/php-keep-running": {
+    "/api/v1/sites/{name}/php-mode": {
+      "get": {
+        "operationId": "getSitePHPMode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhpMode"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:read"
+            ]
+          }
+        ],
+        "summary": "How the site's PHP runs, with the server's setting it may follow",
+        "tags": [
+          "sites"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites:read"
+      },
       "put": {
-        "operationId": "setSitePHPKeepRunning",
+        "operationId": "setSitePHPMode",
         "parameters": [
           {
             "in": "path",
@@ -24880,7 +24969,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EnabledRequest"
+                "$ref": "#/components/schemas/PhpModeRequest"
               }
             }
           },
@@ -24918,12 +25007,12 @@
             ]
           }
         ],
-        "summary": "Keep the site's PHP running while the server starts PHP on demand",
+        "summary": "Set whether the site's PHP follows the server, starts on demand or keeps running",
         "tags": [
           "sites"
         ],
         "x-hostashi-access": "action",
-        "x-hostashi-action": "sites.php.keep:write"
+        "x-hostashi-action": "sites.php.mode:write"
       }
     },
     "/api/v1/sites/{name}/php-programs": {
