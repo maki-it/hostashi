@@ -9,12 +9,20 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"sync"
 
 	"golang.org/x/net/dns/dnsmessage"
 )
 
-// ErrNoZone is a name whose zone has no name servers that answer for it.
-var ErrNoZone = errors.New("dnsq: no name servers found for the zone")
+// Errors of an authoritative lookup.
+var (
+	// ErrNoZone is a name whose zone has no name servers that answer for it.
+	ErrNoZone = errors.New("dnsq: no name servers found for the zone")
+	// ErrDisagree is a name the zone's name servers answer differently
+	// for: one has addresses, another none or a CNAME elsewhere. A
+	// secondary that has not taken the change yet answers so.
+	ErrDisagree = errors.New("dnsq: the zone's name servers do not agree yet")
+)
 
 // maxNameServers bounds the name servers of a zone that are asked.
 const maxNameServers = 4
@@ -22,8 +30,11 @@ const maxNameServers = 4
 // Authoritative returns the A and AAAA addresses of name as the name
 // servers of its zone answer them, without a cache between (ADR-0031
 // Addendum 1). c, a recursive resolver, finds the zone and its name
-// servers. A CNAME to another zone is followed at that zone's servers. A
-// name without any address is ErrNotFound.
+// servers. Every server that answers is asked and the addresses are those
+// of all of them, so a server that still has the old address keeps it in
+// the result; a server that cannot be reached cannot hand it out either
+// and is left out. A CNAME to another zone is followed at that zone's
+// servers. A name without any address is ErrNotFound.
 func (c *Client) Authoritative(ctx context.Context, name string) (Result, error) {
 	var out Result
 
@@ -35,9 +46,7 @@ func (c *Client) Authoritative(ctx context.Context, name string) (Result, error)
 			return Result{}, err
 		}
 
-		auth := &Client{Servers: servers, Dial: c.Dial, noRecursion: true}
-
-		r, alias, err := auth.addresses(ctx, name)
+		r, alias, err := c.askAll(ctx, servers, name)
 		out.TTL = max(out.TTL, r.TTL)
 
 		switch {
@@ -55,8 +64,80 @@ func (c *Client) Authoritative(ctx context.Context, name string) (Result, error)
 	return Result{}, ErrNotFound
 }
 
+// askAll asks every server for the addresses of name and joins the
+// answers. Answers that differ in more than the addresses are
+// ErrDisagree; when no server answers, the last error is returned.
+func (c *Client) askAll(ctx context.Context, servers []netip.AddrPort, name string) (Result, string, error) {
+	var (
+		out      Result
+		alias    string
+		answered int
+		found    int
+		last     error
+	)
+
+	// The servers are asked at the same time: one that does not answer
+	// must not use up the time of the others.
+	type answer struct {
+		r     Result
+		alias string
+		err   error
+	}
+
+	answers := make([]answer, len(servers))
+
+	var wg sync.WaitGroup
+
+	for i, s := range servers {
+		wg.Go(func() {
+			one := &Client{Servers: []netip.AddrPort{s}, Dial: c.Dial, noRecursion: true}
+			answers[i].r, answers[i].alias, answers[i].err = one.addresses(ctx, name)
+		})
+	}
+
+	wg.Wait()
+
+	for _, a := range answers {
+		if a.err != nil && !errors.Is(a.err, ErrNotFound) {
+			last = a.err
+
+			continue
+		}
+
+		if answered > 0 && a.alias != alias {
+			return Result{}, "", ErrDisagree
+		}
+
+		answered++
+		alias = a.alias
+		out.TTL = max(out.TTL, a.r.TTL)
+
+		if a.err == nil {
+			found++
+
+			out.Addrs = append(out.Addrs, a.r.Addrs...)
+		}
+	}
+
+	switch {
+	case answered == 0 && last != nil:
+		return Result{}, "", last
+	case answered == 0:
+		return Result{}, "", ErrNoServer
+	case found == 0:
+		return out, alias, ErrNotFound
+	case found < answered:
+		return Result{}, "", ErrDisagree
+	}
+
+	slices.SortFunc(out.Addrs, netip.Addr.Compare)
+	out.Addrs = slices.Compact(out.Addrs)
+
+	return out, "", nil
+}
+
 // zoneServers finds the zone of name, the closest enclosing name that has
-// NS records, and the addresses of its name servers, IPv4 first.
+// NS records, and the addresses of its name servers.
 func (c *Client) zoneServers(ctx context.Context, name string) ([]netip.AddrPort, error) {
 	labels := strings.Split(strings.TrimSuffix(name, "."), ".")
 
@@ -90,17 +171,6 @@ func (c *Client) zoneServers(ctx context.Context, name string) ([]netip.AddrPort
 		if len(out) == 0 {
 			return nil, fmt.Errorf("%w: no address for the name servers of %s", ErrNoZone, zone)
 		}
-
-		slices.SortStableFunc(out, func(a, b netip.AddrPort) int {
-			switch {
-			case a.Addr().Is4() == b.Addr().Is4():
-				return 0
-			case a.Addr().Is4():
-				return -1
-			default:
-				return 1
-			}
-		})
 
 		return out, nil
 	}

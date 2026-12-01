@@ -150,11 +150,7 @@ func TestAuthoritative(t *testing.T) {
 		ns2 + ":53":     serveFake(t, zoneOrg),
 	}
 
-	var asked []string
-
 	dial := func(ctx context.Context, network, a string) (net.Conn, error) {
-		asked = append(asked, a)
-
 		to, ok := addr[a]
 		if !ok {
 			return nil, errors.New("unreachable")
@@ -190,17 +186,12 @@ func TestAuthoritative(t *testing.T) {
 		t.Fatalf("shop: %+v %v", r, err)
 	}
 
-	// A CNAME to another zone is followed at that zone's servers, IPv4
-	// first; the CNAME's TTL counts.
-	asked = nil
-
+	// A CNAME to another zone is followed at that zone's servers; the
+	// CNAME's TTL counts. The zone's IPv6 server cannot be reached here
+	// and is left out.
 	r, err = c.Authoritative(ctx, "cdn.example.com")
 	if err != nil || !slices.Equal(r.Addrs, addrs("203.0.113.9")) || r.TTL != 20*time.Minute {
 		t.Fatalf("cdn: %+v %v", r, err)
-	}
-
-	if slices.Contains(asked, "[2001:db8::54]:53") {
-		t.Errorf("asked the IPv6 server although the IPv4 one answered: %v", asked)
 	}
 
 	if _, err := c.Authoritative(ctx, "nothing.example.com"); !errors.Is(err, ErrNotFound) {
@@ -235,5 +226,83 @@ func TestAuthoritativeServersUnreachable(t *testing.T) {
 	_, err := c.Authoritative(t.Context(), "www.example.com")
 	if err == nil || errors.Is(err, ErrNotFound) {
 		t.Fatalf("unreachable servers: %v", err)
+	}
+}
+
+// A secondary that has not taken the change yet must hold the switch
+// back: Let's Encrypt may ask it.
+func TestAuthoritativeSecondaries(t *testing.T) {
+	t.Parallel()
+
+	const (
+		primary   = "192.0.2.53"
+		secondary = "192.0.2.55"
+		dead      = "192.0.2.56"
+	)
+
+	resolver := &fake{recursive: true, records: []rr{
+		{"example.com.", dnsmessage.TypeNS, "ns1.example.net.", 86400},
+		{"example.com.", dnsmessage.TypeNS, "ns2.example.net.", 86400},
+		{"example.com.", dnsmessage.TypeNS, "ns3.example.net.", 86400},
+		{"ns1.example.net.", dnsmessage.TypeA, primary, 86400},
+		{"ns2.example.net.", dnsmessage.TypeA, secondary, 86400},
+		{"ns3.example.net.", dnsmessage.TypeA, dead, 86400},
+	}}
+	newZone := &fake{records: []rr{
+		{"www.example.com.", dnsmessage.TypeA, "203.0.113.7", 300},
+		{"new.example.com.", dnsmessage.TypeA, "203.0.113.7", 300},
+		{"alias.example.com.", dnsmessage.TypeCNAME, "www.example.com.", 300},
+	}}
+	oldZone := &fake{records: []rr{
+		{"www.example.com.", dnsmessage.TypeA, "198.51.100.1", 300},
+		{"alias.example.com.", dnsmessage.TypeA, "198.51.100.1", 300},
+	}}
+
+	addr := map[string]string{
+		"127.0.0.53:53":   serveFake(t, resolver),
+		primary + ":53":   serveFake(t, newZone),
+		secondary + ":53": serveFake(t, oldZone),
+	}
+	dial := func(ctx context.Context, network, a string) (net.Conn, error) {
+		to, ok := addr[a]
+		if !ok {
+			return nil, errors.New("unreachable")
+		}
+
+		var d net.Dialer
+
+		return d.DialContext(ctx, network, to)
+	}
+	c := &Client{Servers: []netip.AddrPort{netip.MustParseAddrPort("127.0.0.53:53")}, Dial: dial}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	// The old address stays in the result while the secondary has it, so
+	// the domain does not count as switched.
+	r, err := c.Authoritative(ctx, "www.example.com")
+	if err != nil || !slices.Equal(r.Addrs, addrs("198.51.100.1", "203.0.113.7")) {
+		t.Fatalf("stale address: %+v %v", r, err)
+	}
+
+	// A record that became a CNAME inside the zone: both answers count.
+	r, err = c.Authoritative(ctx, "alias.example.com")
+	if err != nil || !slices.Equal(r.Addrs, addrs("198.51.100.1", "203.0.113.7")) {
+		t.Fatalf("alias: %+v %v", r, err)
+	}
+
+	// A new name the secondary does not know yet is not taken from the
+	// primary alone.
+	if _, err := c.Authoritative(ctx, "new.example.com"); !errors.Is(err, ErrDisagree) {
+		t.Errorf("new name: %v", err)
+	}
+
+	// Once the secondary has the change, the unreachable third server does
+	// not hold the switch back.
+	addr[secondary+":53"] = addr[primary+":53"]
+
+	r, err = c.Authoritative(ctx, "www.example.com")
+	if err != nil || !slices.Equal(r.Addrs, addrs("203.0.113.7")) {
+		t.Fatalf("in sync: %+v %v", r, err)
 	}
 }

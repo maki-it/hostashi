@@ -629,12 +629,15 @@ func (p resolvConf) Lookup(ctx context.Context, host string) ([]netip.Addr, time
 	}
 
 	r, err := c.Authoritative(ctx, host)
-	if err != nil && !errors.Is(err, dnsq.ErrNotFound) && ctx.Err() == nil {
+	if err != nil && !errors.Is(err, dnsq.ErrNotFound) && !errors.Is(err, dnsq.ErrDisagree) && ctx.Err() == nil {
 		r, err = c.Lookup(ctx, host)
 	}
 
-	if errors.Is(err, dnsq.ErrNotFound) {
+	switch {
+	case errors.Is(err, dnsq.ErrNotFound):
 		return nil, 0, cpmigrate.ErrDomainNotFound
+	case errors.Is(err, dnsq.ErrDisagree):
+		return nil, 0, cpmigrate.ErrNameServersDisagree
 	}
 
 	if err != nil {
