@@ -331,9 +331,13 @@ func (c *Client) ServiceStates(ctx context.Context, names []string) ([]UnitState
 			}
 
 			for _, p := range [...]struct{ iface, name string }{
-				{unitIface, "UnitFileState"}, {unitIface, "ActiveEnterTimestamp"},
-				{serviceIface, "Result"}, {serviceIface, "NRestarts"}, {serviceIface, "MainPID"},
-				{serviceIface, "MemoryCurrent"}, {serviceIface, "ExecMainStartTimestamp"},
+				{unitIface, "UnitFileState"},
+				{unitIface, "ActiveEnterTimestamp"},
+				{serviceIface, "Result"},
+				{serviceIface, "NRestarts"},
+				{serviceIface, "MainPID"},
+				{serviceIface, "MemoryCurrent"},
+				{serviceIface, "ExecMainStartTimestamp"},
 			} {
 				calls = append(calls, multiCall{path: string(u.Path), method: propertiesGet, args: []any{p.iface, p.name}})
 				props = append(props, unitProp{unit: i, name: p.name})
