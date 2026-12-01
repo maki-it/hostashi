@@ -116,6 +116,10 @@ type Manager struct {
 	// VersionDir holds <user> with the version of each pool, for the site
 	// users' wp command (ADR-0069); empty writes none (tests).
 	VersionDir string
+	// Account returns the uid and gid of a site user. With it, Ensure and
+	// Recover create <home>/.sessions of every pool (ADR-0085); nil creates
+	// none (tests with homes that do not exist).
+	Account func(user string) (uid, gid int, err error)
 	// Loaded reports whether systemd has a unit loaded. A unit it has not
 	// loaded reads its new drop-in when it starts, so writeDropIn skips
 	// the daemon-reload, which re-reads every unit (about 3 s with 1000
@@ -168,6 +172,19 @@ func (m *Manager) ensureLogDir(user string) error {
 	}
 
 	return nil
+}
+
+func (m *Manager) ensureSessions(p Pool) error {
+	if m.Account == nil {
+		return nil
+	}
+
+	uid, gid, err := m.Account(p.User)
+	if err != nil {
+		return fmt.Errorf("php: session directory of %s: %w", p.User, err)
+	}
+
+	return ensureSessionDir(p.Home, uid, gid)
 }
 
 // Socket is the FPM socket of a site.
@@ -235,11 +252,15 @@ clear_env = yes
 catch_workers_output = yes
 decorate_workers_output = no
 security.limit_extensions = .php
-; The unit has its own /tmp (PrivateTmp=yes), so this is per site.
+; The unit has its own /tmp (PrivateTmp=yes), so this is per site. It is
+; gone when the unit stops, so sessions live in the home (ADR-0085), and
+; PHP cleans them up itself: Debian's cron job knows only its own path.
 php_admin_value[open_basedir] = {{.P.Home}}/:/tmp/
 php_admin_value[upload_tmp_dir] = /tmp
 php_admin_value[sys_temp_dir] = /tmp
-php_admin_value[session.save_path] = /tmp
+php_admin_value[session.save_path] = {{.Sessions}}
+php_admin_value[session.gc_probability] = 1
+php_admin_value[session.gc_divisor] = 100
 php_admin_flag[allow_url_include] = off
 php_admin_flag[session.use_strict_mode] = on
 php_admin_flag[session.cookie_httponly] = on
@@ -276,7 +297,7 @@ func (m *Manager) Render(p Pool) ([]byte, error) {
 		settings = *p.Settings
 	}
 
-	if err := poolTmpl.Execute(&b, map[string]any{"Ini": settings.IniValues(), "LogDir": m.logDir(), "P": p, "Socket": m.Socket(p.User), "Group": m.WebGroup, "Workers": workers, "Disabled": DisabledFunctions}); err != nil {
+	if err := poolTmpl.Execute(&b, map[string]any{"Ini": settings.IniValues(), "LogDir": m.logDir(), "P": p, "Sessions": sessionDir(p.Home), "Socket": m.Socket(p.User), "Group": m.WebGroup, "Workers": workers, "Disabled": DisabledFunctions}); err != nil {
 		return nil, fmt.Errorf("php: render pool %s: %w", p.User, err)
 	}
 
@@ -437,6 +458,12 @@ func (m *Manager) ensure(ctx context.Context, st map[string]Pool, p Pool) error 
 	}
 
 	if err := m.ensureLogDir(p.User); err != nil {
+		_ = os.Remove(next)
+
+		return err
+	}
+
+	if err := m.ensureSessions(p); err != nil {
 		_ = os.Remove(next)
 
 		return err
@@ -613,6 +640,11 @@ func (m *Manager) Recover(ctx context.Context) error {
 
 	for u, p := range st {
 		m.writeVersion(ctx, p)
+
+		// The pool file names it; the site user may have removed it.
+		if err := m.ensureSessions(p); err != nil {
+			errs = append(errs, err)
+		}
 
 		// A unit from before ADR-0015 gets its slice drop-in and a restart.
 		changed, err := m.writeDropIn(ctx, p)

@@ -1548,10 +1548,29 @@ func openPHP(stateDir string, loaded func(context.Context, string) (bool, error)
 		Slice:      siteslice.Name,
 		Installed:  phpctl.Installed,
 		VersionDir: php.VersionDir,
+		Account:    lookupAccount,
 		Loaded:     loaded,
 		Running:    runningUnits(sysconf.New()),
 		Log:        log,
 	}
+}
+
+// lookupAccount returns the uid and gid of a system user.
+func lookupAccount(name string) (uid, gid int, err error) {
+	u, err := lookupUser(name)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	if uid, err = strconv.Atoi(u.Uid); err != nil {
+		return 0, 0, fmt.Errorf("uid of %s: %w", name, err)
+	}
+
+	if gid, err = strconv.Atoi(u.Gid); err != nil {
+		return 0, 0, fmt.Errorf("gid of %s: %w", name, err)
+	}
+
+	return uid, gid, nil
 }
 
 // runningUnits returns the php.Manager.Running of the system bus: the
