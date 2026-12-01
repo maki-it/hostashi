@@ -15,6 +15,8 @@ Any SSH server that offers SFTP and accepts key login works: a Hetzner Storage B
 
 A server has one target at a time, either SFTP or S3.
 
+A run saves one site after the other. From 51 sites on it saves two at the same time, from 200 sites on four, so a run on a server with many small sites stays short. Nothing needs to be set for this.
+
 ## Set up the target
 
 1. Create an account on the SFTP server for the backups. On a Hetzner Storage Box, turn on SSH access in its settings (a sub-account limited to one directory works well).

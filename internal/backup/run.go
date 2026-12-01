@@ -10,6 +10,7 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
@@ -243,6 +244,9 @@ type Runner struct {
 	// Skipped are the sites left out because they are excluded
 	// (ADR-0084); the status reports them.
 	Skipped []string
+	// Parallel overrides how many items run at the same time; 0 picks
+	// it by the number of sites (Parallel).
+	Parallel int
 }
 
 // Run backs up all items, applies the retention policy and does the
@@ -305,12 +309,9 @@ func (r *Runner) Run(ctx context.Context, items []Item) Status {
 		return finish(fmt.Errorf("open repository: %w", err))
 	}
 
-	for _, it := range items {
-		if ctx.Err() != nil {
-			return finish(ctx.Err())
-		}
-
-		st.Items = append(st.Items, r.item(ctx, it, lstat, log))
+	st.Items = append(st.Items, r.items(ctx, items, lstat, log)...)
+	if ctx.Err() != nil {
+		return finish(ctx.Err())
 	}
 
 	r.removeDeleted(ctx, &st, now(), log)
@@ -348,6 +349,76 @@ func newStatus(prev Status, started time.Time) Status {
 		LastPrune: prev.LastPrune, LastCheck: prev.LastCheck, LastReadCheck: prev.LastReadCheck,
 		ReadPart: prev.ReadPart, MaintenanceOK: true,
 	}
+}
+
+// Parallel is how many items a run saves at the same time, by the number
+// of sites (ADR-0008, addendum "parallel items"): every restic call opens
+// the repository and loads its index again, so with many small sites the
+// round trips, not the data, set the length of a run. restic allows
+// several backups of one repository at the same time; forget and the
+// maintenance still run alone, after all items.
+func Parallel(sites int) int {
+	switch {
+	case sites >= 200:
+		return 4
+	case sites > 50:
+		return 2
+	default:
+		return 1
+	}
+}
+
+// items saves the items, Parallel of them at a time, and returns their
+// results in the order of items. After ctx ends no further item starts;
+// the results of the items that ran are returned.
+func (r *Runner) items(ctx context.Context, items []Item, lstat func(string) (os.FileInfo, error), log *slog.Logger) []ItemResult {
+	sites := map[string]bool{}
+
+	for _, it := range items {
+		if it.Site != "" {
+			sites[it.Site] = true
+		}
+	}
+
+	n := Parallel(len(sites))
+	if r.Parallel > 0 {
+		n = r.Parallel
+	}
+
+	done := make([]*ItemResult, len(items))
+	next := make(chan int)
+
+	var wg sync.WaitGroup
+
+	for range min(n, len(items)) {
+		wg.Go(func() {
+			for i := range next {
+				res := r.item(ctx, items[i], lstat, log)
+				done[i] = &res
+			}
+		})
+	}
+
+	for i := range items {
+		if ctx.Err() != nil {
+			break
+		}
+
+		next <- i
+	}
+
+	close(next)
+	wg.Wait()
+
+	out := make([]ItemResult, 0, len(items))
+
+	for _, res := range done {
+		if res != nil {
+			out = append(out, *res)
+		}
+	}
+
+	return out
 }
 
 func (r *Runner) item(ctx context.Context, it Item, lstat func(string) (os.FileInfo, error), log *slog.Logger) ItemResult {
