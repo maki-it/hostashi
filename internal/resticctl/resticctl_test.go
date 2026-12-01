@@ -139,6 +139,26 @@ func TestParseSummary(t *testing.T) {
 	}
 }
 
+func TestParseSize(t *testing.T) {
+	out := []byte(`{"message_type":"status","percent_done":1}
+{"total_size":69206016,"total_uncompressed_size":120000000,"compression_ratio":1.7,"total_blob_count":812,"snapshots_count":31}
+`)
+
+	if n, err := parseSize(out); err != nil || n != 69206016 {
+		t.Fatalf("got %d, %v", n, err)
+	}
+
+	if n, err := parseSize([]byte(`{"total_size":0,"snapshots_count":0}`)); err != nil || n != 0 {
+		t.Errorf("empty repository: got %d, %v", n, err)
+	}
+
+	for _, bad := range []string{"", "not json", `{"snapshots_count":3}`, `{"total_size":-1}`} {
+		if _, err := parseSize([]byte(bad)); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
 func TestExitMessage(t *testing.T) {
 	got := exitMessage([]byte(`{"message_type":"exit_error","code":12,"message":"Fatal: wrong password or no key found"}`), nil)
 	if got != "Fatal: wrong password or no key found" {
@@ -265,6 +285,10 @@ func TestRestic(t *testing.T) {
 
 			if err := r.Prune(ctx); err != nil {
 				t.Fatalf("prune: %v", err)
+			}
+
+			if n, err := r.Size(ctx); err != nil || n <= 0 {
+				t.Fatalf("size: %d, %v", n, err)
 			}
 
 			if err := r.Check(ctx, 1, 12); err != nil {

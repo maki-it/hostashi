@@ -122,6 +122,7 @@ type Repo interface {
 	Forget(ctx context.Context, k resticctl.Keep) error
 	ForgetIDs(ctx context.Context, ids []string) error
 	Prune(ctx context.Context) error
+	Size(ctx context.Context) (int64, error)
 	Check(ctx context.Context, part, total int) error
 }
 
@@ -150,6 +151,9 @@ type Status struct {
 	// out of the list (ADR-0074).
 	Removed     []agentapi.BackupRemoved `json:"removed,omitempty"`
 	RemoveError string                   `json:"removeError,omitempty"`
+	// RepoSize is the bytes all snapshots take in the target at the end
+	// of the run; 0 when restic could not tell.
+	RepoSize int64 `json:"repoSize,omitempty"`
 
 	// Snapshots is the repository's list at the end of the run, kept in a
 	// file of its own; nil if it could not be read.
@@ -315,6 +319,12 @@ func (r *Runner) Run(ctx context.Context, items []Item) Status {
 		log.ErrorContext(ctx, "list snapshots", "err", err)
 	} else {
 		st.Snapshots = entries(snaps)
+	}
+
+	if n, err := r.Repo.Size(ctx); err != nil {
+		log.ErrorContext(ctx, "repository size", "err", err)
+	} else {
+		st.RepoSize = n
 	}
 
 	if r.Warning != "" {

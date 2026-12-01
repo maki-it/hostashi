@@ -116,6 +116,7 @@ func TestRunWithExternalDatabases(t *testing.T) {
 		"prune",
 		"check 1/12",
 		"snapshots",
+		"size",
 	}
 
 	if !reflect.DeepEqual(repo.calls, want) {

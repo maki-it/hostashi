@@ -302,7 +302,8 @@ export function Overview({ user }: { user: User }) {
 
 type Fact = { key: string; term: string; value: ReactNode };
 
-// backupFacts says how and when backups run, and how big the last run was.
+// backupFacts says how and when backups run, how big the last run was and
+// how much space all backups take in the target.
 function backupFacts(b: BackupInfo): Fact[] {
   const t = i18n.t.bind(i18n);
   if (!b.settings.target) return [];
@@ -311,9 +312,28 @@ function backupFacts(b: BackupInfo): Fact[] {
     { key: "schedule", term: t("overview.stats.schedule"), value: everyText(b.settings.intervalHours) },
   ];
   if (b.status.finished && b.status.items.length > 0) {
-    facts.push({ key: "size", term: t("overview.stats.lastRun"), value: bytes(b.status.items.reduce((sum, i) => sum + i.bytes, 0)) });
+    const size = b.status.items.reduce((sum, i) => sum + i.bytes, 0);
+    const added = b.status.items.reduce((sum, i) => sum + i.dataAdded, 0);
+    facts.push({ key: "size", term: t("overview.stats.lastSize"), value: <Tip tip={t("overview.stats.lastSizeTip", { added: bytes(added) })}>{bytes(size)}</Tip> });
+    // Both sizes always show, so the card keeps its height; the total is
+    // unknown until a run after the update has measured it.
+    const total = b.status.repoSize;
+    facts.push({
+      key: "total",
+      term: t("overview.stats.totalSize"),
+      value: <Tip tip={total ? t("overview.stats.totalSizeTip") : t("overview.stats.totalSizeUnknown")}>{total ? bytes(total) : "—"}</Tip>,
+    });
   }
   return facts;
+}
+
+// Tip explains a value on hover or keyboard focus.
+function Tip({ tip, children }: { tip: string; children: ReactNode }) {
+  return (
+    <span className="ui-tip" data-tip={tip} tabIndex={0} aria-label={`${String(children)}, ${tip}`}>
+      {children}
+    </span>
+  );
 }
 
 // Stat is a card with one figure on the left and a few facts beside it;
