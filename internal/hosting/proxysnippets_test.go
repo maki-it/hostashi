@@ -66,4 +66,14 @@ func TestProxySiteSnippets(t *testing.T) {
 	if _, err := s.SetSnippets(ctx, 1, "old", "add_header X-A b;", ""); !errors.Is(err, ErrSiteType) {
 		t.Fatalf("redirect: %v", err)
 	}
+
+	// The CloudPanel draft gets the own target and no home (ADR-0086).
+	tg, err := s.SnippetTarget(ctx, "app")
+	if err != nil || !tg.NoFiles || tg.Upstream != "http://10.0.0.5:8080" || tg.Home != "" {
+		t.Fatalf("draft target: %+v %v", tg, err)
+	}
+
+	if _, err := s.SnippetTarget(ctx, "old"); !errors.Is(err, ErrSiteType) {
+		t.Fatalf("redirect draft target: %v", err)
+	}
 }

@@ -1007,7 +1007,7 @@ function PlanSiteView({ report, site, php, ready, back, onChange }: SiteViewProp
           <ImportForm report={report} site={site} ready={ready} />
         </Card>
       )}
-      {created && !site.proxy && site.customSnippets > 0 && (
+      {created && site.customSnippets > 0 && (
         <Card title={t("migrate.site.customNginx")}>
           <SnippetDraftForm report={report} site={site} />
         </Card>
