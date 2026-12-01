@@ -34,6 +34,7 @@ import {
   setDisabled,
   setHSTS,
   setPHP,
+  setPHPKeepRunning,
   setPHPPrograms,
   setTLS,
   siteMessage,
@@ -947,6 +948,7 @@ function PHPTab({ site, php, onChange, staff }: TabProps & { php: PHPVersions | 
   const [version, setVersion] = useState(site.php);
   const v = useAction(onChange);
   const p = useAction(onChange);
+  const k = useAction(onChange);
 
   function savePHP(e: FormEvent) {
     e.preventDefault();
@@ -955,6 +957,12 @@ function PHPTab({ site, php, onChange, staff }: TabProps & { php: PHPVersions | 
       return version ? t("sites.phpTab.runsOn", { version }) : t("sites.phpTab.off");
     });
   }
+
+  const toggleKeepRunning = (on: boolean) =>
+    k.act(async () => {
+      await setPHPKeepRunning(site.name, on);
+      return on ? t("sites.phpTab.keepOn") : t("sites.phpTab.keepOff");
+    });
 
   const togglePrograms = (on: boolean) =>
     p.act(async () => {
@@ -1000,6 +1008,21 @@ function PHPTab({ site, php, onChange, staff }: TabProps & { php: PHPVersions | 
               {t("sites.phpTab.programsSwitch")}
             </Switch>
             {p.result}
+          </div>
+        </Card>
+      )}
+      {site.php && (
+        <Card title={t("sites.phpTab.keep")} actions={<AppliesAtOnce />}>
+          <div className="ui-stack">
+            <Switch
+              checked={site.phpKeepRunning}
+              disabled={k.busy || !staff}
+              onChange={(on) => void toggleKeepRunning(on)}
+              hint={(staff ? "" : t("sites.phpTab.programsReadOnly") + " ") + t("sites.phpTab.keepHint")}
+            >
+              {t("sites.phpTab.keepSwitch")}
+            </Switch>
+            {k.result}
           </div>
         </Card>
       )}

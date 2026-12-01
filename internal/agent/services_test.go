@@ -5,6 +5,8 @@ package agent
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -29,6 +31,8 @@ type fakeServices struct {
 	failOn  string
 	// failed units show ActiveState failed after the action, with result.
 	failed map[string]string
+	// active sets ActiveState and Result of a unit: "inactive", "failed:oom".
+	active map[string]string
 }
 
 func (f *fakeServices) Show(_ context.Context, units []string) ([]agentapi.ServiceState, error) {
@@ -44,6 +48,10 @@ func (f *fakeServices) Show(_ context.Context, units []string) ([]agentapi.Servi
 		}
 
 		out[i] = agentapi.ServiceState{Unit: u, Installed: true, Load: "loaded", Active: "active", NRestarts: 1}
+		if a, ok := f.active[u]; ok {
+			out[i].Active, out[i].Result, _ = strings.Cut(a, ":")
+		}
+
 		if r, ok := f.failed[u]; ok && slices.Contains(f.calls, "start "+u) {
 			out[i].Active, out[i].Result = "failed", r
 		}
@@ -299,6 +307,65 @@ func TestServicesStatusAndActions(t *testing.T) {
 
 func containsSecret(err error) bool {
 	return err != nil && (strings.Contains(err.Error(), "secret") || strings.Contains(err.Error(), "exited"))
+}
+
+func TestServicesOnDemand(t *testing.T) {
+	dir := t.TempDir()
+	phpDir := filepath.Join(dir, "php")
+
+	if err := os.MkdirAll(phpDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	state := `{"awake":{"user":"awake","version":"8.4","home":"/a","onDemand":true},` +
+		`"idle":{"user":"idle","version":"8.4","home":"/b","onDemand":true},` +
+		`"broken":{"user":"broken","version":"8.4","home":"/c","onDemand":true},` +
+		`"plain":{"user":"plain","version":"8.4","home":"/d"}}`
+	if err := os.WriteFile(filepath.Join(phpDir, "state.json"), []byte(state), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := &fakeServices{active: map[string]string{
+		"hostashi-php-8.4@idle.service":   "inactive",
+		"hostashi-php-8.4@broken.service": "inactive",
+		"hostashi-php-8.4@broken.socket":  "failed:resources",
+		"hostashi-php-8.4@plain.service":  "inactive",
+	}}
+
+	c, _ := startSiteAgentCfg(t, Config{
+		Services: svc,
+		PHP:      &php.Manager{Dir: phpDir, SocketDir: "/run/hostashi-php", WebGroup: "www-data"},
+	})
+
+	res, err := agentapi.ServicesStatus.Call(t.Context(), c, agentapi.ServicesStatusRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := map[string]string{}
+
+	for _, s := range res.Services {
+		if s.ID == "php" {
+			got[s.Site] = fmt.Sprintf("%s %s %v", s.Active, s.Result, s.OnDemand)
+		}
+	}
+
+	// An idle master is inactive and on demand; a failed socket makes it
+	// failed; a pool always running is unchanged.
+	want := map[string]string{
+		"awake":  "active  true",
+		"idle":   "inactive  true",
+		"broken": "failed resources true",
+		"plain":  "inactive  false",
+	}
+	if !maps.Equal(got, want) {
+		t.Fatalf("got %q\nwant %q", got, want)
+	}
+
+	one, err := agentapi.ServicesStatus.Call(t.Context(), c, agentapi.ServicesStatusRequest{ID: "php", Site: "broken"})
+	if err != nil || len(one.Services) != 1 || !one.Services[0].OnDemand || one.Services[0].Active != "failed" {
+		t.Fatalf("one: %+v %v", one, err)
+	}
 }
 
 func TestHostStatsThroughServer(t *testing.T) {

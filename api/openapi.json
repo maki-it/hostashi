@@ -7686,6 +7686,9 @@
             "minimum": 0,
             "type": "integer"
           },
+          "onDemand": {
+            "type": "boolean"
+          },
           "restarts24h": {
             "type": "integer"
           },
@@ -7829,6 +7832,9 @@
           "nRestarts": {
             "minimum": 0,
             "type": "integer"
+          },
+          "onDemand": {
+            "type": "boolean"
           },
           "result": {
             "type": "string"

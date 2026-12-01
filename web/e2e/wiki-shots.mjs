@@ -55,6 +55,20 @@ const shots = [
       await page.getByRole("heading", { name: /^(Delete site|Site löschen)$/ }).evaluate((h) => h.scrollIntoView({ block: "start" }));
     },
   },
+  {
+    name: "php-on-demand",
+    hash: "#/php",
+    ready: "text=/Start PHP on demand|PHP bei Bedarf starten/",
+    act: async (page) => {
+      await page.getByRole("heading", { name: /^(Start PHP on demand|PHP bei Bedarf starten)$/ }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+    },
+  },
+  {
+    name: "site-php-keep-running",
+    hash: "#/sites/shop/php",
+    ready: "text=/Keep PHP running|PHP immer laufen lassen/",
+    full: true,
+  },
   { name: "site-rename", hash: "#/sites/shop", ready: "text=Save display name", full: true },
   {
     name: "site-clone",

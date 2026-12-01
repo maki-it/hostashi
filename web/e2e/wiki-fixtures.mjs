@@ -19,6 +19,7 @@ const site = (name, o) => ({
   node: null,
   python: null,
   phpPrograms: false,
+  phpKeepRunning: false,
   disabled: false,
   disabledPage: "builtin-maintenance",
   maintenance: { enabled: false, page: "builtin-maintenance", allowIps: [] },
@@ -652,6 +653,25 @@ const routes = [
       ],
     }),
   ],
+  ["GET", /^\/settings\/php-on-demand$/, () => ({ onDemand: true })],
+  [
+    "GET",
+    /^\/sites\/[a-z0-9_-]+\/php\/settings$/,
+    () => {
+      const d = { memoryLimit: 268435456, uploadMaxFilesize: 67108864, postMaxSize: 67108864, maxExecutionTime: 60, maxInputTime: 60, maxInputVars: 3000, maxFileUploads: 20, timezone: "UTC", displayErrors: false, errorReporting: "production", sessionGcMaxlifetime: 1440, shortOpenTag: false };
+      const b = (min, max) => ({ min, max });
+      return {
+        settings: {},
+        effective: d,
+        defaults: d,
+        bounds: { memoryLimit: b(32 << 20, 4096 << 20), uploadMaxFilesize: b(1 << 20, 2048 << 20), postMaxSize: b(1 << 20, 2048 << 20), maxExecutionTime: b(10, 3600), maxInputTime: b(10, 3600), maxInputVars: b(1000, 100000), maxFileUploads: b(1, 500), sessionGcMaxlifetime: b(60, 2592000) },
+        errorReportingPresets: ["production", "development", "errors"],
+        memoryLimitBytes: 0,
+        phpWorkers: 5,
+      };
+    },
+  ],
+  ["GET", /^\/php\/install$/, () => ({ state: "idle", log: [], repository: true, newer: [] })],
   ["GET", /^\/php\/versions$/, () => ({ installed: ["8.3", "8.4"], supported: ["8.3", "8.4", "8.5"], legacy: ["7.4", "8.1", "8.2"], distro: "8.4" })],
   ["GET", /^\/parked-domains$/, () => ({ parkedDomains: [] })],
   ["GET", /^\/status-pages$/, () => ({ pages: [] })],
@@ -793,6 +813,7 @@ const routes = [
         { id: "panel", unit: "hostashi.service", installed: true, active: "active", sub: "running", memoryBytes: 39845888, memoryKnown: true, activeSince: day(6), startedAt: day(6), actions: [], restarts24h: 0 },
         { id: "agent", unit: "hostashi-agent.service", installed: true, active: "active", sub: "running", memoryBytes: 28311552, memoryKnown: true, activeSince: day(6), startedAt: day(6), actions: [], restarts24h: 0 },
         { id: "php", site: "blog", unit: "hostashi-php-8.4@blog.service", installed: true, active: "active", sub: "running", memoryBytes: 67108864, memoryKnown: true, activeSince: day(6), startedAt: day(6), actions: ["start", "restart", "reload"], restarts24h: 0 },
+        { id: "php", site: "staging", unit: "hostashi-php-8.4@staging.service", installed: true, active: "inactive", sub: "dead", onDemand: true, actions: ["start", "restart", "reload"], restarts24h: 0 },
       ],
     }),
   ],

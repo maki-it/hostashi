@@ -42,6 +42,9 @@ func Changes(prev *agentapi.ServiceState, cur agentapi.ServiceState, at time.Tim
 	switch {
 	case cur.NRestarts > prev.NRestarts:
 		ev(store.ServiceEventCrashRestart, cur.Result, int(cur.NRestarts-prev.NRestarts))
+	case startedChanged && cur.OnDemand:
+		// A master started on demand starts on every first request
+		// after an idle period (ADR-0085): no event.
 	case startedChanged:
 		// A start by someone else (or a manual start, which resets the
 		// counter [U]); crash restarts in between are not counted then.

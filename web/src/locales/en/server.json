@@ -95,7 +95,8 @@
       "starting": "Starting",
       "stopping": "Stopping",
       "failed": "Failed",
-      "stopped": "Stopped"
+      "stopped": "Stopped",
+      "idle": "Idle"
     },
     "actions": {
       "start": "Start",
@@ -512,6 +513,14 @@
         "notStarted": "The installation could not start.",
         "php_default": "The distribution's PHP stays installed.",
         "timeout": "The server did not answer. Try again in a moment."
+      },
+      "onDemand": {
+        "title": "Start PHP on demand",
+        "switch": "Start each site's PHP on its first request and stop it after 15 minutes without requests",
+        "hint": "Saves about 12 MB of memory per idle site. The first request after a pause takes about 0.1 to 0.5 seconds longer. Sessions are kept. Sites marked \"Keep PHP running\" are not affected.",
+        "busy": "Switching the PHP of every site. This takes about a second per site.",
+        "on": "PHP now starts on demand.",
+        "off": "PHP of every site now keeps running."
       }
     },
     "node": {

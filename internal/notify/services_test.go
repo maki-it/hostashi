@@ -124,6 +124,24 @@ func TestServiceAlerts(t *testing.T) {
 	if len(a.open) != 0 {
 		t.Fatalf("open outages left: %+v", a.open)
 	}
+
+	// PHP started on demand that fails and then goes idle is back: its
+	// socket listens again.
+	ob.sent = nil
+	idle := func(active string) []agentapi.ServiceState {
+		return []agentapi.ServiceState{
+			{ID: "nginx", Installed: true, Active: "active"},
+			{ID: "php", Site: "shop", Installed: true, Active: active, OnDemand: true},
+		}
+	}
+
+	poll(idle("failed"), nil, store.ServiceEvent{At: at, Service: "php", Site: "shop", Kind: store.ServiceEventFailed})
+	poll(idle("inactive"), nil)
+	poll(idle("inactive"), nil)
+
+	if len(ob.sent) != 6 || !strings.HasPrefix(ob.sent[5].Subject, "Service running again: PHP of shop") {
+		t.Fatalf("idle back: %v", subjects(ob))
+	}
 }
 
 func TestAgentUnreachable(t *testing.T) {

@@ -15,6 +15,7 @@ const site: Site = {
   state: "active",
   php: "8.4",
   phpPrograms: false,
+  phpKeepRunning: false,
   disabled: false,
   disabledPage: "builtin-maintenance",
   maintenance: { enabled: false, page: "builtin-maintenance", allowIps: [] },

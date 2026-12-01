@@ -355,7 +355,12 @@
     "programs": "Programme aus PHP",
     "programsReadOnly": "Ein Admin oder Manager ändert das.",
     "programsHint": "Standardmäßig aus: Ein gehacktes Plugin kann dann keine Befehle auf dem Server ausführen. Schalte es nur für Software ein, die es braucht, etwa Bildoptimierer oder PDF-Werkzeuge. WP-CLI, Composer und Cron-Jobs sind nicht betroffen.",
-    "programsSwitch": "PHP darf Programme starten (exec, system, shell_exec, proc_open, popen)"
+    "programsSwitch": "PHP darf Programme starten (exec, system, shell_exec, proc_open, popen)",
+    "keep": "PHP bei Bedarf",
+    "keepSwitch": "PHP immer laufen lassen",
+    "keepHint": "Wirkt nur, wenn der Server PHP bei Bedarf startet (Server → Runtimes › PHP). Dann läuft PHP dieser Site dauerhaft und die erste Anfrage nach einer Pause ist nicht langsamer, etwa für einen Shop oder eine API.",
+    "keepOn": "PHP dieser Site läuft jetzt dauerhaft.",
+    "keepOff": "PHP dieser Site startet bei Bedarf, wenn der Server das tut."
   },
   "maintenance": {
     "off": "Die Wartung ist aus. Alle sehen die Site wieder.",

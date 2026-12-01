@@ -22,6 +22,7 @@ export type ServiceRow = {
   memoryKnown?: boolean;
   activeSince?: string;
   startedAt?: string;
+  onDemand?: boolean; // PHP started on its first request, stopped when idle (ADR-0085)
   actions: ServiceAction[];
   confirm?: ServiceAction[];
   restarts24h: number;
@@ -101,8 +102,10 @@ export function serviceName(id: string): string {
 export type StateWord = { word: string; tone: "ok" | "warn" | "err" | "off" };
 
 /** stateWord turns systemd's state into a badge. */
-export function stateWord(r: Pick<ServiceRow, "installed" | "active">): StateWord {
+export function stateWord(r: Pick<ServiceRow, "installed" | "active" | "onDemand">): StateWord {
   if (!r.installed) return { word: i18n.t("server.services.state.notInstalled"), tone: "off" };
+  // An idle master started on demand: its socket starts it on the next request.
+  if (r.onDemand && r.active === "inactive") return { word: i18n.t("server.services.state.idle"), tone: "off" };
   switch (r.active) {
     case "active":
     case "reloading":
