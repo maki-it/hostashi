@@ -27,12 +27,15 @@ func TestRefusesOddInput(t *testing.T) {
 	for _, u := range []string{
 		"", "nginx.service", "hostashi-php-8.4@.service", "hostashi-php-8.4@Blog.service",
 		"hostashi-php-8.4@blog.service --now", "hostashi-php-84@blog.service", "--all",
-		"hostashi-php-8.4@../x.service",
+		"hostashi-php-8.4@../x.service", "hostashi-php-8.4@blog.timer", "hostashi-php-8.4@blog.socket.service",
+		"hostashi-files@blog.socket",
 	} {
 		for _, f := range []func() error{
 			func() error { return c.Start(t.Context(), u) },
 			func() error { return c.Reload(t.Context(), u) },
 			func() error { return c.Stop(t.Context(), u) },
+			func() error { return c.TryRestart(t.Context(), u) },
+			func() error { return c.Sleep(t.Context(), u) },
 		} {
 			if err := f(); err == nil || !strings.Contains(err.Error(), "refusing") {
 				t.Errorf("unit %q: %v", u, err)

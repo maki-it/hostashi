@@ -78,6 +78,19 @@ func (f *fakeCtl) Stop(_ context.Context, unit string) error {
 	return nil
 }
 
+func (f *fakeCtl) TryRestart(_ context.Context, unit string) error {
+	f.log("try-restart " + unit)
+
+	return f.startErr[unit]
+}
+
+func (f *fakeCtl) Sleep(_ context.Context, unit string) error {
+	f.log("sleep " + unit)
+	delete(f.running, unit)
+
+	return nil
+}
+
 func (f *fakeCtl) take() string {
 	f.mu.Lock()
 	defer f.mu.Unlock()

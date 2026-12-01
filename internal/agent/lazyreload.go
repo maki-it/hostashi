@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/maki-it/hostashi/internal/phpctl"
 )
 
 // lazyReloadDelay is how long after the last skipped reload the one
@@ -42,6 +44,11 @@ func (l *lazyReload) Loaded(ctx context.Context, unit string) (bool, error) {
 	return ok, err
 }
 
+// Changed schedules the deferred reload after a change to unit files that
+// needs none at once: enabling or disabling a unit without a reload
+// (--no-reload) only adds or removes symlinks.
+func (l *lazyReload) Changed() { l.schedule() }
+
 func (l *lazyReload) schedule() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -53,6 +60,30 @@ func (l *lazyReload) schedule() {
 	}
 
 	l.timer = time.AfterFunc(l.delay, l.fire)
+}
+
+// lazyCtl is the PHP controller of the agent: it enables and disables
+// units without a daemon-reload, which re-reads every unit (about 3 s with
+// 1000 sites) and made switching all pools to on demand (ADR-0085) take
+// seconds per pool, and leaves one deferred reload instead.
+type lazyCtl struct {
+	phpctl.Controller
+
+	lazy *lazyReload
+}
+
+func (c lazyCtl) Start(ctx context.Context, unit string) error {
+	err := c.Controller.Start(ctx, unit)
+	c.lazy.Changed()
+
+	return err
+}
+
+func (c lazyCtl) Stop(ctx context.Context, unit string) error {
+	err := c.Controller.Stop(ctx, unit)
+	c.lazy.Changed()
+
+	return err
 }
 
 func (l *lazyReload) fire() {

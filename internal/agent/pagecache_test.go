@@ -22,6 +22,8 @@ func (nopPHP) Test(context.Context, string, string) error { return nil }
 func (nopPHP) Start(context.Context, string) error        { return nil }
 func (nopPHP) Reload(context.Context, string) error       { return nil }
 func (nopPHP) Stop(context.Context, string) error         { return nil }
+func (nopPHP) TryRestart(context.Context, string) error   { return nil }
+func (nopPHP) Sleep(context.Context, string) error        { return nil }
 
 func testCacheDirs() *pagecache.Dirs {
 	return &pagecache.Dirs{UID: os.Getuid(), GID: os.Getgid(), RootUID: os.Getuid()}
