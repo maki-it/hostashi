@@ -3,8 +3,9 @@
 // Package sysconf changes the server's time zone and hostname and reboots
 // it through systemd's own services on the system bus (ADR-0060):
 // systemd-timedated, systemd-hostnamed and systemd-logind. It also lists
-// the failed units for hostashi doctor (ADR-0083), a read of systemd's
-// manager that changes nothing.
+// the failed units for hostashi doctor (ADR-0083) and reads the state of
+// service units for the services page (ADR-0052); both are reads of
+// systemd's manager that change nothing.
 //
 // It is the only importer of the D-Bus library (depguard). A bus
 // connection could reach any method of any service, so every bus name,
@@ -21,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/godbus/dbus/v5"
 )
@@ -56,8 +58,25 @@ var ErrNoBus = errors.New("sysconf: the D-Bus system bus is not available")
 // caller is the part of a bus connection this package uses.
 type caller interface {
 	call(ctx context.Context, dest, path, method string, args []any, out ...any) error
+	// callMany sends all calls to dest without waiting for each answer
+	// (at most maxInFlight at a time) and stores every answer in its out.
+	// The error of each call is in its err.
+	callMany(ctx context.Context, dest string, calls []multiCall) error
 	close() error
 }
+
+// multiCall is one call of callMany whose answer is one variant (a
+// property read).
+type multiCall struct {
+	path, method string
+	args         []any
+	out          dbus.Variant
+	err          error
+}
+
+// maxInFlight bounds the calls callMany has sent but not seen answered.
+// dbus-daemon's system bus allows 128 pending replies per connection.
+const maxInFlight = 64
 
 // Client talks to the three services. The zero value is not usable; use
 // New.
@@ -232,6 +251,152 @@ func (c *Client) FailedUnits(ctx context.Context) ([]string, error) {
 	return names, err
 }
 
+// unitPathPrefix is where systemd puts its unit objects.
+const unitPathPrefix = "/org/freedesktop/systemd1/unit/"
+
+const (
+	unitIface    = "org.freedesktop.systemd1.Unit"
+	serviceIface = "org.freedesktop.systemd1.Service"
+)
+
+// MaxServiceUnits bounds one ServiceStates call.
+const MaxServiceUnits = 4096
+
+// UnitState is what ServiceStates reads of one service unit, as systemd
+// reports it; the caller checks the values.
+type UnitState struct {
+	Name     string
+	Load     string // LoadState; "not-found" for a unit systemd does not know
+	Active   string // ActiveState
+	Sub      string // SubState
+	UnitFile string // UnitFileState
+	Result   string
+	// NRestarts and MainPID come from the service.
+	NRestarts uint32
+	MainPID   uint32
+	// MemoryCurrent is ^uint64(0) when systemd has no number.
+	MemoryCurrent uint64
+	// ActiveEnter and ExecMainStart are microseconds since the epoch, 0
+	// for never.
+	ActiveEnter   uint64
+	ExecMainStart uint64
+}
+
+// ServiceStates reads the state of the named service units: one
+// ListUnitsByNames for all of them, then the other properties of the
+// loaded ones with the calls sent back to back. systemctl show asks one
+// unit after the other, which took about 4 ms per unit; this takes a
+// fraction of a millisecond (docs/performance-baseline.md). The result
+// has one entry per name, in the order of names.
+func (c *Client) ServiceStates(ctx context.Context, names []string) ([]UnitState, error) {
+	if len(names) == 0 {
+		return []UnitState{}, nil
+	}
+
+	if len(names) > MaxServiceUnits {
+		return nil, fmt.Errorf("sysconf: more than %d units", MaxServiceUnits)
+	}
+
+	res := make([]UnitState, len(names))
+
+	err := c.with(ctx, func(conn caller) error {
+		var units []unitStatus
+
+		if err := conn.call(ctx, systemdDest, systemdPath, systemdIface+".ListUnitsByNames", []any{names}, &units); err != nil {
+			return fmt.Errorf("sysconf: list units: %w", err)
+		}
+
+		byName := make(map[string]unitStatus, len(units))
+		for _, u := range units {
+			byName[u.Name] = u
+		}
+
+		var (
+			calls []multiCall
+			props []unitProp // props[k] is what calls[k] reads
+		)
+
+		for i, n := range names {
+			res[i] = UnitState{Name: n, Load: "not-found", MemoryCurrent: ^uint64(0)}
+
+			u, ok := byName[n]
+			if !ok {
+				continue
+			}
+
+			res[i].Load, res[i].Active, res[i].Sub = u.LoadState, u.ActiveState, u.SubState
+
+			if u.LoadState == "not-found" || !strings.HasPrefix(string(u.Path), unitPathPrefix) {
+				continue
+			}
+
+			for _, p := range [...]struct{ iface, name string }{
+				{unitIface, "UnitFileState"}, {unitIface, "ActiveEnterTimestamp"},
+				{serviceIface, "Result"}, {serviceIface, "NRestarts"}, {serviceIface, "MainPID"},
+				{serviceIface, "MemoryCurrent"}, {serviceIface, "ExecMainStartTimestamp"},
+			} {
+				calls = append(calls, multiCall{path: string(u.Path), method: propertiesGet, args: []any{p.iface, p.name}})
+				props = append(props, unitProp{unit: i, name: p.name})
+			}
+		}
+
+		if err := conn.callMany(ctx, systemdDest, calls); err != nil {
+			return fmt.Errorf("sysconf: read units: %w", err)
+		}
+
+		// A property that cannot be read stays empty, like systemctl
+		// show leaves out what it cannot read.
+		for k, mc := range calls {
+			if mc.err == nil {
+				props[k].store(&res[props[k].unit], mc.out)
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return res, nil
+}
+
+// unitProp names the unit and property of one read.
+type unitProp struct {
+	unit int
+	name string
+}
+
+// store puts v into st when it has the type systemd documents for the
+// property; anything else is dropped.
+func (p unitProp) store(st *UnitState, v dbus.Variant) {
+	switch v := v.Value().(type) {
+	case string:
+		switch p.name {
+		case "UnitFileState":
+			st.UnitFile = v
+		case "Result":
+			st.Result = v
+		}
+	case uint32:
+		switch p.name {
+		case "NRestarts":
+			st.NRestarts = v
+		case "MainPID":
+			st.MainPID = v
+		}
+	case uint64:
+		switch p.name {
+		case "MemoryCurrent":
+			st.MemoryCurrent = v
+		case "ActiveEnterTimestamp":
+			st.ActiveEnter = v
+		case "ExecMainStartTimestamp":
+			st.ExecMainStart = v
+		}
+	}
+}
+
 // busConn is a real connection.
 type busConn struct{ c *dbus.Conn }
 
@@ -246,6 +411,42 @@ func dialSystemBus() (caller, error) {
 
 func (b busConn) call(ctx context.Context, dest, path, method string, args []any, out ...any) error {
 	return b.c.Object(dest, dbus.ObjectPath(path)).CallWithContext(ctx, method, 0, args...).Store(out...)
+}
+
+func (b busConn) callMany(ctx context.Context, dest string, calls []multiCall) error {
+	done := make(chan *dbus.Call, maxInFlight)
+	index := make(map[*dbus.Call]int, maxInFlight)
+	sent, answered := 0, 0
+
+	for answered < len(calls) {
+		for sent < len(calls) && sent-answered < maxInFlight {
+			mc := &calls[sent]
+			index[b.c.Object(dest, dbus.ObjectPath(mc.path)).GoWithContext(ctx, mc.method, 0, done, mc.args...)] = sent
+			sent++
+		}
+
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case call := <-done:
+			i, ok := index[call]
+			if !ok {
+				continue
+			}
+
+			delete(index, call)
+
+			answered++
+			mc := &calls[i]
+
+			mc.err = call.Err
+			if mc.err == nil {
+				mc.err = call.Store(&mc.out)
+			}
+		}
+	}
+
+	return nil
 }
 
 func (b busConn) close() error { return b.c.Close() }

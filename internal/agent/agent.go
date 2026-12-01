@@ -1695,7 +1695,7 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 
 	if cfg.Services == nil {
-		cfg.Services = phpctl.Services{}
+		cfg.Services = phpctl.BusServices{Bus: sysconf.New()}
 	}
 
 	if cfg.ProxyIgnore == nil {

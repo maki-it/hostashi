@@ -4,6 +4,7 @@ package phpctl
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/sysconf"
 )
 
 // Service management (ADR-0052). The agent maps a catalog row of
@@ -78,6 +80,91 @@ func (Services) Show(ctx context.Context, units []string) ([]agentapi.ServiceSta
 	}
 
 	return ParseShow(out, units)
+}
+
+// ServiceBus reads unit states over the system bus (sysconf.Client in
+// production).
+type ServiceBus interface {
+	ServiceStates(ctx context.Context, names []string) ([]sysconf.UnitState, error)
+}
+
+// BusServices is Services with Show read over the system bus: one call
+// lists all units, the other properties follow without waiting for each
+// answer. systemctl show took about 4 ms per unit, so the services page
+// needed seconds with hundreds of sites (docs/performance-baseline.md).
+// Without a bus it falls back to systemctl show.
+type BusServices struct {
+	Services
+	Bus ServiceBus
+}
+
+// Show is Services.Show over the bus, with the same checks and result.
+func (s BusServices) Show(ctx context.Context, units []string) ([]agentapi.ServiceState, error) {
+	if len(units) == 0 {
+		return []agentapi.ServiceState{}, nil
+	}
+
+	if len(units) > MaxShowUnits {
+		return nil, fmt.Errorf("phpctl: more than %d units", MaxShowUnits)
+	}
+
+	for _, u := range units {
+		if !serviceUnitAllowed(u) {
+			return nil, fmt.Errorf("phpctl: refusing unit name %q", u)
+		}
+	}
+
+	states, err := s.Bus.ServiceStates(ctx, units)
+	if errors.Is(err, sysconf.ErrNoBus) {
+		return s.Services.Show(ctx, units)
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	if len(states) != len(units) {
+		return nil, fmt.Errorf("phpctl: %d unit states for %d units", len(states), len(units))
+	}
+
+	// The same text systemctl show prints, so ParseShow checks every
+	// value the same way for both sources.
+	var b strings.Builder
+
+	for i, st := range states {
+		if i > 0 {
+			b.WriteString("\n")
+		}
+
+		line := func(k, v string) {
+			if !strings.ContainsAny(v, "\n\r") {
+				b.WriteString(k + "=" + v + "\n")
+			}
+		}
+		line("Id", st.Name)
+		line("LoadState", st.Load)
+		line("ActiveState", st.Active)
+		line("SubState", st.Sub)
+		line("UnitFileState", st.UnitFile)
+		line("Result", st.Result)
+		line("NRestarts", strconv.FormatUint(uint64(st.NRestarts), 10))
+		line("MainPID", strconv.FormatUint(uint64(st.MainPID), 10))
+		line("MemoryCurrent", strconv.FormatUint(st.MemoryCurrent, 10))
+		line("ActiveEnterTimestamp", busTime(st.ActiveEnter))
+		line("ExecMainStartTimestamp", busTime(st.ExecMainStart))
+	}
+
+	return ParseShow(b.String(), units)
+}
+
+// busTime prints microseconds since the epoch like systemctl
+// --timestamp=unix ("@1763737445"); empty for never.
+func busTime(usec uint64) string {
+	if usec == 0 {
+		return ""
+	}
+
+	return "@" + strconv.FormatUint(usec/1_000_000, 10)
 }
 
 // Action runs one catalog action on unit. The caller has checked the

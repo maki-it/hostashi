@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/godbus/dbus/v5"
@@ -19,12 +20,17 @@ type call struct {
 }
 
 type fakeBus struct {
-	calls  []call
-	props  map[string]any // "iface.name" -> value
-	zones  []string
-	failed []string // names ListUnitsFiltered returns
-	fail   string   // method that fails
-	closed int
+	calls []call
+	props map[string]any // "iface.name" -> value
+	// units is the answer of ListUnitsByNames; unitProps holds the
+	// properties of a unit object by path, then "iface.name".
+	units     []unitStatus
+	unitProps map[string]map[string]any
+	batches   int // callMany calls
+	zones     []string
+	failed    []string // names ListUnitsFiltered returns
+	fail      string   // method that fails
+	closed    int
 }
 
 func (f *fakeBus) call(_ context.Context, dest, path, method string, args []any, out ...any) error {
@@ -38,7 +44,12 @@ func (f *fakeBus) call(_ context.Context, dest, path, method string, args []any,
 	case propertiesGet:
 		key := fmt.Sprint(args[0], ".", args[1])
 
-		v, ok := f.props[key]
+		props := f.props
+		if strings.HasPrefix(path, unitPathPrefix) {
+			props = f.unitProps[path]
+		}
+
+		v, ok := props[key]
 		if !ok {
 			return fmt.Errorf("no property %s", key)
 		}
@@ -56,6 +67,13 @@ func (f *fakeBus) call(_ context.Context, dest, path, method string, args []any,
 		}
 
 		*dst = slices.Clone(f.zones)
+	case systemdIface + ".ListUnitsByNames":
+		dst, ok := out[0].(*[]unitStatus)
+		if !ok {
+			return errors.New("out is not a unit list")
+		}
+
+		*dst = slices.Clone(f.units)
 	case systemdIface + ".ListUnitsFiltered":
 		dst, ok := out[0].(*[]unitStatus)
 		if !ok {
@@ -69,6 +87,16 @@ func (f *fakeBus) call(_ context.Context, dest, path, method string, args []any,
 		if len(out) != 0 {
 			return errors.New("unexpected out values")
 		}
+	}
+
+	return nil
+}
+
+func (f *fakeBus) callMany(ctx context.Context, dest string, calls []multiCall) error {
+	f.batches++
+
+	for i := range calls {
+		calls[i].err = f.call(ctx, dest, calls[i].path, calls[i].method, calls[i].args, &calls[i].out)
 	}
 
 	return nil
@@ -238,5 +266,91 @@ func TestUnitStatusSignature(t *testing.T) {
 	sig := dbus.SignatureOf([]unitStatus{})
 	if sig.String() != "a(ssssssouso)" {
 		t.Fatalf("signature %s", sig)
+	}
+}
+
+func TestServiceStates(t *testing.T) {
+	const nginx = unitPathPrefix + "nginx_2eservice"
+
+	f := &fakeBus{
+		units: []unitStatus{
+			{Name: "nginx.service", LoadState: "loaded", ActiveState: "active", SubState: "running", Path: nginx},
+			{Name: "gone.service", LoadState: "not-found", ActiveState: "inactive", SubState: "dead", Path: unitPathPrefix + "gone_2eservice"},
+			// A path outside systemd's units is never read.
+			{Name: "odd.service", LoadState: "loaded", ActiveState: "active", SubState: "running", Path: "/org/freedesktop/other"},
+		},
+		unitProps: map[string]map[string]any{nginx: {
+			unitIface + ".UnitFileState":             "enabled",
+			unitIface + ".ActiveEnterTimestamp":      uint64(1_763_737_445_000_000),
+			serviceIface + ".Result":                 "success",
+			serviceIface + ".NRestarts":              uint32(2),
+			serviceIface + ".MainPID":                uint32(812),
+			serviceIface + ".MemoryCurrent":          uint64(10 << 20),
+			serviceIface + ".ExecMainStartTimestamp": "wrong type", // dropped
+		}},
+	}
+
+	got, err := client(f).ServiceStates(t.Context(), []string{"gone.service", "nginx.service", "missing.service", "odd.service"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	none := ^uint64(0)
+	want := []UnitState{
+		{Name: "gone.service", Load: "not-found", Active: "inactive", Sub: "dead", MemoryCurrent: none},
+		{
+			Name: "nginx.service", Load: "loaded", Active: "active", Sub: "running", UnitFile: "enabled", Result: "success",
+			NRestarts: 2, MainPID: 812, MemoryCurrent: 10 << 20, ActiveEnter: 1_763_737_445_000_000,
+		},
+		{Name: "missing.service", Load: "not-found", MemoryCurrent: none},
+		{Name: "odd.service", Load: "loaded", Active: "active", Sub: "running", MemoryCurrent: none},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got  %+v\nwant %+v", got, want)
+	}
+
+	if f.calls[0].method != systemdIface+".ListUnitsByNames" || f.calls[0].path != systemdPath {
+		t.Fatalf("first call %+v", f.calls[0])
+	}
+
+	// One list, then the seven properties of nginx in one batch.
+	if len(f.calls) != 8 || f.batches != 1 || f.closed != 1 {
+		t.Fatalf("%d calls, %d batches, closed %d", len(f.calls), f.batches, f.closed)
+	}
+
+	for _, c := range f.calls[1:] {
+		if c.path != nginx || c.method != propertiesGet {
+			t.Fatalf("call %+v", c)
+		}
+	}
+}
+
+func TestServiceStatesEmpty(t *testing.T) {
+	f := &fakeBus{}
+
+	got, err := client(f).ServiceStates(t.Context(), nil)
+	if err != nil || got == nil || len(got) != 0 || len(f.calls) != 0 {
+		t.Fatalf("got %v, %v, %d calls", got, err, len(f.calls))
+	}
+}
+
+func TestServiceStatesTooMany(t *testing.T) {
+	f := &fakeBus{}
+	if _, err := client(f).ServiceStates(t.Context(), make([]string, MaxServiceUnits+1)); err == nil || len(f.calls) != 0 {
+		t.Fatalf("err %v, %d calls", err, len(f.calls))
+	}
+}
+
+func TestServiceStatesListFails(t *testing.T) {
+	f := &fakeBus{fail: systemdIface + ".ListUnitsByNames"}
+	if _, err := client(f).ServiceStates(t.Context(), []string{"nginx.service"}); err == nil {
+		t.Fatal("no error")
+	}
+}
+
+func TestServiceStatesNoBus(t *testing.T) {
+	c := &Client{dial: func() (caller, error) { return nil, errors.New("no socket") }}
+	if _, err := c.ServiceStates(t.Context(), []string{"nginx.service"}); !errors.Is(err, ErrNoBus) {
+		t.Fatalf("err %v", err)
 	}
 }

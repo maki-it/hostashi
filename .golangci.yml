@@ -91,7 +91,7 @@ linters:
               desc: "no process execution in product code (see docs/05-security.md)"
         # A system bus connection reaches every method of every service.
         # Only internal/sysconf, with its fixed calls to timedated,
-        # hostnamed, logind and systemd's manager, may open one (ADR-0060,
+        # hostnamed, logind and systemd's manager and units, may open one (ADR-0060,
         # ADR-0083).
         no-dbus:
           files:
