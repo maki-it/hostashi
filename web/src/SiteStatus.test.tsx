@@ -76,7 +76,7 @@ describe("StatusTiles", () => {
     const tiles = within(screen.getByRole("list", { name: "Status of blog" }));
     const backup = await tiles.findByRole("link", { name: /Backup/ });
     expect(backup).toHaveTextContent("3 hours ago");
-    expect(backup).toHaveAttribute("href", "#/backups");
+    expect(backup).toHaveAttribute("href", "#/backups?site=blog");
     expect(await tiles.findByRole("link", { name: /Git deploy/ })).toHaveTextContent("main @ 3f2a1c9");
   });
 

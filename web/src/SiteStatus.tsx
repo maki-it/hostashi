@@ -178,12 +178,14 @@ export function StatusTiles({ site, groups, admin }: { site: Site; groups: SiteG
   }
 
   const excluded = exclusionOf(d.backups, n);
+  // Both tiles open the backups page with this site's snapshots selected.
+  const backupsHref = formatHash({ page: "backups", query: new URLSearchParams({ site: n }) });
   if (d.backups?.ready && excluded) {
     // Left out on purpose (ADR-0084): no warning, but never "backed up".
     tiles.push(
       <Tile
         key="backup"
-        href={formatHash({ page: "backups", query: new URLSearchParams({ site: n }) })}
+        href={backupsHref}
         icon={<ClockCounterClockwise size={14} aria-hidden="true" />}
         head={t("sites.tiles.backup")}
         value={t("sites.tiles.excluded")}
@@ -201,7 +203,7 @@ export function StatusTiles({ site, groups, admin }: { site: Site; groups: SiteG
     tiles.push(
       <Tile
         key="backup"
-        href={formatHash({ page: "backups" })}
+        href={backupsHref}
         icon={<ClockCounterClockwise size={14} aria-hidden="true" />}
         head={t("sites.tiles.backup")}
         tone={!b.ready ? "warn" : failed ? "err" : b.overdue ? "warn" : undefined}
