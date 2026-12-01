@@ -41,8 +41,8 @@
     "removedExpired_one": "{{count}} Snapshot der gelöschten Site <code>{{site}}</code> entfernt (abgelaufen).",
     "removedExpired_other": "{{count}} Snapshots der gelöschten Site <code>{{site}}</code> entfernt (abgelaufen).",
     "removeFailed": "Backups gelöschter Sites konnten nicht entfernt werden: {{error}}",
-    "excluded_one": "Von Backups ausgenommen ({{count}} Site):",
-    "excluded_other": "Von Backups ausgenommen ({{count}} Sites):"
+    "excluded_one": "Backups deaktiviert ({{count}} Site):",
+    "excluded_other": "Backups deaktiviert ({{count}} Sites):"
   },
   "target": {
     "title": "Ziel und Zeitplan",
@@ -179,7 +179,7 @@
     "deletedSites": "Gelöschte Sites",
     "earlierSite": "{{name}} (frühere Site)",
     "deletedSite": "{{name}} (gelöscht)",
-    "excludedSite": "{{name}} (ausgenommen)",
+    "excludedSite": "{{name}} (Backups deaktiviert)",
     "restoreInto": "Wiederherstellen in",
     "earlierNote": "Diese Snapshots stammen von einer früheren Site namens <code>{{site}}</code>, von vor dem Anlegen der aktuellen Site. Nur Admins sehen sie. Eine Wiederherstellung schreibt in ein neues Verzeichnis <code>restore-&lt;Zeit&gt;</code> im Home der aktuellen Site.",
     "deletedNote": "Die Site <code>{{site}}</code> wurde gelöscht; ihre Snapshots bleiben, bis du sie löschst. Eine Wiederherstellung schreibt in ein neues Verzeichnis <code>restore-&lt;Zeit&gt;</code> im Home der gewählten Site und ändert nie Live-Dateien.",
@@ -209,15 +209,15 @@
     "submit": "Backups von {{name}} löschen"
   },
   "exclude": {
-    "title": "Von Backups ausnehmen",
-    "hint": "Neue Backups lassen Dateien und Datenbanken dieser Site aus. Vorhandene Snapshots bleiben und lassen sich weiter wiederherstellen.",
-    "start": "Von Backups ausnehmen…",
-    "confirmTitle": "{{site}} von Backups ausnehmen?",
-    "confirmText": "Ab dem nächsten Lauf sichert Hostashi <code>{{site}}</code> nicht mehr: weder Dateien noch Datenbanken. Geht der Server oder die Site verloren, lassen sich nur die Snapshots von vor heute wiederherstellen. Du kannst die Site jederzeit wieder aufnehmen.",
-    "confirm": "{{site}} ausnehmen",
-    "isExcluded": "Diese Site ist von Backups ausgenommen",
+    "title": "Backups dieser Site",
+    "hint": "Deaktivierst du die Backups, lassen sie ab dem nächsten Lauf Dateien und Datenbanken dieser Site aus. Vorhandene Snapshots bleiben und lassen sich weiter wiederherstellen.",
+    "start": "Backups deaktivieren…",
+    "confirmTitle": "Backups von {{site}} deaktivieren?",
+    "confirmText": "Ab dem nächsten Lauf sichert Hostashi <code>{{site}}</code> nicht mehr: weder Dateien noch Datenbanken. Geht der Server oder die Site verloren, lassen sich nur die Snapshots von vor heute wiederherstellen. Du kannst die Backups jederzeit wieder aktivieren.",
+    "confirm": "Backups von {{site}} deaktivieren",
+    "isExcluded": "Backups dieser Site sind deaktiviert",
     "isExcludedText": "Seit {{since}} lassen neue Backups <code>{{site}}</code> mit Dateien und Datenbanken aus. Die Snapshots unten sind von davor.",
-    "include": "Wieder sichern"
+    "include": "Backups aktivieren"
   },
   "import": {
     "needPostgres": "Das ist ein PostgreSQL-Dump. Füge unter Datenbanken einen PostgreSQL-Server hinzu, um ihn zu importieren.",

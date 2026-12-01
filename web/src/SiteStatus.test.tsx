@@ -121,8 +121,8 @@ describe("StatusTiles", () => {
     });
     render(<StatusTiles site={blog} groups={groupsForSite(blog)} admin />);
     const backup = await within(screen.getByRole("list", { name: "Status of blog" })).findByRole("link", { name: /Backup/ });
-    expect(backup).toHaveTextContent("Excluded");
-    expect(backup).toHaveTextContent("Not backed up on purpose");
+    expect(backup).toHaveTextContent("Disabled");
+    expect(backup).toHaveTextContent("Backups turned off for this site");
     expect(backup).not.toHaveAttribute("data-tone");
     expect(backup).toHaveAttribute("href", "#/backups?site=blog");
   });

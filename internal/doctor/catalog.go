@@ -332,7 +332,7 @@ var texts = map[string]text{
 	"backup.maintenance":      {"the last backup at {{time}} worked, but the repository maintenance failed: {{error}}", "das letzte Backup um {{time}} hat geklappt, aber die Wartung des Repositorys ist fehlgeschlagen: {{error}}"},
 	"backup.maintenance.hint": {"Old snapshots are not removed or the repository is not checked. See journalctl -u hostashi-backup.", "Alte Snapshots werden nicht entfernt oder das Repository wird nicht geprüft. Siehe journalctl -u hostashi-backup."},
 	"backup.ok":               {"the last backup finished at {{time}} ({{hours}} hours ago)", "das letzte Backup wurde um {{time}} fertig (vor {{hours}} Stunden)"},
-	"backup.ok.excluded":      {"the last backup finished at {{time}} ({{hours}} hours ago); {{sites}} site(s) excluded on purpose", "das letzte Backup wurde um {{time}} fertig (vor {{hours}} Stunden); {{sites}} Site(s) bewusst ausgenommen"},
+	"backup.ok.excluded":      {"the last backup finished at {{time}} ({{hours}} hours ago); backups of {{sites}} site(s) disabled on purpose", "das letzte Backup wurde um {{time}} fertig (vor {{hours}} Stunden); Backups von {{sites}} Site(s) bewusst deaktiviert"},
 
 	// system.units (ADR-0083)
 	"units.error":       {"cannot ask systemd for failed units: {{error}}", "systemd kann nicht nach fehlgeschlagenen Units gefragt werden: {{error}}"},

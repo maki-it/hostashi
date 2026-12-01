@@ -380,18 +380,18 @@ describe("Backups", () => {
       },
     });
     render(<Harness initial="site=shop" />);
-    await user.click(await screen.findByRole("button", { name: "Exclude from backups…" }));
+    await user.click(await screen.findByRole("button", { name: "Disable backups…" }));
     expect(screen.getByText("shop", { selector: "code.ui-confirm-phrase" })).toBeInTheDocument();
     expect(screen.getByText(/neither its files nor its databases/)).toBeInTheDocument();
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
 
-    await user.click(screen.getByRole("button", { name: "Exclude shop" }));
-    expect(await screen.findByText("This site is excluded from backups")).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "shop (excluded)" })).toBeInTheDocument();
-    expect(screen.getByText("Excluded from backups (1 site):")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Disable backups of shop" }));
+    expect(await screen.findByText("Backups of this site are disabled")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "shop (backups disabled)" })).toBeInTheDocument();
+    expect(screen.getByText("Backups disabled (1 site):")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Back up again" }));
-    expect(await screen.findByRole("button", { name: "Exclude from backups…" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Enable backups" }));
+    expect(await screen.findByRole("button", { name: "Disable backups…" })).toBeInTheDocument();
     expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/v1/sites/shop/backups/exclusion")).toBe(true);
   });
 
@@ -403,9 +403,9 @@ describe("Backups", () => {
       "GET /api/v1/sites/shop/backups": { body: { snapshots: [] } },
     });
     render(<Harness initial="site=shop" />);
-    await user.click(await screen.findByRole("button", { name: "Exclude from backups…" }));
+    await user.click(await screen.findByRole("button", { name: "Disable backups…" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.getByRole("button", { name: "Exclude from backups…" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Disable backups…" })).toBeInTheDocument();
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
   });
 

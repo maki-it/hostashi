@@ -232,7 +232,7 @@ describe("Sites", () => {
     expect(row("blog").getByText("2 hours ago")).toBeInTheDocument();
     expect(await row("shop").findByText("Failed")).toBeInTheDocument();
     expect(row("stage").getByText("Staging of blog")).toBeInTheDocument();
-    expect(row("stage").getByText("Excluded")).toBeInTheDocument();
+    expect(row("stage").getByText("Disabled")).toBeInTheDocument();
     expect(await row("stage").findByRole("link", { name: "1 cron job fails" })).toHaveAttribute("href", "#/sites/stage/cron");
     expect(row("blog").getByText("HTTPS")).toHaveClass("ui-https");
 
