@@ -63,14 +63,13 @@ func (s *Service) SetSnippets(ctx context.Context, actor int64, name, server, ro
 		return store.SiteSnippets{}, ErrState
 	}
 
-	// Redirect and reverse proxy sites have no snippets (ADR-0054).
-	if noFiles(site.Type) {
+	// Redirect sites have no snippets; reverse proxy sites have since
+	// ADR-0086.
+	if site.Type == store.SiteTypeRedirect {
 		return store.SiteSnippets{}, ErrSiteType
 	}
 
-	res, err := s.ag.SnippetCheck(ctx, agentapi.SnippetCheckRequest{
-		User: site.Name, PHP: site.PHP != "", Snippets: agentapi.WebSnippets{Server: server, Root: root},
-	})
+	res, err := s.ag.SnippetCheck(ctx, snippetCheckRequest(site, server, root))
 	if err != nil {
 		return store.SiteSnippets{}, err
 	}
@@ -144,6 +143,26 @@ func (s *Service) SnippetTarget(ctx context.Context, name string) (snippetdraft.
 	}
 
 	return snippetdraft.Target{Home: res.Home, WebRoot: res.WebRoot, PHPSocket: res.PHPSocket}, nil
+}
+
+// snippetCheckRequest is the agent's check of a site's snippets: a
+// reverse proxy site sends its target, an app site its port, both being
+// the snippets' own target (ADR-0086).
+func snippetCheckRequest(site store.Site, server, root string) agentapi.SnippetCheckRequest {
+	req := agentapi.SnippetCheckRequest{User: site.Name, Snippets: agentapi.WebSnippets{Server: server, Root: root}}
+
+	switch {
+	case site.Type == store.SiteTypeProxy && site.Proxy != nil:
+		p := site.Proxy
+		req.Proxy = &agentapi.WebProxy{Target: p.Target, TargetHost: p.TargetHost, Insecure: p.Insecure}
+		req.Domains = site.AllDomains()
+	case hasApp(site):
+		req.App = &agentapi.WebApp{Port: site.App.Port}
+	default:
+		req.PHP = site.PHP != ""
+	}
+
+	return req
 }
 
 // webSnippets returns the snippets of a site for web.apply, nil for none.

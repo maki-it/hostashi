@@ -1033,7 +1033,8 @@ func (s *Service) applyWeb(ctx context.Context) error {
 			ws := in.webSite(site, php, tls)
 
 			// Redirect and reverse proxy sites send only their target: no
-			// files, PHP, caches or snippets (ADR-0054).
+			// files, PHP or caches (ADR-0054). A reverse proxy site sends
+			// its snippets too (ADR-0086).
 			if noFiles(site.Type) {
 				ws.PHP = ""
 				if r := site.Redirect; r != nil && site.Type == store.SiteTypeRedirect {
@@ -1042,6 +1043,9 @@ func (s *Service) applyWeb(ctx context.Context) error {
 
 				if site.Type == store.SiteTypeProxy {
 					ws.Proxy, ws.ProxyAddrs = s.proxyWeb(ctx, site)
+					if ws.Proxy != nil {
+						ws.Snippets = webSnippets(in.snippets, site)
+					}
 				}
 
 				if err := s.addLifecycleWeb(ctx, &ws, site, onAgent); err != nil {
