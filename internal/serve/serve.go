@@ -266,6 +266,7 @@ func handler(cfg Config, deps Deps) (http.Handler, *routeMux) {
 			registerSSH(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
 			registerSnippets(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
 			registerPHPSettings(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
+			registerPHPOnDemand(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
 			registerHeaders(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
 			registerProfiles(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
 			registerWordPress(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)

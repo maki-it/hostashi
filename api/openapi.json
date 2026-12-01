@@ -6151,6 +6151,30 @@
         },
         "type": "object"
       },
+      "PhpOnDemand": {
+        "additionalProperties": false,
+        "properties": {
+          "onDemand": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "onDemand"
+        ],
+        "type": "object"
+      },
+      "PhpOnDemandRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "onDemand": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "PhpRemoveRequest": {
         "additionalProperties": false,
         "properties": {
@@ -7924,6 +7948,9 @@
           "php": {
             "type": "string"
           },
+          "phpKeepRunning": {
+            "type": "boolean"
+          },
           "phpPrograms": {
             "type": "boolean"
           },
@@ -8022,6 +8049,7 @@
           "node",
           "pendingDomains",
           "php",
+          "phpKeepRunning",
           "phpPrograms",
           "pool",
           "proxy",
@@ -19091,6 +19119,90 @@
         "x-hostashi-action": "settings:write"
       }
     },
+    "/api/v1/settings/php-on-demand": {
+      "get": {
+        "operationId": "getPHPOnDemand",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhpOnDemand"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Whether PHP starts on demand and stops when idle",
+        "tags": [
+          "settings"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "settings:read"
+      },
+      "put": {
+        "operationId": "setPHPOnDemand",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhpOnDemandRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhpOnDemand"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Start PHP on demand and stop it when idle, or keep it running",
+        "tags": [
+          "settings"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "settings:write"
+      }
+    },
     "/api/v1/setup": {
       "get": {
         "operationId": "getSetup",
@@ -24749,6 +24861,69 @@
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "sites.php:write"
+      }
+    },
+    "/api/v1/sites/{name}/php-keep-running": {
+      "put": {
+        "operationId": "setSitePHPKeepRunning",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Site"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:write"
+            ]
+          }
+        ],
+        "summary": "Keep the site's PHP running while the server starts PHP on demand",
+        "tags": [
+          "sites"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.php.keep:write"
       }
     },
     "/api/v1/sites/{name}/php-programs": {

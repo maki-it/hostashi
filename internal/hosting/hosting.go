@@ -1147,6 +1147,8 @@ type webInputs struct {
 	profiles    map[int64]store.SiteProfile
 	// profileDefs are the built-in and own profiles (ADR-0069).
 	profileDefs profileSet
+	// phpOnDemand: the server's PHP pools start on demand (ADR-0085).
+	phpOnDemand bool
 }
 
 func (s *Service) loadWebInputs(ctx context.Context) (webInputs, error) {
@@ -1156,6 +1158,10 @@ func (s *Service) loadWebInputs(ctx context.Context) (webInputs, error) {
 	)
 
 	if in.snippets, err = s.st.AllSiteSnippets(ctx); err != nil {
+		return webInputs{}, err
+	}
+
+	if in.phpOnDemand, err = s.PHPOnDemand(ctx); err != nil {
 		return webInputs{}, err
 	}
 
@@ -1239,6 +1245,7 @@ func (in webInputs) addFiles(ws *agentapi.WebSite, site store.Site, php string) 
 		ws.PHPWorkers = phpWorkers(in.workers, site.ID)
 		ws.PHPPrograms = site.PHPPrograms
 		ws.PHPSettings = webPHPSettings(in.phpSettings, site)
+		ws.PHPOnDemand = in.phpOnDemand && !site.PHPKeepRunning
 	}
 
 	// Sent in maintenance as well, so the agent keeps the cache's

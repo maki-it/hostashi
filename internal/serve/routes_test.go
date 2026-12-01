@@ -96,6 +96,8 @@ var routeAccess = map[string]authz.Action{
 	"PUT /api/v1/settings/logs":             authz.SettingsWrite,
 	"GET /api/v1/settings/panel-real-ip":    authz.SettingsRead,
 	"PUT /api/v1/settings/panel-real-ip":    authz.SettingsWrite,
+	"GET /api/v1/settings/php-on-demand":    authz.SettingsRead,
+	"PUT /api/v1/settings/php-on-demand":    authz.SettingsWrite,
 
 	"GET /api/v1/sites":        "sites:list",
 	"GET /api/v1/sites/{name}": "sites:read",
@@ -187,6 +189,7 @@ var routeAccess = map[string]authz.Action{
 	"GET /api/v1/sites/{name}/app/env/values":                  "sites.app.env:read",
 	"PUT /api/v1/sites/{name}/app/env":                         "sites.app:write",
 	"PUT /api/v1/sites/{name}/php-programs":                    "sites.programs:write",
+	"PUT /api/v1/sites/{name}/php-keep-running":                "sites.php.keep:write",
 	"PUT /api/v1/sites/{name}/disabled":                        "sites.disabled:write",
 	"GET /api/v1/php/versions":                                 "php.versions:read",
 	"GET /api/v1/php/install":                                  "php.install:read",

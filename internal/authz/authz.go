@@ -180,6 +180,9 @@ var table = map[Action]Rule{
 	"sites.objectcache.size:write": mgrSite("objectcache:write"),
 	// Letting PHP start programs undoes a hardening default (ADR-0033).
 	"sites.programs:write": mgrSite("sites:write"),
+	// A PHP master that keeps running holds its memory while the server's
+	// pools start on demand (ADR-0085).
+	"sites.php.keep:write": mgrSite("sites:write"),
 	// The repository and the build commands of a Git deploy (ADR-0062).
 	"sites.git:write": mgrSite("git:write"),
 	// A deploy or rollback runs only what an admin or manager stored.
