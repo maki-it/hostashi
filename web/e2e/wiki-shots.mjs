@@ -375,6 +375,16 @@ const shots = [
   { name: "python-versions", hash: "#/python", ready: "table" },
   { name: "site-proxy", hash: "#/sites/intranet/web", ready: "text=Pass requests to" },
   {
+    name: "site-proxy-nginx",
+    hash: "#/sites/intranet/nginx",
+    ready: "text=/Edit snippets|Snippets bearbeiten/",
+    full: true,
+    act: async (page) => {
+      await page.getByRole("button", { name: /^(Edit snippets|Snippets bearbeiten)$/ }).click();
+      await page.getByRole("textbox").first().waitFor();
+    },
+  },
+  {
     name: "site-new-wildcard",
     hash: "#/sites?new=1",
     ready: "form",

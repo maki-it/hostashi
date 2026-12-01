@@ -2,7 +2,7 @@
 
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Site } from "./sites";
+import { siteType, type Site } from "./sites";
 import { Button, Card, Field, Notice } from "./ui";
 import {
   getSnippets,
@@ -14,8 +14,19 @@ import {
   type SnippetProblems,
 } from "./snippets";
 
+// ownTarget is the base of a reverse proxy site's target ("scheme://host[:port]"),
+// as the snippet check matches it (ADR-0086); "" when there is none.
+export function ownTarget(site: Site): string {
+  const m = /^(https?:\/\/[^/?#]+)/i.exec(site.proxy?.target ?? "");
+  return m ? m[1]! : "";
+}
+
+// proxyExample is a WebSocket path with a long timeout to the own target.
+export const proxyExample = (target: string) => `location /ws/ {\n    proxy_pass ${target};\n    proxy_read_timeout 1h;\n}\n`;
+
 // SnippetSettings edits the custom nginx snippets of a site. They load only
-// when opened: most sites never need them.
+// when opened: most sites never need them. Reverse proxy sites have no files
+// but can pass a path to their own target (ADR-0086).
 export function SnippetSettings({ site }: { site: Site }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -25,6 +36,10 @@ export function SnippetSettings({ site }: { site: Site }) {
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
   const [problems, setProblems] = useState<SnippetProblems | null>(null);
+  const type = siteType(site);
+  const proxy = type === "proxy";
+  const passes = proxy || type === "node" || type === "app" || type === "python";
+  const target = proxy ? ownTarget(site) : "";
 
   async function load() {
     setBusy(true);
@@ -69,7 +84,7 @@ export function SnippetSettings({ site }: { site: Site }) {
   return (
     <Card title={t("siteApp.snippets.title")}>
       <div className="ui-stack">
-        <p className="ui-flush">{t("siteApp.snippets.intro")}</p>
+        <p className="ui-flush">{t(proxy ? "siteApp.snippets.introProxy" : "siteApp.snippets.intro")}</p>
         {!open ? (
           <div className="ui-row">
             <Button disabled={busy} onClick={() => void load()}>
@@ -78,10 +93,25 @@ export function SnippetSettings({ site }: { site: Site }) {
           </div>
         ) : (
           <form className="ui-stack" onSubmit={(e) => void save(e)} noValidate>
+            {target && (
+              <div className="ui-stack">
+                <p className="ui-flush">
+                  {t("siteApp.snippets.ownTarget")} <code className="ui-mono">{target}</code>
+                </p>
+                <pre className="ui-code" aria-label={t("siteApp.snippets.exampleLabel")}>
+                  {proxyExample(target)}
+                </pre>
+                <div className="ui-row">
+                  <Button disabled={busy} onClick={() => setServer((v) => (v === "" || v.endsWith("\n") ? v : v + "\n") + proxyExample(target))}>
+                    {t("siteApp.snippets.insertExample")}
+                  </Button>
+                </div>
+              </div>
+            )}
             <SnippetField label={t("siteApp.snippets.server")} hint={t("siteApp.snippets.serverHint")} value={server} onChange={setServer} problems={problems?.server} />
             <SnippetField
               label={t("siteApp.snippets.root")}
-              hint={t("siteApp.snippets.rootHint")}
+              hint={t(passes ? "siteApp.snippets.rootHintProxy" : "siteApp.snippets.rootHint")}
               value={root}
               onChange={setRoot}
               problems={problems?.root}

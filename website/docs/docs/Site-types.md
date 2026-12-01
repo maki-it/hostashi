@@ -95,6 +95,23 @@ A reverse proxy site passes every request to another web server, for example an 
 
 The other server gets the visitor's address in `X-Forwarded-For` and `X-Real-IP`. WebSockets work.
 
+### Own nginx directives
+
+![The nginx tab of a reverse proxy site](images/site-proxy-nginx.png)
+
+Admins can add nginx directives under **Operations → nginx**, for example a longer timeout or an extra header. A reverse proxy site has no files, so `root`, `alias`, `try_files` and similar directives are refused. Hostashi sets `proxy_pass`, the HTTP version and the forwarded headers in its own `location /`; the field **Inside location /** cannot set them again.
+
+For a path with its own settings, write a `location` with a `proxy_pass` to the site's own target, exactly as shown in the tab (scheme, host and port, optionally a path). Hostashi then sends it to the same checked addresses, with the same headers and certificate check as the rest of the site. A WebSocket path that stays open for an hour:
+
+```nginx
+location /ws/ {
+    proxy_pass http://10.0.0.5:8080;
+    proxy_read_timeout 1h;
+}
+```
+
+The same works on Node.js, Python and app sites with `proxy_pass http://127.0.0.1:<port>`. Directives are not used while the site is disabled or in maintenance.
+
 Reverse proxy and redirect sites can take a wildcard domain such as `*.example.com` next to their primary domain, see [Wildcard domains](Domains-and-HTTPS.md#wildcard-domains). The other server sees the visitor's subdomain as `Host`.
 
 ## Redirect
