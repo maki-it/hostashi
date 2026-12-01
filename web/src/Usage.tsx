@@ -52,7 +52,15 @@ function usePolled<T>(range: Range, f: (r: Range) => Promise<T>, deps: readonly 
     // f is recreated on every render; deps name what it depends on.
   }, [range, ...deps]);
 
-  return { data: data && data.range === range ? data.value : null, loading: data === null && !error, error };
+  // While the next range loads, the data of the previous one stays shown
+  // (busy), so the card keeps its height; shown is the range of that data.
+  return {
+    data: data?.value ?? null,
+    shown: data?.range ?? range,
+    busy: data !== null && data.range !== range,
+    loading: data === null && !error,
+    error,
+  };
 }
 
 // SiteUsageCard shows one site's usage over a chosen range (ADR-0063):
@@ -60,7 +68,7 @@ function usePolled<T>(range: Range, f: (r: Range) => Promise<T>, deps: readonly 
 export function SiteUsageCard({ site }: { site: string }) {
   const { t } = useTranslation();
   const [range, setRange] = useState<Range>("1h");
-  const { data, loading, error } = usePolled<SiteUsage>(range, (r) => getSiteUsage(site, r), [site]);
+  const { data, shown, busy, loading, error } = usePolled<SiteUsage>(range, (r) => getSiteUsage(site, r), [site]);
   const [memLimit, setMemLimit] = useState(0);
 
   useEffect(() => {
@@ -75,16 +83,16 @@ export function SiteUsageCard({ site }: { site: string }) {
 
   const points = data?.points ?? [];
   const times = points.map((p) => p.at);
-  const days = range === "7d" || range === "30d";
+  const days = shown === "7d" || shown === "30d";
   const last = points[points.length - 1];
 
   return (
-    <Card title={t("usage.title", { range: rangeLabel(range) })} actions={<RangePicker range={range} onChange={setRange} />}>
+    <Card title={t("usage.title", { range: rangeLabel(shown) })} actions={<RangePicker range={range} onChange={setRange} />}>
       {error && <Notice tone="err" title={error} />}
       {loading ? (
         <p aria-busy="true">{t("usage.loading")}</p>
       ) : (
-        <div className="ui-stack">
+        <div className={busy ? "ui-stack ui-charts-busy" : "ui-stack"} aria-busy={busy}>
           <div className="ui-charts ui-charts-2">
             <section className="ui-stack-tight" aria-label="CPU">
               <h3 className="ui-chart-title">
@@ -171,12 +179,13 @@ function Bar({ value, max, children }: { value: number; max: number; children: R
 }
 
 // SitesByUsage ranks every site over a chosen range (ADR-0063), for admins:
-// which site takes the most CPU, memory, traffic or disk I/O.
+// which site takes the most CPU, memory, traffic or disk I/O. While the next
+// range loads, the previous table stays, dimmed, so the page does not jump.
 export function SitesByUsage() {
   const { t } = useTranslation();
   const [range, setRange] = useState<Range>("24h");
   const [sort, setSort] = useState<Sort>({ key: "cpu", dir: "desc" });
-  const { data, loading, error } = usePolled(range, (r) => rankSites(r));
+  const { data, shown, busy, loading, error } = usePolled(range, (r) => rankSites(r));
   const rows = data?.sites ?? [];
   const cpus = data?.cpus ?? 1;
 
@@ -242,21 +251,22 @@ export function SitesByUsage() {
   ];
 
   return (
-    <Card title={t("usage.sites.title", { range: rangeLabel(range) })} actions={<RangePicker range={range} onChange={setRange} />}>
+    <Card title={t("usage.sites.title", { range: rangeLabel(shown) })} actions={<RangePicker range={range} onChange={setRange} />}>
       {error && <Notice tone="err" title={error} />}
       {loading ? (
         <p aria-busy="true">{t("usage.loading")}</p>
       ) : (
-        <Table
-          label={t("usage.sites.label")}
-          columns={columns}
-          rows={rows}
-          rowKey={(r) => r.site}
-          sort={sort}
-          onSort={setSort}
-          empty={t("usage.sites.empty")}
-
-        />
+        <div className={busy ? "ui-charts-busy" : undefined} aria-busy={busy}>
+          <Table
+            label={t("usage.sites.label")}
+            columns={columns}
+            rows={rows}
+            rowKey={(r) => r.site}
+            sort={sort}
+            onSort={setSort}
+            empty={t("usage.sites.empty")}
+          />
+        </div>
       )}
     </Card>
   );

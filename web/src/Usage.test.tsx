@@ -2,7 +2,7 @@
 
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mockFetch } from "./test-utils";
 import { SitesByUsage, SiteUsageCard } from "./Usage";
 import { cores, count, ofCores, percent, type SitePoint, type SiteTotal } from "./usage";
@@ -109,5 +109,36 @@ describe("SitesByUsage", () => {
     await user.click(within(table).getByRole("button", { name: /Memory/ }));
     await user.click(within(table).getByRole("button", { name: /Memory/ }));
     expect(names()).toEqual(["blog", "shop"]);
+  });
+
+  it("keeps the previous table while the next range loads", async () => {
+    const user = userEvent.setup();
+    mockFetch({
+      "GET /api/v1/usage/sites?range=24h&sort=cpu": { body: { range: "24h", sort: "cpu", cpus: 4, sites: [total("shop", 80, 100 * 1024 ** 2, 5 * 1024 ** 3)] } },
+    });
+    const base = globalThis.fetch;
+    let release = () => {};
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes("range=7d")) {
+        const body = JSON.stringify({ range: "7d", sort: "cpu", cpus: 4, sites: [total("blog", 5, 900 * 1024 ** 2, 1024)] });
+        return new Promise<Response>((resolve) => {
+          release = () => resolve(new Response(body, { status: 200, headers: { "Content-Type": "application/json" } }));
+        });
+      }
+      return base(input, init);
+    });
+    render(<SitesByUsage />);
+    const table = await screen.findByRole("table", { name: "Sites by usage" });
+    expect(within(table).getByRole("link", { name: "shop" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "7d" }));
+    // The 24h table stays, marked busy, under the 24h title.
+    expect(screen.getByRole("button", { name: "7d" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("table", { name: "Sites by usage" }).closest("[aria-busy]")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("link", { name: "shop" })).toBeInTheDocument();
+
+    release();
+    expect(await screen.findByRole("link", { name: "blog" })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Sites by usage" }).closest("[aria-busy]")).toHaveAttribute("aria-busy", "false");
   });
 });
