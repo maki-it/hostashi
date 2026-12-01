@@ -135,6 +135,12 @@ describe("audit helpers", () => {
     expect(localDay("2026-12-31", 1)?.getFullYear()).toBe(2027);
   });
 
+  it("filters for AI assistants only with via=mcp", () => {
+    expect(auditQuery({ via: "mcp" }).get("via")).toBe("mcp");
+    expect(auditQuery({ via: "" }).has("via")).toBe(false);
+    expect(auditQuery({ via: "other" }).has("via")).toBe(false);
+  });
+
   it("orders the changes and fills a missing side", () => {
     expect(diffRows({ z: { old: "1", new: null }, a: { old: null, new: "x" } })).toEqual([
       { field: "a", old: "", new: "x" },

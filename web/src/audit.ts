@@ -26,7 +26,7 @@ export type AuditEntry = {
 export type AuditPage = { entries: AuditEntry[]; next: string | null };
 
 /** The filters of the page, as the address keeps them. Dates are local days (YYYY-MM-DD). */
-export type AuditFilter = { action?: string; actor?: string; target?: string; ip?: string; from?: string; to?: string };
+export type AuditFilter = { action?: string; actor?: string; target?: string; ip?: string; via?: string; from?: string; to?: string };
 
 const day = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -48,6 +48,7 @@ export function auditQuery(f: AuditFilter): URLSearchParams {
   if (f.actor?.trim()) q.set("actor", f.actor.trim());
   if (f.target?.trim()) q.set("target", f.target.trim());
   if (f.ip?.trim()) q.set("ip", f.ip.trim());
+  if (f.via === "mcp") q.set("via", "mcp");
   const since = f.from ? localDay(f.from) : null;
   const until = f.to ? localDay(f.to, 1) : null;
   if (since) q.set("since", since.toISOString());

@@ -10755,6 +10755,15 @@
             }
           },
           {
+            "description": "mcp: only entries made by an AI assistant through the MCP endpoint",
+            "in": "query",
+            "name": "via",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "description": "RFC 3339 time",
             "in": "query",
             "name": "since",
@@ -10907,6 +10916,15 @@
             "description": "client address",
             "in": "query",
             "name": "ip",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "mcp: only entries made by an AI assistant through the MCP endpoint",
+            "in": "query",
+            "name": "via",
             "required": false,
             "schema": {
               "type": "string"

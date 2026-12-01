@@ -601,6 +601,29 @@ const shots = [
     },
   },
   {
+    name: "account-token-ai",
+    hash: "#/account",
+    ready: "table",
+    act: async (page) => {
+      await page.getByRole("button", { name: /^(New token|Neues Token)$/ }).click();
+      await page.getByLabel(/^Name/).fill("Claude");
+      await page.getByRole("button", { name: /^(AI assistant \(read-only\)|KI-Assistent \(nur lesen\))$/ }).click();
+      await page.getByRole("heading", { name: /^(New API token|Neues API-Token)$/ }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+    },
+  },
+  {
+    name: "account-token-ai-writes",
+    hash: "#/account",
+    ready: "table",
+    act: async (page) => {
+      await page.getByRole("button", { name: /^(New token|Neues Token)$/ }).click();
+      await page.getByLabel(/^Name/).fill("Claude");
+      await page.getByRole("button", { name: /^(AI assistant \(read-only\)|KI-Assistent \(nur lesen\))$/ }).click();
+      await page.getByRole("checkbox", { name: /pagecache:purge/ }).check();
+      await page.getByText(/^(An AI assistant may change|Ein KI-Assistent kann)/).evaluate((h) => h.scrollIntoView({ block: "center" }));
+    },
+  },
+  {
     name: "account-token-created",
     hash: "#/account",
     ready: "table",

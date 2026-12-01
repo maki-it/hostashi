@@ -23,6 +23,9 @@
     "target": "Target",
     "targetPlaceholder": "Target contains, such as a site",
     "ip": "IP address",
+    "via": "Made through",
+    "viaAll": "Panel, API and AI assistants",
+    "viaMCP": "Only AI assistants (MCP)",
     "from": "From",
     "to": "To"
   },

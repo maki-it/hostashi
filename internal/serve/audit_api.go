@@ -77,6 +77,7 @@ var auditFilters = []openapi.Param{
 	{Name: "actor", Description: "account name"},
 	{Name: "target"},
 	{Name: "ip", Description: "client address"},
+	{Name: "via", Description: "mcp: only entries made by an AI assistant through the MCP endpoint"},
 	{Name: "since", Description: "RFC 3339 time"},
 	{Name: "until", Description: "RFC 3339 time"},
 }
@@ -128,6 +129,14 @@ func parseAuditFilter(q url.Values) (store.AuditFilter, error) {
 		}
 
 		f.IP = a.Unmap().String()
+	}
+
+	if v := q.Get("via"); v != "" {
+		if v != "mcp" {
+			return f, badAudit("via must be mcp")
+		}
+
+		f.Via = v
 	}
 
 	for _, p := range []struct {
@@ -274,7 +283,7 @@ func registerAudit(mux *routeMux, a authn, al AuditLog, log *slog.Logger) {
 		// any row leaves the server.
 		detail := map[string]string{"format": format}
 
-		for _, k := range []string{"action", "actor", "target", "ip", "since", "until"} {
+		for _, k := range []string{"action", "actor", "target", "ip", "via", "since", "until"} {
 			if v := q.Get(k); v != "" {
 				detail[k] = v
 			}
