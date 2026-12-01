@@ -4680,6 +4680,20 @@
         },
         "type": "object"
       },
+      "McpRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {},
+          "jsonrpc": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "params": {}
+        },
+        "type": "object"
+      },
       "Me": {
         "additionalProperties": false,
         "properties": {
@@ -14932,6 +14946,65 @@
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "malware.engine:write"
+      }
+    },
+    "/api/v1/mcp": {
+      "post": {
+        "operationId": "callMCP",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "mcp:use"
+            ]
+          }
+        ],
+        "summary": "Model Context Protocol endpoint for AI assistants (one JSON-RPC message; needs an API token with mcp:use)",
+        "tags": [
+          "mcp"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "mcp:use"
       }
     },
     "/api/v1/me": {

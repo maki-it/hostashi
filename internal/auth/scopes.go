@@ -68,6 +68,7 @@ var scopeCatalog = map[string]ScopeInfo{
 	"malware.engine:write":    {Description: "Install or remove ClamAV for the malware scan (runs apt as root with a fixed package list)", HighRisk: true},
 	"settings:write":          {Description: "Create, change, import and delete the own application profiles that sites can follow"},
 	"logs:read":               {Description: "Read and follow the access, error and PHP logs of sites (they hold visitors' IP addresses)"},
+	"mcp:use":                 {Description: "Let an AI assistant use the token through the MCP endpoint; it gets only the tools the token's other scopes allow"},
 }
 
 // Scopes returns the catalog sorted by name.

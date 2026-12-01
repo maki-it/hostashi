@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"time"
 )
 
@@ -198,6 +199,13 @@ func (s *Store) Audit(ctx context.Context, userID *int64, action, target string,
 func (s *Store) AuditChange(ctx context.Context, userID *int64, action, target string, detail map[string]string, diff Diff) error {
 	if detail == nil {
 		detail = map[string]string{}
+	}
+
+	if tool := MCPTool(ctx); tool != "" {
+		d := make(map[string]string, len(detail)+2)
+		maps.Copy(d, detail)
+		d["via"], d["mcpTool"] = "mcp", tool
+		detail = d
 	}
 
 	if diff == nil {
