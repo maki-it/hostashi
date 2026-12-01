@@ -6,12 +6,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -317,6 +319,11 @@ func TestPlan(t *testing.T) {
 }
 
 type fakeRepo struct {
+	// mu guards calls and the counters while items run in parallel.
+	mu        sync.Mutex
+	inFlight  int
+	maxFlight int
+	hold      time.Duration // how long a save takes
 	calls     []string
 	failItem  string // tag string of an item to fail
 	partial   string
@@ -365,7 +372,18 @@ func (f *fakeRepo) Unlock(context.Context) error {
 
 func (f *fakeRepo) save(tags []string, what string) (resticctl.Summary, error) {
 	key := strings.Join(tags, ",")
+
+	f.mu.Lock()
 	f.calls = append(f.calls, what+" "+key)
+	f.inFlight++
+	f.maxFlight = max(f.maxFlight, f.inFlight)
+	f.mu.Unlock()
+
+	time.Sleep(f.hold)
+
+	f.mu.Lock()
+	f.inFlight--
+	f.mu.Unlock()
 
 	switch key {
 	case f.failItem:
@@ -795,5 +813,99 @@ func TestDeletedSiteDaysBounds(t *testing.T) {
 	var old Settings
 	if err := json.Unmarshal([]byte(`{"version":1,"retention":{"daily":7},"windowStart":1,"windowEnd":5,"readParts":12}`), &old); err != nil || old.DeletedSiteDays != 0 {
 		t.Errorf("old settings: %+v, %v", old, err)
+	}
+}
+
+func TestParallel(t *testing.T) {
+	for sites, want := range map[int]int{0: 1, 1: 1, 50: 1, 51: 2, 199: 2, 200: 4, 2000: 4} {
+		if got := Parallel(sites); got != want {
+			t.Errorf("Parallel(%d) = %d, want %d", sites, got, want)
+		}
+	}
+}
+
+// manySites returns n sites with one database each, named s0001 and so on.
+func manySites(t *testing.T, n int) []Site {
+	t.Helper()
+
+	sites := make([]Site, 0, n)
+
+	for i := range n {
+		home := t.TempDir()
+		sites = append(sites, Site{Name: fmt.Sprintf("s%04d", i+1), Home: home, Databases: []string{fmt.Sprintf("db%04d", i+1)}})
+	}
+
+	return sites
+}
+
+func TestRunParallelKeepsOrder(t *testing.T) {
+	sites := manySites(t, 60)
+	items := Plan(sites, nil)
+	repo := &fakeRepo{hold: 5 * time.Millisecond, failItem: "site:s0007,kind:db,db:db0007"}
+	r := &Runner{Repo: repo, Settings: settingsWithTarget()}
+
+	st := r.Run(t.Context(), items)
+
+	if repo.maxFlight != 2 {
+		t.Fatalf("%d items at the same time with 60 sites, want 2", repo.maxFlight)
+	}
+
+	if len(st.Items) != len(items) {
+		t.Fatalf("%d results for %d items", len(st.Items), len(items))
+	}
+
+	for i, res := range st.Items {
+		if res.Site != items[i].Site || res.Kind != items[i].Kind || res.Database != items[i].Database {
+			t.Fatalf("result %d is %+v, item %+v", i, res, items[i])
+		}
+
+		if (res.Error != "") != (res.Site == "s0007" && res.Kind == KindDB) {
+			t.Fatalf("result %d: error %q", i, res.Error)
+		}
+	}
+
+	if st.OK {
+		t.Fatal("a failed item left the run OK")
+	}
+}
+
+func TestRunParallelOverride(t *testing.T) {
+	repo := &fakeRepo{hold: 5 * time.Millisecond}
+	r := &Runner{Repo: repo, Settings: settingsWithTarget(), Parallel: 3}
+
+	if st := r.Run(t.Context(), Plan(manySites(t, 10), nil)); !st.OK || repo.maxFlight != 3 {
+		t.Fatalf("ok %v, %d at the same time, want 3", st.OK, repo.maxFlight)
+	}
+
+	repo = &fakeRepo{hold: time.Millisecond}
+	r = &Runner{Repo: repo, Settings: settingsWithTarget()}
+
+	if st := r.Run(t.Context(), Plan(manySites(t, 10), nil)); !st.OK || repo.maxFlight != 1 {
+		t.Fatalf("ok %v, %d at the same time with 10 sites, want 1", st.OK, repo.maxFlight)
+	}
+}
+
+func TestRunParallelStopsOnCancel(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	repo := &fakeRepo{hold: 20 * time.Millisecond}
+	r := &Runner{Repo: repo, Settings: settingsWithTarget(), Parallel: 2}
+
+	time.AfterFunc(30*time.Millisecond, cancel)
+
+	items := Plan(manySites(t, 20), nil)
+	st := r.Run(ctx, items)
+
+	if st.OK || st.Error == "" {
+		t.Fatalf("canceled run: ok %v, error %q", st.OK, st.Error)
+	}
+
+	if len(st.Items) == 0 || len(st.Items) >= len(items) {
+		t.Fatalf("%d of %d items ran", len(st.Items), len(items))
+	}
+
+	for i, res := range st.Items {
+		if i > 0 && res.Site < st.Items[i-1].Site {
+			t.Fatalf("results out of order at %d", i)
+		}
 	}
 }
