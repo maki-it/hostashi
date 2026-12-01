@@ -14,6 +14,8 @@ An API token lets a script, a monitoring system, a deploy job or the `hostashi` 
 
 A token never gets more than your account: only the scopes your [role](Users-and-roles.md) can use and only the sites you can reach. If your account is disabled, its tokens stop working too.
 
+For an AI assistant, create a token with the **AI assistant (read-only)** preset; see [AI assistants (MCP)](AI-assistants.md).
+
 ![API tokens on the account page](images/account-tokens.png)
 
 ## Create a token
