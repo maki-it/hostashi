@@ -113,6 +113,20 @@ describe("StatusTiles", () => {
     expect(backup).toHaveTextContent("Not in the last run");
   });
 
+  it("shows a site excluded from backups without a warning", async () => {
+    routes({
+      "GET /api/v1/backups": {
+        body: { ready: true, overdue: true, excluded: [{ site: "blog", since: "2026-12-01T10:00:00Z" }], status: { running: false, ok: false, finished: "2026-11-01T01:00:00Z", items: [], maintenanceOk: true } },
+      },
+    });
+    render(<StatusTiles site={blog} groups={groupsForSite(blog)} admin />);
+    const backup = await within(screen.getByRole("list", { name: "Status of blog" })).findByRole("link", { name: /Backup/ });
+    expect(backup).toHaveTextContent("Disabled");
+    expect(backup).toHaveTextContent("Backups turned off for this site");
+    expect(backup).not.toHaveAttribute("data-tone");
+    expect(backup).toHaveAttribute("href", "#/backups?site=blog");
+  });
+
   it("marks a certificate that failed", () => {
     routes();
     render(<StatusTiles site={{ ...blog, tls: { ...blog.tls, active: false, error: "no DNS record" } }} groups={groupsForSite(blog)} admin={false} />);

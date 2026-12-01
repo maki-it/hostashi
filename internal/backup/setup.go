@@ -109,6 +109,10 @@ func (a *Agent) info() (agentapi.BackupInfo, error) {
 
 	info := agentapi.BackupInfo{Settings: s}
 
+	if info.Excluded, err = a.exclusions(); err != nil {
+		return agentapi.BackupInfo{}, err
+	}
+
 	if s.Target == nil {
 		return info, nil
 	}
@@ -338,7 +342,7 @@ func (a *Agent) Status() (agentapi.BackupStatus, error) {
 		Running: Running(a.statusDir()), Started: st.Started, Finished: st.Finished, OK: st.OK, Error: st.Error,
 		Items: items, LastPrune: st.LastPrune, LastCheck: st.LastCheck, LastReadCheck: st.LastReadCheck,
 		MaintenanceOK: st.MaintenanceOK, Maintenance: st.Maintenance, Removed: st.Removed, RemoveError: st.RemoveError,
-		RepoSize: st.RepoSize,
+		RepoSize: st.RepoSize, Skipped: st.Skipped,
 	}, nil
 }
 

@@ -128,6 +128,10 @@ list deleted sites that still have snapshots, or the snapshots of one; restore o
 delete the backups of a deleted site with the next backup run, or keep them after all (admins)
 
 .TP
+\fBbackup exclude SITE | backup include SITE\fP
+leave a site's files and databases out of the backups from the next run on, or back it up again; its snapshots stay (admins)
+
+.TP
 \fBbackup restore\-run ID\fP
 one restore (root; started by hostashi\-restore@ID.service)
 

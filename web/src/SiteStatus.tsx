@@ -24,7 +24,7 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formatCount, formatDate } from "./format";
-import { everyText, getBackups, siteSnapshots, type BackupInfo } from "./backups";
+import { everyText, exclusionOf, getBackups, siteSnapshots, type BackupInfo } from "./backups";
 import { canClone } from "./Clone";
 import { canMove } from "./Move";
 import { cronFailing, lastRun, listCron, type CronList } from "./cron";
@@ -177,7 +177,20 @@ export function StatusTiles({ site, groups, admin }: { site: Site; groups: SiteG
     );
   }
 
-  if (d.backups) {
+  const excluded = exclusionOf(d.backups, n);
+  if (d.backups?.ready && excluded) {
+    // Left out on purpose (ADR-0084): no warning, but never "backed up".
+    tiles.push(
+      <Tile
+        key="backup"
+        href={formatHash({ page: "backups", query: new URLSearchParams({ site: n }) })}
+        icon={<ClockCounterClockwise size={14} aria-hidden="true" />}
+        head={t("sites.tiles.backup")}
+        value={t("sites.tiles.excluded")}
+        sub={t("sites.tiles.excludedSub")}
+      />,
+    );
+  } else if (d.backups) {
     const b = d.backups;
     const st = b.status;
     const item = st.items.find((i) => i.site === n && i.kind === "files");

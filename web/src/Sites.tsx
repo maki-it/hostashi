@@ -5,7 +5,7 @@ import { LockSimple, LockSimpleOpen, Plus } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import i18n from "./i18n";
-import { getBackups, type BackupInfo } from "./backups";
+import { exclusionOf, getBackups, type BackupInfo } from "./backups";
 import { formatBytes, getSiteLimits, type Usage } from "./limits";
 import { relativeTime } from "./ui/Time";
 import { cronFailing, listCron } from "./cron";
@@ -165,6 +165,7 @@ function useBackupStatus(): BackupInfo | null {
 // was not part of it.
 function backupOf(info: BackupInfo, s: Site): { word: string; tone?: "err" | "warn"; at: number } {
   const st = info.status;
+  if (info.ready && exclusionOf(info, s.name)) return { word: i18n.t("sites.list.backupExcluded"), at: 0 };
   const item = st.items.find((i) => i.site === s.name && i.kind === "files");
   if (!info.ready || !item || !st.finished) return { word: "", at: 0 };
   if (item.error) return { word: i18n.t("sites.list.backupFailed"), tone: "err", at: 0 };

@@ -363,6 +363,52 @@ describe("Backups", () => {
     expect(calls.some((c) => c.path === "/api/v1/sites/blog/backups")).toBe(false);
   });
 
+  it("excludes a site from backups only after asking, and backs it up again", async () => {
+    const user = userEvent.setup();
+    let excluded: { site: string; since: string }[] = [];
+    const calls = mockFetch({
+      "GET /api/v1/backups": () => ({ body: { ...ready, excluded } }),
+      "GET /api/v1/sites": { body: { sites: [{ name: "blog", state: "active" }, { name: "shop", state: "active" }] } },
+      "GET /api/v1/sites/shop/backups": { body: { snapshots: [] } },
+      "PUT /api/v1/sites/shop/backups/exclusion": () => {
+        excluded = [{ site: "shop", since: "2026-12-01T11:00:00Z" }];
+        return { body: { excluded } };
+      },
+      "DELETE /api/v1/sites/shop/backups/exclusion": () => {
+        excluded = [];
+        return { body: { excluded } };
+      },
+    });
+    render(<Harness initial="site=shop" />);
+    await user.click(await screen.findByRole("button", { name: "Disable backups…" }));
+    expect(screen.getByText("shop", { selector: "code.ui-confirm-phrase" })).toBeInTheDocument();
+    expect(screen.getByText(/neither its files nor its databases/)).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Disable backups of shop" }));
+    expect(await screen.findByText("Backups of this site are disabled")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "shop (backups disabled)" })).toBeInTheDocument();
+    expect(screen.getByText("Backups disabled (1 site):")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Enable backups" }));
+    expect(await screen.findByRole("button", { name: "Disable backups…" })).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/v1/sites/shop/backups/exclusion")).toBe(true);
+  });
+
+  it("cancels excluding a site", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch({
+      "GET /api/v1/backups": { body: ready },
+      "GET /api/v1/sites": { body: { sites: [{ name: "shop", state: "active" }] } },
+      "GET /api/v1/sites/shop/backups": { body: { snapshots: [] } },
+    });
+    render(<Harness initial="site=shop" />);
+    await user.click(await screen.findByRole("button", { name: "Disable backups…" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Disable backups…" })).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
   it("restores a snapshot of a deleted site into the site picked", async () => {
     const user = userEvent.setup();
     const restore = { site: "shop", source: "old", files: 1, bytes: 10, state: "done" };

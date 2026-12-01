@@ -98,17 +98,22 @@ const databases = [
 
 const dbServers = [{ name: "localhost", local: true, default: true, engine: "MariaDB", version: "11.8.3", state: "ok", databases: 3, tlsMode: "off", tlsActive: false, checkedAt: day(0) }];
 
+// The staging copy is left out of the backups on purpose (ADR-0084).
+const excluded = [{ site: "staging", since: day(2) }];
+const isExcluded = (site) => excluded.some((x) => x.site === site);
+
 const backupItems = sites
-  .filter((s) => s.account)
+  .filter((s) => s.account && !isExcluded(s.name))
   .map((s) => ({ kind: "files", site: s.name, snapshotId: "a1b2c3d4", dataAdded: 1_200_000, files: 2400, bytes: 180_000_000 }))
-  .concat(databases.map((d) => ({ kind: "db", site: d.site, database: d.name, snapshotId: "e5f6a7b8", dataAdded: 400_000, files: 1, bytes: d.sizeBytes })));
+  .concat(databases.filter((d) => !isExcluded(d.site)).map((d) => ({ kind: "db", site: d.site, database: d.name, snapshotId: "e5f6a7b8", dataAdded: 400_000, files: 1, bytes: d.sizeBytes })));
 
 const backups = {
   settings: { version: 3, target: { user: "backup", host: "backup.example.com", port: 22, path: "hostashi/web1" }, retention: { hourly: 0, daily: 7, weekly: 4, monthly: 6, yearly: 0 }, intervalHours: 24, windowStart: 2, windowEnd: 5, readParts: 12, deletedSiteDays: 0 },
   publicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExample hostashi-backup",
   hostKey: "SHA256:Ex4mpleHostKeyFingerprintOnlyForTheWikiPictures0",
   ready: true,
-  status: { running: false, started: day(0), finished: day(0), ok: true, items: backupItems, lastPrune: day(0), lastCheck: day(3), lastReadCheck: day(3), maintenanceOk: true, repoSize: 4_350_000_000 },
+  excluded,
+  status: { running: false, started: day(0), finished: day(0), ok: true, items: backupItems, skipped: ["staging"], lastPrune: day(0), lastCheck: day(3), lastReadCheck: day(3), maintenanceOk: true, repoSize: 4_350_000_000 },
 };
 
 // The site grew a little every day; the oldest snapshot is from before restic recorded sizes.
@@ -678,6 +683,9 @@ const routes = [
   ["GET", /^\/sites\/[^/]+\/app\/env$/, () => ({ names: ["DATABASE_URL", "SESSION_SECRET"] })],
   ["GET", /^\/sites\/[^/]+\/app$/, () => ({ state: "active", subState: "running", restarts: 0, usedBytes: 86_000_000, since: day(1) })],
   ["GET", /^\/sites\/[^/]+\/backups$/, () => ({ snapshots })],
+  ["PUT", /^\/sites\/[^/]+\/backups\/exclusion$/, () => ({ excluded })],
+  ["GET", /^\/sites\/[^/]+\/limits$/, () => ({ set: true, preset: "", limits: { diskBytes: 10 * 1024 ** 3 }, appliedAt: 1, applyError: "", updatedAt: 1, usage: { enforced: true, bytes: 1_400_000_000, inodes: 21_400, bytesPercent: 13, inodesPercent: 0, level: "ok" } })],
+  ["DELETE", /^\/sites\/[^/]+\/backups\/exclusion$/, () => ({ excluded: [] })],
   ["GET", /^\/backups\/deleted$/, () => ({ sites: [{ name: "oldshop", earlier: false, snapshots: 4, oldest: day(20), newest: day(9) }] })],
   ["GET", /^\/backups\/deleted\/[^/]+$/, () => ({ snapshots: [9, 10, 13].map((d) => ({ id: "old" + d + "abcd", time: day(d), kind: "files" })).concat([{ id: "olddb9abc", time: day(9), kind: "db", database: "oldshop_wp" }]) })],
   ["GET", /^\/sites\/([^/]+)\/headers$/, (m) => ({

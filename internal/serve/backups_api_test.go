@@ -78,6 +78,10 @@ func (l *localBackups) Forget(_ context.Context, req agentapi.BackupForgetReques
 	return l.a.Forget(req)
 }
 
+func (l *localBackups) Exclude(_ context.Context, req agentapi.BackupExcludeRequest) ([]agentapi.BackupExclusion, error) {
+	return l.a.Exclude(req)
+}
+
 func (l *localBackups) Restore(ctx context.Context, site, snapshot, target string) (agentapi.BackupRestore, error) {
 	return l.a.StartRestoreInto(ctx, site, snapshot, target)
 }
@@ -667,5 +671,47 @@ func TestBackupTestOverHTTP(t *testing.T) {
 	if got.Target != "s3:https://fsn1.your-objectstorage.com/maki-backups" || strings.Contains(string(got.Detail)+string(got.Diff), "s3cr3t") ||
 		!strings.Contains(string(got.Diff), `"secret":{"old":null,"new":"changed"}`) {
 		t.Errorf("audit entry: %s %s %s", got.Target, got.Detail, got.Diff)
+	}
+}
+
+func TestExcludeSiteFromBackupsOverHTTP(t *testing.T) {
+	e, lb, _ := newBackupAPI(t)
+	c := e.adminCookie(t)
+	readyRestores(t, e, lb, c, "blog")
+
+	path := func(name string) string { return "/api/v1/sites/" + name + "/backups/exclusion" }
+
+	for _, p := range []string{path("none"), path("..%2Fx")} {
+		if rec := e.do(t, reqOpts{method: "PUT", path: p, cookie: c}); rec.Code != http.StatusNotFound {
+			t.Errorf("%s: %d %s", p, rec.Code, rec.Body)
+		}
+	}
+
+	// It needs backups:write.
+	read := e.createToken(t, c, `{"name":"r","scopes":["backups:read"],"expiresInDays":1}`)
+	if rec := e.do(t, reqOpts{method: "PUT", path: path("blog"), header: bearerHeader(read.Token)}); rec.Code != http.StatusForbidden {
+		t.Errorf("without backups:write: %d", rec.Code)
+	}
+
+	rec := e.do(t, reqOpts{method: "PUT", path: path("blog"), cookie: c})
+
+	var out backupExclusionsJSON
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &out) != nil || len(out.Excluded) != 1 || out.Excluded[0].Site != "blog" {
+		t.Fatalf("exclude: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/backups", cookie: c}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"excluded":[{"site":"blog"`) {
+		t.Errorf("info: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "DELETE", path: path("blog"), cookie: c}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"excluded":[]`) {
+		t.Errorf("include: %d %s", rec.Code, rec.Body)
+	}
+
+	for action, n := range map[string]int{"backup.exclude": 1, "backup.include": 1} {
+		entries, _, err := e.st.AuditEntries(t.Context(), store.AuditFilter{Action: action}, 0, 5)
+		if err != nil || len(entries) != n || entries[0].Target != "blog" {
+			t.Errorf("audit %s: %+v, %v", action, entries, err)
+		}
 	}
 }
