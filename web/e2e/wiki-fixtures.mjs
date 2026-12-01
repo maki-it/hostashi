@@ -605,6 +605,11 @@ const dnsAccounts = [
 ];
 
 const routes = [
+  ["GET", /^\/sites\/intranet\/snippets$/, () => ({
+    server: "location /ws/ {\n    proxy_pass http://10.0.0.5:8080;\n    proxy_read_timeout 1h;\n}\n",
+    root: "proxy_read_timeout 120s;\n",
+    updatedAt: "2026-12-01T15:40:00Z",
+  })],
   ["GET", /^\/sites\/blog\/cron$/, () => ({ jobs: cronJobs, statusKnown: true })],
   ["GET", /^\/sites\/shop\/cron$/, () => ({ jobs: shopCron, statusKnown: true })],
   ["GET", /^\/sites\/[^/]+\/cron$/, () => ({ jobs: [], statusKnown: true })],
