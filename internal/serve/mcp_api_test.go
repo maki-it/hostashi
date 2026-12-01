@@ -212,7 +212,7 @@ func TestMCPEndpoint(t *testing.T) {
 	l := e.mcpTools(t, tok.Token)
 	names := l.names()
 
-	for _, want := range []string{"get_site", "get_site_certificate", "list_site_deploys", "list_sites"} {
+	for _, want := range []string{"get_site", "get_site_certificate", "get_panel_certificate", "list_parked_domains", "list_site_deploys", "list_sites"} {
 		if !slices.Contains(names, want) {
 			t.Errorf("tool %s missing from %v", want, names)
 		}
@@ -241,6 +241,13 @@ func TestMCPEndpoint(t *testing.T) {
 	r := e.mcpCall(t, tok.Token, "get_site", map[string]any{"site": "alpha"})
 	if r.IsError || r.Structured == nil || r.Structured.Status != http.StatusOK || !strings.Contains(string(r.Structured.Data), `"alpha"`) {
 		t.Fatalf("get_site: %+v", r)
+	}
+
+	// The panel's and the parked domains' certificates are readable too.
+	for _, tool := range []string{"get_panel_certificate", "list_parked_domains"} {
+		if r := e.mcpCall(t, tok.Token, tool, nil); r.IsError || r.Structured == nil || r.Structured.Status != http.StatusOK {
+			t.Errorf("%s: %+v", tool, r)
+		}
 	}
 
 	r = e.mcpCall(t, tok.Token, "list_sites", nil)
@@ -288,7 +295,7 @@ func TestMCPEndpoint(t *testing.T) {
 	limited := e.createToken(t, c, `{"name":"one","scopes":["mcp:use","sites:read","services:read"],"sites":["alpha"],"expiresInDays":1}`)
 	ln := e.mcpTools(t, limited.Token).names()
 
-	if slices.Contains(ln, "list_services") || slices.Contains(ln, "get_dashboard") || !slices.Contains(ln, "get_site") {
+	if slices.Contains(ln, "list_services") || slices.Contains(ln, "get_dashboard") || slices.Contains(ln, "get_panel_certificate") || slices.Contains(ln, "list_parked_domains") || !slices.Contains(ln, "get_site") {
 		t.Fatalf("site token tools: %v", ln)
 	}
 
@@ -310,7 +317,7 @@ func TestMCPEndpoint(t *testing.T) {
 	gt := e.createToken(t, gina, mcpTokenBody("mcp:use", "sites:read", "logs:read"))
 	gn := e.mcpTools(t, gt.Token).names()
 
-	if slices.Contains(gn, "list_services") || slices.Contains(gn, "run_doctor") || !slices.Contains(gn, "read_site_log") {
+	if slices.Contains(gn, "list_services") || slices.Contains(gn, "run_doctor") || slices.Contains(gn, "get_panel_certificate") || slices.Contains(gn, "list_parked_domains") || !slices.Contains(gn, "read_site_log") {
 		t.Fatalf("user tools: %v", gn)
 	}
 
