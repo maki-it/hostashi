@@ -88,6 +88,7 @@ Index of all architecture decision records; the full texts are in [`adr/`](adr/)
 | 0082 | Moving a site between storage pools | Accepted on 2026-11-30 ([adr/0082](adr/0082-moving-a-site-between-storage-pools.md)) | |
 | 0083 | Checkmk local check from hostashi doctor | Accepted on 2026-12-01 ([adr/0083](adr/0083-checkmk-local-check.md)) | |
 | 0084 | Excluding a site from backups | Accepted on 2026-12-01 ([adr/0084](adr/0084-excluding-a-site-from-backups.md)) | |
+| 0085 | Starting PHP pools on demand | Proposed ([adr/0085](adr/0085-php-pools-on-demand.md)) | |
 
 ---
 
@@ -540,3 +541,7 @@ These questions were asked before the first line of code. They are all answered:
 ## ADR-0084 Excluding a site from backups
 
 **Full text (status Accepted, 2026-12-01, by Kim):** [adr/0084](adr/0084-excluding-a-site-from-backups.md). Summary: an admin can exclude a whole site (home and all its databases) from the server's backups. The agent keeps the list in `excluded.json` next to the backup settings and changes it with a typed operation `backup.exclude`; deleting a site drops its entry. Existing snapshots stay under the retention policy. The site shows "Disabled" instead of a backup state, and Health, the overview and the Checkmk check never count it as a failure. No migration, no MCP write tool.
+
+## ADR-0085 Starting PHP pools on demand
+
+**Full text (status Proposed):** [adr/0085](adr/0085-php-pools-on-demand.md). Summary: an opt-in server setting lets idle PHP-FPM masters stop. A systemd socket unit per pool holds the socket nginx uses and hands it to PHP-FPM (`FPM_SOCKETS`) on the first request; the agent stops a pool after 15 minutes without CPU use or workers. Sessions move out of the private `/tmp` so a stop does not log users out. Sites can be kept running. Saves about 12 MB per idle site; the first request after a pause takes about 0.1–0.5 s longer.
