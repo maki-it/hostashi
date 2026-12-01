@@ -51,7 +51,7 @@ Do this site by site.
 2. **Files and databases.** Start the import. The old files land in `cloudpanel-import` in the site's home, and the web root stays as it is. Map each old database to a database of the site (create those on the [Databases](Databases.md) page first). The dumps are loaded into the databases shortly after.
 3. **Custom nginx.** Directives from the old site are shown once for checking. Check every line, then save them; they are active right away.
 4. **Final sync.** Shortly before the DNS switch, run the import again. Then choose **Use imported files as web root**.
-5. **DNS switch.** The panel shows the records to set for every domain: point them to this server and remove all other `A` and `AAAA` records. It checks what the domains resolve to and, once they point here, gets the certificate and turns on HTTPS. Lower long DNS TTLs to 300 seconds a day before, so the switch is quick.
+5. **DNS switch.** The panel shows the records to set for every domain: point them to this server and remove all other `A` and `AAAA` records. It asks the name servers of each domain's zone directly, so a resolver's cache does not delay the check, and once the domains point here it gets the certificate and turns on HTTPS. Lower long DNS TTLs to 300 seconds a day before, so the switch is quick.
 
 ## Node.js, Python and reverse proxy sites
 

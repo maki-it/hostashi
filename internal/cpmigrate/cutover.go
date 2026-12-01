@@ -59,8 +59,10 @@ type DomainAnswer struct {
 	Addrs  []string `json:"addrs"`
 	// Here is true when the domain resolves only to this server.
 	Here bool `json:"here"`
-	// TTL is the time in seconds a resolver may keep the answer; nil
-	// when the lookup failed. A caching resolver reports what is left.
+	// TTL is the time in seconds a resolver may keep the answer, as the
+	// zone sets it; nil when the lookup failed. When the zone's name
+	// servers cannot be reached, a caching resolver answers and reports
+	// what is left.
 	TTL   *int64 `json:"ttl,omitempty"`
 	Error string `json:"error,omitempty"`
 }
