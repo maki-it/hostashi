@@ -130,6 +130,56 @@ func ReadMarks(dir string, ownerUID uint32) ([]agentapi.BackupForgetMark, error)
 	return m, nil
 }
 
+// ReadExclusions reads the sites left out of the backups (ADR-0084). A
+// missing directory or file is an empty list.
+func ReadExclusions(dir string, ownerUID uint32) ([]agentapi.BackupExclusion, error) {
+	if _, err := os.Lstat(dir); errors.Is(err, os.ErrNotExist) {
+		return []agentapi.BackupExclusion{}, nil
+	}
+
+	raw, err := statefile.Read(dir, ExcludedFile, ownerUID, maxFileSize)
+
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return []agentapi.BackupExclusion{}, nil
+	case err != nil:
+		return nil, err
+	}
+
+	var x []agentapi.BackupExclusion
+	if err := decodeStrict(raw, &x); err != nil {
+		return nil, fmt.Errorf("backup: excluded file: %w", err)
+	}
+
+	seen := map[string]bool{}
+
+	for _, e := range x {
+		if err := agentapi.ValidateSiteUser(e.Site); err != nil {
+			return nil, fmt.Errorf("backup: excluded file: %w", err)
+		}
+
+		if seen[e.Site] {
+			return nil, fmt.Errorf("backup: excluded file: site %q listed twice", e.Site)
+		}
+
+		seen[e.Site] = true
+	}
+
+	if x == nil {
+		x = []agentapi.BackupExclusion{}
+	}
+
+	return x, nil
+}
+
+// WriteExclusions writes the excluded sites atomically, sorted by name.
+func WriteExclusions(dir string, x []agentapi.BackupExclusion) error {
+	sorted := append([]agentapi.BackupExclusion{}, x...)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i].Site < sorted[j].Site })
+
+	return writeJSON(dir, ExcludedFile, sorted)
+}
+
 // WriteMarks writes the sites marked for removal atomically.
 func WriteMarks(dir string, m []agentapi.BackupForgetMark) error {
 	return writeJSON(dir, ForgetFile, m)

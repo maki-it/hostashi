@@ -349,7 +349,7 @@ func NewServer(cfg Config, serveUID uint32) *agentrpc.Server {
 			log = slog.New(slog.DiscardHandler)
 		}
 
-		h = &siteOps{m: cfg.Sites, web: cfg.Web, php: cfg.PHP, certs: cfg.Certs, db: cfg.DB, pages: cfg.Pages, cron: cfg.Cron, ssh: cfg.SSH, quota: cfg.Quota, slices: cfg.Slices, phpi: cfg.PHPInstall, cache: cfg.PageCache, purge: cfg.PurgeUnits, objc: cfg.ObjectCache, apps: cfg.Apps, deploy: cfg.Deploy, wp: cfg.WordPress, wptask: cfg.WordPressTasks, scan: cfg.Scan, engine: cfg.Engine, realtime: cfg.Realtime, host: cfg.Host, files: cfg.Files, logs: cfg.Logs, logrotate: cfg.LogRotate, f2b: cfg.ProxyIgnore, auth: cfg.AuthFiles, log: log}
+		h = &siteOps{m: cfg.Sites, backup: cfg.Backup, web: cfg.Web, php: cfg.PHP, certs: cfg.Certs, db: cfg.DB, pages: cfg.Pages, cron: cfg.Cron, ssh: cfg.SSH, quota: cfg.Quota, slices: cfg.Slices, phpi: cfg.PHPInstall, cache: cfg.PageCache, purge: cfg.PurgeUnits, objc: cfg.ObjectCache, apps: cfg.Apps, deploy: cfg.Deploy, wp: cfg.WordPress, wptask: cfg.WordPressTasks, scan: cfg.Scan, engine: cfg.Engine, realtime: cfg.Realtime, host: cfg.Host, files: cfg.Files, logs: cfg.Logs, logrotate: cfg.LogRotate, f2b: cfg.ProxyIgnore, auth: cfg.AuthFiles, log: log}
 		h.acl = cfg.panelACL
 
 		if cfg.PHP != nil && cfg.PHP.Hidden == nil {
@@ -427,6 +427,7 @@ func NewServer(cfg Config, serveUID uint32) *agentrpc.Server {
 // pool is being built for it.
 type siteOps struct {
 	m        *sites.Manager
+	backup   *backup.Agent
 	web      *web.Reconciler
 	php      *php.Manager
 	phpi     *phpinstall.Manager
@@ -596,6 +597,13 @@ func (h *siteOps) register(s *agentrpc.Server) {
 		if h.objc != nil {
 			if err := h.objc.Remove(ctx, req.User); err != nil {
 				h.log.ErrorContext(ctx, "remove object cache of deleted site", "site", req.User, "err", err)
+			}
+		}
+
+		// A new site of the same name is backed up again (ADR-0084).
+		if h.backup != nil {
+			if err := h.backup.Forgotten(req.User); err != nil {
+				h.log.ErrorContext(ctx, "drop backup exclusion of deleted site", "site", req.User, "err", err)
 			}
 		}
 

@@ -116,7 +116,7 @@ var catalog = []spec{
 	},
 	{
 		Name: "get_backup_status", Op: "getBackups",
-		Description: "The server's backup settings and the state of the last backup run: when it ran, whether it worked, and the next run.",
+		Description: "The server's backup settings, the sites excluded from backups, and the state of the last backup run: when it ran, whether it worked, and the next run.",
 	},
 	{
 		Name: "list_site_deploys", Op: "listSiteDeploys",

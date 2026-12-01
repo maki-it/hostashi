@@ -32,6 +32,8 @@ const (
 	// ForgetFile lists the sites whose snapshots the next run removes
 	// (ADR-0074); it lives next to the settings.
 	ForgetFile = "forget.json"
+	// ExcludedFile lists the sites left out of every run (ADR-0084).
+	ExcludedFile = "excluded.json"
 
 	// AgentStateDir holds the agent's registries; UnitDir is systemd's
 	// directory for local units and drop-ins.

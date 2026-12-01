@@ -127,6 +127,16 @@ func registerBackup(s *agentrpc.Server, b *backup.Agent) {
 		return agentapi.BackupForgetResponse{Marks: marks}, mapBackupError(err)
 	})
 
+	agentrpc.Handle(s, agentapi.BackupExclude, func(_ context.Context, _ agentrpc.Caller, req agentapi.BackupExcludeRequest) (agentapi.BackupExcludeResponse, error) {
+		if b == nil {
+			return agentapi.BackupExcludeResponse{}, errNoBackup
+		}
+
+		x, err := b.Exclude(req)
+
+		return agentapi.BackupExcludeResponse{Excluded: x}, mapBackupError(err)
+	})
+
 	agentrpc.Handle(s, agentapi.BackupRestoreStart, func(ctx context.Context, _ agentrpc.Caller, req agentapi.BackupRestoreRequest) (agentapi.BackupRestore, error) {
 		if b == nil {
 			return agentapi.BackupRestore{}, errNoBackup
@@ -165,6 +175,8 @@ func mapBackupError(err error) error {
 		return &agentrpc.Error{Code: agentrpc.CodeConflict, Message: "a connection test is in progress"}
 	case errors.Is(err, backup.ErrRestoreBusy):
 		return &agentrpc.Error{Code: agentrpc.CodeConflict, Message: "a restore is in progress"}
+	case errors.Is(err, backup.ErrSiteNotFound):
+		return &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "no such site"}
 	case errors.Is(err, backup.ErrSnapshotNotFound):
 		return &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "no such snapshot of this site in the last run's list"}
 	case errors.Is(err, backup.ErrSourceExists):

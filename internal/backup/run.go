@@ -154,6 +154,8 @@ type Status struct {
 	// RepoSize is the bytes all snapshots take in the target at the end
 	// of the run; 0 when restic could not tell.
 	RepoSize int64 `json:"repoSize,omitempty"`
+	// Skipped are the excluded sites the run left out (ADR-0084).
+	Skipped []string `json:"skipped,omitempty"`
 
 	// Snapshots is the repository's list at the end of the run, kept in a
 	// file of its own; nil if it could not be read.
@@ -238,6 +240,9 @@ type Runner struct {
 	// snapshots to remove (ADR-0074). With Live nil nothing is removed.
 	Live  map[string]bool
 	Marks []agentapi.BackupForgetMark
+	// Skipped are the sites left out because they are excluded
+	// (ADR-0084); the status reports them.
+	Skipped []string
 }
 
 // Run backs up all items, applies the retention policy and does the
@@ -259,6 +264,7 @@ func (r *Runner) Run(ctx context.Context, items []Item) Status {
 	}
 
 	st := newStatus(r.Prev, now())
+	st.Skipped = r.Skipped
 
 	finish := func(err error) Status {
 		if err != nil {

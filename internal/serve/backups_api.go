@@ -38,6 +38,9 @@ type Backups interface {
 	// Forget marks or unmarks the snapshots of a deleted site for removal
 	// by the next run.
 	Forget(ctx context.Context, req agentapi.BackupForgetRequest) ([]agentapi.BackupForgetMark, error)
+	// Exclude excludes a site from the backups or includes it again
+	// (ADR-0084).
+	Exclude(ctx context.Context, req agentapi.BackupExcludeRequest) ([]agentapi.BackupExclusion, error)
 	// StartTest starts a connection test of t, or of the saved target
 	// when t is nil; TestResult reads the last one (ADR-0081).
 	StartTest(ctx context.Context, t *agentapi.BackupTarget) (agentapi.BackupTest, error)
@@ -135,6 +138,13 @@ func (b RPCBackups) Forget(ctx context.Context, req agentapi.BackupForgetRequest
 	return r.Marks, err
 }
 
+// Exclude implements Backups.
+func (b RPCBackups) Exclude(ctx context.Context, req agentapi.BackupExcludeRequest) ([]agentapi.BackupExclusion, error) {
+	r, err := agentapi.BackupExclude.Call(ctx, b.C, req)
+
+	return r.Excluded, err
+}
+
 // Restore implements Backups.
 func (b RPCBackups) Restore(ctx context.Context, site, snapshot, target string) (agentapi.BackupRestore, error) {
 	return agentapi.BackupRestoreStart.Call(ctx, b.C, agentapi.BackupRestoreRequest{Site: site, Snapshot: snapshot, Target: target})
@@ -172,6 +182,12 @@ type backupJSON struct {
 type hostKeyJSON struct {
 	Key         string `json:"key"`
 	Fingerprint string `json:"fingerprint"`
+}
+
+// backupExclusionsJSON lists the sites left out of the backups
+// (ADR-0084).
+type backupExclusionsJSON struct {
+	Excluded []agentapi.BackupExclusion `json:"excluded"`
 }
 
 type backupSnapshotListJSON struct {
@@ -602,6 +618,62 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 		}
 
 		snapshots(w, r, name)
+	}))
+
+	// A site can be left out of the backups (ADR-0084): its home and all
+	// its databases. Existing snapshots stay.
+	exclude := func(w http.ResponseWriter, r *http.Request, p auth.Principal, on bool) {
+		name := r.PathValue("name")
+		if agentapi.ValidateSiteUser(name) != nil {
+			writeError(w, http.StatusNotFound, "not_found", "no such site")
+
+			return
+		}
+
+		x, err := b.Exclude(r.Context(), agentapi.BackupExcludeRequest{Site: name, Excluded: on})
+
+		var ae *agentrpc.Error
+
+		switch {
+		case err == nil:
+		case errors.Is(err, backup.ErrSiteNotFound), errors.As(err, &ae) && ae.Code == agentrpc.CodeNotFound:
+			writeError(w, http.StatusNotFound, "not_found", "no such site with files to back up")
+
+			return
+		default:
+			backupFail(log, w, err, "exclude a site from backups")
+
+			return
+		}
+
+		action := "backup.exclude"
+		if !on {
+			action = "backup.include"
+		}
+
+		if aud != nil {
+			uid := p.User.ID
+			if err := aud.Audit(r.Context(), &uid, action, name, nil); err != nil {
+				log.ErrorContext(r.Context(), "audit log", "action", action, "err", err)
+			}
+		}
+
+		log.InfoContext(r.Context(), "backup exclusion changed", "site", name, "excluded", on)
+		writeJSON(w, http.StatusOK, backupExclusionsJSON{Excluded: x})
+	}
+
+	mux.Op("PUT /api/v1/sites/{name}/backups/exclusion", openapi.Operation{
+		ID: "excludeSiteFromBackups", Tag: "backups", Summary: "Leave a site's files and databases out of the backups from the next run on",
+		Out: backupExclusionsJSON{},
+	}, a.allow("backups.server:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		exclude(w, r, p, true)
+	}))
+
+	mux.Op("DELETE /api/v1/sites/{name}/backups/exclusion", openapi.Operation{
+		ID: "includeSiteInBackups", Tag: "backups", Summary: "Back up an excluded site again from the next run on",
+		Out: backupExclusionsJSON{},
+	}, a.allow("backups.server:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		exclude(w, r, p, false)
 	}))
 
 	mux.Op("GET /api/v1/backups/panel", openapi.Operation{

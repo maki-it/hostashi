@@ -129,6 +129,16 @@ func run(ctx context.Context, cfg RunConfig, prev Status) Status {
 		r.Warning = err.Error()
 	}
 
+	// Sites the admin excluded (ADR-0084). An unreadable list backs up
+	// every site and reports it: saving too much is the safer mistake.
+	if x, err := ReadExclusions(cfg.ConfigDir, 0); err != nil {
+		cfg.Log.ErrorContext(ctx, "excluded sites", "err", err)
+
+		r.Warning = joinWarning(r.Warning, "excluded sites unreadable, all sites saved: "+err.Error())
+	} else {
+		sites, r.Skipped = Skip(sites, x)
+	}
+
 	if settings.Target != nil {
 		repo, err := NewRepo(settings, cfg.ConfigDir, cfg.CacheDir, cfg.Host)
 		if err != nil {
@@ -140,6 +150,14 @@ func run(ctx context.Context, cfg RunConfig, prev Status) Status {
 	}
 
 	return r.Run(ctx, Plan(sites, PanelPaths))
+}
+
+func joinWarning(a, b string) string {
+	if a == "" {
+		return b
+	}
+
+	return a + "; " + b
 }
 
 // external adds the databases on external servers from the panel's list.
