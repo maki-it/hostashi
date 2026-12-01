@@ -262,6 +262,10 @@ events {
 
 http {
     include {{.N.MimeTypes}};
+    # Every domain of every site is a server name. With the default of 512
+    # nginx warns from about 300 sites on and builds a slower hash; this
+    # fits MaxSites sites with several domains each.
+    server_names_hash_max_size 16384;
     # Retry-After of maintenance pages: only on their 503 answers.
     map $status $hostashi_retry_after {
         503 3600;

@@ -17,8 +17,12 @@ import (
 	"io"
 )
 
-// MaxFrame is the largest accepted frame body. Requests are small typed structs.
-const MaxFrame = 64 * 1024
+// MaxFrame is the largest accepted frame body. Most requests are small typed
+// structs; web.apply carries the whole web server state, about 300 bytes per
+// simple site and more with many domains or snippets, so the frame fits
+// agentapi.MaxSites sites with room to spare. The length is checked before
+// any allocation, and only the panel's user may connect.
+const MaxFrame = 4 << 20
 
 // Error codes returned to clients. They are stable strings, not Go error texts.
 const (
