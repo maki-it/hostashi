@@ -88,7 +88,7 @@ Index of all architecture decision records; the full texts are in [`adr/`](adr/)
 | 0082 | Moving a site between storage pools | Accepted on 2026-11-30 ([adr/0082](adr/0082-moving-a-site-between-storage-pools.md)) | |
 | 0083 | Checkmk local check from hostashi doctor | Accepted on 2026-12-01 ([adr/0083](adr/0083-checkmk-local-check.md)) | |
 | 0084 | Excluding a site from backups | Accepted on 2026-12-01 ([adr/0084](adr/0084-excluding-a-site-from-backups.md)) | |
-| 0086 | Custom nginx snippets for reverse proxy sites | Proposed ([adr/0086](adr/0086-snippets-for-reverse-proxy-sites.md)) | Kim |
+| 0086 | Custom nginx snippets for reverse proxy sites | Accepted on 2026-12-01 ([adr/0086](adr/0086-snippets-for-reverse-proxy-sites.md)) | |
 
 ---
 
@@ -544,4 +544,4 @@ These questions were asked before the first line of code. They are all answered:
 
 ## ADR-0086 Custom nginx snippets for reverse proxy sites
 
-**Full text (status Proposed, 2026-12-01):** [adr/0086](adr/0086-snippets-for-reverse-proxy-sites.md). Summary: reverse proxy sites get the custom snippets of ADR-0029, which every other type except redirect already has. Same two slots, allowlist, double check in panel and agent, `nginx -t` with rollback, admins only, no migration. Differences on proxy sites: no file directives, and Hostashi's own directives in `location /` are refused with a clear reason instead of a failing `nginx -t`. A `proxy_pass` to the site's own target is rendered to the agent-checked upstream with Hostashi's headers and TLS verification; the same works for the app port of Node.js and Python sites. A server snippet may set `client_max_body_size` on proxy and app sites. The importer offers a proxy site's directives as a draft. Open: redirect sites too (recommended: no); keep other `proxy_pass` hosts allowed (recommended: yes).
+**Full text (status Accepted, 2026-12-01, by Kim):** [adr/0086](adr/0086-snippets-for-reverse-proxy-sites.md). Summary: reverse proxy sites get the custom snippets of ADR-0029, which every other type except redirect already has. Same two slots, allowlist, double check in panel and agent, `nginx -t` with rollback, admins only, no migration. Differences on proxy sites: no file directives, and Hostashi's own directives in `location /` are refused with a clear reason instead of a failing `nginx -t`. A `proxy_pass` to the site's own target is rendered to the agent-checked upstream with Hostashi's headers and TLS verification; the same works for the app port of Node.js and Python sites. A server snippet may set `client_max_body_size` on proxy and app sites. The importer offers a proxy site's directives as a draft. Decided (Kim, 2026-12-01): proxy sites only, not redirect; `proxy_pass` to other hosts stays allowed under the ADR-0029 rule.

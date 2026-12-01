@@ -1,6 +1,6 @@
 # ADR-0086 Custom nginx snippets for reverse proxy sites
 
-**Status:** Proposed. **Date drafted:** 2026-12-01. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0018 (API), ADR-0027 (maintenance pages), ADR-0029 (custom nginx snippets), ADR-0035 (roles), ADR-0054 (site types: Node.js, reverse proxy, redirect), ADR-0056 (security headers), ADR-0066 (basic auth and IP rules).
+**Status:** Accepted (Kim, 2026-12-01: as recommended). **Date drafted:** 2026-12-01. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0018 (API), ADR-0027 (maintenance pages), ADR-0029 (custom nginx snippets), ADR-0035 (roles), ADR-0054 (site types: Node.js, reverse proxy, redirect), ADR-0056 (security headers), ADR-0066 (basic auth and IP rules).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
@@ -68,5 +68,5 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 
 ## Open questions
 
-1. Proxy sites only, as recommended, or also redirect sites? Recommendation: not redirect.
-2. Should `proxy_pass` to another host than the own target stay allowed on proxy sites (ADR-0029 rule), or be refused there? Recommendation: keep it allowed, as on every other type, with the named risk.
+1. ~~Proxy sites only, as recommended, or also redirect sites?~~ Decided by Kim (2026-12-01): proxy sites only, not redirect.
+2. ~~Should `proxy_pass` to another host than the own target stay allowed on proxy sites?~~ Decided by Kim (2026-12-01): yes, the ADR-0029 rule applies, with the named risk.
