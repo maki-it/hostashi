@@ -7,6 +7,7 @@ import { setLanguage } from "./i18n";
 
 // Tests find elements by their English text (ADR-0071).
 beforeEach(() => {
+  localStorage.removeItem("hostashi.language");
   setLanguage("en");
 });
 

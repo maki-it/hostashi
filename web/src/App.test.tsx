@@ -699,6 +699,77 @@ describe("Login language", () => {
   });
 });
 
+describe("Language picker before login", () => {
+  it("switches the login page and keeps the pick for this browser", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator, "languages", "get").mockReturnValue(["en-US"]);
+    mockFetch({ ...noSetup, ...loggedOut });
+    render(<App />);
+    const picker = await screen.findByRole("combobox", { name: "Language" });
+    expect(picker).toHaveValue("en");
+    await user.selectOptions(picker, "de");
+    expect(await screen.findByLabelText("Benutzername")).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe("de");
+    expect(localStorage.getItem("hostashi.language")).toBe("de");
+    expect(screen.getByRole("combobox", { name: "Sprache" })).toHaveValue("de");
+  });
+
+  it("starts in the picked language over the browser's", async () => {
+    vi.spyOn(navigator, "languages", "get").mockReturnValue(["de-DE"]);
+    localStorage.setItem("hostashi.language", "en");
+    mockFetch({ ...noSetup, ...loggedOut });
+    render(<App />);
+    expect(await screen.findByLabelText("Username")).toBeInTheDocument();
+  });
+
+  it("carries the pick over to an account set to follow the browser", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator, "languages", "get").mockReturnValue(["en-US"]);
+    mockFetch({
+      ...noSetup,
+      ...loggedOut,
+      "POST /api/v1/auth/login": { body: { ...admin, language: "auto" } },
+      "GET /api/v1/sites": { body: { sites: [] } },
+    });
+    render(<App />);
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Language" }), "de");
+    await user.type(await screen.findByLabelText("Benutzername"), "kim");
+    await user.type(screen.getByLabelText("Passwort"), "correct horse");
+    await user.click(screen.getByRole("button", { name: "Anmelden" }));
+    expect(await screen.findByRole("heading", { name: "Übersicht", level: 1 })).toBeInTheDocument();
+  });
+
+  it("does not override an account's own language", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator, "languages", "get").mockReturnValue(["de-DE"]);
+    mockFetch({
+      ...noSetup,
+      ...loggedOut,
+      "POST /api/v1/auth/login": { body: { ...admin, language: "en" } },
+      "GET /api/v1/sites": { body: { sites: [] } },
+    });
+    render(<App />);
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Sprache" }), "de");
+    await user.type(await screen.findByLabelText("Benutzername"), "kim");
+    await user.type(screen.getByLabelText("Passwort"), "correct horse");
+    await user.click(screen.getByRole("button", { name: "Anmelden" }));
+    expect(await screen.findByRole("heading", { name: "Overview", level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Language" })).not.toBeInTheDocument();
+  });
+
+  it("works when the browser blocks storage", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator, "languages", "get").mockReturnValue(["en-US"]);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+    mockFetch({ ...noSetup, ...loggedOut });
+    render(<App />);
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Language" }), "de");
+    expect(await screen.findByLabelText("Benutzername")).toBeInTheDocument();
+  });
+});
+
 describe("Invitation link", () => {
   it("sets the password and logs in", async () => {
     const user = userEvent.setup();

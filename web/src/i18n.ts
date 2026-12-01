@@ -39,10 +39,46 @@ export function resolveLanguage(setting: Language, browser: readonly string[] = 
   return "en";
 }
 
+// browserLanguages lists the browser's languages, led by the one picked on
+// the login page in this browser, if any.
 function browserLanguages(): readonly string[] {
-  if (typeof navigator === "undefined") return [];
-  if (Array.isArray(navigator.languages) && navigator.languages.length > 0) return navigator.languages;
-  return navigator.language ? [navigator.language] : [];
+  const picked = pickedLanguage();
+  const nav: readonly string[] =
+    typeof navigator === "undefined"
+      ? []
+      : Array.isArray(navigator.languages) && navigator.languages.length > 0
+        ? navigator.languages
+        : navigator.language
+          ? [navigator.language]
+          : [];
+  return picked ? [picked, ...nav] : nav;
+}
+
+// The language picked on the login page is kept in this browser only. It
+// stands in for the browser's own setting: it decides the pages before
+// login and the panel of accounts set to "auto", but never overrides an
+// account that chose English or German.
+const pickedKey = "hostashi.language";
+
+/** pickedLanguage is the language picked on the login page in this browser. */
+export function pickedLanguage(): Lang | null {
+  try {
+    const v = localStorage.getItem(pickedKey) ?? "";
+    return isLang(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** pickLanguage shows the pages before login in a language and keeps it for this browser. */
+export function pickLanguage(lang: Lang): void {
+  try {
+    localStorage.setItem(pickedKey, lang);
+  } catch {
+    // Private mode or blocked storage: the pick holds until the page reloads.
+  }
+  if (i18n.language !== lang) void i18n.changeLanguage(lang);
+  document.documentElement.lang = lang;
 }
 
 void i18n.use(initReactI18next).init({

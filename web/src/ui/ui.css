@@ -973,6 +973,23 @@ a.ui-btn {
   max-width: 100%;
   color: var(--muted);
 }
+/* The language picker below the login card: small, centred, quiet. */
+.ui-auth-foot {
+  display: flex;
+  justify-content: center;
+}
+.ui-auth-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--muted);
+}
+.ui-auth-lang .ui-select {
+  min-height: 32px;
+  line-height: 30px;
+  font-size: 13px;
+  color: var(--muted);
+}
 .ui-auth-actions {
   display: grid;
   gap: var(--space-2);
