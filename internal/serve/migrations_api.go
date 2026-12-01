@@ -614,7 +614,10 @@ func serverAddrs(c *agentrpc.Client) cpmigrate.AddrsFunc {
 	}
 }
 
-// resolvConf answers the cut-over's lookups from the server's resolvers,
+// resolvConf answers the cut-over's lookups at the name servers of each
+// domain's zone, found through the server's resolvers, so that a cache
+// does not delay the switch (ADR-0031 Addendum 1). When those servers
+// cannot be reached it falls back to the resolvers' answer. resolv.conf is
 // read again for every lookup so that a change is picked up.
 type resolvConf string
 
@@ -625,9 +628,16 @@ func (p resolvConf) Lookup(ctx context.Context, host string) ([]netip.Addr, time
 		return nil, 0, err
 	}
 
-	r, err := c.Lookup(ctx, host)
-	if errors.Is(err, dnsq.ErrNotFound) {
+	r, err := c.Authoritative(ctx, host)
+	if err != nil && !errors.Is(err, dnsq.ErrNotFound) && !errors.Is(err, dnsq.ErrDisagree) && ctx.Err() == nil {
+		r, err = c.Lookup(ctx, host)
+	}
+
+	switch {
+	case errors.Is(err, dnsq.ErrNotFound):
 		return nil, 0, cpmigrate.ErrDomainNotFound
+	case errors.Is(err, dnsq.ErrDisagree):
+		return nil, 0, cpmigrate.ErrNameServersDisagree
 	}
 
 	if err != nil {
