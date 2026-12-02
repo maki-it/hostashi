@@ -276,15 +276,34 @@ describe("Login", () => {
     render(<App />);
     await fillLogin(user);
     const input = await screen.findByLabelText(/One-time code/);
+    expect(input).toHaveFocus();
     await user.type(input, "999999");
     await user.click(screen.getByRole("button", { name: "Verify" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Wrong code");
     expect(screen.getByLabelText(/One-time code/)).toHaveValue("");
+    expect(screen.getByLabelText(/One-time code/)).toHaveFocus();
     await user.type(screen.getByLabelText(/One-time code/), " 123456 ");
     await user.click(screen.getByRole("button", { name: "Verify" }));
     expect(await screen.findByRole("heading", { name: "Overview", level: 1 })).toBeInTheDocument();
     const logins = calls.filter((c) => c.path === "/api/v1/auth/login").map((c) => (c.body as { totp: string }).totp);
     expect(logins).toEqual(["", "999999", "123456"]);
+  });
+
+  it("shows the code in a new input, not the reused password input", async () => {
+    // Password managers remember an input as the password field; reusing that
+    // element for the code made Bitwarden fill the password into it.
+    const user = userEvent.setup();
+    mockFetch({ ...noSetup, ...loggedOut, "POST /api/v1/auth/login": err(401, "totp_required") });
+    render(<App />);
+    await user.type(await screen.findByLabelText("Username"), "kim");
+    const password = screen.getByLabelText("Password");
+    await user.type(password, "correct horse");
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    const code = await screen.findByLabelText(/One-time code/);
+    expect(code).not.toBe(password);
+    expect(password).not.toBeInTheDocument();
+    expect(code).toHaveAttribute("autocomplete", "one-time-code");
+    expect(code).not.toHaveAttribute("type", "password");
   });
 
   it("goes back from the code step to the password", async () => {
