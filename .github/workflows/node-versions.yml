@@ -163,3 +163,5 @@ jobs:
     with:
       branch: automation/node-versions
       files: internal/agentapi/node_versions.go
+    secrets:
+      AUTOMATION_APP_PRIVATE_KEY: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}

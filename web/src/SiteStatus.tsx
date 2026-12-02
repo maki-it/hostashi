@@ -28,12 +28,13 @@ import { everyText, exclusionOf, getBackups, siteSnapshots, type BackupInfo } fr
 import { canClone } from "./Clone";
 import { canMove } from "./Move";
 import { cronFailing, lastRun, listCron, type CronList } from "./cron";
+import { listSiteDatabases, type Database as DB } from "./databases";
 import { getGit, listDeploys, type Deploy, type GitSetting } from "./git";
 import { formatBytes, getSiteLimits, type SiteLimits } from "./limits";
 import { formatHash, type SiteTab } from "./routes";
 import { getSiteScan, type SiteScan } from "./scan";
 import type { SiteGroup } from "./SiteNav";
-import { hasAccount, type Site } from "./sites";
+import { hasAccount, siteType, type Site } from "./sites";
 import { Card, IconButton, Menu, type MenuItem } from "./ui";
 import { relativeTime } from "./ui/Time";
 
@@ -46,6 +47,8 @@ const hasTab = (groups: SiteGroup[], id: SiteTab) => groups.some((g) => g.tabs.s
 const tabHref = (site: string, tab: SiteTab) => formatHash({ page: "sites", site: { name: site, tab } });
 // dbHref lists the databases of a site; each opens in the database tool.
 const dbHref = (site: string) => formatHash({ page: "databases", query: new URLSearchParams({ site }) });
+// newDbHref opens the form for a new database of the site.
+const newDbHref = (site: string) => formatHash({ page: "databases", query: new URLSearchParams({ new: "1", site }) });
 const ago = (iso: string) => relativeTime(new Date(iso)) || "—";
 
 function Tile({ icon, head, value, sub, tone, bar, href }: { icon: ReactNode; head: string; value: ReactNode; sub?: ReactNode; tone?: Tone; bar?: number | undefined; href: string }) {
@@ -72,7 +75,7 @@ function Tile({ icon, head, value, sub, tone, bar, href }: { icon: ReactNode; he
 // account may not read, or that failed, leaves its tile out.
 // snapshot is the time of the newest file snapshot of the site, read only
 // when the last run left the site out: null when there is none.
-type Data = { limits: SiteLimits | null; backups: BackupInfo | null; snapshot?: string | null; scan: SiteScan | null; cron: CronList | null; git: GitSetting | null; deploy: Deploy | null };
+type Data = { limits: SiteLimits | null; dbs: DB[] | null; backups: BackupInfo | null; snapshot?: string | null; scan: SiteScan | null; cron: CronList | null; git: GitSetting | null; deploy: Deploy | null };
 
 // inLastRun reports whether the last backup run included the files of a site.
 const inLastRun = (b: BackupInfo, site: string) => b.status.items.some((i) => i.site === site && i.kind === "files");
@@ -81,7 +84,7 @@ const inLastRun = (b: BackupInfo, site: string) => b.status.items.some((i) => i.
 const newest = (ss: { time: string; kind: string }[]) => ss.filter((x) => x.kind === "files").reduce<string | null>((m, x) => (m && m > x.time ? m : x.time), null);
 
 function useStatus(site: Site, groups: SiteGroup[], admin: boolean): Data {
-  const [d, setD] = useState<Data>({ limits: null, backups: null, scan: null, cron: null, git: null, deploy: null });
+  const [d, setD] = useState<Data>({ limits: null, dbs: null, backups: null, scan: null, cron: null, git: null, deploy: null });
   const account = hasAccount(site);
   const malware = hasTab(groups, "malware");
   const cron = hasTab(groups, "cron");
@@ -91,6 +94,7 @@ function useStatus(site: Site, groups: SiteGroup[], admin: boolean): Data {
     let live = true;
     const put = (p: Partial<Data>) => live && setD((o) => ({ ...o, ...p }));
     if (account) getSiteLimits(site.name).then((limits) => put({ limits }), () => undefined);
+    if (account) listSiteDatabases(site.name).then((dbs) => put({ dbs }), () => undefined);
     if (admin && account) {
       getBackups().then(
         (backups) => {
@@ -127,7 +131,7 @@ function useStatus(site: Site, groups: SiteGroup[], admin: boolean): Data {
 }
 
 /**
- * StatusTiles shows the state of a site at a glance: HTTPS, disk, backup,
+ * StatusTiles shows the state of a site at a glance: HTTPS, disk, databases, backup,
  * virus scan, cron and Git deploy. A tile that needs a look is marked, and
  * each opens its tab.
  */
@@ -173,6 +177,32 @@ export function StatusTiles({ site, groups, admin }: { site: Site; groups: SiteG
         value={max > 0 ? t("sites.tiles.diskOf", { used: formatBytes(u.bytes), limit: formatBytes(max) }) : t("sites.tiles.diskUsed", { used: formatBytes(u.bytes) })}
         bar={max > 0 ? u.bytesPercent : undefined}
         sub={t("sites.tiles.inodes", { count: u.inodes, n: formatCount(u.inodes) })}
+      />,
+    );
+  }
+
+  // A static site rarely needs a database: no tile until it has one.
+  if (d.dbs && (d.dbs.length > 0 || siteType(site) !== "static")) {
+    const dbs = d.dbs;
+    // Sizes are known for local databases only (ADR-0057); the panel caches
+    // them for a few minutes.
+    const sized = dbs.filter((x) => x.sizeBytes !== undefined);
+    const bytes = sized.reduce((sum, x) => sum + (x.sizeBytes ?? 0), 0);
+    const du = d.limits?.databaseUsage;
+    const warnAt = d.limits?.limits.databaseBytes ?? 0;
+    const shown = dbs.slice(0, 3).map((x) => x.name);
+    const names = dbs.length > shown.length ? t("sites.tiles.dbNamesMore", { names: shown.join(", "), count: dbs.length - shown.length }) : shown.join(", ");
+    const size = sized.length === 0 ? "" : warnAt > 0 ? t("sites.tiles.diskOf", { used: formatBytes(bytes), limit: formatBytes(warnAt) }) : formatBytes(bytes);
+    tiles.push(
+      <Tile
+        key="databases"
+        href={dbs.length === 0 ? newDbHref(n) : dbHref(n)}
+        icon={<Database size={14} aria-hidden="true" />}
+        head={t("sites.tiles.databases")}
+        tone={du?.level === "critical" ? "err" : du?.level === "warning" ? "warn" : undefined}
+        value={dbs.length === 0 ? t("sites.tiles.noDatabases") : t("sites.tiles.dbCount", { count: dbs.length })}
+        bar={dbs.length > 0 && warnAt > 0 && du ? du.percent : undefined}
+        sub={dbs.length === 0 ? t("sites.tiles.createDatabase") : size ? `${size} · ${names}` : names}
       />,
     );
   }

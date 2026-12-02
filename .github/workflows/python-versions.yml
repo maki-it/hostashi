@@ -192,3 +192,5 @@ jobs:
     with:
       branch: automation/python-versions
       files: internal/agentapi/python_versions.go
+    secrets:
+      AUTOMATION_APP_PRIVATE_KEY: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}

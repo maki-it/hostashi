@@ -205,6 +205,7 @@ export function Databases({ role = "user", query, onQuery }: QueryProps) {
         {notice}
         <CreateCard
           sites={sites}
+          site={query.get("site") ?? ""}
           servers={servers}
           onCreated={(c) => {
             if (c) setSecret(c);
@@ -416,17 +417,20 @@ function PasswordNotice({ creds, server, onClose }: { creds: Credentials; server
 
 function CreateCard({
   sites,
+  site: preset,
   servers,
   onCreated,
   onChange,
 }: {
   sites: Site[];
+  /** The site to preselect, such as the one a site's status tile came from. */
+  site: string;
   servers: DBServer[];
   onCreated: (c: Credentials | null) => void;
   onChange: () => Promise<void>;
 }) {
   const { t: tr } = useTranslation();
-  const [site, setSite] = useState(sites[0]?.name ?? "");
+  const [site, setSite] = useState((sites.some((x) => x.name === preset) ? preset : sites[0]?.name) ?? "");
   const [server, setServer] = useState(() => (servers.find((v) => v.default) ?? servers[0])?.name ?? LOCAL_SERVER);
   const [name, setName] = useState("");
   const [withUser, setWithUser] = useState(true);
