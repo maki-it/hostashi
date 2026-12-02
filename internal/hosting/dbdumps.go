@@ -134,5 +134,10 @@ func (s *Service) DatabaseJob(ctx context.Context, database, id string) (agentap
 		return agentapi.DBJob{}, ErrJobNotFound
 	}
 
+	// A finished import or copy changed the database's size.
+	if err == nil && j.Kind != "export" && !j.Finished.IsZero() {
+		s.forgetDBSizes(j.Finished)
+	}
+
 	return j, err
 }

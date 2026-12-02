@@ -244,20 +244,23 @@ const (
 
 // CloudPanelImport is one import run and how it went.
 type CloudPanelImport struct {
-	ID         string    `json:"id"`
-	Site       string    `json:"site"`
-	RemoteUser string    `json:"remoteUser"`
-	DocRoot    string    `json:"docRoot"`
-	Dir        string    `json:"dir"` // relative to the site's home
-	State      string    `json:"state"`
-	Created    time.Time `json:"created"`
-	Started    time.Time `json:"started,omitzero"`
-	Finished   time.Time `json:"finished,omitzero"`
-	Files      int64     `json:"files"`
-	Bytes      int64     `json:"bytes"`
-	Unchanged  int64     `json:"unchanged"`
-	Deleted    int64     `json:"deleted"`
-	Skipped    int64     `json:"skipped"`
+	ID         string `json:"id"`
+	Site       string `json:"site"`
+	RemoteUser string `json:"remoteUser"`
+	DocRoot    string `json:"docRoot"`
+	Dir        string `json:"dir"` // relative to the site's home
+	State      string `json:"state"`
+	// Phase is what a running import does: "databases" while it dumps
+	// them, "files" while it copies; the counts below grow during "files".
+	Phase     string    `json:"phase,omitempty"`
+	Created   time.Time `json:"created"`
+	Started   time.Time `json:"started,omitzero"`
+	Finished  time.Time `json:"finished,omitzero"`
+	Files     int64     `json:"files"`
+	Bytes     int64     `json:"bytes"`
+	Unchanged int64     `json:"unchanged"`
+	Deleted   int64     `json:"deleted"`
+	Skipped   int64     `json:"skipped"`
 	// SkippedPaths lists the first skipped entries with the reason.
 	SkippedPaths []string          `json:"skippedPaths,omitempty"`
 	Databases    []CloudPanelDBMap `json:"databases,omitempty"`
@@ -266,6 +269,12 @@ type CloudPanelImport struct {
 	Dumps []string `json:"dumps,omitempty"`
 	Error string   `json:"error,omitempty"`
 }
+
+// Phases of a running import.
+const (
+	ImportPhaseDatabases = "databases"
+	ImportPhaseFiles     = "files"
+)
 
 // CloudPanelImportGetRequest asks for one import.
 type CloudPanelImportGetRequest struct {

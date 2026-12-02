@@ -1441,18 +1441,21 @@ function ImportStatus({ id }: { id: string }) {
   const state =
     { queued: t("migrate.import.queued"), running: t("migrate.import.running"), done: t("migrate.import.done"), failed: t("migrate.import.failed") }[job.state] ??
     job.state;
+  // While it runs, the job says what it copies and its counts so far.
+  const phase = job.state === "running" && job.phase ? { databases: t("migrate.import.phaseDatabases"), files: t("migrate.import.phaseFiles") }[job.phase] : "";
   return (
     <section className="ui-stack ui-subsection" aria-label={t("migrate.import.label", { name: job.site })}>
       <dl className="ui-facts">
         <dt>{t("migrate.import.import")}</dt>
         <dd>
           <span className="ui-row">
-            <Badge tone={jobTone[job.state] ?? "off"}>{state}</Badge>
+            <Badge tone={jobTone[job.state] ?? "off"}>{phase || state}</Badge>
             {job.finished && <RelTime iso={job.finished} />}
+            {job.state === "running" && <span className="ui-hint">{t("migrate.import.live")}</span>}
           </span>
         </dd>
         <dt>{t("migrate.import.copied")}</dt>
-        <dd>{t("migrate.import.copiedValue", { count: job.files, size: formatBytes(job.bytes) })}</dd>
+        <dd>{t("migrate.import.copiedValue", { count: job.files, files: formatCount(job.files), size: formatBytes(job.bytes) })}</dd>
         <dt>{t("migrate.import.unchanged")}</dt>
         <dd>{formatCount(job.unchanged)}</dd>
         <dt>{t("migrate.import.deleted")}</dt>
@@ -1562,6 +1565,15 @@ function DumpLoads({ id }: { id: string }) {
                   <span className="ui-row">
                     <Badge tone={s.tone}>{s.word}</Badge>
                     {l.job?.state === "done" && l.job.finished && <RelTime iso={l.job.finished} />}
+                    {l.job?.state === "running" && !!l.job.size && (
+                      <span className="ui-hint">
+                        {t("migrate.loads.progress", {
+                          percent: Math.min(100, Math.floor(((l.job.read ?? 0) * 100) / l.job.size)),
+                          read: formatBytes(l.job.read ?? 0),
+                          size: formatBytes(l.job.size),
+                        })}
+                      </span>
+                    )}
                   </span>
                   {why && <p className="ui-hint ui-flush">{why}</p>}
                 </dd>

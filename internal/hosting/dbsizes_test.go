@@ -131,3 +131,33 @@ func TestDatabaseDoctor(t *testing.T) {
 		t.Fatalf("agent down: %v", err)
 	}
 }
+
+// A load that finished after the last measurement makes the next request
+// measure again; an older one keeps the cache.
+func TestForgetDBSizes(t *testing.T) {
+	s, _, _ := newService(t)
+	ctx := t.Context()
+
+	now := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return now }
+	f := &fakeSizer{sizes: map[string]int64{"shop_wp": 0}}
+	s.EnableDBSizes(f)
+
+	if _, err := s.DatabaseSizes(ctx); err != nil || f.calls != 1 {
+		t.Fatalf("%v calls=%d", err, f.calls)
+	}
+
+	s.forgetDBSizes(now.Add(-time.Second))
+
+	if _, _ = s.DatabaseSizes(ctx); f.calls != 1 {
+		t.Fatalf("older job dropped the cache: calls=%d", f.calls)
+	}
+
+	now = now.Add(time.Minute)
+	f.sizes = map[string]int64{"shop_wp": 5 << 20}
+	s.forgetDBSizes(now)
+
+	if z, _ := s.DatabaseSizes(ctx); z.Bytes["shop_wp"] != 5<<20 || f.calls != 2 {
+		t.Fatalf("after load: %+v calls=%d", z, f.calls)
+	}
+}

@@ -128,8 +128,18 @@ func TestImportPlainAndGzip(t *testing.T) {
 			t.Fatalf("%s: %+v %v", path, j, err)
 		}
 
+		fi, err := os.Stat(filepath.Join(e.home, path))
+		if err != nil || j.Size != fi.Size() {
+			t.Fatalf("%s: size %d, want %d (%v)", path, j.Size, fi.Size(), err)
+		}
+
 		if j = e.finish(t, j); j.State != agentapi.JobDone || e.tools.imported != want {
 			t.Fatalf("%s: %+v imported %q", path, j, e.tools.imported)
+		}
+
+		// The whole file was read, compressed bytes for a gzip file.
+		if j.Read != j.Size {
+			t.Fatalf("%s: read %d of %d", path, j.Read, j.Size)
 		}
 
 		run := e.tools.runs[len(e.tools.runs)-1]

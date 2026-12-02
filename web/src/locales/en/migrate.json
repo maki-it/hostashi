@@ -174,11 +174,14 @@
     "import": "Import",
     "queued": "Waiting to start",
     "running": "Copying…",
+    "phaseDatabases": "Copying databases…",
+    "phaseFiles": "Copying files…",
+    "live": "Updates every few seconds",
     "done": "Done",
     "failed": "Failed",
     "copied": "Copied",
-    "copiedValue_one": "{{count}} file, {{size}}",
-    "copiedValue_other": "{{count}} files, {{size}}",
+    "copiedValue_one": "{{files}} file, {{size}}",
+    "copiedValue_other": "{{files}} files, {{size}}",
     "unchanged": "Unchanged",
     "deleted": "Deleted",
     "skipped": "Skipped",
@@ -211,7 +214,8 @@
     "title": "Database loads",
     "loadingList": "Loading the database loads…",
     "soon": "The dumps are loaded into the databases shortly.",
-    "again": "Load the dumps again"
+    "again": "Load the dumps again",
+    "progress": "{{percent}} % ({{read}} of {{size}})"
   },
   "activate": {
     "done": "The imported files are the web root of {{site}} now. The old web root is kept as {{previous}} in its home.",

@@ -53,6 +53,18 @@ type dbSizeCache struct {
 	last DBSizes
 }
 
+// forgetDBSizes drops a measurement taken before t, so the next one is
+// fresh: a database just loaded should not show its old size for minutes.
+func (s *Service) forgetDBSizes(t time.Time) {
+	c := &s.dbSizes
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.last.MeasuredAt.Before(t) {
+		c.last = DBSizes{}
+	}
+}
+
 // EnableDBSizes sets the agent that measures the local databases.
 func (s *Service) EnableDBSizes(a DBSizeAgent) { s.dbSizer = a }
 

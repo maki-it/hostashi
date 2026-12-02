@@ -174,11 +174,14 @@
     "import": "Import",
     "queued": "Wartet auf Start",
     "running": "Wird kopiert…",
+    "phaseDatabases": "Kopiert Datenbanken…",
+    "phaseFiles": "Kopiert Dateien…",
+    "live": "Aktualisiert sich alle paar Sekunden",
     "done": "Fertig",
     "failed": "Fehlgeschlagen",
     "copied": "Kopiert",
-    "copiedValue_one": "{{count}} Datei, {{size}}",
-    "copiedValue_other": "{{count}} Dateien, {{size}}",
+    "copiedValue_one": "{{files}} Datei, {{size}}",
+    "copiedValue_other": "{{files}} Dateien, {{size}}",
     "unchanged": "Unverändert",
     "deleted": "Gelöscht",
     "skipped": "Übersprungen",
@@ -211,7 +214,8 @@
     "title": "Datenbank-Ladevorgänge",
     "loadingList": "Ladevorgänge werden geladen…",
     "soon": "Die Dumps werden gleich in die Datenbanken geladen.",
-    "again": "Dumps erneut laden"
+    "again": "Dumps erneut laden",
+    "progress": "{{percent}} % ({{read}} von {{size}})"
   },
   "activate": {
     "done": "Die importierten Dateien sind jetzt das Web-Root von {{site}}. Das alte Web-Root bleibt als {{previous}} in ihrem Home erhalten.",

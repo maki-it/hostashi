@@ -61,6 +61,10 @@ func (r sftpRemote) Open(p string) (File, error)             { return r.c.Open(p
 type Limits struct {
 	MaxEntries int // files, directories and links together
 	MaxDepth   int
+	// Progress, if set, gets the counts so far about every ProgressEvery
+	// (default 2 s) while the copy runs, from the copying goroutine.
+	Progress      func(Stats)
+	ProgressEvery time.Duration
 }
 
 // Defaults. web2's largest site has a few hundred thousand files [E].
@@ -116,7 +120,11 @@ func Copy(ctx context.Context, r Remote, src string, dst int, lim Limits) (Stats
 		return Stats{}, fmt.Errorf("%w: %s is not a directory with a known owner", ErrUnsafe, src)
 	}
 
-	c := &copier{ctx: ctx, r: r, owner: owner, lim: lim, st: Stats{SkippedPaths: []string{}}}
+	if lim.ProgressEvery <= 0 {
+		lim.ProgressEvery = 2 * time.Second
+	}
+
+	c := &copier{ctx: ctx, r: r, owner: owner, lim: lim, st: Stats{SkippedPaths: []string{}}, last: time.Now()}
 
 	err = c.dir(src, "", dst, 0)
 
@@ -130,6 +138,19 @@ type copier struct {
 	lim     Limits
 	entries int
 	st      Stats
+	last    time.Time // of the last progress report
+}
+
+// tick reports the counts if a report is due.
+func (c *copier) tick() {
+	if c.lim.Progress == nil || time.Since(c.last) < c.lim.ProgressEvery {
+		return
+	}
+
+	c.last = time.Now()
+	st := c.st
+	st.SkippedPaths = nil
+	c.lim.Progress(st)
 }
 
 // beneath resolves one name inside a directory fd, refusing symlinks,
@@ -183,6 +204,8 @@ func (c *copier) dir(rpath, rel string, fd, depth int) error {
 		if c.entries > c.lim.MaxEntries {
 			return fmt.Errorf("%w: more than %d entries", ErrUnsafe, c.lim.MaxEntries)
 		}
+
+		c.tick()
 
 		if err := c.entry(path.Join(rpath, name), child, fd, fi, depth); err != nil {
 			return err
