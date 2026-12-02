@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -241,6 +242,32 @@ func TestGrantsOverHTTP(t *testing.T) {
 	rec = e.do(t, reqOpts{method: "GET", path: userPath(u.User.ID, "/grants"), cookie: c})
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `["alpha"]`) {
 		t.Fatalf("read grants: %d %s", rec.Code, rec.Body)
+	}
+
+	// The account list names the granted sites of users and agencies; the
+	// admin reaches every site and carries no list.
+	rec = e.do(t, reqOpts{method: "GET", path: "/api/v1/users", cookie: c})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list: %d %s", rec.Code, rec.Body)
+	}
+
+	var list struct {
+		Users []struct {
+			Username string    `json:"username"`
+			Sites    *[]string `json:"sites"`
+		} `json:"users"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, x := range list.Users {
+		switch {
+		case x.Username == "anna" && (x.Sites == nil || !slices.Equal(*x.Sites, []string{"alpha"})):
+			t.Errorf("anna's sites in the list: %v", x.Sites)
+		case x.Username != "anna" && x.Sites != nil:
+			t.Errorf("%s carries sites: %v", x.Username, *x.Sites)
+		}
 	}
 
 	for _, c2 := range []struct {

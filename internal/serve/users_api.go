@@ -29,6 +29,10 @@ type accountJSON struct {
 	MaxSites  int        `json:"maxSites"`
 	Invited   bool       `json:"invited"`
 	InviteEnd *time.Time `json:"invitationExpiresAt"`
+	// Sites are the sites granted to a user or agency, sorted; only the
+	// account list fills them in. Admins and managers reach every site and
+	// never carry the field.
+	Sites []string `json:"sites,omitempty"`
 }
 
 func toAccountJSON(a store.Account) accountJSON {
@@ -173,9 +177,20 @@ func registerUsers(mux *routeMux, a authn, m *mailer) {
 			return
 		}
 
+		grants, err := a.svc.AllSiteGrants(r.Context())
+		if err != nil {
+			usersFail(a, w, err, "list users")
+
+			return
+		}
+
 		out := make([]accountJSON, 0, len(all))
 		for _, x := range all {
-			out = append(out, toAccountJSON(x))
+			// Only users and agencies hold grants (the store ends them on a
+			// change to manager or admin).
+			j := toAccountJSON(x)
+			j.Sites = grants[x.ID]
+			out = append(out, j)
 		}
 
 		writeJSON(w, http.StatusOK, accountListJSON{Users: out})

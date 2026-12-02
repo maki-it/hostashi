@@ -32,7 +32,12 @@ export type Account = {
   maxSites: number;
   invited: boolean;
   invitationExpiresAt: string | null;
+  /** The sites granted to a user or agency, sorted; only the list carries them, and never for admins and managers. */
+  sites?: string[];
 };
+
+/** reachesAll reports whether the role reaches every site without grants. */
+export const reachesAll = (r: string): boolean => !isGrantee(r);
 
 export type Invitation = {
   token: string;

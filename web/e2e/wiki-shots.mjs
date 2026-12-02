@@ -521,6 +521,11 @@ const shots = [
   },
   { name: "site-https-dns", hash: "#/sites/shop/https", ready: "text=Check by Let's Encrypt", full: true },
   { name: "users", hash: "#/users", ready: "table" },
+  // Who reaches which site: all of them for managers, the granted ones for
+  // users and agencies.
+  { name: "users-site-filter", hash: "#/users?site=shop", ready: "table" },
+  { name: "user-agency", hash: "#/users?user=pixelwerk", ready: "text=/Maximum|Höchstzahl/", full: true },
+  { name: "user-manager", hash: "#/users?user=alex", ready: "text=/every site|jede Site/" },
   { name: "databases", hash: "#/databases", ready: "table" },
   { name: "backups", hash: "#/backups", ready: "text=Snapshots" },
   { name: "backups-deleted", hash: "#/backups?deleted=oldshop", ready: "text=Restore into" },

@@ -48,6 +48,41 @@ func (s *Store) SiteGrants(ctx context.Context, userID int64) ([]string, error) 
 	return out, nil
 }
 
+// AllSiteGrants returns the granted site names of every account that holds
+// any, keyed by user ID, each list sorted. The users page shows them in
+// one list without a request per account.
+func (s *Store) AllSiteGrants(ctx context.Context) (map[int64][]string, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT g.user_id, s.name FROM site_grants g JOIN sites s ON s.id = g.site_id
+		  ORDER BY g.user_id, s.name`)
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+
+	defer func() { _ = rows.Close() }()
+
+	out := map[int64][]string{}
+
+	for rows.Next() {
+		var (
+			id   int64
+			name string
+		)
+
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, fmt.Errorf("store: %w", err)
+		}
+
+		out[id] = append(out[id], name)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+
+	return out, nil
+}
+
 // HasSiteGrant reports whether the site is granted to the user. An unknown
 // site is not granted.
 func (s *Store) HasSiteGrant(ctx context.Context, userID int64, site string) (bool, error) {

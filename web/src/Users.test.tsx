@@ -68,6 +68,41 @@ describe("Users", () => {
     expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({ username: "mona", role: "manager" });
   });
 
+  it("shows which sites each account reaches and filters by site", async () => {
+    const user = userEvent.setup();
+    const site = (name: string) => ({ name, domains: [name + ".example"] });
+    mockFetch({
+      "GET /api/v1/users": {
+        body: {
+          users: [
+            kim,
+            { ...uma, sites: ["alpha", "beta", "delta", "gamma"] },
+            { ...uma, id: 3, username: "ada", role: "agency", sites: ["beta"] },
+            { ...uma, id: 4, username: "ned", role: "user" },
+          ],
+        },
+      },
+      "GET /api/v1/sites": { body: { sites: ["alpha", "beta", "delta", "gamma", "omega"].map(site) } },
+      "GET /api/v1/users/policy": { body: { requireSecondFactor: false } },
+    });
+    render(<Harness />);
+    const row = (name: string) => screen.getByRole("link", { name }).closest("tr") as HTMLElement;
+    await screen.findByRole("link", { name: "uma" });
+    expect(row("uma")).toHaveTextContent("alpha, beta, delta, +1 more");
+    expect(within(row("uma")).getByRole("link", { name: "alpha" })).toHaveAttribute("href", "#/sites/alpha");
+    expect(within(row("uma")).getByRole("link", { name: "+1 more" })).toHaveAttribute("href", "#/users?user=uma");
+    expect(row("ada")).toHaveTextContent("beta");
+    expect(row("ned")).toHaveTextContent("None");
+    expect(screen.getByText("kim").closest("tr")).toHaveTextContent("All sites (5)");
+
+    await user.selectOptions(screen.getByLabelText("Filter by site"), "gamma");
+    expect(screen.getByTestId("query")).toHaveTextContent("site=gamma");
+    expect(screen.getByRole("link", { name: "uma" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "ada" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "ned" })).toBeNull();
+    expect(screen.getByText("kim")).toBeInTheDocument();
+  });
+
   it("emails the invitation when an address is given", async () => {
     const user = userEvent.setup();
     const calls = mockFetch({

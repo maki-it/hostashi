@@ -96,6 +96,17 @@ func (s *Service) Accounts(ctx context.Context) ([]store.Account, error) {
 	return a, nil
 }
 
+// AllSiteGrants returns the granted sites of every account that holds any,
+// keyed by user ID.
+func (s *Service) AllSiteGrants(ctx context.Context) (map[int64][]string, error) {
+	g, err := s.st.AllSiteGrants(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("auth: %w", err)
+	}
+
+	return g, nil
+}
+
 // Account returns one account or ErrUserNotFound.
 func (s *Service) Account(ctx context.Context, id int64) (store.Account, error) {
 	a, err := s.st.AccountByID(ctx, id)
