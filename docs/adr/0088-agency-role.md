@@ -75,7 +75,7 @@ What stays with managers and admins, also on its own sites:
 ### Implementation
 
 - `internal/authz`: `RoleAgency`, a new rule kind "site, for agencies too" used by the rows above; `SeesAllSites` stays false for agencies; `NeedsSecondFactor` true. `ForSiteToken` keeps working because the agency is in the "everyone" list.
-- Migration `0083`: the role `CHECK` gets `'agency'`, the grant triggers accept `user` and `agency`, and only a change to `admin` or `manager` deletes the grants. SQLite needs the same column swap as migration 0021, with the triggers that name the column dropped and created again.
+- Migration `0082`: the role `CHECK` gets `'agency'`, the grant triggers accept `user` and `agency`, and only a change to `admin` or `manager` deletes the grants. SQLite needs the same column swap as migration 0021, with the triggers that name the column dropped and created again.
 - The handler for the backup exclusion moves from `backups.server:write` to `sites.backups.exclusion:write` (site action for manager and agency). The OpenAPI document is regenerated.
 - The route matrix test gets the agency with and without a grant.
 - Panel: the role in the user dialog and the role list, grants shown for agencies, the site menu by role (the API still decides).
