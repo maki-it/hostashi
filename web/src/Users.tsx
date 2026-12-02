@@ -12,6 +12,7 @@ import {
   getGrants,
   getUserPolicy,
   hasSecondFactor,
+  isGrantee,
   inviteLink,
   listUsers,
   resetUser,
@@ -476,6 +477,39 @@ type ViewProps = {
   onDeleted: (msg: string) => Promise<void>;
 };
 
+// MaxSitesCard sets how many sites an agency may hold before it can create
+// no more (ADR-0088); sites granted by an admin count as well.
+function MaxSitesCard({ account: a, held, busy, onSave }: { account: Account; held: number | null; busy: boolean; onSave: (n: number) => Promise<void> }) {
+  const { t } = useTranslation();
+  const [value, setValue] = useState(String(a.maxSites));
+  useEffect(() => setValue(String(a.maxSites)), [a.maxSites]);
+  const n = Number(value);
+  const valid = value.trim() !== "" && Number.isInteger(n) && n >= 0 && n <= 1000;
+  return (
+    <Card title={t("users.account.ownSites")}>
+      <form
+        className="ui-stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (valid) void onSave(n);
+        }}
+      >
+        <div className="ui-narrow">
+          <Field label={t("users.account.maxSites")} hint={t("users.account.maxSitesHint", { name: a.username })}>
+            <input className="ui-input" type="number" inputMode="numeric" min={0} max={1000} step={1} value={value} onChange={(e) => setValue(e.target.value)} />
+          </Field>
+        </div>
+        {held !== null && <p className="ui-hint ui-flush">{t("users.account.maxSitesHeld", { held, max: a.maxSites })}</p>}
+        <div className="ui-row">
+          <Button type="submit" variant="primary" disabled={busy || !valid || n === a.maxSites}>
+            {t("users.account.saveMaxSites")}
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
 // AccountView manages one account: its role, its sites, how it signs in,
 // and whether it exists at all.
 function AccountView({ account: a, policy, self, sites, back, onChange, onLink, onDeleted }: ViewProps) {
@@ -488,7 +522,7 @@ function AccountView({ account: a, policy, self, sites, back, onChange, onLink, 
   const { t } = useTranslation();
 
   useEffect(() => {
-    if (self || a.role !== "user") return;
+    if (self || !isGrantee(a.role)) return;
     getGrants(a.id)
       .then(setGrantsState)
       .catch((err: unknown) => setError(usersMessage(err)));
@@ -562,7 +596,7 @@ function AccountView({ account: a, policy, self, sites, back, onChange, onLink, 
         </form>
       </Card>
 
-      {a.role === "user" && (
+      {isGrantee(a.role) && (
         <Card title={t("users.account.sites")}>
           {grants === null ? (
             <p aria-busy="true">{t("users.account.loadingSites")}</p>
@@ -596,6 +630,20 @@ function AccountView({ account: a, policy, self, sites, back, onChange, onLink, 
             </form>
           )}
         </Card>
+      )}
+
+      {a.role === "agency" && (
+        <MaxSitesCard
+          account={a}
+          held={grants?.length ?? null}
+          busy={busy}
+          onSave={(n) =>
+            act(async () => {
+              await updateUser(a.id, { maxSites: n });
+              return t("users.account.maxSitesSaved", { n });
+            })
+          }
+        />
       )}
 
       <Card title={t("users.account.signIn")}>

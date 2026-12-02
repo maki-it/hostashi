@@ -24,9 +24,9 @@ const ready: BackupInfo = {
 };
 
 // Harness keeps the address query in state, as the app does.
-function Harness({ initial = "" }: { initial?: string }) {
+function Harness({ initial = "", role = "admin" }: { initial?: string; role?: string }) {
   const [query, setQuery] = useState(new URLSearchParams(initial));
-  return <Backups query={query} onQuery={setQuery} />;
+  return <Backups query={query} onQuery={setQuery} role={role} />;
 }
 
 const snapFiles = "a".repeat(64);
@@ -393,6 +393,40 @@ describe("Backups", () => {
     await user.click(screen.getByRole("button", { name: "Enable backups" }));
     expect(await screen.findByRole("button", { name: "Disable backups…" })).toBeInTheDocument();
     expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/v1/sites/shop/backups/exclusion")).toBe(true);
+  });
+
+  it("shows an agency the snapshots of its sites and lets it disable their backups (ADR-0088)", async () => {
+    const user = userEvent.setup();
+    let excluded: { site: string; since: string } | undefined;
+    const calls = mockFetch({
+      "GET /api/v1/sites": { body: { sites: [{ name: "shop", state: "active" }] } },
+      "GET /api/v1/sites/shop/backups": () => ({ body: { snapshots: [], ...(excluded ? { excluded } : {}) } }),
+      "PUT /api/v1/sites/shop/backups/exclusion": () => {
+        excluded = { site: "shop", since: "2026-12-01T11:00:00Z" };
+        return { body: { excluded: [excluded] } };
+      },
+    });
+    render(<Harness initial="site=shop" role="agency" />);
+    expect(await screen.findByText("No snapshots of this site yet.")).toBeInTheDocument();
+    // No server state, target or deleted sites for an agency.
+    expect(screen.queryByRole("tab", { name: "Configuration" })).not.toBeInTheDocument();
+    expect(calls.some((c) => c.path === "/api/v1/backups" || c.path === "/api/v1/backups/deleted")).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Disable backups…" }));
+    await user.click(screen.getByRole("button", { name: "Disable backups of shop" }));
+    expect(await screen.findByText("Backups of this site are disabled")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "shop (backups disabled)" })).toBeInTheDocument();
+  });
+
+  it("shows a user the snapshots and a disabled site, without the switch", async () => {
+    mockFetch({
+      "GET /api/v1/sites": { body: { sites: [{ name: "shop", state: "active" }] } },
+      "GET /api/v1/sites/shop/backups": { body: { snapshots: [], excluded: { site: "shop", since: "2026-12-01T11:00:00Z" } } },
+    });
+    render(<Harness initial="site=shop" role="user" />);
+    expect(await screen.findByText("Backups of this site are disabled")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Enable backups" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Disable backups…" })).not.toBeInTheDocument();
   });
 
   it("cancels excluding a site", async () => {

@@ -139,6 +139,8 @@
   "list": {
     "title": "Sites",
     "description": "Jede Site hat ihre Domains und ihr Zertifikat. PHP-, statische, Node.js- und App-Sites haben außerdem einen eigenen Linux-Benutzer; Weiterleitungen und Reverse Proxys haben keinen.",
+    "quota_one": "Du hast {{held}} von höchstens {{max}} Site.",
+    "quota_other": "Du hast {{held}} von höchstens {{max}} Sites.",
     "new": "Neue Site",
     "filter": "Sites filtern",
     "filterPlaceholder": "Nach Name oder Domain filtern",

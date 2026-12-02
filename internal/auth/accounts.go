@@ -20,8 +20,12 @@ import (
 const InvitationTTL = 24 * time.Hour
 
 var (
-	// ErrInvalidRole is returned for a role outside admin, manager, user.
-	ErrInvalidRole = errors.New("auth: role must be admin, manager or user")
+	// ErrInvalidRole is returned for a role outside admin, manager, agency,
+	// user.
+	ErrInvalidRole = errors.New("auth: role must be admin, manager, agency or user")
+	// ErrInvalidMaxSites is returned for a maximum number of sites outside
+	// 0 to store.MaxSitesLimit (ADR-0088).
+	ErrInvalidMaxSites = fmt.Errorf("auth: max sites must be between 0 and %d", store.MaxSitesLimit)
 	// ErrSelf is returned when an admin tries to change their own role,
 	// disable, delete or reset their own account.
 	ErrSelf = errors.New("auth: you cannot do this to your own account")
@@ -31,9 +35,9 @@ var (
 	ErrUserNotFound = errors.New("auth: no such user")
 )
 
-// ValidRole reports whether r is a role of ADR-0035.
+// ValidRole reports whether r is a role of ADR-0035 or ADR-0088.
 func ValidRole(r string) bool {
-	return r == "admin" || r == "manager" || r == "user"
+	return r == "admin" || r == "manager" || r == "agency" || r == "user"
 }
 
 // NewInvitation is returned once, when an invitation is made. The secret
@@ -160,6 +164,10 @@ func (s *Service) UpdateAccount(ctx context.Context, actor store.User, id int64,
 		return store.Account{}, ErrInvalidRole
 	}
 
+	if c.MaxSites != nil && (*c.MaxSites < 0 || *c.MaxSites > store.MaxSitesLimit) {
+		return store.Account{}, ErrInvalidMaxSites
+	}
+
 	before, after, err := s.st.UpdateAccount(ctx, id, c)
 	if err != nil {
 		return store.Account{}, accountErr(err)
@@ -176,6 +184,10 @@ func (s *Service) UpdateAccount(ctx context.Context, actor store.User, id int64,
 
 	if before.RequireSecondFactor != after.RequireSecondFactor {
 		detail["requireSecondFactor"] = strconv.FormatBool(after.RequireSecondFactor)
+	}
+
+	if before.MaxSites != after.MaxSites {
+		detail["maxSites"] = strconv.Itoa(after.MaxSites)
 	}
 
 	if len(detail) > 2 {
@@ -280,6 +292,7 @@ func (s *Service) RecoverAccount(ctx context.Context, username string) (NewInvit
 func accountFields(a store.Account) map[string]string {
 	return map[string]string{
 		"role": a.Role, "disabled": strconv.FormatBool(a.Disabled), "requireSecondFactor": strconv.FormatBool(a.RequireSecondFactor),
+		"maxSites": strconv.Itoa(a.MaxSites),
 	}
 }
 

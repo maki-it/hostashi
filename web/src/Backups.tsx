@@ -27,6 +27,7 @@ import {
   runBackup,
   saveSettings,
   scanHostKey,
+  siteBackups,
   siteSnapshots,
   startDeletedRestore,
   startRestore,
@@ -58,7 +59,25 @@ type BackupTab = "status" | "config";
 // Backups is the backup page (ADR-0037): "Back up now", then two tabs: the
 // status and the snapshots of a site in a table with restore, and target,
 // schedule and host key. Before the first setup, status and setup only.
-export function Backups({ query, onQuery }: QueryProps) {
+export function Backups({ query, onQuery, role = "admin" }: QueryProps & { role?: string }) {
+  if (role !== "admin") return <SiteBackups query={query} onQuery={onQuery} role={role} />;
+  return <ServerBackups query={query} onQuery={onQuery} />;
+}
+
+// SiteBackups is the page for everyone but admins (ADR-0088): the snapshots
+// of the sites they reach, to restore. Managers and agencies may also leave
+// a site out of the backups; the target and the schedule stay with admins.
+function SiteBackups({ query, onQuery, role }: QueryProps & { role: string }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <PageHead title={t("backups.title")} description={t("backups.siteDescription")} />
+      <SnapshotsCard query={query} onQuery={onQuery} info={null} canExclude={role === "manager" || role === "agency"} onExcluded={() => undefined} />
+    </>
+  );
+}
+
+function ServerBackups({ query, onQuery }: QueryProps) {
   const { t } = useTranslation();
   const [info, setInfo] = useState<BackupInfo | null>(null);
   const [error, setError] = useState("");
@@ -143,7 +162,7 @@ export function Backups({ query, onQuery }: QueryProps) {
             {tab === "status" && (
               <>
                 <StatusCard info={info} />
-                <SnapshotsCard query={query} onQuery={onQuery} info={info} onExcluded={(excluded) => setInfo({ ...info, excluded })} />
+                <SnapshotsCard query={query} onQuery={onQuery} info={info} canExclude onExcluded={(excluded) => setInfo({ ...info, excluded })} />
               </>
             )}
             {/* The settings stay mounted on the other tab: unsaved changes are kept. */}
@@ -554,8 +573,19 @@ const snapSize = (s: Snapshot) => (s.bytes ? formatBytes(s.bytes) : "");
 const restoreWhat = (s: Snapshot) =>
   s.kind === "db" ? i18n.t("backups.snapshots.restoreDatabase", { name: s.database ?? "" }) : i18n.t("backups.snapshots.restoreFiles");
 
-function SnapshotsCard({ query, onQuery, info, onExcluded }: QueryProps & { info: BackupInfo; onExcluded: (x: Exclusion[]) => void }) {
+// SnapshotsCard lists a site's snapshots to restore. Without info (not an
+// admin) it shows only the caller's sites, no deleted ones, and reads the
+// exclusion from the site's own list.
+function SnapshotsCard({
+  query,
+  onQuery,
+  info,
+  canExclude,
+  onExcluded,
+}: QueryProps & { info: BackupInfo | null; canExclude: boolean; onExcluded: (x: Exclusion[]) => void }) {
   const { t } = useTranslation();
+  const admin = info !== null;
+  const [ownExclusion, setOwnExclusion] = useState<Exclusion | undefined>(undefined);
   const [sites, setSites] = useState<Site[] | null>(null);
   // Deleted sites, and earlier sites of a reused name, with snapshots
   // (ADR-0074); only administrators get the list.
@@ -579,7 +609,9 @@ function SnapshotsCard({ query, onQuery, info, onExcluded }: QueryProps & { info
   };
 
   const loadDeleted = () =>
-    listDeleted()
+    !admin
+      ? Promise.resolve()
+      : listDeleted()
       .then(setDeleted)
       .catch(() => setDeleted([]));
 
@@ -594,6 +626,15 @@ function SnapshotsCard({ query, onQuery, info, onExcluded }: QueryProps & { info
     if (!site && !gone) return;
     setSnaps(null);
     setActive(null);
+    if (!admin && !gone) {
+      siteBackups(site)
+        .then((b) => {
+          setSnaps(b.snapshots);
+          setOwnExclusion(b.excluded);
+        })
+        .catch((err: unknown) => setError(backupMessage(err)));
+      return;
+    }
     (gone ? deletedSnapshots(gone) : siteSnapshots(site))
       .then(setSnaps)
       .catch((err: unknown) => setError(backupMessage(err)));
@@ -620,7 +661,8 @@ function SnapshotsCard({ query, onQuery, info, onExcluded }: QueryProps & { info
   }
 
   const restoring = active !== null && active.restore?.state !== "done" && active.restore?.state !== "failed";
-  const siteOption = (name: string) => (exclusionOf(info, name) ? t("backups.snapshots.excludedSite", { name }) : name);
+  const exclusion = (name: string) => (admin ? exclusionOf(info, name) : name === site ? ownExclusion : undefined);
+  const siteOption = (name: string) => (exclusion(name) ? t("backups.snapshots.excludedSite", { name }) : name);
   const columns: Column<Snapshot>[] = [
     {
       key: "time",
@@ -782,7 +824,26 @@ function SnapshotsCard({ query, onQuery, info, onExcluded }: QueryProps & { info
         />
       )}
       {goneInfo && <DeleteBackups key={goneInfo.name} site={goneInfo} onChange={() => void loadDeleted()} />}
-      {!gone && site && <SiteExclusion key={site} site={site} exclusion={exclusionOf(info, site)} onChange={onExcluded} />}
+      {!gone && site && canExclude && (
+        <SiteExclusion
+          key={site}
+          site={site}
+          exclusion={exclusion(site)}
+          onChange={(x) => {
+            setOwnExclusion(x.find((e) => e.site === site));
+            onExcluded(x);
+          }}
+        />
+      )}
+      {!gone && site && !canExclude && exclusion(site) && (
+        <div className="ui-card-body">
+          <Notice tone="warn" title={t("backups.exclude.isExcluded")}>
+            <p>
+              <Trans i18nKey="backups.exclude.isExcludedText" values={{ site, since: exactTime(new Date(exclusion(site)!.since)) }} components={{ code: <code /> }} />
+            </p>
+          </Notice>
+        </div>
+      )}
     </Card>
   );
 }

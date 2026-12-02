@@ -5,9 +5,12 @@ package serve
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/maki-it/hostashi/internal/store"
 )
 
 type createdUser struct {
@@ -336,5 +339,139 @@ func TestUserPolicyOverHTTP(t *testing.T) {
 	rec = e.do(t, reqOpts{method: "PUT", path: "/api/v1/users/policy", cookie: c, body: `{"requireSecondFactor":false}`})
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"requireSecondFactor":false`) {
 		t.Fatalf("turn off: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// TestAgencyOverHTTP walks an agency account (ADR-0088): it needs a second
+// factor, sees only its granted sites, does a manager's site work there and
+// gets the 404 of a missing site for the others.
+func TestAgencyOverHTTP(t *testing.T) {
+	e := newAPIWithAgent(t, &stubAgent{})
+	c := e.adminCookie(t)
+
+	for _, name := range []string{"alpha", "beta"} {
+		if rec := e.do(t, reqOpts{
+			method: "POST", path: "/api/v1/sites", cookie: c,
+			body: `{"name":"` + name + `","domains":["` + name + `.example"]}`,
+		}); rec.Code != http.StatusCreated && rec.Code != http.StatusAccepted {
+			t.Fatalf("create site %s: %d %s", name, rec.Code, rec.Body)
+		}
+	}
+
+	u := e.createUser(t, c, "ada", "agency")
+	if u.User.Role != "agency" {
+		t.Fatalf("role %q", u.User.Role)
+	}
+
+	if rec := e.do(t, reqOpts{method: "PUT", path: userPath(u.User.ID, "/grants"), cookie: c, body: `{"sites":["alpha"]}`}); rec.Code != http.StatusOK {
+		t.Fatalf("grant: %d %s", rec.Code, rec.Body)
+	}
+
+	rec := e.do(t, reqOpts{
+		method: "POST", path: "/api/v1/invitations/accept",
+		body: `{"token":"` + u.Invitation.Token + `","password":"` + apiPassword + `"}`,
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("accept: %d %s", rec.Code, rec.Body)
+	}
+
+	ada := sessionCookieOf(t, rec)
+
+	// Like a manager, an agency must set up a second factor first.
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites", cookie: ada}); rec.Code != http.StatusForbidden || errCode(t, rec) != "second_factor_required" {
+		t.Fatalf("without second factor: %d %s", rec.Code, rec.Body)
+	}
+
+	e.giveSecondFactor(t, "ada")
+
+	rec = e.do(t, reqOpts{method: "GET", path: "/api/v1/sites", cookie: ada})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"alpha"`) || strings.Contains(rec.Body.String(), `"beta"`) {
+		t.Fatalf("site list: %d %s", rec.Code, rec.Body)
+	}
+
+	for _, o := range []reqOpts{
+		{method: "GET", path: "/api/v1/sites/beta"},
+		{method: "DELETE", path: "/api/v1/sites/beta"},
+		{method: "PUT", path: "/api/v1/sites/beta/disabled", body: `{"disabled":true}`},
+	} {
+		o.cookie = ada
+		if rec := e.do(t, o); rec.Code != http.StatusNotFound {
+			t.Errorf("%s %s: %d %s, want 404", o.method, o.path, rec.Code, rec.Body)
+		}
+	}
+
+	for _, o := range []reqOpts{
+		{method: "GET", path: "/api/v1/users"},
+		{method: "GET", path: "/api/v1/audit"},
+		{method: "PUT", path: "/api/v1/sites/alpha/limits", body: `{}`},
+	} {
+		o.cookie = ada
+		if rec := e.do(t, o); rec.Code != http.StatusForbidden {
+			t.Errorf("%s %s: %d %s, want 403", o.method, o.path, rec.Code, rec.Body)
+		}
+	}
+
+	// Creating sites: none until an admin sets a maximum; granted sites
+	// count against it (ADR-0088).
+	create := func(name, extra string) *httptest.ResponseRecorder {
+		return e.do(t, reqOpts{method: "POST", path: "/api/v1/sites", cookie: ada, body: `{"name":"` + name + `","domains":["` + name + `.example"]` + extra + `}`})
+	}
+
+	if rec := create("gamma", ""); rec.Code != http.StatusConflict || errCode(t, rec) != "site_limit_reached" {
+		t.Fatalf("without a maximum: %d %s", rec.Code, rec.Body)
+	}
+
+	for _, bad := range []string{`{"maxSites":-1}`, `{"maxSites":1001}`} {
+		if rec := e.do(t, reqOpts{method: "PUT", path: userPath(u.User.ID, ""), cookie: c, body: bad}); rec.Code != http.StatusUnprocessableEntity {
+			t.Errorf("%s: %d %s", bad, rec.Code, rec.Body)
+		}
+	}
+
+	if rec := e.do(t, reqOpts{method: "PUT", path: userPath(u.User.ID, ""), cookie: c, body: `{"maxSites":2}`}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"maxSites":2`) {
+		t.Fatalf("set maximum: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := create("gamma", `,"pool":"default"`); rec.Code != http.StatusForbidden {
+		t.Errorf("agency chooses a pool: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := create("gamma", ""); rec.Code != http.StatusCreated {
+		t.Fatalf("create within the maximum: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/gamma", cookie: ada}); rec.Code != http.StatusOK {
+		t.Errorf("own new site: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := create("delta", ""); rec.Code != http.StatusConflict || errCode(t, rec) != "site_limit_reached" {
+		t.Errorf("over the maximum: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/auth/me", cookie: ada}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"siteQuota":{"held":2,"max":2}`) {
+		t.Errorf("me: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/auth/me", cookie: c}); strings.Contains(rec.Body.String(), "siteQuota") {
+		t.Errorf("admin me has a quota: %s", rec.Body)
+	}
+
+	entries, _, err := e.st.AuditEntries(t.Context(), store.AuditFilter{Action: "user.update"}, 0, 5)
+	if err != nil || len(entries) == 0 || !strings.Contains(string(entries[0].Diff), `"maxSites"`) {
+		t.Errorf("audit of the maximum: %+v, %v", entries, err)
+	}
+
+	// A change to user keeps the grants, a change to manager ends them.
+	for _, step := range []struct {
+		role   string
+		grants string
+	}{{"user", `["alpha","gamma"]`}, {"agency", `["alpha","gamma"]`}, {"manager", `[]`}} {
+		if rec := e.do(t, reqOpts{method: "PUT", path: userPath(u.User.ID, ""), cookie: c, body: `{"role":"` + step.role + `"}`}); rec.Code != http.StatusOK {
+			t.Fatalf("role %s: %d %s", step.role, rec.Code, rec.Body)
+		}
+
+		rec := e.do(t, reqOpts{method: "GET", path: userPath(u.User.ID, "/grants"), cookie: c})
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"sites":`+step.grants) {
+			t.Fatalf("grants as %s: %d %s", step.role, rec.Code, rec.Body)
+		}
 	}
 }

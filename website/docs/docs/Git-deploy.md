@@ -7,7 +7,7 @@ tags:
 
 # Git deploy
 
-**For:** admins and managers of a site set up the repository; everybody who can open the site, users too, can deploy and roll back.
+**For:** admins, managers and agencies of a site set up the repository; everybody who can open the site, users too, can deploy and roll back.
 { .hs-for }
 
 A site can take its files from a Git repository. Each deploy fetches the branch, builds it in a new release folder and switches the site to it in one step, so visitors never see a half-updated site and a failed build never goes live. Older releases stay for a rollback.

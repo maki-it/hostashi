@@ -50,7 +50,7 @@ func TestDecidedRules(t *testing.T) {
 			authz.UsersRead, authz.SettingsRead, "sites:create", "sites:delete", "sites.domains:write",
 			"sites.tls:write", "sites.disabled:write", "sites.programs:write", "sites.php.mode:write", "limits:write",
 			"sites.snippets:write", "parked:write", "pages:write", "backups.server:read", "firewall:read",
-			"sites.pagecache.size:write", "sites.type:write", "sites.account:delete",
+			"sites.pagecache.size:write", "sites.type:write", "sites.account:delete", "sites.backups.exclusion:write",
 		},
 	}
 
@@ -80,15 +80,73 @@ func TestDecidedRules(t *testing.T) {
 	}
 }
 
-// A user's actions on one site must be site actions, or a grant would not
-// limit them.
+// The decisions of ADR-0088: an agency does a manager's site work on its
+// granted sites, and nothing that spans the server or other sites.
+func TestAgencyRules(t *testing.T) {
+	may := []authz.Action{
+		"sites:list", "sites:read", "sites:delete", "sites.domains:write", "sites.www:write", "sites.tls:write",
+		"sites.disabled:write", "sites.type:write", "sites.account:delete", "sites.git:write", "sites.deploy",
+		"sites.malware:manage", "sites:create", "sites:clone", "sites.clone:refresh", "sites.pagecache.size:write", "sites.objectcache.size:write",
+		"backups:read", "backups:restore", "sites.backups.exclusion:write", "files:write", "databases:write", "cron:write", "ssh:write", "sites.logs:read",
+	}
+	for _, a := range may {
+		if !authz.Allowed(authz.RoleAgency, a) {
+			t.Errorf("agency may not %s", a)
+		}
+	}
+
+	never := []authz.Action{
+		authz.UsersRead, authz.UsersWrite, authz.SettingsRead, authz.SettingsWrite, "limits:write", "limits.presets:read",
+		"sites.programs:write", "sites.php.mode:write", "sites.proxy.private:write", "sites:park", "parked:read", "parked:write",
+		"pages:write", "pools:read", "sites.snippets:write", "sites.tls.challenge:write", "sites.realip.ranges:write", "sites:move",
+		"backups.server:read", "backups.server:write", "backups.server:restore", "audit:read", "usage:read", "firewall:read",
+		"services:read", "system:read", "doctor:read", "metrics:read",
+	}
+	for _, a := range never {
+		if authz.Allowed(authz.RoleAgency, a) {
+			t.Errorf("agency may %s", a)
+		}
+	}
+
+	if authz.SeesAllSites(authz.RoleAgency) {
+		t.Error("an agency sees all sites")
+	}
+
+	if !authz.NeedsSecondFactor(authz.RoleAgency) {
+		t.Error("an agency needs no second factor")
+	}
+}
+
+// What an agency may do beyond a user is a manager's right too, so the
+// agency stays between the two.
+func TestAgencyBetweenUserAndManager(t *testing.T) {
+	for _, a := range authz.Actions() {
+		if authz.Allowed(authz.RoleUser, a) && !authz.Allowed(authz.RoleAgency, a) {
+			t.Errorf("a user may %s, an agency not", a)
+		}
+
+		if authz.Allowed(authz.RoleAgency, a) && !authz.Allowed(authz.RoleManager, a) {
+			t.Errorf("an agency may %s, a manager not", a)
+		}
+	}
+}
+
+// The actions of a user and an agency on one site must be site actions, or
+// a grant would not limit them.
 func TestUserActionsAreSiteBound(t *testing.T) {
 	unbound := []authz.Action{"sites:list", "databases:list", "db_servers:list", "php.versions:read", "node:read", "python:read", "ssh.hostkeys:read", "pages:read", "profiles:read", authz.MCPUse}
 
 	for _, a := range authz.Actions() {
 		r, _ := authz.Lookup(a)
-		if authz.Allowed(authz.RoleUser, a) && !r.Site && !slices.Contains(unbound, a) {
-			t.Errorf("user action %s is not bound to a site", a)
+		for _, role := range []authz.Role{authz.RoleUser, authz.RoleAgency} {
+			// An agency's new site is granted to it, up to its maximum.
+			if role == authz.RoleAgency && a == "sites:create" {
+				continue
+			}
+
+			if authz.Allowed(role, a) && !r.Site && !slices.Contains(unbound, a) {
+				t.Errorf("%s action %s is not bound to a site", role, a)
+			}
 		}
 	}
 }

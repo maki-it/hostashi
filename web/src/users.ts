@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Panel accounts and their roles (ADR-0035). Only admins manage accounts,
+// Panel accounts and their roles (ADR-0035, ADR-0088). Only admins manage accounts,
 // in a browser session; a new account gets a one-time invitation link.
 
 import { request } from "./api";
 import i18n, { areaErrorText } from "./i18n";
 import type { User } from "./auth";
 
-export type Role = "admin" | "manager" | "user";
+export type Role = "admin" | "manager" | "agency" | "user";
 
-export const roles: readonly Role[] = ["admin", "manager", "user"];
+export const roles: readonly Role[] = ["admin", "manager", "agency", "user"];
 
 /** roleName is the role's name for lists and selects, such as "Admin". */
 export const roleName = (r: Role): string => (roles.includes(r) ? i18n.t(`users.roles.${r}`) : r);
+
+/** isGrantee reports whether the role reaches only the sites granted to it. */
+export const isGrantee = (r: string): boolean => r === "user" || r === "agency";
 
 /** roleHint says in one sentence what the role may do. */
 export const roleHint = (r: Role): string => (roles.includes(r) ? i18n.t(`users.roles.${r}Hint`) : "");
@@ -25,6 +28,8 @@ export type Account = {
   totpEnabled: boolean;
   passkeys: number;
   requireSecondFactor: boolean;
+  /** How many sites an agency may hold before it can create no more (ADR-0088). */
+  maxSites: number;
   invited: boolean;
   invitationExpiresAt: string | null;
 };
@@ -43,7 +48,7 @@ export const listUsers = async () => (await request<{ users: Account[] }>("GET",
 export const createUser = (username: string, role: Role, email = "") =>
   request<{ user: Account; invitation: Invitation }>("POST", "/users", email === "" ? { username, role } : { username, role, email });
 
-export const updateUser = (id: number, change: { role?: Role; disabled?: boolean; requireSecondFactor?: boolean }) =>
+export const updateUser = (id: number, change: { role?: Role; disabled?: boolean; requireSecondFactor?: boolean; maxSites?: number }) =>
   request<Account>("PUT", userPath(id), change);
 
 export const deleteUser = (id: number) => request<void>("DELETE", userPath(id));

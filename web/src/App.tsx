@@ -167,10 +167,10 @@ export function App() {
               }}
             />
           ) : (
-            <Sites query={route.query} onQuery={replaceQuery} role={user.role} />
+            <Sites query={route.query} onQuery={replaceQuery} role={user.role} maxSites={user.siteQuota?.max ?? 0} />
           ))}
         {show("databases") && <Databases role={user.role} query={route.query} onQuery={replaceQuery} />}
-        {show("backups") && <Backups query={route.query} onQuery={replaceQuery} />}
+        {show("backups") && <Backups query={route.query} onQuery={replaceQuery} role={user.role} />}
         {show("php") && <PHPPage query={route.query} onQuery={replaceQuery} />}
         {show("node") && <NodePage />}
         {show("python") && <PythonPage />}

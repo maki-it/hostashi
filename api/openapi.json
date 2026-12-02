@@ -211,6 +211,9 @@
           "invited": {
             "type": "boolean"
           },
+          "maxSites": {
+            "type": "integer"
+          },
           "passkeys": {
             "type": "integer"
           },
@@ -232,6 +235,7 @@
           "id",
           "invitationExpiresAt",
           "invited",
+          "maxSites",
           "passkeys",
           "requireSecondFactor",
           "role",
@@ -1028,6 +1032,16 @@
       "BackupSnapshotList": {
         "additionalProperties": false,
         "properties": {
+          "excluded": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupExclusion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "snapshots": {
             "items": {
               "$ref": "#/components/schemas/BackupSnapshot"
@@ -4818,6 +4832,16 @@
           "secondFactorRequired": {
             "type": "boolean"
           },
+          "siteQuota": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteQuota"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "theme": {
             "type": "string"
           },
@@ -8574,6 +8598,22 @@
         },
         "type": "object"
       },
+      "SiteQuota": {
+        "additionalProperties": false,
+        "properties": {
+          "held": {
+            "type": "integer"
+          },
+          "max": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "held",
+          "max"
+        ],
+        "type": "object"
+      },
       "SiteSample": {
         "additionalProperties": false,
         "properties": {
@@ -9795,6 +9835,12 @@
           "disabled": {
             "type": [
               "boolean",
+              "null"
+            ]
+          },
+          "maxSites": {
+            "type": [
+              "integer",
               "null"
             ]
           },
@@ -20461,7 +20507,7 @@
           "backups"
         ],
         "x-hostashi-access": "action",
-        "x-hostashi-action": "backups.server:write"
+        "x-hostashi-action": "sites.backups.exclusion:write"
       },
       "put": {
         "operationId": "excludeSiteFromBackups",
@@ -20512,7 +20558,7 @@
           "backups"
         ],
         "x-hostashi-access": "action",
-        "x-hostashi-action": "backups.server:write"
+        "x-hostashi-action": "sites.backups.exclusion:write"
       }
     },
     "/api/v1/sites/{name}/backups/{snapshot}/restore": {
@@ -29015,7 +29061,7 @@
             "session": []
           }
         ],
-        "summary": "Change role, disabled state or the second-factor rule of an account",
+        "summary": "Change role, disabled state, the second-factor rule or an agency's maximum number of sites of an account",
         "tags": [
           "users"
         ],

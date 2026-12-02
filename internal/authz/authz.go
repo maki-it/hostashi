@@ -12,7 +12,7 @@
 // domains, which only managers and admins change.
 //
 // A site action is checked against one site: admins and managers reach
-// every site, a user only the sites granted to them.
+// every site, an agency and a user only the sites granted to them.
 package authz
 
 import "sort"
@@ -20,12 +20,15 @@ import "sort"
 // Role is the role of a panel account, as stored in users.role.
 type Role string
 
-// The roles of ADR-0035.
+// The roles of ADR-0035 and ADR-0088.
 const (
 	// RoleAdmin may do everything, including users and server settings.
 	RoleAdmin Role = "admin"
 	// RoleManager looks after every site, but not the server or the users.
 	RoleManager Role = "manager"
+	// RoleAgency looks after the sites granted to it like a manager, but
+	// sees no other site and nothing of the server (ADR-0088).
+	RoleAgency Role = "agency"
 	// RoleUser works on the sites granted to them.
 	RoleUser Role = "user"
 )
@@ -65,7 +68,8 @@ type Rule struct {
 var (
 	admins   = []Role{RoleAdmin}
 	managers = []Role{RoleAdmin, RoleManager}
-	everyone = []Role{RoleAdmin, RoleManager, RoleUser}
+	agencies = []Role{RoleAdmin, RoleManager, RoleAgency}
+	everyone = []Role{RoleAdmin, RoleManager, RoleAgency, RoleUser}
 )
 
 func server(scope string) Rule  { return Rule{Scope: scope, Roles: admins} }
@@ -74,6 +78,10 @@ func all(scope string) Rule     { return Rule{Scope: scope, Roles: everyone} }
 func ownSite(scope string) Rule { return Rule{Scope: scope, Roles: everyone, Site: true} }
 func mgrSite(scope string) Rule { return Rule{Scope: scope, Roles: managers, Site: true} }
 func admSite(scope string) Rule { return Rule{Scope: scope, Roles: admins, Site: true} }
+
+// agcSite is a site action of managers that an agency may do on its own
+// sites too (ADR-0088).
+func agcSite(scope string) Rule { return Rule{Scope: scope, Roles: agencies, Site: true} }
 
 // table is closed: an action that is missing here is denied to everyone.
 var table = map[Action]Rule{
@@ -146,45 +154,53 @@ var table = map[Action]Rule{
 	"profiles:read": all("sites:read"),
 
 	// What spans all sites or claims names: managers (ADR-0035, question 3).
-	"sites:create":        manage("sites:write"),
+	// The agcSite rows an agency may do on its granted sites as well: its
+	// customers' domains, certificates, deploys and the site's life
+	// (ADR-0088).
+	// An agency creates sites up to its maximum and gets them granted
+	// (ADR-0088); the handler sees to both.
+	"sites:create":        {Scope: "sites:write", Roles: agencies},
 	"limits.presets:read": manage("limits:read"),
 	"pages:write":         manage("pages:write"),
 	"parked:read":         manage("sites:read"),
 	// The pool choice of "New site" (ADR-0016).
 	"pools:read":   manage("sites:read"),
 	"parked:write": manage("sites.maintenance:write"),
-	"sites:delete": mgrSite("sites:delete"),
+	"sites:delete": agcSite("sites:delete"),
 	// A clone is a new site with a copy of the source's files and data
 	// (ADR-0070); a refresh replaces the clone's with the source's again.
 	// The clone handler also asks for databases:write.
-	"sites:clone":         mgrSite("sites:write"),
-	"sites.clone:refresh": mgrSite("sites:write"),
+	"sites:clone":         agcSite("sites:write"),
+	"sites.clone:refresh": agcSite("sites:write"),
 	// Delete a site and park domains of it (ADR-0048); the handler also
 	// asks for parked:write.
 	"sites:park":          mgrSite("sites:delete"),
-	"sites.domains:write": mgrSite("sites:write"),
+	"sites.domains:write": agcSite("sites:write"),
 	// The www redirect decides which names of the site answer (ADR-0065).
-	"sites.www:write":      mgrSite("sites:write"),
-	"sites.tls:write":      mgrSite("sites:write"),
-	"sites.disabled:write": mgrSite("sites:write"),
+	"sites.www:write":      agcSite("sites:write"),
+	"sites.tls:write":      agcSite("sites:write"),
+	"sites.disabled:write": agcSite("sites:write"),
 	// A type change can create a Linux account, as a new site does
 	// (ADR-0054 addendum 3).
-	"sites.type:write": mgrSite("sites:write"),
+	"sites.type:write": agcSite("sites:write"),
 	// Removing the account of a redirect or proxy site removes its files
 	// and databases, like a delete.
-	"sites.account:delete": mgrSite("sites:delete"),
+	"sites.account:delete": agcSite("sites:delete"),
 	"limits:write":         mgrSite("limits:write"),
 	// The page cache size counts against the site's disk limit (ADR-0046).
-	"sites.pagecache.size:write": mgrSite("sites:write"),
+	"sites.pagecache.size:write": agcSite("sites:write"),
 	// The cache's memory counts against the site's limit (ADR-0045).
-	"sites.objectcache.size:write": mgrSite("objectcache:write"),
+	"sites.objectcache.size:write": agcSite("objectcache:write"),
 	// Letting PHP start programs undoes a hardening default (ADR-0033).
 	"sites.programs:write": mgrSite("sites:write"),
 	// A PHP master that keeps running holds its memory while the server's
 	// pools start on demand (ADR-0085).
 	"sites.php.mode:write": mgrSite("sites:write"),
 	// The repository and the build commands of a Git deploy (ADR-0062).
-	"sites.git:write": mgrSite("git:write"),
+	"sites.git:write": agcSite("git:write"),
+	// Leaving the site out of the backups (ADR-0084); the admins see every
+	// exclusion on the backups page (ADR-0088, question 4).
+	"sites.backups.exclusion:write": agcSite("backups:write"),
 	// A deploy or rollback runs only what an admin or manager stored.
 	"sites.deploy": ownSite("git:deploy"),
 
@@ -260,7 +276,7 @@ var table = map[Action]Rule{
 	// managers.
 	"sites.malware:read":   ownSite("malware:read"),
 	"sites.malware:scan":   ownSite("malware:write"),
-	"sites.malware:manage": mgrSite("malware:write"),
+	"sites.malware:manage": agcSite("malware:write"),
 	// The site's own logs (ADR-0053); they hold its visitors' addresses.
 	"sites.logs:read": ownSite("logs:read"),
 
@@ -300,10 +316,11 @@ func SeesAllSites(role Role) bool {
 }
 
 // NeedsSecondFactor reports whether every account of the role must have a
-// second factor (ADR-0035, question 2). An admin can require one of a user
-// as well; that is a flag of the account, not of the role.
+// second factor (ADR-0035, question 2; ADR-0088 for agencies). An admin can
+// require one of a user as well; that is a flag of the account, not of the
+// role.
 func NeedsSecondFactor(role Role) bool {
-	return role == RoleAdmin || role == RoleManager
+	return role == RoleAdmin || role == RoleManager || role == RoleAgency
 }
 
 // ForSiteToken reports whether a token limited to some sites may do the

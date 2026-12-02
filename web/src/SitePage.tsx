@@ -185,6 +185,10 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
   const status = siteStatus(site);
   const ready = site.state === "active";
   const staff = role === "admin" || role === "manager";
+  // An agency does a manager's work on its own sites (ADR-0088): domains,
+  // HTTPS, type, Git, malware, cache sizes, copying, disabling, deleting.
+  // Limits, PHP programs and the PHP mode stay with staff.
+  const siteStaff = staff || role === "agency";
   // A link straight to the WordPress tab waits for the check instead of
   // showing the overview first.
   const groups = groupsForSite(site, wordpress ?? tab === "wordpress", role === "admin");
@@ -197,7 +201,8 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
           site={site}
           groups={groups}
           onChange={load}
-          staff={staff}
+          staff={siteStaff}
+          canPark={staff}
           admin={role === "admin"}
           clone={clone ?? null}
           onCloneChange={reloadClone}
@@ -208,16 +213,16 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
         />
       )}
       {active === "domains" && (
-        <ReadOnly when={!staff}>
+        <ReadOnly when={!siteStaff}>
           <DomainsTab site={site} onChange={load} />
         </ReadOnly>
       )}
-      {active === "https" && <HTTPSTab site={site} onChange={load} staff={staff} admin={role === "admin"} />}
+      {active === "https" && <HTTPSTab site={site} onChange={load} staff={siteStaff} admin={role === "admin"} />}
       {active === "headers" && <SecurityHeadersCard site={site} />}
       {active === "hardening" && <HardeningCard site={site} />}
       {active === "realip" && <RealIPCard site={site} admin={role === "admin"} />}
       {active === "access" && <SiteAccess site={site} />}
-      {active === "web" && <SiteWebSettings site={site} php={php} onChange={load} admin={role === "admin"} staff={staff} />}
+      {active === "web" && <SiteWebSettings site={site} php={php} onChange={load} admin={role === "admin"} staff={siteStaff} />}
       {active === "files" && <FileManager site={site} path={path} onPath={onPath} />}
       {active === "files" && site.state === "active" && <PermissionsResetCard site={site} />}
       {active === "logs" && <SiteLogs site={site} admin={role === "admin"} />}
@@ -229,13 +234,13 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
       )}
       {active === "cache" && (
         <>
-          <PageCacheSettings site={site} canSize={staff} />
-          <ObjectCacheSettings site={site} canSize={staff} />
+          <PageCacheSettings site={site} canSize={siteStaff} />
+          <ObjectCacheSettings site={site} canSize={siteStaff} />
         </>
       )}
       {active === "wordpress" && <WordPressCard site={site} />}
-      {active === "git" && <GitSettings site={site} canEdit={staff} />}
-      {active === "malware" && <SiteMalware site={site} canManage={staff} admin={role === "admin"} />}
+      {active === "git" && <GitSettings site={site} canEdit={siteStaff} />}
+      {active === "malware" && <SiteMalware site={site} canManage={siteStaff} admin={role === "admin"} />}
       {active === "cron" && <CronSettings site={site} />}
       {active === "ssh" && <SSHSettings site={site} />}
       {active === "limits" && (
@@ -280,7 +285,7 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
         </div>
         {ready && (
           <div className="ui-page-actions">
-            <SiteActions site={site} groups={groups} staff={staff} admin={role === "admin"} moving={move?.running === true} onTab={onTab} onCard={setCard} />
+            <SiteActions site={site} groups={groups} staff={siteStaff} admin={role === "admin"} moving={move?.running === true} onTab={onTab} onCard={setCard} />
           </div>
         )}
       </div>
@@ -351,6 +356,7 @@ function Overview({
   groups,
   onChange,
   staff,
+  canPark,
   admin,
   clone,
   onCloneChange,
@@ -361,6 +367,8 @@ function Overview({
 }: TabProps & {
   groups: SiteGroup[];
   staff: boolean;
+  /** Parking domains on delete spans all sites: admins and managers. */
+  canPark: boolean;
   admin: boolean;
   clone: Clone | null;
   onCloneChange: () => void;
@@ -492,13 +500,13 @@ function Overview({
         )}
       </div>
       {clone && <CloneStatusCard site={site} clone={clone} staff={staff} onRefresh={onCloneChange} />}
-      {/* Disabling and deleting are for administrators and managers (ADR-0035). */}
+      {/* Disabling and deleting are for administrators, managers (ADR-0035) and agencies (ADR-0088). */}
       {site.state === "active" && staff && (
         <section className="ui-danger-zone" aria-labelledby={`danger-${site.name}`}>
           <h2 id={`danger-${site.name}`}>{t("sites.details.danger")}</h2>
           <Availability site={site} onChange={onChange} />
           {hasAccount(site) && ["redirect", "proxy"].includes(siteType(site)) && <RemoveAccountCard site={site} onChange={onChange} />}
-          <DeleteSite site={site} canPark admin={admin} />
+          <DeleteSite site={site} canPark={canPark} admin={admin} />
         </section>
       )}
     </>

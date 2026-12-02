@@ -66,9 +66,9 @@ function NavBadge({ count }: { count: NavCount }) {
 
 type Crumb = { label: string; href?: string };
 
-function crumbs(route: Route): Crumb[] {
+function crumbs(route: Route, role: string): Crumb[] {
   if (route.page === "account") return [{ label: i18n.t("shell.account") }];
-  const item = navItem(route.page);
+  const item = navItem(route.page, role);
   if (!item) return [];
   const out: Crumb[] = [];
   if (item.group) out.push({ label: groupLabel(item.group) });
@@ -165,7 +165,7 @@ export function Shell({ user, route, onLogout, onScheme, children }: ShellProps)
       clearInterval(t);
     };
   }, [isAdmin, onCountPage]);
-  const trail = crumbs(route);
+  const trail = crumbs(route, user.role);
   const title = pageTitle(route, window.location.hostname);
   useEffect(() => {
     document.title = title;

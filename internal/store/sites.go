@@ -24,7 +24,10 @@ const (
 
 // Errors of the site tables.
 var (
-	ErrSiteExists  = errors.New("store: a site with this name exists")
+	ErrSiteExists = errors.New("store: a site with this name exists")
+	// ErrSiteLimit is returned when an agency already holds as many sites
+	// as its maximum allows (ADR-0088).
+	ErrSiteLimit   = errors.New("store: the account holds its maximum number of sites")
 	ErrDomainTaken = errors.New("store: domain belongs to another site")
 )
 
@@ -239,6 +242,46 @@ func (s *Store) CreateProxySite(ctx context.Context, name, pool string, p SitePr
 	return s.createSite(ctx, Site{Name: name, Pool: pool, Type: SiteTypeProxy, Proxy: &p}, domains, now)
 }
 
+// grantKey carries the account that gets a new site granted.
+type grantKey struct{}
+
+// GrantNewSiteTo makes the site that a Create*Site call with the returned
+// context stores granted to the account, in the same transaction, if the
+// account holds fewer grants than its max_sites (ADR-0088). Otherwise the
+// call fails with ErrSiteLimit and stores nothing. It is for agencies that
+// create their own sites; two parallel creates cannot both take the last
+// place, because SQLite runs one write transaction at a time.
+func GrantNewSiteTo(ctx context.Context, userID int64) context.Context {
+	return context.WithValue(ctx, grantKey{}, userID)
+}
+
+// reserveGrant checks the maximum of the account in ctx, if any, and
+// returns it; 0 means no grant is wanted.
+func reserveGrant(ctx context.Context, tx *sql.Tx) (int64, error) {
+	uid, _ := ctx.Value(grantKey{}).(int64)
+	if uid == 0 {
+		return 0, nil
+	}
+
+	var held, limit int
+
+	err := tx.QueryRowContext(ctx,
+		`SELECT (SELECT count(*) FROM site_grants WHERE user_id = u.id), u.max_sites FROM users u WHERE u.id = ?`, uid).Scan(&held, &limit)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+
+	if err != nil {
+		return 0, fmt.Errorf("store: %w", err)
+	}
+
+	if held >= limit {
+		return 0, ErrSiteLimit
+	}
+
+	return uid, nil
+}
+
 func (s *Store) createSite(ctx context.Context, site Site, domains []string, now time.Time) (Site, error) {
 	name, pool, php := site.Name, site.Pool, site.PHP
 
@@ -275,6 +318,11 @@ func (s *Store) createSite(ctx context.Context, site Site, domains []string, now
 		return Site{}, ErrSiteExists
 	}
 
+	grantee, err := reserveGrant(ctx, tx)
+	if err != nil {
+		return Site{}, err
+	}
+
 	var port any // NULL without an app
 
 	if site.App != nil {
@@ -306,6 +354,14 @@ func (s *Store) createSite(ctx context.Context, site Site, domains []string, now
 
 	if err := insertDomains(ctx, tx, id, domains, nil); err != nil {
 		return Site{}, err
+	}
+
+	// The trigger refuses a grant to an account that is not a user or an
+	// agency.
+	if grantee != 0 {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO site_grants (user_id, site_id, created_at) VALUES (?, ?, ?)`, grantee, id, now.Unix()); err != nil {
+			return Site{}, fmt.Errorf("store: grant the new site: %w", err)
+		}
 	}
 
 	if err := tx.Commit(); err != nil {

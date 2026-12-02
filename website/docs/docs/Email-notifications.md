@@ -80,4 +80,4 @@ Hostashi itself sends these emails, so it cannot report an outage of the panel, 
 - Send a test email on the **Email** page to see the relay's answer right away.
 - Invitation and reset links are always shown on the **Users** page as well, so you can copy them by hand.
 
-Email is not a secure channel: anyone with access to a mailbox can open an invitation link in it. Links work once and only for 24 hours, and admins and managers still need a second factor.
+Email is not a secure channel: anyone with access to a mailbox can open an invitation link in it. Links work once and only for 24 hours, and admins, managers and agencies still need a second factor.

@@ -16,6 +16,7 @@ tags:
 |------|------|-----|
 | `admin` | everything | everything, including users, server settings and other admins |
 | `manager` | all sites | everything about sites, including creating and deleting them; no server settings and no users |
+| `agency` | only the sites given to it | a manager's work on those sites, and creating new sites up to a maximum, see below |
 | `user` | only the sites given to them | the day-to-day work on those sites, see below |
 
 Server settings are only for admins: users, firewall, backups, PHP and Node.js versions, email, system settings, the CloudPanel import and the health checks.
@@ -34,6 +35,21 @@ Server settings are only for admins: users, firewall, backups, PHP and Node.js v
 
 A manager may do the "not allowed" column as well, except own nginx directives, which stay with admins.
 
+Users and agencies find the backups of their sites under **Hosting → Backups**: the snapshots, restoring one, and whether the site is backed up. The backup target and schedule stay with admins.
+
+### What an agency may do
+
+The role `agency` is for someone who builds and looks after sites for their own customers, such as a web designer who hosts them on your server. On the sites given to it, an agency may do what a user may, and also:
+
+- add and remove domains, set up `www` and request certificates (HTTP-01),
+- change the web type, set up Git deploys, manage the malware scanner and set cache sizes,
+- disable, clone or delete the site, and remove its SFTP/SSH account,
+- turn backups of the site off and on again.
+
+It may not change limits, let PHP start programs, choose the PHP mode, proxy to private addresses, park domains, use DNS-01, add own nginx directives or move a site to another storage pool. It sees no server settings and no users.
+
+An agency may also create sites itself, up to the **Maximum number of sites** you set on the account's page under **Own sites** (0 to 1000; 0, the default, means none). A new site goes to the default storage pool with the default limits and is given to the agency right away. Every site given to the agency counts, including the ones you gave it. When it has reached the maximum, **New site** and cloning are refused until you raise the number or take a site away.
+
 A site that is not given to a user is invisible to them: it is not listed, and its address answers as if it did not exist.
 
 ## Invite someone
@@ -41,13 +57,13 @@ A site that is not given to a user is invisible to them: it is not listed, and i
 1. Open **Administration → Users** and choose **Invite someone**.
 2. Enter a user name (3 to 32 characters: lowercase letters, digits, dot, dash and underscore) and the role.
 3. Optionally an email address: the link is sent there if [email is set up](Email-notifications.md), and the address becomes the account's once the link is used.
-4. Copy the **invitation link** and send it. It works once, within 24 hours. The new person sets their own password and, for admins and managers, a second factor.
+4. Copy the **invitation link** and send it. It works once, within 24 hours. The new person sets their own password and, for admins, managers and agencies, a second factor.
 
-For the role `user`, choose which sites the account gets on the account's page. You can change that at any time.
+For the roles `user` and `agency`, choose which sites the account gets on the account's page. You can change that at any time.
 
 ## Second factor
 
-Admins and managers always need a second factor (authenticator app or passkey). For users it is optional; you can require it per account under **Sign-in**.
+Admins, managers and agencies always need a second factor (authenticator app or passkey). For users it is optional; you can require it per account under **Sign-in**.
 
 To require it of **every** account, turn on **Require a second factor for every account** in the **Second factor** box at the bottom of the **Users** page. The panel first lists the accounts that have none yet. Those accounts can still log in, but only to set one up, and their API tokens stop working until they have. Turning the option off makes it optional for users again; a per-account setting applies again from then on.
 
@@ -56,7 +72,7 @@ To require it of **every** account, turn on **Require a second factor for every 
 Under **Your account → Sign-in and security** every account manages its own login:
 
 - **Password:** enter the current one and the new one twice. Your other sessions are logged out; the browser you are in stays logged in.
-- **Authenticator app (TOTP):** set it up, or turn it off with your password and a current code or recovery code. Admins and managers must keep a second factor, so they can turn it off only while they have a passkey.
+- **Authenticator app (TOTP):** set it up, or turn it off with your password and a current code or recovery code. Admins, managers and agencies must keep a second factor, so they can turn it off only while they have a passkey.
 - **Move to a new device:** for a new phone or another app, choose **Move to a new device**. Enter your password and a current code from the old app, or a recovery code if the old phone is gone. Scan the new QR code and enter the first code of the new app. Until then the old app keeps working. After that, the old app and the old recovery codes stop working, and you get new recovery codes.
 - **Passkeys:** add one with a name (for example the device), or remove one. A passkey counts as a second factor.
 

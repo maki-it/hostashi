@@ -196,7 +196,7 @@ func (n *Notifier) reaches(ctx context.Context, r store.NotifyRecipient, ev Even
 		return true, nil
 	case authz.RoleManager:
 		return ev.Site != "", nil
-	case authz.RoleUser:
+	case authz.RoleAgency, authz.RoleUser:
 		if ev.Site == "" {
 			return false, nil
 		}

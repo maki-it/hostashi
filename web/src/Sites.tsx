@@ -335,12 +335,16 @@ function siteColumns({ marks, disks, crons, backups }: ListData): Column<Site>[]
 // Sites is the list of sites (ADR-0037): a table that can be sorted and
 // filtered, with the choice kept in the address. "New site" opens the form
 // as its own view (?new=1). Each site's settings are on its own page.
-export function Sites({ query, onQuery, role = "user" }: QueryProps) {
+export function Sites({ query, onQuery, role = "user", maxSites = 0 }: QueryProps & { maxSites?: number }) {
   const { t } = useTranslation();
   const { sites, marks, php, error, load } = useSites();
   // The columns read their texts when they are built: build them again in another language.
   const lang = i18n.language;
-  const staff = role === "admin" || role === "manager";
+  // An agency creates sites while it holds fewer than its maximum
+  // (ADR-0088); its list holds exactly its own sites.
+  const agency = role === "agency";
+  const held = sites?.length ?? 0;
+  const canCreate = role === "admin" || role === "manager" || (agency && sites !== null && held < maxSites);
   const disks = usePerSite(
     (sites ?? []).filter((s) => s.state === "active" && hasAccount(s)).map((s) => s.name),
     loadDisk,
@@ -355,7 +359,7 @@ export function Sites({ query, onQuery, role = "user" }: QueryProps) {
     onQuery(next);
   };
 
-  if (staff && query.get("new") === "1") {
+  if (canCreate && query.get("new") === "1") {
     return (
       <>
         <PageHead title={t("sites.create.title")} description={t("sites.create.description")} />
@@ -374,9 +378,17 @@ export function Sites({ query, onQuery, role = "user" }: QueryProps) {
     <>
       <PageHead
         title={t("sites.list.title")}
-        description={t("sites.list.description")}
+        description={
+          agency ? (
+            <>
+              {t("sites.list.description")} {t("sites.list.quota", { count: maxSites, held, max: maxSites })}
+            </>
+          ) : (
+            t("sites.list.description")
+          )
+        }
         actions={
-          staff && (
+          canCreate && (
             <a className="ui-btn ui-btn-primary" href={formatHash({ page: "sites", query: new URLSearchParams({ new: "1" }) })}>
               <Plus size={16} aria-hidden="true" />
               {t("sites.list.new")}

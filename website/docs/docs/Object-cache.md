@@ -40,7 +40,7 @@ Other apps connect to the Unix socket `/run/hostashi-valkey/<site>/valkey.sock` 
 
 ## Size
 
-**For:** admins and managers.
+**For:** admins and managers, and agencies on their sites.
 { .hs-for }
 
 The size is 32 to 1024 MiB and at most half of the site's memory limit, so the cache cannot take the memory PHP needs. When the cache is full, it drops the entries used least recently. Change the size on the same card; the cache restarts and is empty afterwards.

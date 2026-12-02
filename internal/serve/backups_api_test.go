@@ -715,3 +715,63 @@ func TestExcludeSiteFromBackupsOverHTTP(t *testing.T) {
 		}
 	}
 }
+
+// An agency excludes its own sites from the backups and sees that on the
+// site, but learns nothing about other sites (ADR-0088, question 4).
+func TestAgencyExcludesOwnSiteOverHTTP(t *testing.T) {
+	e, lb, _ := newBackupAPI(t)
+	c := e.adminCookie(t)
+	readyRestores(t, e, lb, c, "blog", "shop")
+
+	path := func(name string) string { return "/api/v1/sites/" + name + "/backups/exclusion" }
+
+	if rec := e.do(t, reqOpts{method: "PUT", path: path("shop"), cookie: c}); rec.Code != http.StatusOK {
+		t.Fatalf("admin exclude shop: %d %s", rec.Code, rec.Body)
+	}
+
+	ada, aid := matrixLogin(t, e, c, "ada", "agency")
+	gina, gid := matrixLogin(t, e, c, "gina", "user")
+
+	for _, id := range []int64{aid, gid} {
+		if rec := e.do(t, reqOpts{method: "PUT", path: userPath(id, "/grants"), cookie: c, body: `{"sites":["blog"]}`}); rec.Code != http.StatusOK {
+			t.Fatalf("grant: %d %s", rec.Code, rec.Body)
+		}
+	}
+
+	// A user may not, an agency without the site gets the 404 of a missing
+	// site.
+	if rec := e.do(t, reqOpts{method: "PUT", path: path("blog"), cookie: gina}); rec.Code != http.StatusForbidden {
+		t.Errorf("user: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "DELETE", path: path("shop"), cookie: ada}); rec.Code != http.StatusNotFound {
+		t.Errorf("agency on another site: %d %s", rec.Code, rec.Body)
+	}
+
+	rec := e.do(t, reqOpts{method: "PUT", path: path("blog"), cookie: ada})
+
+	var out backupExclusionsJSON
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &out) != nil || len(out.Excluded) != 1 || out.Excluded[0].Site != "blog" {
+		t.Fatalf("agency exclude: %d %s", rec.Code, rec.Body)
+	}
+
+	// The site's snapshot list tells everyone with the site.
+	for _, who := range []*http.Cookie{ada, gina} {
+		if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/blog/backups", cookie: who}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"excluded":{"site":"blog"`) {
+			t.Errorf("site list: %d %s", rec.Code, rec.Body)
+		}
+	}
+
+	if rec := e.do(t, reqOpts{method: "DELETE", path: path("blog"), cookie: ada}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"excluded":[]`) {
+		t.Errorf("agency include: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/blog/backups", cookie: ada}); rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), `"excluded"`) {
+		t.Errorf("site list after include: %d %s", rec.Code, rec.Body)
+	}
+
+	// The admin still sees shop.
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/backups", cookie: c}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"excluded":[{"site":"shop"`) {
+		t.Errorf("admin info: %d %s", rec.Code, rec.Body)
+	}
+}

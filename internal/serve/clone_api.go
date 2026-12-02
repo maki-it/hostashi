@@ -11,8 +11,10 @@ import (
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/auth"
+	"github.com/maki-it/hostashi/internal/authz"
 	"github.com/maki-it/hostashi/internal/hosting"
 	"github.com/maki-it/hostashi/internal/openapi"
+	"github.com/maki-it/hostashi/internal/store"
 )
 
 // cloneIn starts a clone of the site (ADR-0070).
@@ -123,6 +125,8 @@ func cloneFail(log *slog.Logger, w http.ResponseWriter, err error, what string) 
 		writeError(w, http.StatusConflict, "no_space", err.Error())
 	case errors.Is(err, hosting.ErrCloneBusy):
 		writeError(w, http.StatusConflict, "clone_running", "a copy of this site is running")
+	case errors.Is(err, store.ErrSiteLimit):
+		writeError(w, http.StatusConflict, "site_limit_reached", "your account holds its maximum number of sites; ask an admin to raise it")
 	case errors.Is(err, hosting.ErrNotClone):
 		writeError(w, http.StatusNotFound, "not_a_clone", "the site is no staging clone of an existing site")
 	default:
@@ -147,8 +151,18 @@ func registerClones(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logg
 			return
 		}
 
+		// An agency's clone goes to the default pool and is granted to it,
+		// up to its maximum (ADR-0088).
+		if in.Pool != "" && !alsoAllowed(w, p, "pools:read") {
+			return
+		}
+
 		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
 		defer cancel()
+
+		if !authz.SeesAllSites(authz.Role(p.User.Role)) {
+			ctx = store.GrantNewSiteTo(ctx, p.User.ID)
+		}
 
 		s, err := svc.CloneSite(ctx, p.User.ID, r.PathValue("name"), hosting.CloneInput{Name: in.Name, Domain: in.Domain, Pool: in.Pool, Staging: in.Staging, Maintenance: in.Maintenance})
 		if err != nil {
