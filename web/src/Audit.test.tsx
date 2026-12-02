@@ -6,7 +6,7 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Audit } from "./Audit";
 import { setLanguage } from "./i18n";
-import { actionGroups, auditQuery, detailPairs, diffRows, exportUrl, localDay, type AuditEntry } from "./audit";
+import { actionGroups, auditQuery, detailPairs, diffRows, exportUrl, localDay, shortIp, type AuditEntry } from "./audit";
 
 const entry = (id: number, over: Partial<AuditEntry> = {}): AuditEntry => ({
   id,
@@ -164,5 +164,34 @@ describe("audit helpers", () => {
       ["b", '{"c":true}'],
       ["z", "1"],
     ]);
+  });
+
+  it("shortens long IPv6 addresses only", () => {
+    expect(shortIp("192.0.2.1")).toBe("192.0.2.1");
+    expect(shortIp("255.255.255.255")).toBe("255.255.255.255");
+    expect(shortIp("2001:db8::1")).toBe("2001:db8::1");
+    expect(shortIp("::ffff:192.0.2.1")).toBe("::ffff:192.0.2.1");
+    expect(shortIp("2a01:4f8:c012:3456:789a:bcde:f012:3456")).toBe("2a01:4f8:c012:…:3456");
+    expect(shortIp("fe80::1234:5678:9abc:def0:1111")).toBe("fe80::1234:…:1111");
+    expect(shortIp("2001:db8:1234:5678:9abc::")).toBe("2001:db8:1234:5678:9abc::");
+    expect(shortIp("fe80::1234:5678:9abc:def0%eth0")).toBe("fe80::1234:5678:9abc:def0%eth0");
+    expect(shortIp("")).toBe("");
+  });
+
+  it("shows a long IPv6 address short, in full in the tooltip, and copies it in full", async () => {
+    const user = userEvent.setup();
+    const ip = "2a01:4f8:c012:3456:789a:bcde:f012:3456";
+    stubAudit(() => ({ entries: [entry(1, { ip }), entry(2, { ip: "192.0.2.1" })], next: null }));
+    render(<Harness />);
+
+    await screen.findByRole("table", { name: "Audit log" });
+    expect(rows()[0]).toContain("2a01:4f8:c012:…:3456");
+    expect(rows()[0]).not.toContain(ip);
+    expect(rows()[1]).toContain("192.0.2.1");
+    const button = screen.getByRole("button", { name: `Copy IP address ${ip}` });
+    expect(button.getAttribute("title")).toBe(`${ip} (click to copy)`);
+    await user.click(button);
+    expect(await navigator.clipboard.readText()).toBe(ip);
+    expect(await within(button).findByRole("status")).toHaveProperty("textContent", "Copied");
   });
 });

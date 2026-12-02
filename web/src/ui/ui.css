@@ -1544,6 +1544,22 @@ html:has(.ui-files) {
   text-decoration: none;
   font-weight: 600;
 }
+/* The address in a row: a long IPv6 address is shortened in the middle, so
+   the column stays narrow; a click copies the full address. */
+.ui-audit-ip-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  white-space: nowrap;
+  cursor: copy;
+}
+.ui-audit-ip-copy:hover {
+  text-decoration: underline dotted;
+}
 .ui-filters .ui-input.ui-audit-ip {
   flex: 0 1 180px;
 }
