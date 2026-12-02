@@ -39,6 +39,18 @@ func TestRunRefusesRootAndBadNames(t *testing.T) {
 	if err := Export(ctx, Run{Database: "--all-databases", UID: 1000, GID: 1000, User: "u1", Password: "Secret-pass_12345"}, nil); !errors.Is(err, ErrFailed) {
 		t.Fatalf("option as name: %v", err)
 	}
+
+	// A foreign name may carry "-", but never lead with it, and only a
+	// dump takes one.
+	foreign := Run{Database: "-shop", Foreign: true, UID: 1000, GID: 1000, User: "u1", Password: "Secret-pass_12345"}
+	if err := Export(ctx, foreign, nil); !errors.Is(err, ErrFailed) {
+		t.Fatalf("foreign option as name: %v", err)
+	}
+
+	foreign.Database = "vr-magictouch"
+	if err := Import(ctx, foreign, strings.NewReader("")); !errors.Is(err, ErrFailed) {
+		t.Fatalf("foreign name on import: %v", err)
+	}
 }
 
 func TestDescribe(t *testing.T) {

@@ -165,9 +165,7 @@
   "import": {
     "intro": "Die Site existiert hier. Der Import kopiert die alten Dateien nach <code>cloudpanel-import</code> in ihrem Home und lässt das Web-Root, wie es ist. Führ ihn kurz vor der DNS-Umstellung noch einmal aus, für den letzten Abgleich.",
     "databases": "Zu kopierende Datenbanken für {{name}}",
-    "databasesHint": "Eine pro Zeile: die Datenbank auf dem alten Server, ein Leerzeichen, die Datenbank dieser Site hier.",
-    "siteHas": "Diese Site hat: {{list}}.",
-    "createFirst": "Leg die Datenbanken zuerst auf der Seite „Datenbanken“ an.",
+    "databasesHint": "Jede Datenbank wird vom alten Server in die gewählte Datenbank hier kopiert. Ändere den alten Namen, wenn er dort anders lautet.",
     "starting": "Wird gestartet…",
     "again": "{{name}} erneut importieren",
     "submit": "{{name}} importieren",
@@ -186,7 +184,24 @@
     "skipped": "Übersprungen",
     "dumps": "Datenbank-Dumps",
     "dumpFor": " für {{database}}",
-    "skippedEntries": "Übersprungene Einträge"
+    "skippedEntries": "Übersprungene Einträge",
+    "databasesList": "Zu kopierende Datenbanken",
+    "oldName": "Auf dem alten Server",
+    "hereName": "In diese Datenbank hier",
+    "oldNameRow": "Datenbank auf dem alten Server, Zeile {{row}}",
+    "hereNameRow": "Datenbank hier, Zeile {{row}}",
+    "choose": "Auswählen …",
+    "removeRow": "Zeile {{row}} entfernen",
+    "addDatabase": "Datenbank hinzufügen",
+    "noneChosen": "Keine Datenbanken: Es werden nur die Dateien kopiert.",
+    "loadingDatabases": "Lade die Datenbanken der Site …",
+    "create": "Neu anlegen",
+    "createNamed": "Neu anlegen: {{name}}",
+    "createHint": "Neue Datenbanken werden beim Start des Imports mit einem gleichnamigen Benutzer angelegt; das Passwort wird einmal angezeigt.",
+    "createdLabel": "Neue Datenbanken",
+    "createdTitle": "Speichere diese Passwörter jetzt",
+    "createdText": "Das Panel zeigt sie nur einmal. Trag sie nach dem Import in die Konfiguration der Site ein, zum Beispiel in wp-config.php.",
+    "copyPassword": "Passwort von {{name}} kopieren"
   },
   "loads": {
     "notStarted": "Nicht gestartet",
@@ -223,10 +238,15 @@
     "save": "Als Snippets von {{site}} speichern"
   },
   "dbMap": {
-    "line": "Zeile {{line}}: {{problem}}",
-    "pair": "Schreib die alte Datenbank, ein Leerzeichen und die Datenbank hier.",
     "twice": "{{name}} ist doppelt genannt.",
-    "tooMany": "Höchstens 50 Datenbanken pro Import."
+    "tooMany": "Höchstens 50 Datenbanken pro Import.",
+    "row": "Zeile {{row}}: {{problem}}",
+    "enterOld": "Gib den Namen auf dem alten Server ein.",
+    "oldChars": "1 bis 64 Zeichen: Buchstaben, Ziffern, _, $ und -, nicht mit - am Anfang.",
+    "reserved": "Das ist eine Datenbank des Servers selbst.",
+    "chooseHere": "Wähle die Datenbank hier.",
+    "exists": "{{name}} gibt es hier schon; wähle sie in der Liste.",
+    "newName": "{{name}} kann nicht angelegt werden: {{problem}}"
   },
   "errors": {
     "invalid_report": "Das ist kein gültiger Scan-Bericht: {{message}}. Erzeuge ihn mit hostashi cloudpanel scan -json -full.",

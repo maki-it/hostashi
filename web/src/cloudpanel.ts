@@ -243,24 +243,64 @@ export function hostProblem(host: string, port: string): string {
   return "";
 }
 
-// parseDBMap reads "old new" pairs, one per line. Empty lines are skipped.
-export function parseDBMap(text: string): { maps: DBMap[]; problem: string } {
-  const maps: DBMap[] = [];
+// A database on the old server was named by CloudPanel, not by Hostashi:
+// upper case and "-" occur there. Mirrors agentapi.ValidateForeignDBName.
+const oldDBNameRe = /^[A-Za-z0-9_$][A-Za-z0-9_$-]{0,63}$/;
+const serverSchemas = ["mysql", "information_schema", "performance_schema", "sys", "test"];
+
+// oldDBProblem checks the name of a database on the old server.
+export function oldDBProblem(name: string): string {
+  if (name === "") return i18n.t("migrate.dbMap.enterOld");
+  if (!oldDBNameRe.test(name)) return i18n.t("migrate.dbMap.oldChars");
+  if (serverSchemas.includes(name.toLowerCase())) return i18n.t("migrate.dbMap.reserved");
+  return "";
+}
+
+// DBRow is one line of the import form: a database on the old server and
+// the site's database here its dump is loaded into. With create set, the
+// database here is new: the panel creates it, named after the old one,
+// before the import starts.
+export type DBRow = { key: number; from: string; to: string; create: boolean };
+
+// newDBName derives a name for the database here from the old one: lower
+// case, anything but letters, digits and _ becomes _, and a name that does
+// not start with a letter gets "db_" in front.
+export function newDBName(old: string): string {
+  let n = old.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+  if (!/^[a-z]/.test(n)) n = "db_" + n;
+  return n.slice(0, 64);
+}
+
+// targetName is the database here a row loads into.
+export const targetName = (r: DBRow) => (r.create ? (r.from.trim() === "" ? "" : newDBName(r.from)) : r.to);
+
+// checkDBRows turns the rows into the request and the databases to create
+// first. The first problem names its row. here lists the site's databases:
+// a new one must not clash with them.
+export function checkDBRows(rows: DBRow[], here: string[] = []): { maps: DBMap[]; create: string[]; problem: string } {
+  const fail = (problem: string) => ({ maps: [], create: [], problem });
+  if (rows.length > 50) return fail(i18n.t("migrate.dbMap.tooMany"));
   const seen = new Set<string>();
-  const lines = text.split("\n").map((l) => l.trim()).filter((l) => l !== "");
-  for (const [i, line] of lines.entries()) {
-    const parts = line.split(/\s+/);
-    const at = (problem: string) => i18n.t("migrate.dbMap.line", { line: i + 1, problem });
-    if (parts.length !== 2) return { maps: [], problem: at(i18n.t("migrate.dbMap.pair")) };
-    const [from, to] = parts as [string, string];
-    const p = nameProblem("database", from) || nameProblem("database", to);
-    if (p) return { maps: [], problem: at(p) };
-    if (seen.has(to)) return { maps: [], problem: at(i18n.t("migrate.dbMap.twice", { name: to })) };
+  const maps: DBMap[] = [];
+  const create: string[] = [];
+  for (const [i, r] of rows.entries()) {
+    const at = (problem: string) => fail(i18n.t("migrate.dbMap.row", { row: i + 1, problem }));
+    const from = r.from.trim();
+    const p = oldDBProblem(from);
+    if (p) return at(p);
+    const to = targetName(r);
+    if (to === "") return at(i18n.t("migrate.dbMap.chooseHere"));
+    if (r.create) {
+      if (here.includes(to)) return at(i18n.t("migrate.dbMap.exists", { name: to }));
+      const np = nameProblem("database", to);
+      if (np) return at(i18n.t("migrate.dbMap.newName", { name: to, problem: np }));
+    }
+    if (seen.has(to)) return at(i18n.t("migrate.dbMap.twice", { name: to }));
     seen.add(to);
     maps.push({ from, to });
+    if (r.create) create.push(to);
   }
-  if (maps.length > 50) return { maps: [], problem: i18n.t("migrate.dbMap.tooMany") };
-  return { maps, problem: "" };
+  return { maps, create, problem: "" };
 }
 
 // cronLabel says what happens to the old site's cron jobs.

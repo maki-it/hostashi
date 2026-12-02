@@ -334,6 +334,46 @@ dd > .ui-badge {
   font-weight: var(--field-label-weight);
   color: var(--fg);
 }
+/* CloudPanel import: databases on the old server and here, one row each */
+.mig-dbs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.mig-dbs-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.mig-dbs-head {
+  font-size: var(--label-size);
+  color: var(--muted);
+}
+.mig-dbs-arrow {
+  color: var(--muted);
+}
+.mig-dbs-grid > .ui-select {
+  width: 100%;
+}
+@media (max-width: 719.98px) {
+  /* The old name above the database here and its remove button. */
+  .mig-dbs-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .mig-dbs-head,
+  .mig-dbs-grid > span[aria-hidden],
+  .mig-dbs-arrow {
+    display: none;
+  }
+  .mig-dbs-grid > input {
+    grid-column: 1 / -1;
+  }
+  .mig-dbs-grid > .ui-select {
+    margin-bottom: var(--space-3);
+  }
+}
+
 /* A group of form fields with a heading, one rule above each but the first */
 .ui-group {
   padding-top: var(--space-4);

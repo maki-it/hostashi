@@ -220,18 +220,28 @@ describe("Migrate", () => {
     // Created: the plan now skips it because it is here; import it.
     const files = within(await screen.findByRole("region", { name: "Files and databases" }));
     expect(screen.queryByRole("region", { name: "Create the site" })).not.toBeInTheDocument();
-    const area = files.getByRole("textbox", { name: /Databases to copy for shop/ });
-    expect(await files.findByText(/This site has: shop\./)).toBeInTheDocument();
-    await user.type(area, "shop_live");
+    // One row per database of the site, under the same name on the old server.
+    const old = await files.findByRole("textbox", { name: "Database on the old server, row 1" });
+    expect(old).toHaveValue("shop");
+    expect(files.getByRole("combobox", { name: "Database here, row 1" })).toHaveValue("shop");
+    await user.clear(old);
+    await user.type(old, "-shop");
     await user.click(files.getByRole("button", { name: "Import shop" }));
-    expect(files.getByRole("alert")).toHaveTextContent("Line 1: write the old database");
-    await user.clear(area);
-    await user.type(area, "shop_live shop");
+    expect(files.getByRole("alert")).toHaveTextContent("Row 1: Use 1 to 64 characters");
+    await user.clear(old);
+    await user.type(old, "Shop-Live");
+    // A second row takes no database twice.
+    await user.click(files.getByRole("button", { name: "Add database" }));
+    await user.type(files.getByRole("textbox", { name: "Database on the old server, row 2" }), "shop_log");
+    await user.selectOptions(files.getByRole("combobox", { name: "Database here, row 2" }), "shop");
+    await user.click(files.getByRole("button", { name: "Import shop" }));
+    expect(files.getByRole("alert")).toHaveTextContent("Row 2: shop is named twice.");
+    await user.click(files.getByRole("button", { name: "Remove row 2" }));
     await user.click(files.getByRole("button", { name: "Import shop" }));
     expect(calls).toContainEqual({
       method: "POST",
       path: `${base}/reports/r1/sites/shop/import`,
-      body: { databases: [{ from: "shop_live", to: "shop" }] },
+      body: { databases: [{ from: "Shop-Live", to: "shop" }] },
     });
     const status = within(await files.findByRole("region", { name: "Import of shop" }));
     expect(await status.findByText(/^Copying/)).toBeInTheDocument();
@@ -449,6 +459,51 @@ describe("Migrate", () => {
     expect(await screen.findByRole("button", { name: "Import shop again" })).toBeInTheDocument();
     // A failed import cannot be made the web root.
     expect(status.queryByRole("button", { name: "Use imported files as web root" })).not.toBeInTheDocument();
+  });
+
+  it("creates the databases a site does not have yet and shows their passwords once", async () => {
+    const user = userEvent.setup();
+    const report = { id: "r1", sites: 1, createdAt: "2026-11-19T09:00:00Z" };
+    let dbs: { name: string; site: string; users: string[]; createdAt: string }[] = [];
+    const calls = mockFetch({
+      [`GET ${base}/source`]: { body: readySource },
+      [`GET ${base}/reports`]: { body: { reports: [report] } },
+      [`GET ${base}/reports/r1`]: { body: { ...report, plan: plan([{ ...planSite("shop", "skip"), reasons: exists, exists: true }]) } },
+      "GET /api/v1/php/versions": { body: { installed: ["8.3"], supported: ["8.3"], legacy: [] } },
+      "GET /api/v1/databases": () => ({ body: { databases: dbs } }),
+      "POST /api/v1/sites/shop/databases": (b) => {
+        const name = (b as { name: string }).name;
+        dbs = [...dbs, { name, site: "shop", users: [name], createdAt: "" }];
+        return { status: 201, body: { name, site: "shop", users: [name], createdAt: "", password: "pw-" + name } };
+      },
+      [`GET ${base}/imports?site=shop`]: { body: { imports: [] } },
+      [`GET ${base}/sites/shop/cutover`]: noCutover,
+      [`POST ${base}/reports/r1/sites/shop/import`]: { status: 409, body: { error: { code: "conflict", message: "an import of shop is running" } } },
+    });
+    render(<Harness initial="report=r1&site=shop" />);
+    const files = within(await screen.findByRole("region", { name: "Files and databases" }));
+    // Without databases here, one row creates one named after the old.
+    const old = await files.findByRole("textbox", { name: "Database on the old server, row 1" });
+    expect(old).toHaveValue("");
+    await user.type(old, "Shop-Live");
+    expect(files.getByRole("option", { name: "Create new: shop_live" })).toBeInTheDocument();
+    expect(files.getByText(/created with a user of the same name/)).toBeInTheDocument();
+    await user.click(files.getByRole("button", { name: "Import shop" }));
+    expect(calls).toContainEqual({ method: "POST", path: "/api/v1/sites/shop/databases", body: { name: "shop_live", user: "shop_live" } });
+    expect(calls).toContainEqual({
+      method: "POST",
+      path: `${base}/reports/r1/sites/shop/import`,
+      body: { databases: [{ from: "Shop-Live", to: "shop_live" }] },
+    });
+    // The import failed, but the database exists now: the row chooses it,
+    // and its password is shown once.
+    expect(await files.findByRole("alert")).toBeInTheDocument();
+    expect(files.getByRole("combobox", { name: "Database here, row 1" })).toHaveValue("shop_live");
+    const created = within(screen.getByRole("region", { name: "New databases" }));
+    expect(created.getByText("pw-shop_live")).toBeInTheDocument();
+    await user.click(created.getByRole("button", { name: "I have saved it" }));
+    expect(screen.queryByRole("region", { name: "New databases" })).not.toBeInTheDocument();
+    expect(screen.queryByText("pw-shop_live")).not.toBeInTheDocument();
   });
 
   it("creates an imported site on a chosen storage pool", async () => {

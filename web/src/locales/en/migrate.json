@@ -165,9 +165,7 @@
   "import": {
     "intro": "The site exists here. The import copies the old files to <code>cloudpanel-import</code> in its home and leaves the web root as it is. Run it again shortly before the DNS switch for the final sync.",
     "databases": "Databases to copy for {{name}}",
-    "databasesHint": "One per line: the database on the old server, a space, the database of this site here.",
-    "siteHas": "This site has: {{list}}.",
-    "createFirst": "Create the databases on the Databases page first.",
+    "databasesHint": "Each database is copied from the old server into the chosen database here. Change the old name if it differs there.",
     "starting": "Starting…",
     "again": "Import {{name}} again",
     "submit": "Import {{name}}",
@@ -186,7 +184,24 @@
     "skipped": "Skipped",
     "dumps": "Database dumps",
     "dumpFor": " for {{database}}",
-    "skippedEntries": "Skipped entries"
+    "skippedEntries": "Skipped entries",
+    "databasesList": "Databases to copy",
+    "oldName": "On the old server",
+    "hereName": "Into this database here",
+    "oldNameRow": "Database on the old server, row {{row}}",
+    "hereNameRow": "Database here, row {{row}}",
+    "choose": "Choose…",
+    "removeRow": "Remove row {{row}}",
+    "addDatabase": "Add database",
+    "noneChosen": "No databases: only the files are copied.",
+    "loadingDatabases": "Loading the site's databases…",
+    "create": "Create new",
+    "createNamed": "Create new: {{name}}",
+    "createHint": "New databases are created with a user of the same name when the import starts; the password is shown once.",
+    "createdLabel": "New databases",
+    "createdTitle": "Save these passwords now",
+    "createdText": "The panel shows them only once. Put them into the site's configuration, for example wp-config.php, after the import.",
+    "copyPassword": "Copy the password of {{name}}"
   },
   "loads": {
     "notStarted": "Not started",
@@ -223,10 +238,15 @@
     "save": "Save as snippets of {{site}}"
   },
   "dbMap": {
-    "line": "Line {{line}}: {{problem}}",
-    "pair": "write the old database, a space and the database here.",
     "twice": "{{name}} is named twice.",
-    "tooMany": "At most 50 databases per import."
+    "tooMany": "At most 50 databases per import.",
+    "row": "Row {{row}}: {{problem}}",
+    "enterOld": "Enter the name on the old server.",
+    "oldChars": "Use 1 to 64 characters: letters, digits, _, $ and -, not starting with -.",
+    "reserved": "This is a database of the server itself.",
+    "chooseHere": "Choose the database here.",
+    "exists": "{{name}} exists here already; choose it in the list.",
+    "newName": "cannot create {{name}}: {{problem}}"
   },
   "errors": {
     "invalid_report": "This is not a valid scan report: {{message}}. Create it with hostashi cloudpanel scan -json -full.",

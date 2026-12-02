@@ -11,7 +11,7 @@ func TestCloudPanelImportDatabases(t *testing.T) {
 	base := CloudPanelImportRequest{Site: "blog", RemoteUser: "oldblog", DocRoot: "/home/oldblog/htdocs/blog.example.com"}
 
 	ok := base
-	ok.Databases = []CloudPanelDBMap{{From: "shop", To: "blog_shop"}, {From: "shop", To: "blog_shop2"}}
+	ok.Databases = []CloudPanelDBMap{{From: "shop", To: "blog_shop"}, {From: "shop", To: "blog_shop2"}, {From: "vr-Magic", To: "vr_magic"}}
 
 	if err := ok.Validate(); err != nil {
 		t.Fatal(err)
@@ -25,6 +25,8 @@ func TestCloudPanelImportDatabases(t *testing.T) {
 	for _, dbs := range [][]CloudPanelDBMap{
 		{{From: "shop", To: "x"}, {From: "blog", To: "x"}},
 		{{From: "shop; drop", To: "x"}},
+		{{From: "-shop", To: "x"}},
+		{{From: "shop", To: "vr-magic"}},
 		{{From: "shop", To: "mysql"}},
 		{{From: "shop", To: "hostashi_x"}},
 		{{From: "", To: "x"}},

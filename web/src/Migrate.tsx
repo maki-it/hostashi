@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ArrowLeft, Copy, ListChecks, MagnifyingGlass, Trash, UploadSimple } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, Copy, ListChecks, MagnifyingGlass, Plus, Trash, UploadSimple } from "@phosphor-icons/react";
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { ApiError } from "./api";
@@ -31,7 +31,9 @@ import {
   listReports,
   migrationMessage,
   newDBPassword,
-  parseDBMap,
+  checkDBRows,
+  type DBRow,
+  targetName,
   scanSourceHostKey,
   setSource,
   startImport,
@@ -45,7 +47,7 @@ import {
   type Report,
   type SourceInfo,
 } from "./cloudpanel";
-import { listDatabases } from "./databases";
+import { createDatabase, listDatabases, suggestUser, type Credentials } from "./databases";
 import { formatHash } from "./routes";
 import { getNode, type NodeStatus } from "./node";
 import { getPython, type PythonStatus } from "./python";
@@ -59,6 +61,7 @@ import {
   Field,
   IconButton,
   IconLink,
+  CopyValue,
   Notice,
   PageHead,
   Progress,
@@ -1190,12 +1193,20 @@ function CreateForm({ report, site, php, onChange }: { report: string; site: Pla
   );
 }
 
+// NEW is the select value of a database the site does not have yet: the
+// panel creates it, named after the old one, when the import starts. No
+// database name contains "+".
+const NEW = "+new";
+
 function ImportForm({ report, site, ready }: { report: string; site: PlanSite; ready: boolean }) {
-  const [dbs, setDbs] = useState("");
-  const [here, setHere] = useState<string[]>([]);
+  const [rows, setRows] = useState<DBRow[]>([]);
+  const [here, setHere] = useState<string[] | null>(null);
+  const [created, setCreated] = useState<Credentials[]>([]);
   const [job, setJob] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const nextKey = useRef(0);
+  const touched = useRef(false);
   const { t } = useTranslation();
 
   useEffect(() => {
@@ -1204,15 +1215,53 @@ function ImportForm({ report, site, ready }: { report: string; site: PlanSite; r
       .catch(() => undefined);
   }, [site.name]);
 
-  useEffect(() => {
-    listDatabases()
-      .then((all) => setHere(all.filter((d) => d.site === site.name).map((d) => d.name)))
-      .catch(() => setHere([]));
+  // One row per database the site has here, under the same name on the
+  // old server; without any, one row for a database to create. Rows the
+  // admin changed already are never replaced.
+  const loadHere = useCallback(async () => {
+    try {
+      const all = await listDatabases();
+      const names = all.filter((d) => d.site === site.name).map((d) => d.name);
+      setHere(names);
+      return names;
+    } catch {
+      setHere([]);
+      return [];
+    }
   }, [site.name]);
+
+  useEffect(() => {
+    void loadHere().then((names) => {
+      if (touched.current) return;
+      setRows(
+        names.length
+          ? names.map((n) => ({ key: nextKey.current++, from: n, to: n, create: false }))
+          : [{ key: nextKey.current++, from: "", to: "", create: true }],
+      );
+    });
+  }, [loadHere]);
+
+  function change(key: number, patch: Partial<DBRow>) {
+    touched.current = true;
+    setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  }
+
+  function add() {
+    touched.current = true;
+    setRows((rs) => {
+      const free = (here ?? []).find((n) => !rs.some((r) => !r.create && r.to === n));
+      return [...rs, { key: nextKey.current++, from: "", to: free ?? "", create: free === undefined }];
+    });
+  }
+
+  function remove(key: number) {
+    touched.current = true;
+    setRows((rs) => rs.filter((r) => r.key !== key));
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const { maps, problem } = parseDBMap(dbs);
+    const { maps, create, problem } = checkDBRows(rows, here ?? []);
     if (problem) {
       setError(problem);
       return;
@@ -1220,9 +1269,22 @@ function ImportForm({ report, site, ready }: { report: string; site: PlanSite; r
     setBusy(true);
     setError("");
     try {
+      // New databases first, each with a user of the same name; a failure
+      // stops before the import, and what was created stays chosen.
+      for (const name of create) {
+        const user = suggestUser(name);
+        const d = await createDatabase(site.name, name, user);
+        if (d.password) {
+          const creds = { database: d.name, user, password: d.password, host: "localhost" };
+          setCreated((cs) => [...cs, creds]);
+        }
+        setRows((rs) => rs.map((r) => (r.create && targetName(r) === name ? { ...r, create: false, to: name } : r)));
+      }
+      if (create.length) await loadHere();
       const j = await startImport(report, site.name, maps);
       setJob(j.id);
     } catch (err) {
+      if (create.length) await loadHere();
       setError(migrationMessage(err));
     } finally {
       setBusy(false);
@@ -1235,25 +1297,114 @@ function ImportForm({ report, site, ready }: { report: string; site: PlanSite; r
         <Trans i18nKey="migrate.import.intro" components={{ code: <code /> }} />
       </p>
       <form className="ui-stack" onSubmit={(e) => void submit(e)} noValidate>
-        <Field
-          label={t("migrate.import.databases", { name: site.name })}
-          hint={
-            t("migrate.import.databasesHint") +
-            " " +
-            (here.length ? t("migrate.import.siteHas", { list: here.join(", ") }) : t("migrate.import.createFirst"))
-          }
-        >
-          <textarea className="ui-input ui-textarea ui-mono" value={dbs} onChange={(e) => setDbs(e.target.value)} rows={2} spellCheck={false} />
-        </Field>
+        <fieldset className="ui-fieldset">
+          <legend>{t("migrate.import.databases", { name: site.name })}</legend>
+          <div className="mig-dbs">
+            {here === null ? (
+              <p aria-busy="true">{t("migrate.import.loadingDatabases")}</p>
+            ) : (
+              <>
+                <p className="ui-hint ui-flush">{t("migrate.import.databasesHint")}</p>
+                {rows.length > 0 ? (
+                  <div className="mig-dbs-grid" role="group" aria-label={t("migrate.import.databasesList")}>
+                    <span className="mig-dbs-head" aria-hidden="true">
+                      {t("migrate.import.oldName")}
+                    </span>
+                    <span aria-hidden="true" />
+                    <span className="mig-dbs-head" aria-hidden="true">
+                      {t("migrate.import.hereName")}
+                    </span>
+                    <span aria-hidden="true" />
+                    {rows.map((r, i) => (
+                      <Fragment key={r.key}>
+                        <input
+                          className="ui-input ui-mono"
+                          aria-label={t("migrate.import.oldNameRow", { row: i + 1 })}
+                          value={r.from}
+                          onChange={(e) => change(r.key, { from: e.target.value })}
+                          spellCheck={false}
+                          autoCapitalize="off"
+                          autoComplete="off"
+                        />
+                        <ArrowRight size={16} className="mig-dbs-arrow" aria-hidden="true" />
+                        <select
+                          className="ui-select ui-mono"
+                          aria-label={t("migrate.import.hereNameRow", { row: i + 1 })}
+                          value={r.create ? NEW : r.to}
+                          onChange={(e) => change(r.key, e.target.value === NEW ? { create: true, to: "" } : { create: false, to: e.target.value })}
+                        >
+                          {!r.create && r.to === "" && <option value="">{t("migrate.import.choose")}</option>}
+                          {here.map((n) => (
+                            <option key={n} value={n}>
+                              {n}
+                            </option>
+                          ))}
+                          <option value={NEW}>{targetName(r) ? t("migrate.import.createNamed", { name: targetName(r) }) : t("migrate.import.create")}</option>
+                        </select>
+                        <IconButton label={t("migrate.import.removeRow", { row: i + 1 })} icon={<Trash size={16} />} onClick={() => remove(r.key)} />
+                      </Fragment>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="ui-hint ui-flush">{t("migrate.import.noneChosen")}</p>
+                )}
+                {rows.some((r) => r.create) && <p className="ui-hint ui-flush">{t("migrate.import.createHint")}</p>}
+                <div className="ui-row">
+                  <Button small icon={<Plus size={16} aria-hidden="true" />} onClick={add} disabled={rows.length >= 50}>
+                    {t("migrate.import.addDatabase")}
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+        </fieldset>
         {error && <Notice tone="err" title={error} />}
         <div className="ui-row">
-          <Button type="submit" variant="primary" disabled={busy || !ready}>
+          <Button type="submit" variant="primary" disabled={busy || !ready || here === null}>
             {busy ? t("migrate.import.starting") : job ? t("migrate.import.again", { name: site.name }) : t("migrate.import.submit", { name: site.name })}
           </Button>
         </div>
       </form>
+      {created.length > 0 && <CreatedDatabases list={created} onClose={() => setCreated([])} />}
       {job && <ImportStatus id={job} />}
     </div>
+  );
+}
+
+// CreatedDatabases shows the passwords of the databases the import created,
+// once: the panel stores none. The old site's configuration (for example
+// wp-config.php) needs them after the move.
+function CreatedDatabases({ list, onClose }: { list: Credentials[]; onClose: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <section className="ui-stack ui-subsection" aria-label={t("migrate.import.createdLabel")}>
+      <Notice tone="warn" title={t("migrate.import.createdTitle")}>
+        {t("migrate.import.createdText")}
+      </Notice>
+      {list.map((c) => (
+        <dl key={c.database} className="ui-facts">
+          <dt>{t("databases.secret.database")}</dt>
+          <dd>
+            <code>{c.database}</code>
+          </dd>
+          <dt>{t("databases.secret.user")}</dt>
+          <dd>
+            <code>{c.user}</code>
+          </dd>
+          <dt>{t("databases.secret.host")}</dt>
+          <dd>
+            <code>{c.host}</code>
+          </dd>
+          <dt>{t("databases.secret.password")}</dt>
+          <dd>
+            <CopyValue value={c.password} label={t("migrate.import.copyPassword", { name: c.database })} />
+          </dd>
+        </dl>
+      ))}
+      <div className="ui-row">
+        <Button onClick={onClose}>{t("databases.secret.saved")}</Button>
+      </div>
+    </section>
   );
 }
 

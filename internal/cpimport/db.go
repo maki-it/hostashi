@@ -92,7 +92,7 @@ func dumpOne(ctx context.Context, c dumpConfig, h mariadb.SiteHome, sock, db, re
 	}()
 
 	run := mariadbctl.Run{
-		Database: db, UID: c.Home.UID, GID: c.Home.GID,
+		Database: db, Foreign: true, UID: c.Home.UID, GID: c.Home.GID,
 		User: agentapi.CloudPanelDBUser, Password: c.Password, Socket: sock,
 	}
 
