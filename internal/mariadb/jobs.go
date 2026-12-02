@@ -229,6 +229,7 @@ func (m *Manager) start(kind, database, rel string, asOwner bool) (agentapi.DBJo
 
 		if read != nil {
 			job.Read = read.Load()
+
 			delete(m.reading, id)
 		}
 

@@ -155,6 +155,7 @@ func TestForgetDBSizes(t *testing.T) {
 
 	now = now.Add(time.Minute)
 	f.sizes = map[string]int64{"shop_wp": 5 << 20}
+
 	s.forgetDBSizes(now)
 
 	if z, _ := s.DatabaseSizes(ctx); z.Bytes["shop_wp"] != 5<<20 || f.calls != 2 {
