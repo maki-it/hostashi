@@ -231,6 +231,49 @@ func TestRewrite(t *testing.T) {
 	}
 }
 
+// Progress writes go over the old record without emptying it first, so a
+// shorter record leaves spaces behind that still read as the same JSON.
+func TestRewritePadded(t *testing.T) {
+	dir := t.TempDir()
+	must(t, os.Chmod(dir, 0o700))
+
+	r := Import{ID: "0123456789abcdef", Site: "blog", State: agentapi.ImportRunning, SkippedPaths: []string{strings.Repeat("x", 500)}}
+	must(t, writeRecord(dir, r))
+
+	f, err := openRecord(dir, r.ID)
+	must(t, err)
+
+	defer f.Close()
+
+	before, err := f.Stat()
+	must(t, err)
+
+	r.SkippedPaths, r.Phase, r.Files = nil, agentapi.ImportPhaseFiles, 42
+	must(t, rewritePadded(f, r))
+
+	after, err := f.Stat()
+	must(t, err)
+
+	if after.Size() != before.Size() {
+		t.Fatalf("size %d, want %d", after.Size(), before.Size())
+	}
+
+	got, err := readRecord(dir, r.ID, owner())
+	must(t, err)
+
+	if got.Phase != agentapi.ImportPhaseFiles || got.Files != 42 || got.State != agentapi.ImportRunning {
+		t.Fatalf("%+v", got)
+	}
+
+	// The final write drops the phase.
+	r.Phase, r.State = "", agentapi.ImportDone
+	must(t, rewrite(f, r))
+
+	if got, err = readRecord(dir, r.ID, owner()); err != nil || got.Phase != "" || got.State != agentapi.ImportDone {
+		t.Fatalf("%+v %v", got, err)
+	}
+}
+
 // TestDrop runs Drop in a child process as root: it must end with no way
 // back and no supplementary groups.
 func TestDrop(t *testing.T) {

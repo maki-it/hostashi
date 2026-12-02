@@ -415,6 +415,34 @@ func TestCancel(t *testing.T) {
 	}
 }
 
+func TestProgress(t *testing.T) {
+	src := t.TempDir()
+	for _, n := range []string{"a", "b", "c", "d/e"} {
+		write(t, filepath.Join(src, n), "12345", 0o644)
+	}
+
+	var got []Stats
+
+	lim := Limits{ProgressEvery: time.Nanosecond, Progress: func(st Stats) { got = append(got, st) }}
+
+	st, err := Copy(context.Background(), remote(t), src, openDir(t, t.TempDir()), lim)
+	must(t, err)
+
+	if len(got) == 0 {
+		t.Fatal("no progress reported")
+	}
+
+	for i, p := range got {
+		if p.SkippedPaths != nil || p.Files > st.Files || (i > 0 && p.Files < got[i-1].Files) {
+			t.Fatalf("report %d: %+v (final %+v)", i, p, st)
+		}
+	}
+
+	if last := got[len(got)-1]; last.Files == 0 || last.Bytes == 0 {
+		t.Fatalf("counts never moved: %+v", got)
+	}
+}
+
 func TestRemoveAllReadOnlyDir(t *testing.T) {
 	dst := t.TempDir()
 	write(t, filepath.Join(dst, "ro/f"), "f", 0o644)

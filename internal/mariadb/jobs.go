@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -108,7 +109,12 @@ func (m *Manager) Job(id string) (agentapi.DBJob, error) {
 		return agentapi.DBJob{}, ErrJobNotFound
 	}
 
-	return *j, nil
+	out := *j
+	if r := m.reading[id]; r != nil {
+		out.Read = r.Load()
+	}
+
+	return out, nil
 }
 
 // wait blocks until the job has ended (tests; callers of the agent poll
@@ -179,6 +185,23 @@ func (m *Manager) start(kind, database, rel string, asOwner bool) (agentapi.DBJo
 	id := randomHex(8)
 	job := &agentapi.DBJob{ID: id, Kind: kind, Database: database, Path: rel, AsOwner: asOwner, State: agentapi.JobRunning, Started: time.Now().UTC()}
 
+	// An import counts what it read of the file, for its progress.
+	var read *atomic.Int64
+
+	if kind == "import" {
+		if fi, err := f.Stat(); err == nil {
+			job.Size = fi.Size()
+		}
+
+		read = new(atomic.Int64)
+
+		if m.reading == nil {
+			m.reading = map[string]*atomic.Int64{}
+		}
+
+		m.reading[id] = read
+	}
+
 	m.pruneJobs()
 	m.jobs[id] = job
 	m.busy[database] = true
@@ -196,13 +219,19 @@ func (m *Manager) start(kind, database, rel string, asOwner bool) (agentapi.DBJo
 
 		var err error
 		if asOwner {
-			err = m.runOwnerLoad(database, home, rel, f)
+			err = m.runOwnerLoad(database, home, rel, f, read)
 		} else {
-			err = m.runJob(kind, database, home, rel, f)
+			err = m.runJob(kind, database, home, rel, f, read)
 		}
 
 		m.mu.Lock()
 		defer m.mu.Unlock()
+
+		if read != nil {
+			job.Read = read.Load()
+
+			delete(m.reading, id)
+		}
 
 		delete(m.busy, database)
 		delete(m.done, id)
@@ -222,7 +251,7 @@ func (m *Manager) start(kind, database, rel string, asOwner bool) (agentapi.DBJo
 	return *job, nil
 }
 
-func (m *Manager) runJob(kind, database string, home SiteHome, rel string, f *os.File) (err error) {
+func (m *Manager) runJob(kind, database string, home SiteHome, rel string, f *os.File, read *atomic.Int64) (err error) {
 	ctx, cancel := context.WithTimeout(m.dumps.Ctx, m.dumps.MaxDuration)
 	defer cancel()
 
@@ -251,7 +280,7 @@ func (m *Manager) runJob(kind, database string, home SiteHome, rel string, f *os
 	gz := strings.HasSuffix(rel, ".gz")
 
 	if kind == "import" {
-		return m.importFile(ctx, run, rel, f, false)
+		return m.importFile(ctx, run, rel, f, false, read)
 	}
 
 	// Export: a failed or partial file is removed again.
@@ -289,7 +318,7 @@ func (m *Manager) runJob(kind, database string, home SiteHome, rel string, f *os
 // error code from mariadbctl.
 // runOwnerLoad loads a dump as the database's owner account (ADR-0030). The
 // owner is unlocked only for the load.
-func (m *Manager) runOwnerLoad(database string, home SiteHome, rel string, f *os.File) error {
+func (m *Manager) runOwnerLoad(database string, home SiteHome, rel string, f *os.File, read *atomic.Int64) error {
 	ctx, cancel := context.WithTimeout(m.dumps.Ctx, m.dumps.MaxDuration)
 	defer cancel()
 
@@ -309,16 +338,19 @@ func (m *Manager) runOwnerLoad(database string, home SiteHome, rel string, f *os
 
 	run := mariadbctl.Run{Database: database, UID: home.UID, GID: home.GID, User: user, Password: pw, Socket: m.dumps.Socket}
 
-	return m.importFile(ctx, run, rel, f, true)
+	return m.importFile(ctx, run, rel, f, true, read)
 }
 
 // importFile feeds the dump, gunzipped for .gz and optionally without its
 // DEFINER clauses, to the client.
-func (m *Manager) importFile(ctx context.Context, run mariadbctl.Run, rel string, f *os.File, stripDefiners bool) error {
+func (m *Manager) importFile(ctx context.Context, run mariadbctl.Run, rel string, f *os.File, stripDefiners bool, read *atomic.Int64) error {
 	var in io.Reader = f
+	if read != nil {
+		in = countingReader{r: f, n: read}
+	}
 
 	if strings.HasSuffix(rel, ".gz") {
-		zr, err := gzip.NewReader(f)
+		zr, err := gzip.NewReader(in)
 		if err != nil {
 			return fmt.Errorf("%w: not a gzip file", ErrFileUnsafe)
 		}
@@ -549,3 +581,17 @@ func OpenDumpFile(h SiteHome, rel string) (*os.File, error) { return openDump(h,
 // RemoveDumpFile removes a dump that CreateDumpFile made, below the home
 // and without following symlinks.
 func RemoveDumpFile(h SiteHome, rel string) error { return removeDump(h, rel) }
+
+// countingReader adds what it reads to n. For a gzip file it counts the
+// compressed bytes, so the progress compares with the file's size.
+type countingReader struct {
+	r io.Reader
+	n *atomic.Int64
+}
+
+func (c countingReader) Read(p []byte) (int, error) {
+	k, err := c.r.Read(p)
+	c.n.Add(int64(k))
+
+	return k, err
+}

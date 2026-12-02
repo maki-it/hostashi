@@ -64,6 +64,7 @@ export type ImportJob = {
   docRoot: string;
   dir: string;
   state: "queued" | "running" | "done" | "failed";
+  phase?: "databases" | "files";
   created: string;
   started?: string;
   finished?: string;
@@ -159,7 +160,8 @@ export const activateImport = (site: string) =>
 export type DumpLoad = {
   database: string;
   path: string;
-  job?: { id: string; state: "running" | "done" | "failed"; error?: string; started: string; finished?: string };
+  // size and read: the dump file and how much of it the load has read.
+  job?: { id: string; state: "running" | "done" | "failed"; error?: string; started: string; finished?: string; size?: number; read?: number };
   error?: string; // why the load could not start
 };
 const importPath = (id: string) => "/migrations/cloudpanel/imports/" + encodeURIComponent(id);

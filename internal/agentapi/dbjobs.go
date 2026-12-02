@@ -72,9 +72,13 @@ type DBJob struct {
 	Database string `json:"database"`
 	// Source is the database a copy reads (ADR-0070); Database is the one
 	// it loads into.
-	Source   string    `json:"source,omitempty"`
-	Path     string    `json:"path"`
-	AsOwner  bool      `json:"asOwner,omitempty"`
+	Source  string `json:"source,omitempty"`
+	Path    string `json:"path"`
+	AsOwner bool   `json:"asOwner,omitempty"`
+	// Size and Read are, for an import, the size of the dump file and how
+	// much of it the job has read: its progress.
+	Size     int64     `json:"size,omitempty"`
+	Read     int64     `json:"read,omitempty"`
 	State    string    `json:"state"`
 	Error    string    `json:"error,omitempty"` // fixed text, at most a line number and an error code
 	Started  time.Time `json:"started"`

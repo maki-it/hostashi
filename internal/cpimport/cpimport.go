@@ -328,7 +328,24 @@ func (a *Agent) prune(all []Import) {
 	}
 }
 
-func readRecord(dir, id string, ownerUID uint32) (Import, error) {
+// readRecord reads an import's record. The job rewrites it while it runs,
+// and its last write empties the file first, so a damaged read is tried
+// again a few times.
+func readRecord(dir, id string, ownerUID uint32) (r Import, err error) {
+	for range 3 {
+		if r, err = readRecordOnce(dir, id, ownerUID); err == nil || !errors.Is(err, errDamaged) {
+			return r, err
+		}
+
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	return r, err
+}
+
+var errDamaged = errors.New("cpimport: import record is damaged")
+
+func readRecordOnce(dir, id string, ownerUID uint32) (Import, error) {
 	raw, err := statefile.Read(dir, importFile(id), ownerUID, maxRecord)
 
 	switch {
@@ -344,7 +361,7 @@ func readRecord(dir, id string, ownerUID uint32) (Import, error) {
 	dec.DisallowUnknownFields()
 
 	if err := dec.Decode(&r); err != nil || r.ID != id {
-		return Import{}, fmt.Errorf("cpimport: import record %s is damaged", id)
+		return Import{}, fmt.Errorf("%w: %s", errDamaged, id)
 	}
 
 	return r, nil

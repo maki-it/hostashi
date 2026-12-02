@@ -25,6 +25,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -75,6 +76,8 @@ type Manager struct {
 	jobs  map[string]*agentapi.DBJob
 	busy  map[string]bool
 	done  map[string]chan struct{}
+	// reading counts the bytes a running import has read, by job.
+	reading map[string]*atomic.Int64
 
 	// Sessions of the web database tool (tool.go), by temporary user.
 	tools map[string]*toolSession

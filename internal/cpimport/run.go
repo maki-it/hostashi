@@ -3,6 +3,7 @@
 package cpimport
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -95,8 +96,21 @@ func RunOnce(ctx context.Context, cfg RunConfig, id string) error {
 	}
 	defer rec.Close()
 
-	st, dumps, err := run(ctx, cfg, r)
+	// While it runs, the record shows the phase and the counts so far; a
+	// failed write only costs the progress, not the import.
+	progress := func(phase string, st transfer.Stats) {
+		p := r
+		p.Phase = phase
+		p.Files, p.Bytes, p.Unchanged, p.Deleted, p.Skipped = st.Files, st.Bytes, st.Unchanged, st.Deleted, st.Skipped
 
+		if err := rewritePadded(rec, p); err != nil {
+			cfg.Log.WarnContext(ctx, "import progress", "id", id, "err", err)
+		}
+	}
+
+	st, dumps, err := run(ctx, cfg, r, progress)
+
+	r.Phase = ""
 	r.Dumps = dumps
 	r.Files, r.Bytes, r.Unchanged, r.Deleted, r.Skipped = st.Files, st.Bytes, st.Unchanged, st.Deleted, st.Skipped
 	r.SkippedPaths = st.SkippedPaths
@@ -118,7 +132,7 @@ func RunOnce(ctx context.Context, cfg RunConfig, id string) error {
 	return nil
 }
 
-func run(ctx context.Context, cfg RunConfig, r Import) (st transfer.Stats, dumps []string, err error) {
+func run(ctx context.Context, cfg RunConfig, r Import, progress func(string, transfer.Stats)) (st transfer.Stats, dumps []string, err error) {
 	home, err := siteHome(cfg.StateDir, r.Site, 0)
 	if err != nil {
 		return st, dumps, err
@@ -140,6 +154,8 @@ func run(ctx context.Context, cfg RunConfig, r Import) (st transfer.Stats, dumps
 	// takes root to start, and the dump files are made the same way as an
 	// export's (mariadb.CreateDumpFile).
 	if len(r.Databases) > 0 {
+		progress(agentapi.ImportPhaseDatabases, st)
+
 		pw, err := cfg.Source.DBPassword()
 		if err != nil {
 			return st, dumps, err
@@ -165,7 +181,12 @@ func run(ctx context.Context, cfg RunConfig, r Import) (st transfer.Stats, dumps
 	}
 	defer unix.Close(dst)
 
-	st, err = transfer.Copy(ctx, transfer.SFTP(client), r.DocRoot, dst, cfg.Limits)
+	progress(agentapi.ImportPhaseFiles, st)
+
+	lim := cfg.Limits
+	lim.Progress = func(st transfer.Stats) { progress(agentapi.ImportPhaseFiles, st) }
+
+	st, err = transfer.Copy(ctx, transfer.SFTP(client), r.DocRoot, dst, lim)
 
 	return st, dumps, err
 }
@@ -256,6 +277,26 @@ func openRecord(dir, id string) (*os.File, error) {
 	}
 
 	return os.NewFile(uintptr(fd), importFile(id)), nil
+}
+
+// rewritePadded writes a progress record over the old one without first
+// emptying the file, padded with spaces to at least the old length, so a
+// reader never sees an empty file (JSON ignores the trailing spaces).
+func rewritePadded(f *os.File, r Import) error {
+	b, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+
+	b = append(b, '\n')
+
+	if fi, err := f.Stat(); err == nil && fi.Size() > int64(len(b)) {
+		b = append(b, bytes.Repeat([]byte{' '}, int(fi.Size())-len(b))...)
+	}
+
+	_, err = f.WriteAt(b, 0)
+
+	return err
 }
 
 // rewrite replaces the record's content in place. A crash in between

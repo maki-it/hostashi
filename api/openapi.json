@@ -1661,6 +1661,9 @@
           "id": {
             "type": "string"
           },
+          "phase": {
+            "type": "string"
+          },
           "remoteUser": {
             "type": "string"
           },
@@ -2288,6 +2291,12 @@
           },
           "path": {
             "type": "string"
+          },
+          "read": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
           },
           "source": {
             "type": "string"
