@@ -1028,6 +1028,16 @@
       "BackupSnapshotList": {
         "additionalProperties": false,
         "properties": {
+          "excluded": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupExclusion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "snapshots": {
             "items": {
               "$ref": "#/components/schemas/BackupSnapshot"
@@ -20461,7 +20471,7 @@
           "backups"
         ],
         "x-hostashi-access": "action",
-        "x-hostashi-action": "backups.server:write"
+        "x-hostashi-action": "sites.backups.exclusion:write"
       },
       "put": {
         "operationId": "excludeSiteFromBackups",
@@ -20512,7 +20522,7 @@
           "backups"
         ],
         "x-hostashi-access": "action",
-        "x-hostashi-action": "backups.server:write"
+        "x-hostashi-action": "sites.backups.exclusion:write"
       }
     },
     "/api/v1/sites/{name}/backups/{snapshot}/restore": {

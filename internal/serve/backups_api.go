@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/auth"
+	"github.com/maki-it/hostashi/internal/authz"
 	"github.com/maki-it/hostashi/internal/backup"
 	"github.com/maki-it/hostashi/internal/openapi"
 	"github.com/maki-it/hostashi/internal/store"
@@ -192,6 +194,9 @@ type backupExclusionsJSON struct {
 
 type backupSnapshotListJSON struct {
 	Snapshots []agentapi.BackupSnapshot `json:"snapshots"`
+	// Excluded is set when the site is left out of the backups (ADR-0084),
+	// so whoever may see the site sees that too; only in a site's list.
+	Excluded *agentapi.BackupExclusion `json:"excluded,omitempty"`
 }
 
 // PanelSites lists the panel's sites; hosting.Service.List implements it.
@@ -604,7 +609,24 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 			s = []agentapi.BackupSnapshot{}
 		}
 
-		writeJSON(w, http.StatusOK, backupSnapshotListJSON{Snapshots: s})
+		out := backupSnapshotListJSON{Snapshots: s}
+
+		if site != "" {
+			info, err := b.Get(r.Context())
+			if err != nil {
+				backupFail(log, w, err, "read backup exclusions")
+
+				return
+			}
+
+			for _, e := range info.Excluded {
+				if e.Site == site {
+					out.Excluded = &e
+				}
+			}
+		}
+
+		writeJSON(w, http.StatusOK, out)
 	}
 
 	mux.Op("GET /api/v1/sites/{name}/backups", openapi.Operation{
@@ -659,20 +681,31 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 		}
 
 		log.InfoContext(r.Context(), "backup exclusion changed", "site", name, "excluded", on)
+
+		// An agency or a manager may change this; only an admin learns
+		// which other sites are left out (ADR-0088).
+		if !authz.Allowed(authz.Role(p.User.Role), "backups.server:read") {
+			x = slices.DeleteFunc(x, func(e agentapi.BackupExclusion) bool { return e.Site != name })
+		}
+
+		if x == nil {
+			x = []agentapi.BackupExclusion{}
+		}
+
 		writeJSON(w, http.StatusOK, backupExclusionsJSON{Excluded: x})
 	}
 
 	mux.Op("PUT /api/v1/sites/{name}/backups/exclusion", openapi.Operation{
 		ID: "excludeSiteFromBackups", Tag: "backups", Summary: "Leave a site's files and databases out of the backups from the next run on",
 		Out: backupExclusionsJSON{},
-	}, a.allow("backups.server:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	}, a.allow("sites.backups.exclusion:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 		exclude(w, r, p, true)
 	}))
 
 	mux.Op("DELETE /api/v1/sites/{name}/backups/exclusion", openapi.Operation{
 		ID: "includeSiteInBackups", Tag: "backups", Summary: "Back up an excluded site again from the next run on",
 		Out: backupExclusionsJSON{},
-	}, a.allow("backups.server:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	}, a.allow("sites.backups.exclusion:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 		exclude(w, r, p, false)
 	}))
 

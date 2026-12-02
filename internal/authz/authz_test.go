@@ -50,7 +50,7 @@ func TestDecidedRules(t *testing.T) {
 			authz.UsersRead, authz.SettingsRead, "sites:create", "sites:delete", "sites.domains:write",
 			"sites.tls:write", "sites.disabled:write", "sites.programs:write", "sites.php.mode:write", "limits:write",
 			"sites.snippets:write", "parked:write", "pages:write", "backups.server:read", "firewall:read",
-			"sites.pagecache.size:write", "sites.type:write", "sites.account:delete",
+			"sites.pagecache.size:write", "sites.type:write", "sites.account:delete", "sites.backups.exclusion:write",
 		},
 	}
 
@@ -87,7 +87,7 @@ func TestAgencyRules(t *testing.T) {
 		"sites:list", "sites:read", "sites:delete", "sites.domains:write", "sites.www:write", "sites.tls:write",
 		"sites.disabled:write", "sites.type:write", "sites.account:delete", "sites.git:write", "sites.deploy",
 		"sites.malware:manage", "sites.clone:refresh", "sites.pagecache.size:write", "sites.objectcache.size:write",
-		"backups:read", "backups:restore", "files:write", "databases:write", "cron:write", "ssh:write", "sites.logs:read",
+		"backups:read", "backups:restore", "sites.backups.exclusion:write", "files:write", "databases:write", "cron:write", "ssh:write", "sites.logs:read",
 	}
 	for _, a := range may {
 		if !authz.Allowed(authz.RoleAgency, a) {

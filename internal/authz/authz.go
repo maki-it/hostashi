@@ -196,6 +196,9 @@ var table = map[Action]Rule{
 	"sites.php.mode:write": mgrSite("sites:write"),
 	// The repository and the build commands of a Git deploy (ADR-0062).
 	"sites.git:write": agcSite("git:write"),
+	// Leaving the site out of the backups (ADR-0084); the admins see every
+	// exclusion on the backups page (ADR-0088, question 4).
+	"sites.backups.exclusion:write": agcSite("backups:write"),
 	// A deploy or rollback runs only what an admin or manager stored.
 	"sites.deploy": ownSite("git:deploy"),
 
