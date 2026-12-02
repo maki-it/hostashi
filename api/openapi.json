@@ -211,6 +211,9 @@
           "invited": {
             "type": "boolean"
           },
+          "maxSites": {
+            "type": "integer"
+          },
           "passkeys": {
             "type": "integer"
           },
@@ -232,6 +235,7 @@
           "id",
           "invitationExpiresAt",
           "invited",
+          "maxSites",
           "passkeys",
           "requireSecondFactor",
           "role",
@@ -9805,6 +9809,12 @@
           "disabled": {
             "type": [
               "boolean",
+              "null"
+            ]
+          },
+          "maxSites": {
+            "type": [
+              "integer",
               "null"
             ]
           },
@@ -29025,7 +29035,7 @@
             "session": []
           }
         ],
-        "summary": "Change role, disabled state or the second-factor rule of an account",
+        "summary": "Change role, disabled state, the second-factor rule or an agency's maximum number of sites of an account",
         "tags": [
           "users"
         ],

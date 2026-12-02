@@ -86,7 +86,7 @@ func TestAgencyRules(t *testing.T) {
 	may := []authz.Action{
 		"sites:list", "sites:read", "sites:delete", "sites.domains:write", "sites.www:write", "sites.tls:write",
 		"sites.disabled:write", "sites.type:write", "sites.account:delete", "sites.git:write", "sites.deploy",
-		"sites.malware:manage", "sites.clone:refresh", "sites.pagecache.size:write", "sites.objectcache.size:write",
+		"sites.malware:manage", "sites:create", "sites:clone", "sites.clone:refresh", "sites.pagecache.size:write", "sites.objectcache.size:write",
 		"backups:read", "backups:restore", "sites.backups.exclusion:write", "files:write", "databases:write", "cron:write", "ssh:write", "sites.logs:read",
 	}
 	for _, a := range may {
@@ -139,6 +139,11 @@ func TestUserActionsAreSiteBound(t *testing.T) {
 	for _, a := range authz.Actions() {
 		r, _ := authz.Lookup(a)
 		for _, role := range []authz.Role{authz.RoleUser, authz.RoleAgency} {
+			// An agency's new site is granted to it, up to its maximum.
+			if role == authz.RoleAgency && a == "sites:create" {
+				continue
+			}
+
 			if authz.Allowed(role, a) && !r.Site && !slices.Contains(unbound, a) {
 				t.Errorf("%s action %s is not bound to a site", role, a)
 			}

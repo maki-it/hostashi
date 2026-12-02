@@ -28,13 +28,16 @@ type Account struct {
 	Passkeys    int
 	// RequireSecondFactor is the admin's demand for the role user.
 	RequireSecondFactor bool
+	// MaxSites is how many sites an agency may hold before it can create
+	// no more (ADR-0088); only read for the role agency.
+	MaxSites int
 	// Invited is true while the account has no password yet or was reset.
 	Invited   bool
 	InviteEnd *time.Time // expiry of the open invitation, if any
 }
 
 const accountSelect = `
-SELECT u.id, u.username, u.role, u.disabled, u.totp_enabled, u.require_second_factor,
+SELECT u.id, u.username, u.role, u.disabled, u.totp_enabled, u.require_second_factor, u.max_sites,
        (SELECT count(*) FROM passkeys p WHERE p.user_id = u.id),
        u.password_hash = '', i.expires_at
   FROM users u LEFT JOIN invitations i ON i.user_id = u.id`
@@ -46,7 +49,7 @@ func scanAccount(sc interface{ Scan(...any) error }) (Account, error) {
 		end                       sql.NullInt64
 	)
 
-	if err := sc.Scan(&a.ID, &a.Username, &a.Role, &disabled, &totp, &req, &a.Passkeys, &invd, &end); err != nil {
+	if err := sc.Scan(&a.ID, &a.Username, &a.Role, &disabled, &totp, &req, &a.MaxSites, &a.Passkeys, &invd, &end); err != nil {
 		return Account{}, err
 	}
 
@@ -171,7 +174,12 @@ type AccountChange struct {
 	Role                *string
 	Disabled            *bool
 	RequireSecondFactor *bool
+	// MaxSites must be between 0 and MaxSitesLimit.
+	MaxSites *int
 }
+
+// MaxSitesLimit is the highest maximum number of sites of an agency.
+const MaxSitesLimit = 1000
 
 // guardLastAdmin fails with ErrLastAdmin if userID is an enabled admin and
 // no other enabled admin with a password exists: an admin who has not
@@ -263,6 +271,12 @@ func (s *Store) UpdateAccount(ctx context.Context, id int64, c AccountChange) (b
 	if c.RequireSecondFactor != nil {
 		if _, err := tx.ExecContext(ctx, `UPDATE users SET require_second_factor = ? WHERE id = ?`,
 			boolInt(*c.RequireSecondFactor), id); err != nil {
+			return Account{}, Account{}, fmt.Errorf("store: %w", err)
+		}
+	}
+
+	if c.MaxSites != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET max_sites = ? WHERE id = ?`, *c.MaxSites, id); err != nil {
 			return Account{}, Account{}, fmt.Errorf("store: %w", err)
 		}
 	}

@@ -5,9 +5,12 @@ package serve
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/maki-it/hostashi/internal/store"
 )
 
 type createdUser struct {
@@ -408,11 +411,52 @@ func TestAgencyOverHTTP(t *testing.T) {
 		}
 	}
 
-	// A change to user keeps the grant, a change to manager ends it.
+	// Creating sites: none until an admin sets a maximum; granted sites
+	// count against it (ADR-0088).
+	create := func(name, extra string) *httptest.ResponseRecorder {
+		return e.do(t, reqOpts{method: "POST", path: "/api/v1/sites", cookie: ada, body: `{"name":"` + name + `","domains":["` + name + `.example"]` + extra + `}`})
+	}
+
+	if rec := create("gamma", ""); rec.Code != http.StatusConflict || errCode(t, rec) != "site_limit_reached" {
+		t.Fatalf("without a maximum: %d %s", rec.Code, rec.Body)
+	}
+
+	for _, bad := range []string{`{"maxSites":-1}`, `{"maxSites":1001}`} {
+		if rec := e.do(t, reqOpts{method: "PUT", path: userPath(u.User.ID, ""), cookie: c, body: bad}); rec.Code != http.StatusUnprocessableEntity {
+			t.Errorf("%s: %d %s", bad, rec.Code, rec.Body)
+		}
+	}
+
+	if rec := e.do(t, reqOpts{method: "PUT", path: userPath(u.User.ID, ""), cookie: c, body: `{"maxSites":2}`}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"maxSites":2`) {
+		t.Fatalf("set maximum: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := create("gamma", `,"pool":"default"`); rec.Code != http.StatusForbidden {
+		t.Errorf("agency chooses a pool: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := create("gamma", ""); rec.Code != http.StatusCreated {
+		t.Fatalf("create within the maximum: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/gamma", cookie: ada}); rec.Code != http.StatusOK {
+		t.Errorf("own new site: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := create("delta", ""); rec.Code != http.StatusConflict || errCode(t, rec) != "site_limit_reached" {
+		t.Errorf("over the maximum: %d %s", rec.Code, rec.Body)
+	}
+
+	entries, _, err := e.st.AuditEntries(t.Context(), store.AuditFilter{Action: "user.update"}, 0, 5)
+	if err != nil || len(entries) == 0 || !strings.Contains(string(entries[0].Diff), `"maxSites"`) {
+		t.Errorf("audit of the maximum: %+v, %v", entries, err)
+	}
+
+	// A change to user keeps the grants, a change to manager ends them.
 	for _, step := range []struct {
 		role   string
 		grants string
-	}{{"user", `["alpha"]`}, {"agency", `["alpha"]`}, {"manager", `[]`}} {
+	}{{"user", `["alpha","gamma"]`}, {"agency", `["alpha","gamma"]`}, {"manager", `[]`}} {
 		if rec := e.do(t, reqOpts{method: "PUT", path: userPath(u.User.ID, ""), cookie: c, body: `{"role":"` + step.role + `"}`}); rec.Code != http.StatusOK {
 			t.Fatalf("role %s: %d %s", step.role, rec.Code, rec.Body)
 		}

@@ -22,16 +22,19 @@ type accountJSON struct {
 	TOTPEnabled bool   `json:"totpEnabled"`
 	Passkeys    int    `json:"passkeys"`
 	// RequireSecondFactor is the admin's demand for the role user;
-	// admins and managers need a second factor regardless.
-	RequireSecondFactor bool       `json:"requireSecondFactor"`
-	Invited             bool       `json:"invited"`
-	InviteEnd           *time.Time `json:"invitationExpiresAt"`
+	// admins, managers and agencies need a second factor regardless.
+	RequireSecondFactor bool `json:"requireSecondFactor"`
+	// MaxSites is how many sites an agency may hold before it can create
+	// no more (ADR-0088); 0 means it creates none. Other roles ignore it.
+	MaxSites  int        `json:"maxSites"`
+	Invited   bool       `json:"invited"`
+	InviteEnd *time.Time `json:"invitationExpiresAt"`
 }
 
 func toAccountJSON(a store.Account) accountJSON {
 	return accountJSON{
 		ID: a.ID, Username: a.Username, Role: a.Role, Disabled: a.Disabled, TOTPEnabled: a.TOTPEnabled,
-		Passkeys: a.Passkeys, RequireSecondFactor: a.RequireSecondFactor, Invited: a.Invited, InviteEnd: a.InviteEnd,
+		Passkeys: a.Passkeys, RequireSecondFactor: a.RequireSecondFactor, MaxSites: a.MaxSites, Invited: a.Invited, InviteEnd: a.InviteEnd,
 	}
 }
 
@@ -69,7 +72,7 @@ func usersFail(a authn, w http.ResponseWriter, err error, what string) {
 		writeError(w, http.StatusConflict, "not_grantee", "only accounts with the role user or agency get site grants; admins and managers reach every site")
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusUnprocessableEntity, "invalid_argument", "unknown site")
-	case errors.Is(err, auth.ErrInvalidRole), errors.Is(err, auth.ErrEmailInvalid):
+	case errors.Is(err, auth.ErrInvalidRole), errors.Is(err, auth.ErrEmailInvalid), errors.Is(err, auth.ErrInvalidMaxSites):
 		writeError(w, http.StatusUnprocessableEntity, "invalid_argument", err.Error())
 	case errors.Is(err, auth.ErrInvitationInvalid):
 		writeError(w, http.StatusNotFound, "invitation_invalid", "the invitation link is invalid or expired")
@@ -136,6 +139,8 @@ type userUpdateRequest struct {
 	Role                *string `json:"role"`
 	Disabled            *bool   `json:"disabled"`
 	RequireSecondFactor *bool   `json:"requireSecondFactor"`
+	// MaxSites sets an agency's maximum number of sites, 0 to 1000.
+	MaxSites *int `json:"maxSites"`
 }
 
 type grantsRequest struct {
@@ -288,7 +293,7 @@ func registerUsers(mux *routeMux, a authn, m *mailer) {
 	})
 
 	mux.Op("PUT /api/v1/users/{id}", openapi.Operation{
-		ID: "updateUser", Tag: "users", Summary: "Change role, disabled state or the second-factor rule of an account", In: userUpdateRequest{}, Out: accountJSON{},
+		ID: "updateUser", Tag: "users", Summary: "Change role, disabled state, the second-factor rule or an agency's maximum number of sites of an account", In: userUpdateRequest{}, Out: accountJSON{},
 	}, func(w http.ResponseWriter, r *http.Request) {
 		u, ok := a.sessionAllow(w, r, authz.UsersWrite)
 		if !ok {
@@ -305,14 +310,14 @@ func registerUsers(mux *routeMux, a authn, m *mailer) {
 			return
 		}
 
-		if in.Role == nil && in.Disabled == nil && in.RequireSecondFactor == nil {
-			writeError(w, http.StatusUnprocessableEntity, "invalid_argument", "role, disabled or requireSecondFactor is required")
+		if in.Role == nil && in.Disabled == nil && in.RequireSecondFactor == nil && in.MaxSites == nil {
+			writeError(w, http.StatusUnprocessableEntity, "invalid_argument", "role, disabled, requireSecondFactor or maxSites is required")
 
 			return
 		}
 
 		acc, err := a.svc.UpdateAccount(r.Context(), u, id, store.AccountChange{
-			Role: in.Role, Disabled: in.Disabled, RequireSecondFactor: in.RequireSecondFactor,
+			Role: in.Role, Disabled: in.Disabled, RequireSecondFactor: in.RequireSecondFactor, MaxSites: in.MaxSites,
 		}, clientIP(r))
 		if err != nil {
 			usersFail(a, w, err, "update user")

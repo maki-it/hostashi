@@ -157,7 +157,9 @@ var table = map[Action]Rule{
 	// The agcSite rows an agency may do on its granted sites as well: its
 	// customers' domains, certificates, deploys and the site's life
 	// (ADR-0088).
-	"sites:create":        manage("sites:write"),
+	// An agency creates sites up to its maximum and gets them granted
+	// (ADR-0088); the handler sees to both.
+	"sites:create":        {Scope: "sites:write", Roles: agencies},
 	"limits.presets:read": manage("limits:read"),
 	"pages:write":         manage("pages:write"),
 	"parked:read":         manage("sites:read"),
@@ -168,7 +170,7 @@ var table = map[Action]Rule{
 	// A clone is a new site with a copy of the source's files and data
 	// (ADR-0070); a refresh replaces the clone's with the source's again.
 	// The clone handler also asks for databases:write.
-	"sites:clone":         mgrSite("sites:write"),
+	"sites:clone":         agcSite("sites:write"),
 	"sites.clone:refresh": agcSite("sites:write"),
 	// Delete a site and park domains of it (ADR-0048); the handler also
 	// asks for parked:write.

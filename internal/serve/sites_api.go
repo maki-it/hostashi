@@ -404,6 +404,8 @@ func siteFail(log *slog.Logger, w http.ResponseWriter, err error, what string) {
 		writeError(w, http.StatusNotFound, "page_not_found", "no such page")
 	case errors.Is(err, hosting.ErrExists):
 		writeError(w, http.StatusConflict, "site_exists", "a site with this name exists")
+	case errors.Is(err, store.ErrSiteLimit):
+		writeError(w, http.StatusConflict, "site_limit_reached", "your account holds its maximum number of sites; ask an admin to raise it")
 	case errors.Is(err, hosting.ErrDomainTaken):
 		writeError(w, http.StatusConflict, "domain_taken", err.Error())
 	case errors.Is(err, hosting.ErrDomainReserved):
@@ -622,8 +624,18 @@ func registerSites(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 			in.Headers = &d
 		}
 
+		// An agency's sites go to the default pool (ADR-0088).
+		if in.Pool != "" && !alsoAllowed(w, p, "pools:read") {
+			return
+		}
+
 		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
 		defer cancel()
+
+		// An agency gets its new site granted, up to its maximum.
+		if !authz.SeesAllSites(authz.Role(p.User.Role)) {
+			ctx = store.GrantNewSiteTo(ctx, p.User.ID)
+		}
 
 		s, err := svc.Create(ctx, p.User.ID, hosting.CreateRequest{
 			Name: in.Name, Title: in.Title, Pool: in.Pool, PHP: in.PHP, Domains: in.Domains, TLS: in.TLS, HSTS: in.HSTS, Headers: in.Headers, Redirect: redirect, Proxy: proxy, App: app,
