@@ -44,7 +44,7 @@ Go to **Hosting → Sites → New site**. See [Sites](Sites.md).
 
 ## 6. Invite others
 
-Under **Administration → Users** you invite more people with the role `admin`, `manager` or `user`. Each gets a link to set their own password. See [Users and roles](Users-and-roles.md).
+Under **Administration → Users** you invite more people with the role `admin`, `manager`, `agency` or `user`. Each gets a link to set their own password. See [Users and roles](Users-and-roles.md).
 
 ## 7. Choose your language
 
