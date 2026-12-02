@@ -223,6 +223,15 @@
           "role": {
             "type": "string"
           },
+          "sites": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "totpEnabled": {
             "type": "boolean"
           },

@@ -16,6 +16,7 @@ import {
   inviteLink,
   listUsers,
   resetUser,
+  reachesAll,
   roleHint,
   roleName,
   roles,
@@ -30,7 +31,7 @@ import {
 } from "./users";
 
 type QueryProps = {
-  /** The address query: q, role, sort, dir; new=1 or user=<name> for one view. */
+  /** The address query: q, role, site, sort, dir; new=1 or user=<name> for one view. */
   query?: URLSearchParams;
   /** Replaces the query in the address without a new history entry. */
   onQuery?: (q: URLSearchParams) => void;
@@ -56,6 +57,31 @@ function StatusBadges({ a }: { a: Account }) {
       ) : (
         <Badge tone="warn">{t("users.status.noSecondFactor")}</Badge>
       )}
+    </span>
+  );
+}
+
+// SiteAccess says in the list which sites an account reaches: every site
+// for admins and managers, the granted ones for users and agencies. Long
+// lists end in a link to the account, where all of them are.
+const shownSites = 3;
+
+function SiteAccess({ a, total }: { a: Account; total: number }) {
+  const { t } = useTranslation();
+  if (reachesAll(a.role)) return <span className="ui-hint">{t("users.list.allSites", { count: total })}</span>;
+  const s = a.sites ?? [];
+  if (s.length === 0) return <span className="ui-hint">{t("users.list.noSites")}</span>;
+  const more = s.length - shownSites;
+  const listed = s.slice(0, more > 0 ? shownSites : s.length);
+  return (
+    <span>
+      {listed.map((name, i) => (
+        <span key={name}>
+          <a href={formatHash({ page: "sites", site: { name } })}>{name}</a>
+          {i < listed.length - 1 || more > 0 ? ", " : ""}
+        </span>
+      ))}
+      {more > 0 && <a href={usersHash({ user: a.username })}>{t("users.list.moreSites", { count: more })}</a>}
     </span>
   );
 }
@@ -192,6 +218,12 @@ export function Users({ me, query = new URLSearchParams(), onQuery = () => undef
       cell: (a) => roleName(a.role),
     },
     {
+      key: "sites",
+      header: t("users.list.sites"),
+      sortValue: (a) => (reachesAll(a.role) ? Number.MAX_SAFE_INTEGER : (a.sites?.length ?? 0)),
+      cell: (a) => <SiteAccess a={a} total={sites.length} />,
+    },
+    {
       key: "status",
       header: t("users.list.status"),
       sortValue: (a) => (a.disabled ? 0 : a.invited ? 1 : a.totpEnabled || a.passkeys > 0 ? 3 : 2),
@@ -221,7 +253,9 @@ export function Users({ me, query = new URLSearchParams(), onQuery = () => undef
 
   const q = (query.get("q") ?? "").trim().toLowerCase();
   const role = query.get("role") ?? "";
-  const shown = users.filter((u) => (!q || u.username.includes(q)) && (!role || u.role === role));
+  const site = query.get("site") ?? "";
+  const reaches = (u: Account) => !site || reachesAll(u.role) || (u.sites ?? []).includes(site);
+  const shown = users.filter((u) => (!q || u.username.includes(q)) && (!role || u.role === role) && reaches(u));
   const sortKey = query.get("sort");
   const sort: Sort | undefined = sortKey ? { key: sortKey, dir: query.get("dir") === "desc" ? "desc" : "asc" } : undefined;
 
@@ -258,6 +292,16 @@ export function Users({ me, query = new URLSearchParams(), onQuery = () => undef
               </option>
             ))}
           </select>
+          {sites.length > 0 && (
+            <select className="ui-select" aria-label={t("users.list.siteFilter")} value={site} onChange={(e) => set({ site: e.target.value })}>
+              <option value="">{t("users.list.anySite")}</option>
+              {sites.map((s) => (
+                <option key={s} value={s}>
+                  {t("users.list.reaches", { site: s })}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
         <Table
           label={t("users.title")}
@@ -595,6 +639,12 @@ function AccountView({ account: a, policy, self, sites, back, onChange, onLink, 
           </div>
         </form>
       </Card>
+
+      {reachesAll(a.role) && (
+        <Card title={t("users.account.sites")}>
+          <p className="ui-flush">{t("users.account.reachesAll", { name: a.username, role: roleName(a.role), count: sites.length })}</p>
+        </Card>
+      )}
 
       {isGrantee(a.role) && (
         <Card title={t("users.account.sites")}>
