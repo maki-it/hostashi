@@ -20,6 +20,8 @@ export type User = {
   theme?: string;
   /** The language of the panel (ADR-0071); missing means "auto", the browser's. */
   language?: Language;
+  /** An agency's sites and how many it may hold (ADR-0088). */
+  siteQuota?: { held: number; max: number };
 };
 
 export const needsSecondFactor = (u: User): boolean => !!u.secondFactorRequired && !u.secondFactor;

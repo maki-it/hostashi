@@ -133,9 +133,9 @@ describe("siteStatus and phpChoices", () => {
 });
 
 // ListHarness keeps the address query in state, as the app does.
-function ListHarness({ initial = "", role = "admin" }: { initial?: string; role?: string }) {
+function ListHarness({ initial = "", role = "admin", maxSites = 0 }: { initial?: string; role?: string; maxSites?: number }) {
   const [query, setQuery] = useState(new URLSearchParams(initial));
-  return <Sites query={query} onQuery={setQuery} role={role} />;
+  return <Sites query={query} onQuery={setQuery} role={role} maxSites={maxSites} />;
 }
 
 const shop: Site = { ...blog, name: "shop", php: "", domains: ["shop.example.com"], tls: { ...noTLS, enabled: true, error: "no DNS record" } };
@@ -274,6 +274,18 @@ describe("Sites", () => {
     render(<ListHarness />);
     expect(await screen.findByText("No sites yet.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "New site" })).toHaveAttribute("href", "#/sites?new=1");
+  });
+
+  it("lets an agency create sites only below its maximum (ADR-0088)", async () => {
+    mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [blog] } } });
+    const { unmount } = render(<ListHarness role="agency" maxSites={2} />);
+    expect(await screen.findByText(/You hold 1 of at most 2 sites\./)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "New site" })).toBeInTheDocument();
+    unmount();
+
+    render(<ListHarness role="agency" maxSites={1} />);
+    expect(await screen.findByText(/You hold 1 of at most 1 site\./)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "New site" })).toBeNull();
   });
 
   it("creates a site with the newest standard PHP and HTTPS", async () => {
@@ -1033,6 +1045,19 @@ describe("SitePage", () => {
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Disable site" })).toBeNull();
     expect(screen.queryByText("Danger zone")).toBeNull();
+  });
+
+  it("lets an agency change domains, disable and delete its site, but not park its domains", async () => {
+    mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [blog] } } });
+    const { unmount } = render(<PageHarness role="agency" />);
+    expect(await screen.findByRole("button", { name: "Delete" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Disable site" })).toBeInTheDocument();
+    expect(screen.queryByText(/park/i)).toBeNull();
+    unmount();
+
+    render(<PageHarness tab="domains" role="agency" />);
+    expect(await screen.findByRole("tab", { name: "Domains" })).toBeInTheDocument();
+    expect(screen.queryByText("An administrator or manager changes these settings.")).toBeNull();
   });
 
   it("shows a user the domains and HTTPS without letting them change them", async () => {

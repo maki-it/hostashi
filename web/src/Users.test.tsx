@@ -134,6 +134,33 @@ describe("Users", () => {
     expect(calls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({ requireSecondFactor: true });
   });
 
+  it("grants sites to an agency and sets its maximum number of sites", async () => {
+    const user = userEvent.setup();
+    const ada = { ...uma, id: 3, username: "ada", role: "agency", maxSites: 0 };
+    const calls = mockFetch({
+      "GET /api/v1/users": { body: { users: [kim, ada] } },
+      "GET /api/v1/sites": { body: { sites: [{ name: "alpha" }, { name: "beta" }] } },
+      "GET /api/v1/users/policy": { body: { requireSecondFactor: false } },
+      "GET /api/v1/users/3/grants": { body: { sites: ["alpha"] } },
+      "PUT /api/v1/users/3": (b) => ({ body: { ...ada, ...(b as object) } }),
+    });
+    render(<Harness initial="user=ada" />);
+    expect(await screen.findByRole("checkbox", { name: "alpha" })).toBeChecked();
+    // An agency always needs a second factor: no switch for it.
+    expect(screen.queryByRole("checkbox", { name: "Require a second factor" })).not.toBeInTheDocument();
+    expect(screen.getByText("Holds 1 of 0.")).toBeInTheDocument();
+
+    const max = screen.getByLabelText("Maximum number of sites");
+    await user.clear(max);
+    await user.type(max, "1001");
+    expect(screen.getByRole("button", { name: "Save maximum" })).toBeDisabled();
+    await user.clear(max);
+    await user.type(max, "5");
+    await user.click(screen.getByRole("button", { name: "Save maximum" }));
+    expect(await screen.findByText("Maximum: 5 sites.")).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({ maxSites: 5 });
+  });
+
   it("shows no actions for the own account", async () => {
     mockFetch({
       "GET /api/v1/users": { body: { users: [kim, uma] } },

@@ -44,11 +44,11 @@ export const pageLabel = (i: { page: NavPage }): string => i18n.t(`shell.nav.pag
 /** groupLabel is the heading of a group in the current language, "" for the top. */
 export const groupLabel = (id: GroupID | null): string => (id ? i18n.t(`shell.nav.groups.${id}`) : "");
 
-const all = ["admin", "manager", "user"] as const;
+const all = ["admin", "manager", "agency", "user"] as const;
 const staff = ["admin", "manager"] as const;
 const admin = ["admin"] as const;
 
-// The sidebar (ADR-0037) and the roles that see each page (ADR-0035). The
+// The sidebar (ADR-0037) and the roles that see each page (ADR-0035, ADR-0088). The
 // server decides what a role may do; this only hides what it cannot use.
 export const navGroups: readonly NavGroup[] = [
   { id: null, items: [{ page: "home", icon: SquaresFour, roles: all }] },
@@ -71,7 +71,8 @@ export const navGroups: readonly NavGroup[] = [
       { page: "system", icon: GearSix, roles: admin },
       { page: "pools", icon: HardDrives, roles: admin },
       { page: "php", icon: Code, roles: admin, also: ["node", "python"] },
-      { page: "backups", icon: ClockCounterClockwise, roles: admin },
+      // Everyone with a site sees its snapshots; the server part stays with admins.
+      { page: "backups", icon: ClockCounterClockwise, roles: all },
       { page: "firewall", icon: ShieldCheck, roles: admin },
     ],
   },
@@ -89,9 +90,15 @@ export const navGroups: readonly NavGroup[] = [
 
 const items = navGroups.flatMap((g) => g.items.map((item) => ({ ...item, group: g.id })));
 
-/** navItem returns the entry of a page and the id of its group. */
-export function navItem(page: Page) {
-  return items.find((i) => i.page === page || i.also?.includes(page));
+// For everyone but admins, Backups holds only the snapshots of their own
+// sites (ADR-0088), so it sits with the sites instead of the server.
+const siteBackupsGroup = (role: string, page: Page): GroupID | null | undefined => (role !== "admin" && page === "backups" ? "hosting" : undefined);
+
+/** navItem returns the entry of a page and the id of its group, as the role sees it. */
+export function navItem(page: Page, role = "admin") {
+  const item = items.find((i) => i.page === page || i.also?.includes(page));
+  const moved = item && siteBackupsGroup(role, item.page);
+  return item && moved ? { ...item, group: moved } : item;
 }
 
 /** canSee reports whether a role sees a page in the sidebar. */
@@ -102,6 +109,12 @@ export function canSee(role: string, page: Page): boolean {
 /** navFor returns the groups with the items a role sees; empty groups are left out. */
 export function navFor(role: string): NavGroup[] {
   return navGroups
-    .map((g) => ({ id: g.id, items: g.items.filter((i) => i.roles.includes(role)) }))
+    .map((g) => ({
+      id: g.id,
+      items: [
+        ...g.items.filter((i) => i.roles.includes(role) && (siteBackupsGroup(role, i.page) ?? g.id) === g.id),
+        ...items.filter((i) => i.roles.includes(role) && i.group !== g.id && siteBackupsGroup(role, i.page) === g.id),
+      ],
+    }))
     .filter((g) => g.items.length > 0);
 }

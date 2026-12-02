@@ -178,7 +178,8 @@ export function Overview({ user }: { user: User }) {
     void Promise.all([
       opt(true, listSitesMarked),
       opt(canSee(user.role, "health"), runDoctor),
-      opt(canSee(user.role, "backups"), getBackups),
+      // The server's backup state is for admins; the others see only their snapshots.
+      opt(user.role === "admin", getBackups),
       opt(canSee(user.role, "parked"), listParked),
       opt(canSee(user.role, "pools"), listPools),
     ]).then(async ([list, doctor, backups, parked, pools]) => {
@@ -275,7 +276,7 @@ export function Overview({ user }: { user: User }) {
             {siteNote && <p className="ui-hint ui-flush">{siteNote}</p>}
           </Stat>
         )}
-        {may("backups") && data.backups && (
+        {user.role === "admin" && data.backups && (
           <Stat title={t("overview.stats.backups")} href={formatHash({ page: "backups" })} link={t("overview.attention.openBackups")} facts={backupFacts(data.backups)}>
             {data.backups.status.finished ? (
               <>

@@ -9,6 +9,7 @@
   "roles": {
     "admin": "Admin",
     "manager": "Manager",
+    "agency": "Agentur",
     "user": "Benutzer"
   },
   "time": {

@@ -163,6 +163,9 @@ export const runBackup = () => request<void>("POST", "/backups/run");
 export const listSites = async () => (await request<{ sites: Site[] }>("GET", "/sites")).sites;
 export const siteSnapshots = async (site: string) =>
   (await request<{ snapshots: Snapshot[] }>("GET", "/sites/" + encodeURIComponent(site) + "/backups")).snapshots;
+/** siteBackups is a site's snapshots and, if the site is left out of the backups, since when (ADR-0084). */
+export const siteBackups = (site: string) =>
+  request<{ snapshots: Snapshot[]; excluded?: Exclusion }>("GET", "/sites/" + encodeURIComponent(site) + "/backups");
 export const startRestore = (site: string, snapshot: string) =>
   request<Restore>("POST", "/sites/" + encodeURIComponent(site) + "/backups/" + snapshot + "/restore");
 export const listDeleted = async () => (await request<{ sites: DeletedSite[] }>("GET", "/backups/deleted")).sites;

@@ -139,6 +139,8 @@
   "list": {
     "title": "Sites",
     "description": "Every site has its domains and certificate. PHP, static, Node.js and app sites also have their own Linux user; redirect and reverse proxy sites have none.",
+    "quota_one": "You hold {{held}} of at most {{max}} site.",
+    "quota_other": "You hold {{held}} of at most {{max}} sites.",
     "new": "New site",
     "filter": "Filter sites",
     "filterPlaceholder": "Filter by name or domain",

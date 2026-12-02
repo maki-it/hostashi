@@ -5,6 +5,7 @@
   },
   "title": "Backups",
   "description": "Scheduled restic backups of all sites and databases to an SFTP server, for example a Hetzner Storage Box, a NAS or another Linux server, or to S3-compatible object storage.",
+  "siteDescription": "The snapshots of your sites. Restore files or a database dump into the site; the server's backup target and schedule are set by an admin.",
   "backUpNow": "Back up now",
   "started": "Backup started. It runs in the background; reload this page to see the result.",
   "every_one": "every hour",
