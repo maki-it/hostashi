@@ -52,7 +52,11 @@ export type HostKey = { key: string; fingerprint: string };
 
 export type Deploy = {
   id: number;
+  // Counts the runs of the site from 1; the id is shared by all sites.
+  number: number;
   release: string;
+  // The number of the deploy that made the release; 0 when it is no longer known.
+  releaseNumber: number;
   kind: "deploy" | "rollback";
   source: "panel" | "api" | "webhook";
   commit: string;

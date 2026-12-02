@@ -28,8 +28,17 @@ var germanDeploySources = map[string]string{
 func DeployFailed(site string, d store.SiteDeploy) Event {
 	id := strconv.FormatInt(d.ID, 10)
 
-	lines := []string{"deploy " + id + " of the site " + site + " failed.", ""}
-	de := []string{"das Deploy " + id + " der Site " + site + " ist fehlgeschlagen.", ""}
+	// The mail names the run by the site's own count, as the panel does;
+	// the key stays on the id, which is unique across sites.
+	n := d.Number
+	if n == 0 {
+		n = d.ID
+	}
+
+	num := "#" + strconv.FormatInt(n, 10)
+
+	lines := []string{"deploy " + num + " of the site " + site + " failed.", ""}
+	de := []string{"das Deploy " + num + " der Site " + site + " ist fehlgeschlagen.", ""}
 
 	if d.Commit != "" {
 		c := d.Commit

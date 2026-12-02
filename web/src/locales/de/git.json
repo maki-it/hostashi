@@ -28,6 +28,7 @@
     "list": "Deploys von {{site}}",
     "commit": "Commit {{commit}} beim Git-Host",
     "rollbackTo": "Rollback auf Release {{release}}",
+    "rollbackToOld": "Rollback auf ein älteres Release",
     "release": "Release {{release}}",
     "hideLog": "Log ausblenden",
     "showLog": "Log zeigen",

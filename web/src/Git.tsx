@@ -234,13 +234,17 @@ function DeployRow(p: {
   return (
     <li className="ui-subsection ui-stack-tight">
       <div className="ui-row">
-        <strong>#{d.id}</strong>
+        <strong>#{d.number}</strong>
         <Badge tone={p.live ? "ok" : w.tone === "ok" ? "off" : w.tone}>{p.live ? t("git.words.live") : w.tone === "ok" ? (d.kind === "rollback" ? t("git.words.rollback") : d.releaseRemoved ? t("git.words.removed") : t("git.words.kept")) : w.word}</Badge>
         {d.commit && <CommitLink repo={p.repo} sha={d.commit} />}
         {d.message && <span>{d.message}</span>}
       </div>
       <p className="ui-hint ui-flush">
-        {d.kind === "rollback" ? t("git.deploys.rollbackTo", { release: d.release }) : t("git.deploys.release", { release: d.release })}
+        {d.kind === "rollback"
+          ? d.releaseNumber
+            ? t("git.deploys.rollbackTo", { release: d.releaseNumber })
+            : t("git.deploys.rollbackToOld")
+          : t("git.deploys.release", { release: d.releaseNumber })}
         {d.author && <> · {d.author}</>} · {sourceLabel(d.source)} · <RelTime iso={d.createdAt} />
         {d.startedAt && d.finishedAt && <> · {duration(d.startedAt, d.finishedAt)}</>}
       </p>
@@ -265,7 +269,7 @@ function DeployRow(p: {
         ) : (
           <>
             {log.truncated && <p className="ui-hint ui-flush">{t("git.deploys.truncated")}</p>}
-            <pre className="ui-code" aria-label={t("git.deploys.logLabel", { id: d.id })}>
+            <pre className="ui-code" aria-label={t("git.deploys.logLabel", { id: d.number })}>
               {log.log || t("git.deploys.emptyLog")}
             </pre>
           </>

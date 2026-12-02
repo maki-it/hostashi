@@ -38,6 +38,13 @@ var ErrDeployBusy = errors.New("store: a deploy of this site is running")
 type SiteDeploy struct {
 	ID     int64
 	SiteID int64
+	// Number counts the runs of the site from 1; the id is shared by all
+	// sites.
+	Number int64
+	// ReleaseNumber is the Number of the deploy that made Release: the
+	// run's own for a deploy, the target's for a rollback; 0 when that
+	// deploy is no longer in the history.
+	ReleaseNumber int64
 	// Release is the release directory below .deploy/releases: the run's
 	// id for a deploy, the target for a rollback.
 	Release string
@@ -60,7 +67,7 @@ type SiteDeploy struct {
 // Active reports whether the run is queued or running.
 func (d SiteDeploy) Active() bool { return d.State == DeployQueued || d.State == DeployRunning }
 
-const siteDeployColumns = `id, site_id, release_dir, kind, source, actor, commit_sha, author, message, state, error, created_at, started_at, finished_at, release_removed`
+const siteDeployColumns = `id, site_id, release_dir, kind, source, actor, commit_sha, author, message, state, error, created_at, started_at, finished_at, release_removed, number, release_number`
 
 func scanSiteDeploy(sc interface{ Scan(dest ...any) error }) (SiteDeploy, error) {
 	var (
@@ -71,7 +78,7 @@ func scanSiteDeploy(sc interface{ Scan(dest ...any) error }) (SiteDeploy, error)
 	)
 
 	if err := sc.Scan(&d.ID, &d.SiteID, &d.Release, &d.Kind, &d.Source, &actor, &d.Commit, &d.Author, &d.Message,
-		&d.State, &d.Error, &created, &started, &finished, &d.ReleaseRemoved); err != nil {
+		&d.State, &d.Error, &created, &started, &finished, &d.ReleaseRemoved, &d.Number, &d.ReleaseNumber); err != nil {
 		return SiteDeploy{}, err
 	}
 
@@ -89,8 +96,8 @@ func scanSiteDeploy(sc interface{ Scan(dest ...any) error }) (SiteDeploy, error)
 	return d, nil
 }
 
-// CreateSiteDeploy adds a queued run; a deploy's release is named by its
-// id. While another run of the site is queued or running it is
+// CreateSiteDeploy adds a queued run with the site's next number; a
+// deploy's release is named by its id. While another run of the site is queued or running it is
 // ErrDeployBusy.
 func (s *Store) CreateSiteDeploy(ctx context.Context, d SiteDeploy, now time.Time) (SiteDeploy, error) {
 	tx, err := s.w.BeginTx(ctx, nil)
@@ -114,14 +121,26 @@ func (s *Store) CreateSiteDeploy(ctx context.Context, d SiteDeploy, now time.Tim
 		actor = d.Actor
 	}
 
-	release := d.Release
-	if d.Kind == DeployKindDeploy {
-		release = "new"
+	// The history drops old runs but never all of them, so the newest
+	// number survives.
+	var number int64
+	if err := tx.QueryRowContext(ctx, `SELECT coalesce(max(number), 0) + 1 FROM site_deploys WHERE site_id = ?`,
+		d.SiteID).Scan(&number); err != nil {
+		return SiteDeploy{}, fmt.Errorf("store: %w", err)
 	}
 
-	res, err := tx.ExecContext(ctx, `INSERT INTO site_deploys (site_id, release_dir, kind, source, actor, commit_sha, author, message, state, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?)`,
-		d.SiteID, release, d.Kind, d.Source, actor, d.Commit, d.Author, d.Message, now.Unix())
+	release, releaseNumber := d.Release, number
+	if d.Kind == DeployKindDeploy {
+		release = "new"
+	} else if err := tx.QueryRowContext(ctx, `SELECT coalesce((SELECT number FROM site_deploys
+WHERE site_id = ? AND kind = 'deploy' AND release_dir = ? ORDER BY id DESC LIMIT 1), 0)`,
+		d.SiteID, release).Scan(&releaseNumber); err != nil {
+		return SiteDeploy{}, fmt.Errorf("store: %w", err)
+	}
+
+	res, err := tx.ExecContext(ctx, `INSERT INTO site_deploys (site_id, release_dir, kind, source, actor, commit_sha, author, message, state, created_at, number, release_number)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?)`,
+		d.SiteID, release, d.Kind, d.Source, actor, d.Commit, d.Author, d.Message, now.Unix(), number, releaseNumber)
 	if err != nil {
 		return SiteDeploy{}, fmt.Errorf("store: %w", err)
 	}
@@ -149,7 +168,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?)`,
 		return SiteDeploy{}, fmt.Errorf("store: %w", err)
 	}
 
-	d.ID, d.Release, d.State, d.Error = id, release, DeployQueued, ""
+	d.ID, d.Number, d.ReleaseNumber, d.Release, d.State, d.Error = id, number, releaseNumber, release, DeployQueued, ""
 	d.Created, d.Started, d.Finished = now.UTC().Truncate(time.Second), time.Time{}, time.Time{}
 
 	return d, nil

@@ -57,7 +57,9 @@ const sshGit: GitSetting = {
 
 const run = (id: number, o: Partial<Deploy> = {}): Deploy => ({
   id,
+  number: id,
   release: String(id),
+  releaseNumber: id,
   kind: "deploy",
   source: "panel",
   commit: "ab".repeat(20),
@@ -252,6 +254,28 @@ describe("GitSettings", () => {
     expect(list.getByText("Kept")).toBeInTheDocument();
     expect(list.getByText("Removed")).toBeInTheDocument();
     expect(list.getAllByRole("button", { name: "Roll back to this release" })).toHaveLength(1);
+  });
+
+  it("names runs by the site's own count, not the id", async () => {
+    const ready = { ...sshGit, hostKey: "ssh-ed25519 AAAAhost", hostKeyFingerprint: "SHA256:abc" };
+    mockFetch({
+      ["GET " + base + "/git"]: { body: ready },
+      ["GET " + base + "/deploys"]: {
+        body: [
+          run(72, { number: 3, kind: "rollback", release: "5", releaseNumber: 0 }),
+          run(71, { number: 2, kind: "rollback", release: "69", releaseNumber: 1 }),
+          run(69, { number: 1, releaseNumber: 1 }),
+        ],
+      },
+    });
+    render(<GitSettings site={site} canEdit={false} />);
+
+    const list = within(await screen.findByLabelText("Deploys of blog"));
+    expect(list.getByText("#1")).toBeInTheDocument();
+    expect(list.queryByText("#69")).not.toBeInTheDocument();
+    expect(list.getByText(/^Release 1/)).toBeInTheDocument();
+    expect(list.getByText(/^Rollback to release 1/)).toBeInTheDocument();
+    expect(list.getByText(/^Rollback to an older release/)).toBeInTheDocument();
   });
 
   it("shows the webhook secret once", async () => {
