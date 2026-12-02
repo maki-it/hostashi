@@ -40,25 +40,25 @@ Without impersonation the admin can only guess what a user sees, or ask for the 
 
 ### How it works
 
-4. Migration 0082 adds to `sessions` the columns `impersonating_id` (references `users`, `ON DELETE SET NULL`) and `impersonation_expires_at`. Starting sets both on the admin's own session row; no new cookie and no new token.
-5. On every request with that session the principal is built for the **target** (its role, grants, second-factor state), and carries the admin as `Impersonator`. Before that, the server checks again that the admin is still an enabled admin and the target still an enabled non-admin; if not, the impersonation ends and the request continues as the admin.
-6. **Time limit: 60 minutes**, not extended by activity; afterwards the session is the admin's again and the panel says so. It also ends with the admin's session (logout, 12-hour limit, the admin being disabled), and when the target is disabled, deleted or made an admin.
-7. **The admin gets exactly the user's rights, never more**: what the user cannot do answers `403`/`404` as it would for the user. Server settings, the Users page and the audit log are therefore out of reach until the admin goes back.
-8. **Blocked while impersonating**, also where the user could do it: password, TOTP, passkeys, account email, API tokens (create, list, delete), approving a CLI device login, changing the user's preferences, starting another impersonation. These change the user's credentials or create something that outlives the impersonation. The answer is `403 impersonation_active`. One `authz` rule enforces it, and the route matrix test of ADR-0035 gets an "impersonating admin" principal for every route.
-9. **Back to admin:** `DELETE /api/v1/auth/impersonation` clears the two columns. Apart from it, the only account routes allowed while impersonating are `GET /api/v1/auth/me` and logout (which ends the admin's whole session).
-10. CSRF protection is unchanged: start and end are unsafe methods on the same `SameSite=Strict` cookie and pass the same-origin check.
+1. Migration 0082 adds to `sessions` the columns `impersonating_id` (references `users`, `ON DELETE SET NULL`) and `impersonation_expires_at`. Starting sets both on the admin's own session row; no new cookie and no new token.
+2. On every request with that session the principal is built for the **target** (its role, grants, second-factor state), and carries the admin as `Impersonator`. Before that, the server checks again that the admin is still an enabled admin and the target still an enabled non-admin; if not, the impersonation ends and the request continues as the admin.
+3. **Time limit: 60 minutes**, not extended by activity; afterwards the session is the admin's again and the panel says so. It also ends with the admin's session (logout, 12-hour limit, the admin being disabled), and when the target is disabled, deleted or made an admin.
+4. **The admin gets exactly the user's rights, never more**: what the user cannot do answers `403`/`404` as it would for the user. Server settings, the Users page and the audit log are therefore out of reach until the admin goes back.
+5. **Blocked while impersonating**, also where the user could do it: password, TOTP, passkeys, account email, API tokens (create, list, delete), approving a CLI device login, changing the user's preferences, starting another impersonation. These change the user's credentials or create something that outlives the impersonation. The answer is `403 impersonation_active`. One `authz` rule enforces it, and the route matrix test of ADR-0035 gets an "impersonating admin" principal for every route.
+6. **Back to admin:** `DELETE /api/v1/auth/impersonation` clears the two columns. Apart from it, the only account routes allowed while impersonating are `GET /api/v1/auth/me` and logout (which ends the admin's whole session).
+7. CSRF protection is unchanged: start and end are unsafe methods on the same `SameSite=Strict` cookie and pass the same-origin check.
 
 ### Audit log
 
-11. Every entry written while impersonating keeps `user_id`/`actor` = the **user** (so the account's history stays complete) and fills a new column **`impersonator`** with the admin's username (migration 0082, `''` otherwise, protected by the append-only trigger). It comes from the request context, like the MCP marker today, so no call site changes.
-12. Start and end are entries of their own, written as the admin: `auth.impersonation.start` (target, expiry) and `auth.impersonation.end` (target, reason: `back`, `expired`, `logout`, `target_changed`).
-13. The audit log page shows "kim as bob" in the actor column and gets a filter "impersonated actions". The API gains the filter `impersonator`.
+1. Every entry written while impersonating keeps `user_id`/`actor` = the **user** (so the account's history stays complete) and fills a new column **`impersonator`** with the admin's username (migration 0082, `''` otherwise, protected by the append-only trigger). It comes from the request context, like the MCP marker today, so no call site changes.
+2. Start and end are entries of their own, written as the admin: `auth.impersonation.start` (target, expiry) and `auth.impersonation.end` (target, reason: `back`, `expired`, `logout`, `target_changed`).
+3. The audit log page shows "kim as bob" in the actor column and gets a filter "impersonated actions". The API gains the filter `impersonator`.
 
 ### Panel
 
-14. Users page: a row action "Sign in as" ("Als … anmelden") for eligible accounts. The dialog names the target clearly (bold username, as on every confirmation) and asks for the TOTP code or a passkey.
-15. While impersonating, a banner that cannot be closed stays at the top of every page: "You are signed in as **bob** (manager) · 42 min left · Back to admin". Language and time zone stay the admin's.
-16. `GET /api/v1/auth/me` returns `impersonator` (id, username, expiresAt) so the panel can show the banner and the remaining time.
+1. Users page: a row action "Sign in as" ("Als … anmelden") for eligible accounts. The dialog names the target clearly (bold username, as on every confirmation) and asks for the TOTP code or a passkey.
+2. While impersonating, a banner that cannot be closed stays at the top of every page: "You are signed in as **bob** (manager) · 42 min left · Back to admin". Language and time zone stay the admin's.
+3. `GET /api/v1/auth/me` returns `impersonator` (id, username, expiresAt) so the panel can show the banner and the remaining time.
 
 ### API
 
