@@ -702,6 +702,7 @@ const routes = [
   ["GET", /^\/users$/, () => ({ users: accounts })],
   ["GET", /^\/users\/policy$/, () => ({ requireSecondFactor: false })],
   ["GET", /^\/databases$/, () => ({ databases })],
+  ["GET", /^\/sites\/([^/]+)\/databases$/, (m) => ({ databases: databases.filter((d) => d.site === m[1]) })],
   ["GET", /^\/db-servers$/, () => ({ servers: dbServers })],
   ["GET", /^\/backups$/, () => backups],
   ["POST", /^\/backups\/test$/, () => ({ $status: 202, body: { running: true, started: day(0) } })],

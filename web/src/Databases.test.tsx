@@ -91,6 +91,12 @@ describe("Databases", () => {
     expect(await screen.findByRole("link", { name: "shop_db" })).toHaveAttribute("href", "#/databases?db=shop_db");
   });
 
+  it("preselects the site a status tile came from", async () => {
+    mockFetch({ ...sites, "GET /api/v1/databases": { body: { databases: [] } } });
+    render(<Harness initial="new=1&site=shop" />);
+    expect(await screen.findByLabelText("Site")).toHaveValue("shop");
+  });
+
   it("creates a database without a user and shows no password", async () => {
     const user = userEvent.setup();
     const calls = mockFetch({

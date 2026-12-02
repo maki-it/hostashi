@@ -38,6 +38,7 @@ function routes(extra: Record<string, { status?: number; body?: unknown }> = {})
       body: { statusKnown: true, jobs: [{ ...job, id: 1, command: "./backup.sh", paused: false, status: { running: false, result: "exit-code", exitStatus: 3, lastStart: 1795600000 } }] },
     },
     ["GET " + base + "/git"]: { body: { configured: false } },
+    ["GET " + base + "/databases"]: { body: { databases: [] } },
     ...extra,
   });
 }
@@ -64,6 +65,40 @@ describe("StatusTiles", () => {
     // No Git tile without a repository, no backup tile for non-admins.
     expect(tiles.queryByRole("link", { name: /Git deploy/ })).toBeNull();
     expect(tiles.queryByRole("link", { name: /Backup/ })).toBeNull();
+  });
+
+  it("lists the databases of the site with their size", async () => {
+    const db = (name: string, sizeBytes?: number) => ({ name, site: "blog", server: "localhost", users: [name], createdAt: "2026-11-19T08:00:00Z", ...(sizeBytes === undefined ? {} : { sizeBytes }) });
+    routes({
+      ["GET " + base + "/limits"]: {
+        body: { ...limits, limits: { diskBytes: 10 * GiB, databaseBytes: 2 * GiB }, databaseUsage: { bytes: 1.7 * GiB, databases: 4, percent: 85, level: "warning", measuredAt: 1 } },
+      },
+      ["GET " + base + "/databases"]: { body: { databases: [db("blog_wp", GiB), db("blog_shop", 0.5 * GiB), db("blog_log", 0.2 * GiB), db("blog_ext")] } },
+    });
+    render(<StatusTiles site={blog} groups={groupsForSite(blog)} admin={false} />);
+    const tile = await within(screen.getByRole("list", { name: "Status of blog" })).findByRole("link", { name: /Databases/ });
+    expect(tile).toHaveTextContent("4 databases");
+    expect(tile).toHaveTextContent("1.7 GiB of 2 GiB · blog_wp, blog_shop, blog_log and 1 more");
+    expect(tile).toHaveAttribute("href", "#/databases?site=blog");
+    expect(tile).toHaveAttribute("data-tone", "warn");
+  });
+
+  it("offers to create the first database", async () => {
+    routes();
+    render(<StatusTiles site={blog} groups={groupsForSite(blog)} admin={false} />);
+    const tile = await within(screen.getByRole("list", { name: "Status of blog" })).findByRole("link", { name: /Databases/ });
+    expect(tile).toHaveTextContent("No databases");
+    expect(tile).toHaveTextContent("Create a database");
+    expect(tile).toHaveAttribute("href", "#/databases?new=1&site=blog");
+    expect(tile).not.toHaveAttribute("data-tone");
+  });
+
+  it("names external databases without a size", async () => {
+    routes({ ["GET " + base + "/databases"]: { body: { databases: [{ name: "crm", site: "blog", server: "db1", users: [], createdAt: "2026-11-19T08:00:00Z" }] } } });
+    render(<StatusTiles site={blog} groups={groupsForSite(blog)} admin={false} />);
+    const tile = await within(screen.getByRole("list", { name: "Status of blog" })).findByRole("link", { name: /Databases/ });
+    expect(tile).toHaveTextContent("1 database");
+    expect(tile.querySelector(".ui-tile-sub")).toHaveTextContent(/^crm$/);
   });
 
   it("shows the backup and the last deploy to an administrator", async () => {
