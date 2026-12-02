@@ -4832,6 +4832,16 @@
           "secondFactorRequired": {
             "type": "boolean"
           },
+          "siteQuota": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteQuota"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "theme": {
             "type": "string"
           },
@@ -8586,6 +8596,22 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "SiteQuota": {
+        "additionalProperties": false,
+        "properties": {
+          "held": {
+            "type": "integer"
+          },
+          "max": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "held",
+          "max"
+        ],
         "type": "object"
       },
       "SiteSample": {

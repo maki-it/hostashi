@@ -447,6 +447,14 @@ func TestAgencyOverHTTP(t *testing.T) {
 		t.Errorf("over the maximum: %d %s", rec.Code, rec.Body)
 	}
 
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/auth/me", cookie: ada}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"siteQuota":{"held":2,"max":2}`) {
+		t.Errorf("me: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/auth/me", cookie: c}); strings.Contains(rec.Body.String(), "siteQuota") {
+		t.Errorf("admin me has a quota: %s", rec.Body)
+	}
+
 	entries, _, err := e.st.AuditEntries(t.Context(), store.AuditFilter{Action: "user.update"}, 0, 5)
 	if err != nil || len(entries) == 0 || !strings.Contains(string(entries[0].Diff), `"maxSites"`) {
 		t.Errorf("audit of the maximum: %+v, %v", entries, err)

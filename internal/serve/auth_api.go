@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/maki-it/hostashi/internal/auth"
+	"github.com/maki-it/hostashi/internal/authz"
 	"github.com/maki-it/hostashi/internal/cloudpanel/plan"
 	"github.com/maki-it/hostashi/internal/openapi"
 	"github.com/maki-it/hostashi/internal/store"
@@ -58,7 +59,15 @@ type meJSON struct {
 	// TOTP is whether an authenticator app is set up (a passkey is the
 	// other second factor).
 	TOTP bool `json:"totp"`
+	// SiteQuota is set for an agency (ADR-0088): the sites it holds and
+	// how many it may hold before it can create no more.
+	SiteQuota *siteQuotaJSON `json:"siteQuota,omitempty"`
 	preferencesJSON
+}
+
+type siteQuotaJSON struct {
+	Held int `json:"held"`
+	Max  int `json:"max"`
 }
 
 // setupStatusJSON is the answer of GET /api/v1/setup.
@@ -147,11 +156,31 @@ func (a authn) me(w http.ResponseWriter, r *http.Request, u store.User) (meJSON,
 		return meJSON{}, false
 	}
 
-	return meJSON{
+	out := meJSON{
 		userJSON:     userJSON{Username: u.Username, Role: u.Role},
 		SecondFactor: has, SecondFactorRequired: req, TOTP: u.TOTPEnabled,
 		preferencesJSON: toPreferencesJSON(p),
-	}, true
+	}
+
+	if authz.Role(u.Role) == authz.RoleAgency {
+		acc, err := a.svc.Account(r.Context(), u.ID)
+		if err != nil {
+			a.fail(w, err, "read site quota")
+
+			return meJSON{}, false
+		}
+
+		held, err := a.svc.SiteGrants(r.Context(), u.ID)
+		if err != nil {
+			a.fail(w, err, "read site quota")
+
+			return meJSON{}, false
+		}
+
+		out.SiteQuota = &siteQuotaJSON{Held: len(held), Max: acc.MaxSites}
+	}
+
+	return out, true
 }
 
 // writeLoggedIn answers a request that started a session, so the panel
