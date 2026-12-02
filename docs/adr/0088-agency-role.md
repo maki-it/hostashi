@@ -49,13 +49,14 @@ Everything a `user` may do (files, databases, cron, SSH keys, PHP settings, back
 | Malware schedule, false positives, putting a file back (`sites.malware:manage`) | no | **yes** | yes | Only the site's own files |
 | Refresh a staging clone (`sites.clone:refresh`) | no | **yes**, if it has both sites | yes | Both sites are the agency's |
 | Page cache and object cache size (`sites.pagecache.size:write`, `sites.objectcache.size:write`) | no | **yes** | yes | Both count against the site's limits, which it cannot raise |
+| Create a site, clone a granted site (`sites:create`, `sites:clone`) | no | **yes**, up to its maximum number of sites (below) | yes | Decided (Kim, 2026-12-02, question 2) |
 | Exclude the site from backups (ADR-0084), new action `sites.backups.exclusion:write` | no | **yes** (question 4) | no today, **yes** with this ADR | Its customers, its call; the panel shows it on the site and in Kim's backup page [A] |
 
 What stays with managers and admins, also on its own sites:
 
 | Action | Who | Why not the agency |
 |--------|-----|---------------------|
-| Create a site, clone a site (`sites:create`, `sites:clone`) | manager, admin | A new site takes a Linux account, disk and a pool choice, and there is no per-account quota (question 2) |
+| Choose the storage pool of a new site (`pools:read`) | manager, admin | Disk space on Kim's volumes; an agency's new sites go to the default pool |
 | Resource limits (`limits:write`) | manager, admin | Otherwise it raises its own quota |
 | Let PHP start programs (`sites.programs:write`) | manager, admin | Undoes a hardening default (ADR-0033) |
 | PHP pool mode "keep running" (`sites.php.mode:write`) | manager, admin | Holds memory of the whole server (ADR-0085) |
@@ -63,6 +64,15 @@ What stays with managers and admins, also on its own sites:
 | Park domains on delete (`sites:park`, `parked:*`) | manager, admin | Parked domains are server-wide |
 | Custom nginx snippets, DNS-01, own real-IP ranges, move to another pool | admin | Server-wide effects (ADR-0029, ADR-0076, ADR-0059, ADR-0082) |
 | Users and grants | admin | No reseller in v1 (ADR-0010) |
+
+### Creating sites (question 2)
+
+- An admin sets a **maximum number of sites** per agency account, a whole number from 0 to 1000, default 0 (cannot create sites). It is shown and changed in the user dialog.
+- An agency may create a site, or clone one of its granted sites, only while it holds fewer site grants than its maximum. Grants an admin gives count as well, but an admin is never stopped by the maximum; it only limits what the agency creates itself. Deleting a site frees its place.
+- The check runs in the same write transaction that creates the site row and its grant, so two parallel requests cannot both take the last place [A: SQLite serializes writers].
+- A site the agency creates is granted to it in that transaction; until the grant exists the site is not visible to it.
+- A new site of an agency gets the default storage pool and the default limits; the agency cannot choose either. The site name, its Linux account and the domains follow the same checks as for a manager.
+- Reaching the maximum answers `409 site_limit_reached` with the maximum in the message. The panel shows "n of max sites" on the agency's site list.
 
 ### Accounts and grants
 
@@ -75,12 +85,12 @@ What stays with managers and admins, also on its own sites:
 ### Implementation
 
 - `internal/authz`: `RoleAgency`, a new rule kind "site, for agencies too" used by the rows above; `SeesAllSites` stays false for agencies; `NeedsSecondFactor` true. `ForSiteToken` keeps working because the agency is in the "everyone" list.
-- Migration `0082`: the role `CHECK` gets `'agency'`, the grant triggers accept `user` and `agency`, and only a change to `admin` or `manager` deletes the grants. SQLite needs the same column swap as migration 0021, with the triggers that name the column dropped and created again.
+- Migration `0082`: the role `CHECK` gets `'agency'`, `users.max_sites INTEGER NOT NULL DEFAULT 0 CHECK (max_sites BETWEEN 0 AND 1000)`, the grant triggers accept `user` and `agency`, and only a change to `admin` or `manager` deletes the grants. SQLite needs the same column swap as migration 0021, with the triggers that name the column dropped and created again.
 - The handler for the backup exclusion moves from `backups.server:write` to `sites.backups.exclusion:write` (site action for manager and agency). The OpenAPI document is regenerated.
 - The route matrix test gets the agency with and without a grant.
 - Panel: the role in the user dialog and the role list, grants shown for agencies, the site menu by role (the API still decides).
 - Docs: roles page in the user documentation.
-- Small PRs [E]: 1. migration and store; 2. authz and the matrix test; 3. backup exclusion action; 4. panel (screenshots first); 5. docs.
+- Small PRs [E]: 1. migration and store; 2. authz and the matrix test; 3. backup exclusion action; 4. creating sites with the maximum (users API field `maxSites`, create and clone handlers); 5. panel (screenshots first); 6. docs.
 
 ## Consequences
 
@@ -95,6 +105,7 @@ This is not reseller: the agency cannot create accounts, cannot give its custome
 
 ## Risks to name openly
 
+- **The maximum counts sites, not disk.** Each new site gets the default limits; if those are generous or unlimited, a few sites can still fill a volume. Kim should set default limits that fit before giving an agency a maximum above 0 [A].
 - **Domains are claims on names.** An agency can add any domain that no other site uses, also one it does not own, and trigger Let's Encrypt rate limits for the server's IPv4/IPv6 [U: Let's Encrypt limits are per registered domain and per account; a failing validation counts against "failed validations"]. The same risk exists with managers today.
 - **Shell access stays a lot of power**, as with a `user` (ADR-0035). The site isolation keeps it inside the site, not the role.
 - **A forgotten table row** gives an agency too much or too little. The matrix test checks every route for the new role; the table itself needs review in the PR [A].
@@ -102,11 +113,11 @@ This is not reseller: the agency cannot create accounts, cannot give its custome
 
 ## Out of scope
 
-Per-grant permissions, custom roles, agencies who create users or grant sites, per-account quotas (number of sites, disk).
+Per-grant permissions, custom roles, agencies who create users or grant sites to others, per-account disk or memory quotas (only the number of sites is limited).
 
 ## Open questions
 
 1. A fourth fixed role with the site rights of a `manager` on its granted sites only, and no server pages (option A)? **Decided (Kim, 2026-12-02): yes, named `agency`.**
-2. May an agency create sites (which would then be granted to it automatically)? Recommendation: **no for now**. Kim creates the site and grants it; that keeps disk, pool and limits with Kim. If it becomes a bother, a later addendum can add creating sites with a maximum number of sites per agency (a new column, one more migration).
+2. May an agency create sites (which would then be granted to it automatically)? **Decided (Kim, 2026-12-02): yes, up to a maximum number of sites per account that an admin sets.**
 3. May an agency delete its granted sites? Recommendation: **yes**, the deleted site's backups stay for Kim (ADR-0074).
 4. May an agency (and a manager) exclude its granted sites from backups (ADR-0084)? Recommendation: **yes**, the exclusion shows on the site and on Kim's backup page, and lands in the audit log.
