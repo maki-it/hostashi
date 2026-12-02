@@ -17,6 +17,10 @@ export type Credentials = { database: string; user: string; password: string; ho
 
 export const listDatabases = async () => (await request<{ databases: Database[] }>("GET", "/databases")).databases;
 
+// listSiteDatabases lists the databases of one site.
+export const listSiteDatabases = async (site: string) =>
+  (await request<{ databases: Database[] }>("GET", "/sites/" + encodeURIComponent(site) + "/databases")).databases;
+
 // createDatabase creates a database on the given server; without one it
 // goes to the panel's default server (ADR-0041).
 export const createDatabase = (site: string, name: string, user: string, server = "") =>
