@@ -221,13 +221,41 @@ func remoteOptions(r Remote) (string, error) {
 	}
 }
 
-var errLineRe = regexp.MustCompile(`ERROR (\d{4,5}) \([0-9A-Z]{5}\) at line (\d{1,12})`)
+var (
+	errLineRe = regexp.MustCompile(`ERROR (\d{4,5}) \([0-9A-Z]{5}\) at line (\d{1,12})`)
+	// mariadb-dump says "Got error: 1045: ..." or "Couldn't execute '...':
+	// ... (1044)" and exits with 2.
+	dumpErrRe = regexp.MustCompile(`(?m)(?:^mariadb-dump: Got error: (\d{4,5}):|^mariadb-dump: Couldn't execute .*\((\d{4,5})\)\s*$)`)
+)
+
+// dumpHints explain the errors a dump runs into most, without the server's
+// text: it names users and databases.
+var dumpHints = map[string]string{
+	"1044": "access denied to the database",
+	"1045": "the database user or its password is not accepted",
+	"1049": "no database of that name",
+	"1142": "access denied to a table",
+	"1227": "the database user lacks a privilege",
+	"2002": "cannot connect to the database server",
+	"2003": "cannot connect to the database server",
+	"2005": "cannot connect to the database server",
+	"2013": "lost the connection to the database server",
+}
 
 // describe returns a fixed text: the server error number and the line of
 // the dump, nothing of the dump itself.
 func describe(err error, stderr []byte) error {
 	if m := errLineRe.FindSubmatch(stderr); m != nil {
 		return fmt.Errorf("%w: server error %s at line %s of the dump", ErrFailed, m[1], m[2])
+	}
+
+	if m := dumpErrRe.FindSubmatch(stderr); m != nil {
+		code := string(m[1]) + string(m[2])
+		if hint, ok := dumpHints[code]; ok {
+			return fmt.Errorf("%w: server error %s, %s", ErrFailed, code, hint)
+		}
+
+		return fmt.Errorf("%w: server error %s", ErrFailed, code)
 	}
 
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {

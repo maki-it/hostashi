@@ -62,6 +62,19 @@ func TestDescribe(t *testing.T) {
 	if strings.Contains(describe(errors.New("x"), []byte("garbage with secret")).Error(), "secret") {
 		t.Fatal("stderr leaked")
 	}
+
+	// mariadb-dump's own lines, as MariaDB 10.11 writes them.
+	for stderr, want := range map[string]string{
+		`mariadb-dump: Got error: 1045: "Access denied for user 'secret'@'localhost' (using password: YES)" when trying to connect`: "mariadbctl: failed: server error 1045, the database user or its password is not accepted",
+		`mariadb-dump: Got error: 1049: "Unknown database 'secret'" when selecting the database`:                                    "mariadbctl: failed: server error 1049, no database of that name",
+		`mariadb-dump: Got error: 2002: "Can't connect to local server through socket '/tmp/secret' (2)" when trying to connect`:    "mariadbctl: failed: server error 2002, cannot connect to the database server",
+		"mariadb-dump: Couldn't execute 'show events': Access denied for user 'secret'@'127.0.0.1' to database 'secret' (1044)\n":   "mariadbctl: failed: server error 1044, access denied to the database",
+		`mariadb-dump: Got error: 1932: "secret" when using LOCK TABLES`:                                                            "mariadbctl: failed: server error 1932",
+	} {
+		if got := describe(errors.New("exit status 2"), []byte(stderr)).Error(); got != want {
+			t.Errorf("%s:\n got %s\nwant %s", stderr, got, want)
+		}
+	}
 }
 
 func TestDefaultsRemote(t *testing.T) {
