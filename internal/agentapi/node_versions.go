@@ -26,7 +26,7 @@ type NodeRelease struct {
 }
 
 // NodeReleases are the LTS lines Hostashi installs, oldest first. Checked
-// on 2026-11-22 against https://nodejs.org/dist/index.json and the signed
+// on 2026-12-02 against https://nodejs.org/dist/index.json and the signed
 // SHASUMS256.txt of each release.
 var NodeReleases = []NodeRelease{
 	{
@@ -37,17 +37,17 @@ var NodeReleases = []NodeRelease{
 		},
 	},
 	{
-		Major: "24", Version: "24.22.3", Codename: "Krypton", End: "2028-04-30",
+		Major: "24", Version: "24.23.0", Codename: "Krypton", End: "2028-04-30",
 		SHA256: map[string]string{
-			"x64":   "061ec3e3062115705b56b51fa9cc330ab50d34b6969387d4e4b1a50c6809acc2",
-			"arm64": "261af2af250dfd7e9f25cf151d1b2713a0adf8f10a9ad116c4947f68627affe8",
+			"x64":   "87245483164e626bcc267117435d5642609c53df37a26cc51d9545cc9956b49a",
+			"arm64": "bf65da170e4379961830989f2ae8e56cc537797ff836568da955ea66a267a7fd",
 		},
 	},
 	{
-		Major: "26", Version: "26.13.1", Codename: "Lithium", End: "2029-04-30",
+		Major: "26", Version: "26.14.0", Codename: "Lithium", End: "2029-04-30",
 		SHA256: map[string]string{
-			"x64":   "518674de2b621728a5e4486f5fb3b7d2900bb3cc4aa97969edaa463db99f9778",
-			"arm64": "80a330b35415382878df18d41afbd106ea89bfb3be0087d6608e289a14c5cc7d",
+			"x64":   "a7fa9204c3f21869de0e3e6658ad8fbd119ade99de373d5791c3b72a7f34341c",
+			"arm64": "206121672327663b8b41d73a3a72bd412f4e5d336aad55cbdb3abe4af06787c7",
 		},
 	},
 }
