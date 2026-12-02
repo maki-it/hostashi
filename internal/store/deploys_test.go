@@ -248,15 +248,18 @@ func TestDeployNumbersMigration(t *testing.T) {
 		`INSERT INTO sites (id, name, pool, state, type, php, created_at, updated_at) VALUES (2, 'bb', 'default', 'active', 'static', '', 1, 1)`,
 	}
 
-	// id: site, kind, release
 	runs := []struct {
 		id      int64
 		site    int64
 		kind    string
 		release string
 	}{
-		{10, 1, "deploy", "10"}, {11, 1, "deploy", "11"}, {69, 2, "deploy", "69"},
-		{70, 1, "rollback", "10"}, {71, 2, "deploy", "71"}, {72, 2, "rollback", "5"},
+		{10, 1, "deploy", "10"},
+		{11, 1, "deploy", "11"},
+		{69, 2, "deploy", "69"},
+		{70, 1, "rollback", "10"},
+		{71, 2, "deploy", "71"},
+		{72, 2, "rollback", "5"},
 	}
 
 	for _, r := range runs {
@@ -277,6 +280,7 @@ func TestDeployNumbersMigration(t *testing.T) {
 	s = open(t, p)
 
 	want := map[int64][2]int64{10: {1, 1}, 11: {2, 2}, 70: {3, 1}, 69: {1, 1}, 71: {2, 2}, 72: {3, 0}}
+
 	for _, site := range []int64{1, 2} {
 		list, err := s.SiteDeploys(ctx, site, 10)
 		if err != nil {
