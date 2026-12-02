@@ -66,7 +66,7 @@ func usersFail(a authn, w http.ResponseWriter, err error, what string) {
 	case errors.Is(err, store.ErrUserExists):
 		writeError(w, http.StatusConflict, "user_exists", "this username is taken")
 	case errors.Is(err, store.ErrNotGrantee):
-		writeError(w, http.StatusConflict, "not_grantee", "only users with the role user get site grants; admins and managers reach every site")
+		writeError(w, http.StatusConflict, "not_grantee", "only accounts with the role user or agency get site grants; admins and managers reach every site")
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusUnprocessableEntity, "invalid_argument", "unknown site")
 	case errors.Is(err, auth.ErrInvalidRole), errors.Is(err, auth.ErrEmailInvalid):

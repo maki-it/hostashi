@@ -186,7 +186,7 @@ func EmailChanged(l Lang, to, username, newAddress, panel string, at time.Time) 
 }
 
 // germanRoles name the roles of ADR-0035 like the German panel does.
-var germanRoles = map[string]string{"admin": "Admin", "manager": "Manager", "user": "Benutzer"}
+var germanRoles = map[string]string{"admin": "Admin", "manager": "Manager", "agency": "Agentur", "user": "Benutzer"}
 
 // Invitation sends the one-time link of a new account (ADR-0035).
 func Invitation(l Lang, to, invitedBy, username, role, link, panel string, expires time.Time) (Message, Envelope) {

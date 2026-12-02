@@ -12,8 +12,9 @@ import (
 )
 
 // ErrNotGrantee is returned when site grants are set for a user whose role
-// is not "user" (ADR-0035): admins and managers reach every site anyway.
-var ErrNotGrantee = errors.New("store: only users with the role user hold site grants")
+// is not "user" or "agency" (ADR-0035, ADR-0088): admins and managers
+// reach every site anyway.
+var ErrNotGrantee = errors.New("store: only users with the role user or agency hold site grants")
 
 // MaxGrantsPerUser keeps one request and one list small.
 const MaxGrantsPerUser = 500
@@ -64,7 +65,7 @@ func (s *Store) HasSiteGrant(ctx context.Context, userID int64, site string) (bo
 
 // SetSiteGrants replaces the user's grants with the named sites, in one
 // transaction. It fails with ErrNotFound for an unknown user or site, and
-// with ErrNotGrantee if the user's role is not "user". It returns the sites
+// with ErrNotGrantee if the user's role is not "user" or "agency". It returns the sites
 // that were added and removed, for the audit log.
 func (s *Store) SetSiteGrants(ctx context.Context, userID int64, sites []string, now time.Time) (added, removed []string, err error) {
 	want := slices.Clone(sites)
@@ -93,7 +94,7 @@ func (s *Store) SetSiteGrants(ctx context.Context, userID int64, sites []string,
 		return nil, nil, fmt.Errorf("store: %w", err)
 	}
 
-	if role != "user" {
+	if role != "user" && role != "agency" {
 		return nil, nil, ErrNotGrantee
 	}
 

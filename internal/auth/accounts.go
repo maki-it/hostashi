@@ -20,8 +20,9 @@ import (
 const InvitationTTL = 24 * time.Hour
 
 var (
-	// ErrInvalidRole is returned for a role outside admin, manager, user.
-	ErrInvalidRole = errors.New("auth: role must be admin, manager or user")
+	// ErrInvalidRole is returned for a role outside admin, manager, agency,
+	// user.
+	ErrInvalidRole = errors.New("auth: role must be admin, manager, agency or user")
 	// ErrSelf is returned when an admin tries to change their own role,
 	// disable, delete or reset their own account.
 	ErrSelf = errors.New("auth: you cannot do this to your own account")
@@ -31,9 +32,9 @@ var (
 	ErrUserNotFound = errors.New("auth: no such user")
 )
 
-// ValidRole reports whether r is a role of ADR-0035.
+// ValidRole reports whether r is a role of ADR-0035 or ADR-0088.
 func ValidRole(r string) bool {
-	return r == "admin" || r == "manager" || r == "user"
+	return r == "admin" || r == "manager" || r == "agency" || r == "user"
 }
 
 // NewInvitation is returned once, when an invitation is made. The secret

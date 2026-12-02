@@ -338,3 +338,88 @@ func TestUserPolicyOverHTTP(t *testing.T) {
 		t.Fatalf("turn off: %d %s", rec.Code, rec.Body)
 	}
 }
+
+// TestAgencyOverHTTP walks an agency account (ADR-0088): it needs a second
+// factor, sees only its granted sites, does a manager's site work there and
+// gets the 404 of a missing site for the others.
+func TestAgencyOverHTTP(t *testing.T) {
+	e := newAPIWithAgent(t, &stubAgent{})
+	c := e.adminCookie(t)
+
+	for _, name := range []string{"alpha", "beta"} {
+		if rec := e.do(t, reqOpts{
+			method: "POST", path: "/api/v1/sites", cookie: c,
+			body: `{"name":"` + name + `","domains":["` + name + `.example"]}`,
+		}); rec.Code != http.StatusCreated && rec.Code != http.StatusAccepted {
+			t.Fatalf("create site %s: %d %s", name, rec.Code, rec.Body)
+		}
+	}
+
+	u := e.createUser(t, c, "ada", "agency")
+	if u.User.Role != "agency" {
+		t.Fatalf("role %q", u.User.Role)
+	}
+
+	if rec := e.do(t, reqOpts{method: "PUT", path: userPath(u.User.ID, "/grants"), cookie: c, body: `{"sites":["alpha"]}`}); rec.Code != http.StatusOK {
+		t.Fatalf("grant: %d %s", rec.Code, rec.Body)
+	}
+
+	rec := e.do(t, reqOpts{
+		method: "POST", path: "/api/v1/invitations/accept",
+		body: `{"token":"` + u.Invitation.Token + `","password":"` + apiPassword + `"}`,
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("accept: %d %s", rec.Code, rec.Body)
+	}
+
+	ada := sessionCookieOf(t, rec)
+
+	// Like a manager, an agency must set up a second factor first.
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites", cookie: ada}); rec.Code != http.StatusForbidden || errCode(t, rec) != "second_factor_required" {
+		t.Fatalf("without second factor: %d %s", rec.Code, rec.Body)
+	}
+
+	e.giveSecondFactor(t, "ada")
+
+	rec = e.do(t, reqOpts{method: "GET", path: "/api/v1/sites", cookie: ada})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"alpha"`) || strings.Contains(rec.Body.String(), `"beta"`) {
+		t.Fatalf("site list: %d %s", rec.Code, rec.Body)
+	}
+
+	for _, o := range []reqOpts{
+		{method: "GET", path: "/api/v1/sites/beta"},
+		{method: "DELETE", path: "/api/v1/sites/beta"},
+		{method: "PUT", path: "/api/v1/sites/beta/disabled", body: `{"disabled":true}`},
+	} {
+		o.cookie = ada
+		if rec := e.do(t, o); rec.Code != http.StatusNotFound {
+			t.Errorf("%s %s: %d %s, want 404", o.method, o.path, rec.Code, rec.Body)
+		}
+	}
+
+	for _, o := range []reqOpts{
+		{method: "GET", path: "/api/v1/users"},
+		{method: "GET", path: "/api/v1/audit"},
+		{method: "PUT", path: "/api/v1/sites/alpha/limits", body: `{}`},
+	} {
+		o.cookie = ada
+		if rec := e.do(t, o); rec.Code != http.StatusForbidden {
+			t.Errorf("%s %s: %d %s, want 403", o.method, o.path, rec.Code, rec.Body)
+		}
+	}
+
+	// A change to user keeps the grant, a change to manager ends it.
+	for _, step := range []struct {
+		role   string
+		grants string
+	}{{"user", `["alpha"]`}, {"agency", `["alpha"]`}, {"manager", `[]`}} {
+		if rec := e.do(t, reqOpts{method: "PUT", path: userPath(u.User.ID, ""), cookie: c, body: `{"role":"` + step.role + `"}`}); rec.Code != http.StatusOK {
+			t.Fatalf("role %s: %d %s", step.role, rec.Code, rec.Body)
+		}
+
+		rec := e.do(t, reqOpts{method: "GET", path: userPath(u.User.ID, "/grants"), cookie: c})
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"sites":`+step.grants) {
+			t.Fatalf("grants as %s: %d %s", step.role, rec.Code, rec.Body)
+		}
+	}
+}

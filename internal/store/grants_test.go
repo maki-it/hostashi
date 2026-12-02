@@ -10,6 +10,7 @@ import (
 	"path"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -64,7 +65,7 @@ func TestNewAccountGetsLeastRole(t *testing.T) {
 		}
 	}
 
-	for _, ok := range []string{"manager", "user", "admin"} {
+	for _, ok := range []string{"manager", "agency", "user", "admin"} {
 		if err := s.RawExec(ctx, `UPDATE users SET role = ? WHERE id = ?`, ok, uid); err != nil {
 			t.Errorf("role %q: %v", ok, err)
 		}
@@ -169,6 +170,120 @@ func TestGrantsFollowRoleAndSite(t *testing.T) {
 
 	if got, _ := s.SiteGrants(ctx, uid); len(got) != 0 {
 		t.Fatalf("manager keeps grants %v", got)
+	}
+}
+
+// An agency holds grants like a user (ADR-0088); a change between the two
+// keeps them, a change to a role that reaches every site ends them.
+func TestAgencyGrants(t *testing.T) {
+	s, _, uid := grantsEnv(t)
+	ctx := context.Background()
+
+	if err := s.RawExec(ctx, `UPDATE users SET role = 'agency' WHERE id = ?`, uid); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, err := s.SetSiteGrants(ctx, uid, []string{"alpha"}, time.Now()); err != nil {
+		t.Fatalf("agency grant: %v", err)
+	}
+
+	if err := s.RawExec(ctx, `INSERT INTO site_grants (user_id, site_id, created_at) VALUES (?, 2, 0)`, uid); err != nil {
+		t.Fatalf("trigger refused an agency grant: %v", err)
+	}
+
+	for _, role := range []string{"user", "agency"} {
+		if err := s.RawExec(ctx, `UPDATE users SET role = ? WHERE id = ?`, role, uid); err != nil {
+			t.Fatal(err)
+		}
+
+		if got, _ := s.SiteGrants(ctx, uid); !slices.Equal(got, []string{"alpha", "beta"}) {
+			t.Fatalf("grants after change to %s: %v", role, got)
+		}
+	}
+
+	if err := s.RawExec(ctx, `UPDATE users SET role = 'admin' WHERE id = ?`, uid); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, _ := s.SiteGrants(ctx, uid); len(got) != 0 {
+		t.Fatalf("admin keeps grants %v", got)
+	}
+}
+
+// The agency migration keeps every account, its role and its grants, and
+// gives the new column its default.
+func TestAgencyMigrationKeepsGrants(t *testing.T) {
+	migrations = migrationsBefore(t, "agency_role")
+
+	t.Cleanup(func() { migrations = embedded })
+
+	p := dbPath(t)
+	ctx := context.Background()
+
+	s, err := Open(ctx, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	admin, err := s.CreateFirstUser(ctx, "kim", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.RawExec(ctx, `INSERT INTO users (username, role) VALUES ('customer', 'user'), ('mona', 'manager')`); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.CreateSite(ctx, "alpha", "default", "8.4", []string{"alpha.example"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	u, err := s.UserByUsername(ctx, "customer")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, err := s.SetSiteGrants(ctx, u.ID, []string{"alpha"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.CreateSession(ctx, admin.ID, make32(1), time.Now(), time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+
+	_ = s.Close()
+	migrations = embedded
+	s = open(t, p)
+
+	for name, role := range map[string]string{"kim": "admin", "customer": "user", "mona": "manager"} {
+		got, err := s.UserByUsername(ctx, name)
+		if err != nil || got.Role != role {
+			t.Errorf("%s after migration: %q, %v", name, got.Role, err)
+		}
+	}
+
+	if got, _ := s.SiteGrants(ctx, u.ID); !slices.Equal(got, []string{"alpha"}) {
+		t.Fatalf("grants after migration %v", got)
+	}
+
+	var n int
+	for q, want := range map[string]int{
+		`SELECT count(*) FROM sessions WHERE user_id = ?`:                1,
+		`SELECT count(*) FROM users WHERE max_sites = 0 AND id = ?`:      1,
+		`SELECT count(*) FROM pragma_table_info('users') WHERE name = ?`: 0,
+	} {
+		arg := any(admin.ID)
+		if strings.Contains(q, "pragma") {
+			arg = "role_new"
+		}
+
+		if err := s.RawCount(ctx, q, arg, &n); err != nil || n != want {
+			t.Errorf("%s: %d, %v", q, n, err)
+		}
+	}
+
+	if err := s.RawExec(ctx, `UPDATE users SET max_sites = 1001 WHERE id = ?`, u.ID); err == nil {
+		t.Error("max_sites above 1000 accepted")
 	}
 }
 

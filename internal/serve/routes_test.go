@@ -537,8 +537,8 @@ func matrixLogin(t *testing.T, e *apiEnv, admin *http.Cookie, name, role string)
 //   - a token without the route's scope gets 403, a token with every scope
 //     passes; a session-only route refuses every token;
 //   - a role the action does not allow gets 403;
-//   - a user without a grant for the route's site gets the same 404 as for
-//     a missing site, a user with a grant passes.
+//   - a user or an agency without a grant for the route's site gets the
+//     same 404 as for a missing site, one with a grant passes.
 //
 // Requests that would pass are only sent where they change nothing: GET,
 // or a site that does not exist.
@@ -560,9 +560,13 @@ func TestRouteMatrix(t *testing.T) {
 	manager, _ := matrixLogin(t, e, c, "mona", "manager")
 	granted, gid := matrixLogin(t, e, c, "gina", "user")
 	stranger, _ := matrixLogin(t, e, c, "otto", "user")
+	agency, aid := matrixLogin(t, e, c, "ada", "agency")
+	otherAgency, _ := matrixLogin(t, e, c, "arno", "agency")
 
-	if rec := e.do(t, reqOpts{method: "PUT", path: userPath(gid, "/grants"), cookie: c, body: `{"sites":["alpha"]}`}); rec.Code != http.StatusOK {
-		t.Fatalf("grant: %d %s", rec.Code, rec.Body)
+	for _, id := range []int64{gid, aid} {
+		if rec := e.do(t, reqOpts{method: "PUT", path: userPath(id, "/grants"), cookie: c, body: `{"sites":["alpha"]}`}); rec.Code != http.StatusOK {
+			t.Fatalf("grant: %d %s", rec.Code, rec.Body)
+		}
 	}
 
 	all := make([]string, 0, len(auth.Scopes()))
@@ -658,6 +662,8 @@ func TestRouteMatrix(t *testing.T) {
 				{"manager", manager, authz.RoleManager, true},
 				{"user with grant", granted, authz.RoleUser, true},
 				{"user without grant", stranger, authz.RoleUser, false},
+				{"agency with grant", agency, authz.RoleAgency, true},
+				{"agency without grant", otherAgency, authz.RoleAgency, false},
 			} {
 				mayRole := authz.Allowed(who.role, access)
 				may := mayRole && (!rule.Site || who.grant)
