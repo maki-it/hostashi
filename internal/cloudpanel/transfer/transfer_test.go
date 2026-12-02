@@ -123,9 +123,20 @@ func TestCopyAndSync(t *testing.T) {
 	fi, err = os.Stat(filepath.Join(dst, "wp-content"))
 	must(t, err)
 
-	if fi.Mode().Perm() != 0o700 {
-		t.Fatalf("directory mode %v, want 0700 (0500 plus owner rights)", fi.Mode().Perm())
+	if fi.Mode().Perm() != DirMode {
+		t.Fatalf("directory mode %v, want 0755 whatever the old one was", fi.Mode().Perm())
 	}
+
+	// An 0640 upload becomes 0644, so nginx can read it (ADR-0067 modes).
+	fi, err = os.Stat(filepath.Join(dst, "wp-content/uploads/a.jpg"))
+	must(t, err)
+
+	if fi.Mode() != FileMode {
+		t.Fatalf("file mode %v, want 0644", fi.Mode())
+	}
+
+	// A copy from an earlier run with the old mode is fixed without copying.
+	must(t, os.Chmod(filepath.Join(dst, "index.php"), 0o600))
 
 	if target, err := os.Readlink(filepath.Join(dst, "link")); err != nil || target != "/etc/passwd" {
 		t.Fatalf("link %q %v", target, err)
@@ -135,6 +146,13 @@ func TestCopyAndSync(t *testing.T) {
 	st = run(t, r, src, dst)
 	if st.Files != 0 || st.Bytes != 0 || st.Unchanged != 4 || st.Deleted != 0 {
 		t.Fatalf("second run %+v", st)
+	}
+
+	fi, err = os.Stat(filepath.Join(dst, "index.php"))
+	must(t, err)
+
+	if fi.Mode() != FileMode {
+		t.Fatalf("unchanged file mode %v, want 0644", fi.Mode())
 	}
 
 	// The final sync: one file changed, one removed, one added, a file
