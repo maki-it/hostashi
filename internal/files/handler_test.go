@@ -75,6 +75,12 @@ func TestHandler(t *testing.T) {
 		{"/v1/mkdir", `{"path":"htdocs/new"}`, http.StatusOK, ""},
 		{"/v1/mkdir", `{"path":"htdocs/new"}`, http.StatusConflict, "exists"},
 		{"/v1/touch", `{"path":"htdocs/new/f.txt"}`, http.StatusOK, ""},
+		{"/v1/touch", `{"path":"config/form.php"}`, http.StatusNotFound, "not_found"},
+		{"/v1/touch", `{"path":"config/form.php","parents":true}`, http.StatusOK, ""},
+		{"/v1/mkdir", `{"path":"config/a/b","parents":true}`, http.StatusOK, ""},
+		{"/v1/touch", `{"path":"link/x.php","parents":true}`, http.StatusBadRequest, "symlink"},
+		{"/v1/touch", `{"path":"../x.php","parents":true}`, http.StatusBadRequest, "invalid"},
+		{"/v1/delete", `{"paths":["config"]}`, http.StatusOK, ""},
 		{"/v1/rename", `{"from":"htdocs/new/f.txt","to":"htdocs/new/g.txt"}`, http.StatusOK, ""},
 		{"/v1/copy", `{"paths":["htdocs/new/g.txt"],"to":""}`, http.StatusOK, ""},
 		{"/v1/move", `{"paths":["g.txt"],"to":"htdocs"}`, http.StatusOK, ""},
@@ -206,7 +212,7 @@ func TestHandlerArchivesAndUploads(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := r.Mkdir("restore"); err != nil {
+	if err := r.Mkdir("restore", CreateOptions{}); err != nil {
 		t.Fatal(err)
 	}
 

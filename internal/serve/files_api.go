@@ -454,8 +454,8 @@ var fileOps = []struct {
 	out               any
 	outContentType    string
 }{
-	{"mkdir", "createFolder", "Create a folder (path)", filesOKJSON{}, ""},
-	{"touch", "createFile", "Create an empty file (path)", filesOKJSON{}, ""},
+	{"mkdir", "createFolder", "Create a folder (path; parents creates missing folders on the way)", filesOKJSON{}, ""},
+	{"touch", "createFile", "Create an empty file (path; parents creates missing folders on the way)", filesOKJSON{}, ""},
 	{"rename", "renameFile", "Rename a file or folder (from, to)", filesOKJSON{}, ""},
 	{"move", "moveFiles", "Move files and folders into a folder (paths, to)", filesOKJSON{}, ""},
 	{"copy", "copyFiles", "Copy files and folders into a folder (paths, to)", files.CopyResult{}, ""},

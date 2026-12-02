@@ -8,7 +8,6 @@ import { ApiError, request } from "./api";
 import { formatCount, formatNumber } from "./format";
 import i18n, { areaErrorText } from "./i18n";
 
-
 export type FileType = "file" | "dir" | "symlink" | "other";
 
 /** Where a symlink leads. Only a target inside the home can be opened; the
@@ -37,14 +36,21 @@ export type Listing = {
   unnamed: number;
 };
 
-export type ExtractResult = { files: number; dirs: number; kept: number; skipped: number };
+export type ExtractResult = {
+  files: number;
+  dirs: number;
+  kept: number;
+  skipped: number;
+};
 
 const base = (site: string) => "/sites/" + encodeURIComponent(site) + "/files";
 
-const q = (params: Record<string, string>) => "?" + new URLSearchParams(params).toString();
+const q = (params: Record<string, string>) =>
+  "?" + new URLSearchParams(params).toString();
 
 /** joinPath joins a folder ("" is the home) and a name. */
-export const joinPath = (dir: string, name: string) => (dir === "" ? name : dir + "/" + name);
+export const joinPath = (dir: string, name: string) =>
+  dir === "" ? name : dir + "/" + name;
 
 /** parentPath is the folder of a path; the parent of a top-level entry is "". */
 export const parentPath = (p: string) => {
@@ -57,36 +63,91 @@ export function cleanPath(p: string): string | null {
   const t = p.trim().replace(/^\/+/, "").replace(/\/+$/, "");
   if (t === "") return "";
   const parts = t.split("/");
-  if (parts.some((c) => c === "" || c === "." || c === ".." || c.includes("\0") || new TextEncoder().encode(c).length > 255)) return null;
+  if (
+    parts.some(
+      (c) =>
+        c === "" ||
+        c === "." ||
+        c === ".." ||
+        c.includes("\0") ||
+        new TextEncoder().encode(c).length > 255,
+    )
+  )
+    return null;
   return parts.join("/");
 }
 
 /** nameProblem checks one new name, mirroring files.ValidName. */
 export function nameProblem(name: string): string {
   if (name.trim() !== name) return i18n.t("files.check.nameSpace");
-  if (name === "" || name === "." || name === "..") return i18n.t("files.check.nameEmpty");
+  if (name === "" || name === "." || name === "..")
+    return i18n.t("files.check.nameEmpty");
   if (name.includes("/")) return i18n.t("files.check.nameSlash");
-  if (new TextEncoder().encode(name).length > 255) return i18n.t("files.check.nameLong");
+  if (new TextEncoder().encode(name).length > 255)
+    return i18n.t("files.check.nameLong");
+  return "";
+}
+
+/**
+ * newPath gives the path of a new file or folder typed in the folder dir:
+ * "a/b" lies below dir, "~/a/b" and "/a/b" start at the site's home. It
+ * returns null for a path nameProblem would not accept in every part, or
+ * one that names the home itself.
+ */
+export function newPath(dir: string, value: string): string | null {
+  return newPathProblem(value) === "" ? fromHome(dir, value) : null;
+}
+
+function fromHome(dir: string, value: string): string {
+  if (value.startsWith("~/")) return value.slice(2);
+  if (value.startsWith("/")) return value.slice(1);
+  return joinPath(dir, value);
+}
+
+/** newPathProblem checks a new name that may hold folders, as newPath reads it. */
+export function newPathProblem(value: string): string {
+  const rel = value.startsWith("~/")
+    ? value.slice(2)
+    : value.startsWith("/")
+      ? value.slice(1)
+      : value;
+  if (value.trim() !== value) return i18n.t("files.check.nameSpace");
+  if (rel === "") return i18n.t("files.check.nameEmpty");
+  for (const part of rel.split("/")) {
+    if (part === "" || part === "." || part === "..")
+      return i18n.t("files.check.pathParts");
+    if (part.trim() !== part) return i18n.t("files.check.nameSpace");
+    if (new TextEncoder().encode(part).length > 255)
+      return i18n.t("files.check.nameLong");
+  }
   return "";
 }
 
 /** modeProblem checks permission bits in octal, mirroring files.ParseMode. */
 export function modeProblem(mode: string): string {
   if (!/^[0-7]{3,4}$/.test(mode)) return i18n.t("files.check.modeDigits");
-  if (mode.length === 4 && mode[0] !== "0") return i18n.t("files.check.modeSpecial");
+  if (mode.length === 4 && mode[0] !== "0")
+    return i18n.t("files.check.modeSpecial");
   return "";
 }
 
-export const listFiles = (site: string, path: string) => request<Listing>("GET", base(site) + q({ path }));
+export const listFiles = (site: string, path: string) =>
+  request<Listing>("GET", base(site) + q({ path }));
 
-export const mkdir = (site: string, path: string) => request<unknown>("POST", base(site) + "/mkdir", { path });
-export const touch = (site: string, path: string) => request<unknown>("POST", base(site) + "/touch", { path });
-export const rename = (site: string, from: string, to: string) => request<unknown>("POST", base(site) + "/rename", { from, to });
-export const move = (site: string, paths: string[], to: string) => request<unknown>("POST", base(site) + "/move", { paths, to });
+export const mkdir = (site: string, path: string, parents = false) =>
+  request<unknown>("POST", base(site) + "/mkdir", { path, parents });
+export const touch = (site: string, path: string, parents = false) =>
+  request<unknown>("POST", base(site) + "/touch", { path, parents });
+export const rename = (site: string, from: string, to: string) =>
+  request<unknown>("POST", base(site) + "/rename", { from, to });
+export const move = (site: string, paths: string[], to: string) =>
+  request<unknown>("POST", base(site) + "/move", { paths, to });
 export const copy = (site: string, paths: string[], to: string) =>
   request<{ skipped: number }>("POST", base(site) + "/copy", { paths, to });
-export const remove = (site: string, paths: string[]) => request<unknown>("POST", base(site) + "/delete", { paths });
-export const chmod = (site: string, paths: string[], mode: string) => request<unknown>("POST", base(site) + "/chmod", { paths, mode });
+export const remove = (site: string, paths: string[]) =>
+  request<unknown>("POST", base(site) + "/delete", { paths });
+export const chmod = (site: string, paths: string[], mode: string) =>
+  request<unknown>("POST", base(site) + "/chmod", { paths, mode });
 
 /** The largest file the editor opens (files.MaxEditBytes). */
 export const maxEditBytes = 1 << 20;
@@ -98,13 +159,21 @@ export const fileVersion = (e: FileEntry) => e.version ?? "";
  * saveFile writes the editor's text. version is the one the file was
  * opened with; the helper refuses the save when the file changed since.
  */
-export async function saveFile(site: string, path: string, text: string, version: string): Promise<FileEntry> {
+export async function saveFile(
+  site: string,
+  path: string,
+  text: string,
+  version: string,
+): Promise<FileEntry> {
   const params: Record<string, string> = { path };
   if (version !== "") params.version = version;
   const res = await fetch("/api/v1" + base(site) + "/content" + q(params), {
     method: "PUT",
     credentials: "same-origin",
-    headers: { Accept: "application/json", "Content-Type": "text/plain; charset=utf-8" },
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "text/plain; charset=utf-8",
+    },
     body: text,
   });
   if (!res.ok) throw await errorOf(res);
@@ -112,7 +181,8 @@ export async function saveFile(site: string, path: string, text: string, version
 }
 
 /** downloadUrl is the address of one file; the browser downloads it. */
-export const downloadUrl = (site: string, path: string) => "/api/v1" + base(site) + "/content" + q({ path });
+export const downloadUrl = (site: string, path: string) =>
+  "/api/v1" + base(site) + "/content" + q({ path });
 
 // Browsers and nginx accept addresses of about 8 KiB; a longer selection
 // cannot go into one ZIP link.
@@ -139,7 +209,12 @@ export async function uploadFile(
   site: string,
   path: string,
   file: Blob,
-  opts: { overwrite?: boolean; parents?: boolean; onProgress?: (sent: number) => void; signal?: AbortSignal } = {},
+  opts: {
+    overwrite?: boolean;
+    parents?: boolean;
+    onProgress?: (sent: number) => void;
+    signal?: AbortSignal;
+  } = {},
 ): Promise<void> {
   const overwrite = opts.overwrite ?? false;
   const start = await request<Upload>("POST", base(site) + "/upload-start", {
@@ -156,13 +231,27 @@ export async function uploadFile(
   let retries = 0;
   try {
     while (offset < file.size) {
-      if (opts.signal?.aborted) throw new DOMException("upload cancelled", "AbortError");
+      if (opts.signal?.aborted)
+        throw new DOMException("upload cancelled", "AbortError");
       const end = Math.min(offset + chunkSize, file.size);
-      const params: Record<string, string> = { path, id: start.id, offset: String(offset), size: String(file.size) };
+      const params: Record<string, string> = {
+        path,
+        id: start.id,
+        offset: String(offset),
+        size: String(file.size),
+      };
       if (overwrite) params.overwrite = "1";
-      const init: RequestInit = { method: "PUT", credentials: "same-origin", body: file.slice(offset, end), headers: { Accept: "application/json" } };
+      const init: RequestInit = {
+        method: "PUT",
+        credentials: "same-origin",
+        body: file.slice(offset, end),
+        headers: { Accept: "application/json" },
+      };
       if (opts.signal) init.signal = opts.signal;
-      const res = await fetch("/api/v1" + base(site) + "/upload" + q(params), init);
+      const res = await fetch(
+        "/api/v1" + base(site) + "/upload" + q(params),
+        init,
+      );
       if (res.status === 409) {
         const got = res.headers.get("X-Hostashi-Received");
         if (got !== null && retries < 3) {
@@ -179,21 +268,41 @@ export async function uploadFile(
       if (u.done) return;
     }
   } catch (err) {
-    await request("POST", base(site) + "/upload-cancel", { path, id: start.id }).catch(() => undefined);
+    await request("POST", base(site) + "/upload-cancel", {
+      path,
+      id: start.id,
+    }).catch(() => undefined);
     throw err;
   }
 }
 
 async function errorOf(res: Response): Promise<ApiError> {
   try {
-    const b = (await res.json()) as { error?: { code?: string; message?: string } };
-    return new ApiError(res.status, b.error?.code ?? "http_" + String(res.status), b.error?.message ?? res.statusText);
+    const b = (await res.json()) as {
+      error?: { code?: string; message?: string };
+    };
+    return new ApiError(
+      res.status,
+      b.error?.code ?? "http_" + String(res.status),
+      b.error?.message ?? res.statusText,
+    );
   } catch {
-    return new ApiError(res.status, "http_" + String(res.status), res.statusText || "request failed");
+    return new ApiError(
+      res.status,
+      "http_" + String(res.status),
+      res.statusText || "request failed",
+    );
   }
 }
 
-type ExtractLine = { done?: boolean; entries?: number; total?: number; result?: ExtractResult; error?: string; message?: string };
+type ExtractLine = {
+  done?: boolean;
+  entries?: number;
+  total?: number;
+  result?: ExtractResult;
+  error?: string;
+  message?: string;
+};
 
 /** extract unpacks a ZIP into a folder and reports progress as it goes. */
 export async function extract(
@@ -206,7 +315,10 @@ export async function extract(
   const res = await fetch("/api/v1" + base(site) + "/extract", {
     method: "POST",
     credentials: "same-origin",
-    headers: { Accept: "application/x-ndjson", "Content-Type": "application/json" },
+    headers: {
+      Accept: "application/x-ndjson",
+      "Content-Type": "application/json",
+    },
     body: JSON.stringify({ path, to, overwrite }),
   });
   if (!res.ok) throw await errorOf(res);
@@ -214,12 +326,25 @@ export async function extract(
     if (!l.done && l.total) onProgress?.(l.entries ?? 0, l.total);
   });
   const last = text.at(-1);
-  if (!last?.done) throw new ApiError(502, "files_stopped", "the extraction stopped without a result");
-  if (last.error) throw new ApiError(422, "files_" + last.error, last.message ?? "extraction failed");
+  if (!last?.done)
+    throw new ApiError(
+      502,
+      "files_stopped",
+      "the extraction stopped without a result",
+    );
+  if (last.error)
+    throw new ApiError(
+      422,
+      "files_" + last.error,
+      last.message ?? "extraction failed",
+    );
   return last.result ?? { files: 0, dirs: 0, kept: 0, skipped: 0 };
 }
 
-async function readLines(res: Response, each: (l: ExtractLine) => void): Promise<ExtractLine[]> {
+async function readLines(
+  res: Response,
+  each: (l: ExtractLine) => void,
+): Promise<ExtractLine[]> {
   const out: ExtractLine[] = [];
   const add = (s: string) => {
     if (s.trim() === "") return;
@@ -253,7 +378,9 @@ export function filesMessage(err: unknown): string {
   if (!(err instanceof ApiError)) return i18n.t("files.errors.unreachable");
   switch (err.code) {
     case "files_too_large":
-      return i18n.t("files.errors.files_too_large", { detail: err.message.replace(/^files: (too large: )?/, "") });
+      return i18n.t("files.errors.files_too_large", {
+        detail: err.message.replace(/^files: (too large: )?/, ""),
+      });
     case "files_timeout":
       return i18n.t("files.errors.files_unavailable");
     default:
@@ -272,6 +399,12 @@ export function formatSize(n: number): string {
     u++;
   }
   const digits = v < 10 ? 1 : 0;
-  return formatNumber(v, { minimumFractionDigits: digits, maximumFractionDigits: digits }) + " " + units[u];
-
+  return (
+    formatNumber(v, {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }) +
+    " " +
+    units[u]
+  );
 }

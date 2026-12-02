@@ -121,6 +121,7 @@
     "name": "Name",
     "into": "In den Ordner",
     "intoHint": "Ein Pfad im Home-Verzeichnis der Site, zum Beispiel htdocs/old. Leer ist das Home-Verzeichnis selbst.",
+    "newHint": "Ein Name oder ein Pfad wie config/form.php: fehlende Ordner werden angelegt. ~/ beginnt im Home-Verzeichnis der Site.",
     "overwrite": "Vorhandene Dateien ersetzen",
     "mode": "Rechte",
     "modeHint": "Oktal, zum Beispiel 644 für Dateien und 755 für Ordner. Gilt für die Einträge selbst, nicht für ihren Inhalt.",
@@ -151,6 +152,7 @@
     "nameSpace": "Der Name darf nicht mit einem Leerzeichen beginnen oder enden.",
     "nameEmpty": "Gib einen Namen ein.",
     "nameSlash": "Der Name darf kein „/“ enthalten.",
+    "pathParts": "Leere Teile, „.“ und „..“ sind nicht erlaubt.",
     "nameLong": "Der Name ist länger als 255 Bytes.",
     "modeDigits": "Gib drei oder vier Oktalziffern ein, zum Beispiel 644.",
     "modeSpecial": "setuid, setgid und das Sticky-Bit lassen sich hier nicht setzen."

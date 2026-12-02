@@ -25,8 +25,8 @@ import (
 //	GET  /v1/stat?path=P          one entry (Entry)
 //	GET  /v1/file?path=P          file content (Range supported)
 //	PUT  /v1/file?path=P&version=V  replace (V from Entry.Version) or create (no V), body is the content
-//	POST /v1/mkdir   {"path"}
-//	POST /v1/touch   {"path"}
+//	POST /v1/mkdir   {"path","parents"}
+//	POST /v1/touch   {"path","parents"}
 //	POST /v1/rename  {"from","to"}
 //	POST /v1/move    {"paths","to"}
 //	POST /v1/copy    {"paths","to"}
@@ -170,9 +170,9 @@ func (h *Handler) post(w http.ResponseWriter, r *http.Request) {
 
 	switch strings.TrimPrefix(r.URL.Path, "/v1/") {
 	case "mkdir":
-		err = h.Root.Mkdir(req.Path)
+		err = h.Root.Mkdir(req.Path, CreateOptions{Parents: req.Parents})
 	case "touch":
-		err = h.Root.CreateFile(req.Path)
+		err = h.Root.CreateFile(req.Path, CreateOptions{Parents: req.Parents})
 	case "rename":
 		err = h.Root.Rename(req.From, req.To)
 	case "move":

@@ -22333,7 +22333,7 @@
             ]
           }
         ],
-        "summary": "Create a folder (path)",
+        "summary": "Create a folder (path; parents creates missing folders on the way)",
         "tags": [
           "files"
         ],
@@ -22584,7 +22584,7 @@
             ]
           }
         ],
-        "summary": "Create an empty file (path)",
+        "summary": "Create an empty file (path; parents creates missing folders on the way)",
         "tags": [
           "files"
         ],
