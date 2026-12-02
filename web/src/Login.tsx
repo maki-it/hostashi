@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { ArrowLeft, Fingerprint } from "@phosphor-icons/react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { ApiError } from "./api";
 import { login, loginWithPasskey, message, type User } from "./auth";
@@ -21,6 +21,14 @@ export function Login({ notice, onLogin }: Props) {
   const [needCode, setNeedCode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // codeInput gets the focus whenever the code step shows, so a code can be
+  // pasted or typed at once. The fields carry keys so that the code input is
+  // a new element: reusing the password input's element kept autoFocus from
+  // acting and made password managers fill the password into it.
+  const codeInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (needCode) codeInput.current?.focus();
+  }, [needCode]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -34,6 +42,7 @@ export function Login({ notice, onLogin }: Props) {
       } else if (needCode && err instanceof ApiError && err.code === "invalid_credentials") {
         setError(t("auth.login.wrongCode"));
         setCode("");
+        codeInput.current?.focus();
       } else {
         setError(message(err));
       }
@@ -68,7 +77,7 @@ export function Login({ notice, onLogin }: Props) {
         <form className="ui-stack" onSubmit={(e) => void submit(e)} noValidate>
           {!needCode ? (
             <>
-              <Field label={t("auth.login.username")}>
+              <Field key="username" label={t("auth.login.username")}>
                 <input
                   className="ui-input"
                   name="username"
@@ -80,7 +89,7 @@ export function Login({ notice, onLogin }: Props) {
                   onChange={(e) => setUsername(e.target.value)}
                 />
               </Field>
-              <Field label={t("auth.login.password")}>
+              <Field key="password" label={t("auth.login.password")}>
                 <input
                   className="ui-input"
                   name="password"
@@ -97,15 +106,15 @@ export function Login({ notice, onLogin }: Props) {
               <p className="ui-flush">
                 <Trans i18nKey="auth.login.signingInAs" values={{ username }} components={{ b: <strong /> }} />
               </p>
-              <Field label={t("auth.login.code")} hint={t("auth.login.codeHint")}>
+              <Field key="totp" label={t("auth.login.code")} hint={t("auth.login.codeHint")}>
                 <input
+                  ref={codeInput}
                   className="ui-input ui-mono"
                   name="totp"
                   autoComplete="one-time-code"
                   autoCapitalize="none"
                   spellCheck={false}
                   required
-                  autoFocus
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                 />
