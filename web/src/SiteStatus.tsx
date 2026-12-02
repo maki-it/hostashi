@@ -363,15 +363,15 @@ export function CloseButton({ onClose }: { onClose: () => void }) {
 }
 
 /** The overview cards that only show when the Actions menu opens them. */
-export type OverviewCard = "rename" | "clone" | "move" | "services";
+export type OverviewCard = "rename" | "clone" | "move";
 
 /** The ids of the overview cards the Actions menu scrolls to. */
 export const cardId = (site: string, card: OverviewCard) => `site-${card}-${site}`;
 
 /**
  * SiteActions is the Actions menu of the site header: rarer steps. Rename,
- * copy and the services open their card at the top of the overview; the
- * others go to their tab.
+ * copy and move open their card at the top of the overview; the others go
+ * to their tab.
  */
 export function SiteActions({
   site,
@@ -411,7 +411,7 @@ export function SiteActions({
   if (admin && canMove(site) && !moving) items.push({ label: t("sites.actions.move"), icon: <HardDrives size={16} aria-hidden="true" />, onSelect: open("move") });
   if (staff && hasTab(groups, "domains")) items.push({ label: t("sites.actions.domains"), icon: <Globe size={16} aria-hidden="true" />, onSelect: () => onTab("domains") });
   if (hasAccount(site)) items.push({ label: t("sites.actions.databases"), icon: <Database size={16} aria-hidden="true" />, href: dbHref(site.name) });
-  if (admin && hasAccount(site)) items.push({ label: site.php ? t("sites.actions.restartPhp") : t("sites.actions.services"), icon: <Gear size={16} aria-hidden="true" />, onSelect: open("services") });
+  if (hasTab(groups, "services")) items.push({ label: site.php ? t("sites.actions.restartPhp") : t("sites.actions.services"), icon: <Gear size={16} aria-hidden="true" />, onSelect: () => onTab("services") });
   if (hasTab(groups, "files") && hasAccount(site)) items.push({ label: t("sites.actions.permissions"), icon: <Key size={16} aria-hidden="true" />, onSelect: () => onTab("files") });
   return (
     <Menu

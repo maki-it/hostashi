@@ -37,7 +37,7 @@ export const siteGroups: readonly SiteGroup[] = [
   group("app", ["web", "php", "wordpress", "cache", "cron"]),
   group("files", ["files", "git"]),
   group("security", ["access", "hardening", "headers", "malware", "ssh"]),
-  group("ops", ["usage", "limits", "logs", "realip", "nginx"]),
+  group("ops", ["usage", "services", "limits", "logs", "realip", "nginx"]),
 ];
 
 /** visibleGroups keeps the tabs that pass shown, and the groups left with one. */
@@ -47,7 +47,7 @@ export function visibleGroups(shown: (tab: SiteTab) => boolean): SiteGroup[] {
 
 // A site without an account (redirect, reverse proxy) has no files, cron,
 // SSH or limits (ADR-0054).
-const noAccount: readonly SiteTab[] = ["files", "malware", "php", "cache", "wordpress", "cron", "ssh", "limits"];
+const noAccount: readonly SiteTab[] = ["files", "malware", "php", "cache", "wordpress", "cron", "ssh", "limits", "services"];
 
 /**
  * groupsForSite returns the tabs a site has. The PHP, Cache and WordPress
@@ -59,8 +59,10 @@ const noAccount: readonly SiteTab[] = ["files", "malware", "php", "cache", "word
  * since ADR-0086), and it answers before nginx checks access, so it has no
  * access tab (ADR-0066).
  * Profiles and hardening are for static and PHP sites (ADR-0069).
+ * The services of a site (PHP, Valkey, its app; ADR-0052) are for
+ * administrators of sites with an account, like the server's.
  */
-export function groupsForSite(site: Site, wordpress = false): SiteGroup[] {
+export function groupsForSite(site: Site, wordpress = false, admin = false): SiteGroup[] {
   const type = siteType(site);
   return visibleGroups(
     (t) =>
@@ -69,7 +71,8 @@ export function groupsForSite(site: Site, wordpress = false): SiteGroup[] {
       (t !== "git" || canDeploy(site)) &&
       (hasAccount(site) || !noAccount.includes(t)) &&
       (type !== "redirect" || (t !== "nginx" && t !== "access")) &&
-      (t !== "hardening" || ["static", "php"].includes(type)),
+      (t !== "hardening" || ["static", "php"].includes(type)) &&
+      (t !== "services" || admin),
   );
 }
 

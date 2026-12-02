@@ -157,6 +157,7 @@
     "loading": "Loading the services…",
     "close": "Close",
     "none": "No services.",
+    "noneSite": "This site has no services of its own: no PHP, no object cache and no app.",
     "summary": {
       "problems": "{{bad}} of {{count}} with a problem",
       "allRunning": "All {{count}} running",

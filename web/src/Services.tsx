@@ -231,7 +231,7 @@ export function Services({ site, id, onClose }: { site?: string; id?: string; on
       ) : (
         site ? (
           <Card padded={false} title={t("server.services.title")} id={id} actions={onClose && <IconButton label={t("server.services.close")} icon={<X size={16} aria-hidden="true" />} onClick={onClose} />}>
-            <Table label={t("server.services.title")} columns={columns} rows={rows} rowKey={rowKey} empty={t("server.services.none")} />
+            <Table label={t("server.services.title")} columns={columns} rows={rows} rowKey={rowKey} empty={t("server.services.noneSite")} />
           </Card>
         ) : (
           <Grouped rows={rows} columns={columns} group={group} onGroup={setGroup} text={text} onText={setText} />

@@ -204,7 +204,7 @@ describe("SiteActions", () => {
     const user = userEvent.setup();
     const onTab = vi.fn();
     const onCard = vi.fn();
-    render(<SiteActions site={blog} groups={groupsForSite(blog)} staff admin onTab={onTab} onCard={onCard} />);
+    render(<SiteActions site={blog} groups={groupsForSite(blog, false, true)} staff admin onTab={onTab} onCard={onCard} />);
     const button = screen.getByRole("button", { name: "Actions" });
     expect(button).toHaveAttribute("aria-expanded", "false");
     button.focus();
@@ -220,6 +220,18 @@ describe("SiteActions", () => {
     await user.click(screen.getByRole("menuitem", { name: "Rename…" }));
     expect(onCard).toHaveBeenCalledWith("rename");
     expect(onTab).toHaveBeenLastCalledWith("overview");
+    // The site's services have their own tab.
+    await user.click(screen.getByRole("button", { name: "Actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Restart PHP…" }));
+    expect(onTab).toHaveBeenLastCalledWith("services");
+  });
+
+  it("gives the services tab to administrators of sites with an account", () => {
+    const tabs = (s: typeof blog, admin: boolean) => groupsForSite(s, false, admin).flatMap((g) => g.tabs.map((t) => t.id));
+    expect(tabs(blog, true)).toContain("services");
+    expect(groupsForSite(blog, false, true).find((g) => g.tabs.some((t) => t.id === "services"))?.id).toBe("ops");
+    expect(tabs(blog, false)).not.toContain("services");
+    expect(tabs({ ...blog, type: "proxy", account: false, php: "" }, true)).not.toContain("services");
   });
 
   it("closes with Escape and leaves out copying for users", async () => {

@@ -187,7 +187,7 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
   const staff = role === "admin" || role === "manager";
   // A link straight to the WordPress tab waits for the check instead of
   // showing the overview first.
-  const groups = groupsForSite(site, wordpress ?? tab === "wordpress");
+  const groups = groupsForSite(site, wordpress ?? tab === "wordpress", role === "admin");
   const active: SiteTab = ready && groups.some((g) => g.tabs.some((t) => t.id === tab)) ? tab : "overview";
 
   const panel = (
@@ -244,6 +244,7 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
         </ReadOnly>
       )}
       {active === "usage" && <SiteUsageCard site={site.name} />}
+      {active === "services" && <Services site={site.name} />}
       {active === "nginx" && (
         <ReadOnly when={role !== "admin"} adminOnly>
           <SnippetSettings site={site} />
@@ -377,7 +378,6 @@ function Overview({
       {card === "clone" && staff && canClone(site) && clone?.state !== "copying" && <CloneCard site={site} onClose={close} />}
       {card === "move" && admin && canMove(site) && !move?.running && <MoveCard site={site} onStarted={onMoveChange} onClose={close} />}
       {moveShown(move) && <MoveStatusCard site={site} move={move} admin={admin} onChange={onMoveChange} />}
-      {card === "services" && admin && hasAccount(site) && <Services site={site.name} id={cardId(site.name, "services")} onClose={close} />}
       {site.state === "active" && (
         <>
           <StatusTiles site={site} groups={groups} admin={admin} />
