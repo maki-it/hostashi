@@ -267,6 +267,7 @@ func TestAgencyMigrationKeepsGrants(t *testing.T) {
 	}
 
 	var n int
+
 	for q, want := range map[string]int{
 		`SELECT count(*) FROM sessions WHERE user_id = ?`:                1,
 		`SELECT count(*) FROM users WHERE max_sites = 0 AND id = ?`:      1,
