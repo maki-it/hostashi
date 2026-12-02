@@ -9,6 +9,11 @@
     "target": "Target",
     "details": "Details"
   },
+  "ip": {
+    "title": "{{ip}} (click to copy)",
+    "copy": "Copy IP address {{ip}}",
+    "copied": "Copied"
+  },
   "deleted": "(deleted)",
   "none": "none",
   "changes": "Changes",

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { DownloadSimple } from "@phosphor-icons/react";
+import { Check, DownloadSimple } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { actionGroups, actionGroupLabel, auditActions, auditMessage, detailPairs, diffRows, exportUrl, listAudit, type AuditEntry, type AuditFilter } from "./audit";
-import { Button, Card, Notice, PageHead, RelTime, Table, type Column } from "./ui";
+import { actionGroups, actionGroupLabel, auditActions, auditMessage, detailPairs, diffRows, exportUrl, listAudit, shortIp, type AuditEntry, type AuditFilter } from "./audit";
+import { Button, Card, Notice, PageHead, RelTime, Table, copyText, type Column } from "./ui";
 
 type QueryProps = {
   /** The address query: action, actor, target, from, to. */
@@ -17,6 +17,33 @@ const pageSize = 50;
 // Typing in a filter waits this long before the log is read again.
 const typingDelay = 300;
 
+
+/**
+ * IpCell keeps the address column narrow: a long IPv6 address is shortened
+ * in the middle, the tooltip shows it in full, and a click copies it.
+ */
+function IpCell({ ip }: { ip: string }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  return (
+    <button
+      type="button"
+      className="ui-audit-ip-copy ui-mono"
+      title={t("audit.ip.title", { ip })}
+      aria-label={t("audit.ip.copy", { ip })}
+      onClick={() => void copyText(ip).then(setCopied)}
+    >
+      {shortIp(ip)}
+      {copied && <Check size={12} aria-hidden="true" />}
+      {copied && <span className="ui-sr-only" role="status">{t("audit.ip.copied")}</span>}
+    </button>
+  );
+}
 
 // Audit shows the append-only audit log, newest first, with filters in the
 // address and a download of the filtered log. Nothing here changes the
@@ -49,7 +76,7 @@ export function Audit({ query = new URLSearchParams(), onQuery = () => undefined
           <span className="ui-hint">{t("audit.none")}</span>
         ),
     },
-    { key: "ip", header: t("audit.columns.ip"), cell: (e) => (e.ip ? <span className="ui-mono ui-nowrap">{e.ip}</span> : <span className="ui-hint">—</span>) },
+    { key: "ip", header: t("audit.columns.ip"), cell: (e) => (e.ip ? <IpCell ip={e.ip} /> : <span className="ui-hint">—</span>) },
     { key: "action", header: t("audit.columns.action"), cell: (e) => <span className="ui-mono">{e.action}</span> },
     { key: "target", header: t("audit.columns.target"), cell: (e) => <span className="ui-break">{e.target || "—"}</span> },
     {

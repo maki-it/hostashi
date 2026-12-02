@@ -25,6 +25,22 @@ export type AuditEntry = {
 
 export type AuditPage = { entries: AuditEntry[]; next: string | null };
 
+/**
+ * shortIp shortens a long IPv6 address for the narrow address column: the
+ * first three groups (usually the network of a provider) and the last one,
+ * with an ellipsis between them. IPv4 and short IPv6 addresses stay as they
+ * are; the full address stays in the tooltip and is what gets copied.
+ */
+export function shortIp(ip: string, max = 20): string {
+  if (!ip.includes(":") || ip.length <= max) return ip;
+  const groups = ip.split(":");
+  const last = groups[groups.length - 1] ?? "";
+  // A trailing "::" or a zone keeps the address readable only in full.
+  if (groups.length < 5 || last === "" || ip.includes("%")) return ip;
+  const short = `${groups.slice(0, 3).join(":")}:…:${last}`;
+  return short.length < ip.length ? short : ip;
+}
+
 /** The filters of the page, as the address keeps them. Dates are local days (YYYY-MM-DD). */
 export type AuditFilter = { action?: string; actor?: string; target?: string; ip?: string; via?: string; from?: string; to?: string };
 
