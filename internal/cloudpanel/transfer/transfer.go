@@ -218,7 +218,7 @@ func (c *copier) entry(rpath, rel string, parent int, fi fs.FileInfo, depth int)
 		}
 
 		// Set at the end, so a read-only directory can still be filled.
-		return unix.Fchmod(fd, perm(fi)|0o700)
+		return unix.Fchmod(fd, DirMode)
 	case 0:
 		return c.file(rpath, rel, parent, fi)
 	case fs.ModeSymlink:
@@ -267,6 +267,14 @@ func (c *copier) file(rpath, rel string, parent int, fi fs.FileInfo) error {
 		st.Mode&unix.S_IFMT == unix.S_IFREG && st.Size == fi.Size() && st.Mtim.Sec == mtime.Unix() {
 		c.st.Unchanged++
 
+		// A copy of an earlier run may still carry the old server's mode.
+		// The job runs as the site user, so this reaches its own files only.
+		if want := fileMode(fi); st.Mode&0o7777 != want {
+			if err := unix.Fchmodat(parent, name, want, 0); err != nil {
+				return fmt.Errorf("%s: %w", rel, err)
+			}
+		}
+
 		return nil
 	}
 
@@ -294,7 +302,7 @@ func (c *copier) file(rpath, rel string, parent int, fi fs.FileInfo) error {
 		// The fd stays owned by replace, which closes it.
 		n, err := io.Copy(fdWriter(tmp), ctxReader{c.ctx, f})
 		if err == nil {
-			err = unix.Fchmod(tmp, perm(fi))
+			err = unix.Fchmod(tmp, fileMode(fi))
 		}
 
 		return n, err
@@ -493,7 +501,24 @@ func ownerOf(fi fs.FileInfo) (uint32, bool) {
 
 // perm keeps the permission bits only: setuid, setgid and sticky are
 // dropped.
-func perm(fi fs.FileInfo) uint32 { return uint32(fi.Mode().Perm()) }
+// Modes of the copies: those of a permissions reset (ADR-0067), not the old
+// server's. CloudPanel's trees often have modes such as 0770 and 0660 for
+// its own group, which nginx here cannot read.
+const (
+	DirMode  = 0o755
+	FileMode = 0o644
+	ExecMode = 0o755
+)
+
+// fileMode keeps a file executable if any execute bit was set; setuid,
+// setgid, sticky and write for others never come along.
+func fileMode(fi fs.FileInfo) uint32 {
+	if fi.Mode().Perm()&0o111 != 0 {
+		return ExecMode
+	}
+
+	return FileMode
+}
 
 func validName(n string) bool {
 	return n != "" && len(n) <= maxName && !strings.ContainsAny(n, "/\x00")
