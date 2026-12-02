@@ -27,6 +27,12 @@ var (
 	// Lowercase only: MariaDB on Linux treats database names as case
 	// sensitive file names, and "Shop" next to "shop" would only confuse.
 	dbNameRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+	// A database on another server (the old CloudPanel server) was named
+	// by its panel, not by us: upper case and "-" occur there. It only ever
+	// goes to mariadb-dump as an argument after "--", never into SQL or a
+	// path, so the rule only keeps out what no panel creates. The first
+	// character is no "-", so the name can never read as an option.
+	foreignDBNameRe = regexp.MustCompile(`^[A-Za-z0-9_$][A-Za-z0-9_$-]{0,63}$`)
 	// 32 characters is the limit of MySQL clients and of older MariaDB.
 	dbUserRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 )
@@ -36,6 +42,21 @@ var (
 var reservedDatabases = map[string]bool{
 	"mysql": true, "information_schema": true, "performance_schema": true,
 	"sys": true, "test": true,
+}
+
+// ValidateForeignDBName accepts the name of a database on another server
+// that is only read, such as the old server of a CloudPanel import: wider
+// than ValidateDBName, but the server's own schemas stay out.
+func ValidateForeignDBName(name string) error {
+	if !foreignDBNameRe.MatchString(name) {
+		return fmt.Errorf("database: must match %s", foreignDBNameRe)
+	}
+
+	if reservedDatabases[strings.ToLower(name)] {
+		return fmt.Errorf("database %q is reserved", name)
+	}
+
+	return nil
 }
 
 // reservedDBUsers are accounts the distribution packages create.

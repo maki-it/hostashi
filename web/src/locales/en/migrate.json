@@ -165,9 +165,7 @@
   "import": {
     "intro": "The site exists here. The import copies the old files to <code>cloudpanel-import</code> in its home and leaves the web root as it is. Run it again shortly before the DNS switch for the final sync.",
     "databases": "Databases to copy for {{name}}",
-    "databasesHint": "One per line: the database on the old server, a space, the database of this site here.",
-    "siteHas": "This site has: {{list}}.",
-    "createFirst": "Create the databases on the Databases page first.",
+    "databasesHint": "Each database is copied from the old server into the chosen database here. Change the old name if it differs there.",
     "starting": "Starting…",
     "again": "Import {{name}} again",
     "submit": "Import {{name}}",
@@ -186,7 +184,18 @@
     "skipped": "Skipped",
     "dumps": "Database dumps",
     "dumpFor": " for {{database}}",
-    "skippedEntries": "Skipped entries"
+    "skippedEntries": "Skipped entries",
+    "databasesList": "Databases to copy",
+    "oldName": "On the old server",
+    "hereName": "Into this database here",
+    "oldNameRow": "Database on the old server, row {{row}}",
+    "hereNameRow": "Database here, row {{row}}",
+    "choose": "Choose…",
+    "removeRow": "Remove row {{row}}",
+    "addDatabase": "Add database",
+    "noneChosen": "No databases: only the files are copied.",
+    "noDatabases": "{{name}} has no database yet, so only the files are copied. To copy databases too, first <a>create them on the site's Databases tab</a>. Names here use lowercase letters, digits and _, for example shop_live for shop-live.",
+    "loadingDatabases": "Loading the site's databases…"
   },
   "loads": {
     "notStarted": "Not started",
@@ -223,10 +232,13 @@
     "save": "Save as snippets of {{site}}"
   },
   "dbMap": {
-    "line": "Line {{line}}: {{problem}}",
-    "pair": "write the old database, a space and the database here.",
     "twice": "{{name}} is named twice.",
-    "tooMany": "At most 50 databases per import."
+    "tooMany": "At most 50 databases per import.",
+    "row": "Row {{row}}: {{problem}}",
+    "enterOld": "Enter the name on the old server.",
+    "oldChars": "Use 1 to 64 characters: letters, digits, _, $ and -, not starting with -.",
+    "reserved": "This is a database of the server itself.",
+    "chooseHere": "Choose the database here."
   },
   "errors": {
     "invalid_report": "This is not a valid scan report: {{message}}. Create it with hostashi cloudpanel scan -json -full.",

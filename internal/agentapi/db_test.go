@@ -28,6 +28,27 @@ func TestValidateDBName(t *testing.T) {
 	}
 }
 
+func TestValidateForeignDBName(t *testing.T) {
+	good := []string{"shop", "vr-magictouch", "Shop_DB", "1shop", "_shop", "wp$1", "hostashi", strings.Repeat("a", 64)}
+	bad := []string{
+		"", "-shop", "--all-databases", "shop.wp", "shop wp", "shop`", "shop'", "shop;", "../x", "a/b",
+		"shöp", strings.Repeat("a", 65), "mysql", "MySQL", "information_schema", "performance_schema",
+		"sys", "test", "a\x00b", "a\nb",
+	}
+
+	for _, n := range good {
+		if err := ValidateForeignDBName(n); err != nil {
+			t.Errorf("%q: %v", n, err)
+		}
+	}
+
+	for _, n := range bad {
+		if err := ValidateForeignDBName(n); err == nil {
+			t.Errorf("%q accepted", n)
+		}
+	}
+}
+
 func TestValidateDBUser(t *testing.T) {
 	good := []string{"shop", "shop_wp", "u1", strings.Repeat("a", 32)}
 	bad := []string{

@@ -1,13 +1,39 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ArrowLeft, Copy, ListChecks, MagnifyingGlass, Trash, UploadSimple } from "@phosphor-icons/react";
-import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Copy,
+  ListChecks,
+  MagnifyingGlass,
+  Plus,
+  Trash,
+  UploadSimple,
+} from "@phosphor-icons/react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { ApiError } from "./api";
 import i18n from "./i18n";
 import { Cutover } from "./Cutover";
 import { SnippetField } from "./Snippets";
-import { setSnippets, sizeProblem, snippetDraft, snippetMessage, snippetProblems, type DraftItem, type SnippetDraft, type SnippetProblems } from "./snippets";
+import {
+  setSnippets,
+  sizeProblem,
+  snippetDraft,
+  snippetMessage,
+  snippetProblems,
+  type DraftItem,
+  type SnippetDraft,
+  type SnippetProblems,
+} from "./snippets";
 import {
   activateImport,
   cronLabel,
@@ -31,7 +57,8 @@ import {
   listReports,
   migrationMessage,
   newDBPassword,
-  parseDBMap,
+  checkDBRows,
+  type DBRow,
   scanSourceHostKey,
   setSource,
   startImport,
@@ -51,7 +78,14 @@ import { getNode, type NodeStatus } from "./node";
 import { getPython, type PythonStatus } from "./python";
 import { presetLabel, type Preset } from "./pagecache";
 import { formatBytes, formatCount } from "./format";
-import { defaultPool, listPools, phpVersions, poolLabel, poolNote, type Pool } from "./sites";
+import {
+  defaultPool,
+  listPools,
+  phpVersions,
+  poolLabel,
+  poolNote,
+  type Pool,
+} from "./sites";
 import {
   Badge,
   Button,
@@ -71,7 +105,8 @@ import {
 } from "./ui";
 
 const scanCommand = "hostashi cloudpanel scan -json -full > hostashi-scan.json";
-const fingerprintCommand = "for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf \"$f\"; done";
+const fingerprintCommand =
+  'for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf "$f"; done';
 
 type QueryProps = {
   /** The address query: report=<id> for a plan, and site=<name> for one site of it; q, status, sort, dir for the plan table. */
@@ -81,18 +116,34 @@ type QueryProps = {
 };
 
 // typeLabel names the scanned site types; an unknown type keeps its name.
-const siteTypes = ["static", "php", "wordpress", "nodejs", "python", "proxy"] as const;
+const siteTypes = [
+  "static",
+  "php",
+  "wordpress",
+  "nodejs",
+  "python",
+  "proxy",
+] as const;
 const typeLabel = (type: string): string =>
-  (siteTypes as readonly string[]).includes(type) ? i18n.t(`migrate.types.${type as (typeof siteTypes)[number]}`) : type;
+  (siteTypes as readonly string[]).includes(type)
+    ? i18n.t(`migrate.types.${type as (typeof siteTypes)[number]}`)
+    : type;
 
-const importHash = (q?: Record<string, string>) => formatHash({ page: "import", ...(q ? { query: new URLSearchParams(q) } : {}) });
+const importHash = (q?: Record<string, string>) =>
+  formatHash({
+    page: "import",
+    ...(q ? { query: new URLSearchParams(q) } : {}),
+  });
 const siteKey = (s: PlanSite) => s.name || s.source;
 
 // Migrate moves sites from a CloudPanel server to this one: connect the old
 // server, upload its scan report, create the sites the plan proposes and
 // copy their files and databases (ADR-0026). The setup and the reports are
 // one view; a plan (?report=) and one site of it (&site=) are their own.
-export function Migrate({ query = new URLSearchParams(), onQuery = () => undefined }: QueryProps) {
+export function Migrate({
+  query = new URLSearchParams(),
+  onQuery = () => undefined,
+}: QueryProps) {
   const [source, setInfo] = useState<SourceInfo | null>(null);
   const [error, setError] = useState("");
   const { t } = useTranslation();
@@ -114,14 +165,26 @@ export function Migrate({ query = new URLSearchParams(), onQuery = () => undefin
     return (
       <>
         {head}
-        {error ? <Notice tone="err" title={error} /> : <p aria-busy="true">{t("common.status.loading")}</p>}
+        {error ? (
+          <Notice tone="err" title={error} />
+        ) : (
+          <p aria-busy="true">{t("common.status.loading")}</p>
+        )}
       </>
     );
   }
 
   const report = query.get("report");
   if (report) {
-    return <PlanView key={report} report={report} ready={source.ready} query={query} onQuery={onQuery} />;
+    return (
+      <PlanView
+        key={report}
+        report={report}
+        ready={source.ready}
+        query={query}
+        onQuery={onQuery}
+      />
+    );
   }
 
   return (
@@ -158,7 +221,10 @@ function CopyBlock({ label, text }: { label: string; text: string }) {
         {text}
       </pre>
       <div className="ui-row">
-        <Button icon={<Copy size={16} aria-hidden="true" />} onClick={() => void copyText(text).then(setCopied)}>
+        <Button
+          icon={<Copy size={16} aria-hidden="true" />}
+          onClick={() => void copyText(text).then(setCopied)}
+        >
           {t("migrate.copy")}
         </Button>
         {copied && (
@@ -171,7 +237,13 @@ function CopyBlock({ label, text }: { label: string; text: string }) {
   );
 }
 
-function SourceCard({ info, onChange }: { info: SourceInfo; onChange: (i: SourceInfo) => void }) {
+function SourceCard({
+  info,
+  onChange,
+}: {
+  info: SourceInfo;
+  onChange: (i: SourceInfo) => void;
+}) {
   const [host, setHost] = useState(info.source?.host ?? "");
   const [port, setPort] = useState(String(info.source?.port ?? 22));
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -217,46 +289,86 @@ function SourceCard({ info, onChange }: { info: SourceInfo; onChange: (i: Source
     }
   }
 
-  const state = !info.source ? null : info.ready ? <Badge tone="ok">{t("migrate.source.ready")}</Badge> : <Badge tone="warn">{t("migrate.source.notReady")}</Badge>;
+  const state = !info.source ? null : info.ready ? (
+    <Badge tone="ok">{t("migrate.source.ready")}</Badge>
+  ) : (
+    <Badge tone="warn">{t("migrate.source.notReady")}</Badge>
+  );
 
   return (
-    <Card title={t("migrate.source.title")} {...(state ? { actions: state } : {})}>
+    <Card
+      title={t("migrate.source.title")}
+      {...(state ? { actions: state } : {})}
+    >
       <div className="ui-stack">
         <p className="ui-flush">
           {t("migrate.source.intro")}
-          {info.source && (info.ready ? t("migrate.source.introReady") : t("migrate.source.introNotReady"))}
+          {info.source &&
+            (info.ready
+              ? t("migrate.source.introReady")
+              : t("migrate.source.introNotReady"))}
         </p>
         <form className="ui-stack" onSubmit={(e) => void save(e)} noValidate>
           <div className="ui-host-port">
-            <Field label={t("migrate.source.address")} hint={t("migrate.source.addressHint")}>
-              <input className="ui-input ui-mono" value={host} onChange={(e) => setHost(e.target.value)} autoComplete="off" spellCheck={false} />
+            <Field
+              label={t("migrate.source.address")}
+              hint={t("migrate.source.addressHint")}
+            >
+              <input
+                className="ui-input ui-mono"
+                value={host}
+                onChange={(e) => setHost(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+              />
             </Field>
             <Field label={t("migrate.source.port")}>
-              <input className="ui-input" value={port} onChange={(e) => setPort(e.target.value)} inputMode="numeric" />
+              <input
+                className="ui-input"
+                value={port}
+                onChange={(e) => setPort(e.target.value)}
+                inputMode="numeric"
+              />
             </Field>
           </div>
           {error && <Notice tone="err" title={error} />}
           {saved && <Notice tone="ok" title={t("migrate.source.saved")} />}
           <div className="ui-row">
             <Button type="submit" variant="primary" disabled={busy}>
-              {info.source ? t("common.actions.save") : t("migrate.source.connect")}
+              {info.source
+                ? t("common.actions.save")
+                : t("migrate.source.connect")}
             </Button>
           </div>
         </form>
         {info.authorizedKeysLine && (
           <div className="ui-stack-tight">
             <p className="ui-flush">
-              <Trans i18nKey="migrate.source.authorizedKeys" components={{ code: <code /> }} />
+              <Trans
+                i18nKey="migrate.source.authorizedKeys"
+                components={{ code: <code /> }}
+              />
             </p>
-            <CopyBlock label={t("migrate.source.authorizedKeysLabel")} text={info.authorizedKeysLine} />
+            <CopyBlock
+              label={t("migrate.source.authorizedKeysLabel")}
+              text={info.authorizedKeysLine}
+            />
           </div>
         )}
         {info.source &&
           (confirmRemove ? (
-            <div className="ui-stack-tight" role="alertdialog" aria-label={t("migrate.source.forget")}>
+            <div
+              className="ui-stack-tight"
+              role="alertdialog"
+              aria-label={t("migrate.source.forget")}
+            >
               <p className="ui-flush">{t("migrate.source.forgetText")}</p>
               <div className="ui-row">
-                <Button variant="danger" disabled={busy} onClick={() => void remove()}>
+                <Button
+                  variant="danger"
+                  disabled={busy}
+                  onClick={() => void remove()}
+                >
                   {t("migrate.source.forget")}
                 </Button>
                 <Button disabled={busy} onClick={() => setConfirmRemove(false)}>
@@ -276,8 +388,17 @@ function SourceCard({ info, onChange }: { info: SourceInfo; onChange: (i: Source
   );
 }
 
-function HostKeyCard({ info, onChange }: { info: SourceInfo; onChange: (i: SourceInfo) => void }) {
-  const [scanned, setScanned] = useState<{ key: string; fingerprint: string } | null>(null);
+function HostKeyCard({
+  info,
+  onChange,
+}: {
+  info: SourceInfo;
+  onChange: (i: SourceInfo) => void;
+}) {
+  const [scanned, setScanned] = useState<{
+    key: string;
+    fingerprint: string;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const { t } = useTranslation();
@@ -297,12 +418,22 @@ function HostKeyCard({ info, onChange }: { info: SourceInfo; onChange: (i: Sourc
   return (
     <Card
       title={t("migrate.hostKey.title")}
-      actions={info.hostKey ? <Badge tone="ok">{t("migrate.hostKey.trusted")}</Badge> : <Badge tone="warn">{t("migrate.hostKey.notConfirmed")}</Badge>}
+      actions={
+        info.hostKey ? (
+          <Badge tone="ok">{t("migrate.hostKey.trusted")}</Badge>
+        ) : (
+          <Badge tone="warn">{t("migrate.hostKey.notConfirmed")}</Badge>
+        )
+      }
     >
       <div className="ui-stack">
         {info.hostKey ? (
           <p className="ui-flush ui-break">
-            <Trans i18nKey="migrate.hostKey.trustedKey" values={{ key: info.hostKey }} components={{ code: <code /> }} />
+            <Trans
+              i18nKey="migrate.hostKey.trustedKey"
+              values={{ key: info.hostKey }}
+              components={{ code: <code /> }}
+            />
           </p>
         ) : (
           <p className="ui-flush">{t("migrate.hostKey.missing")}</p>
@@ -310,9 +441,16 @@ function HostKeyCard({ info, onChange }: { info: SourceInfo; onChange: (i: Sourc
         {scanned && (
           <div className="ui-stack-tight">
             <p className="ui-flush">
-              <Trans i18nKey="migrate.hostKey.presents" values={{ fingerprint: scanned.fingerprint }} components={{ code: <code /> }} />
+              <Trans
+                i18nKey="migrate.hostKey.presents"
+                values={{ fingerprint: scanned.fingerprint }}
+                components={{ code: <code /> }}
+              />
             </p>
-            <pre className="ui-code" aria-label={t("migrate.hostKey.commandLabel")}>
+            <pre
+              className="ui-code"
+              aria-label={t("migrate.hostKey.commandLabel")}
+            >
               {fingerprintCommand}
             </pre>
             <div className="ui-row">
@@ -333,8 +471,15 @@ function HostKeyCard({ info, onChange }: { info: SourceInfo; onChange: (i: Sourc
         )}
         {error && <Notice tone="err" title={error} />}
         <div className="ui-row">
-          <Button disabled={busy} onClick={() => void run(async () => setScanned(await scanSourceHostKey()))}>
-            {info.hostKey ? t("migrate.hostKey.checkAgain") : t("migrate.hostKey.fetch")}
+          <Button
+            disabled={busy}
+            onClick={() =>
+              void run(async () => setScanned(await scanSourceHostKey()))
+            }
+          >
+            {info.hostKey
+              ? t("migrate.hostKey.checkAgain")
+              : t("migrate.hostKey.fetch")}
           </Button>
         </div>
       </div>
@@ -342,7 +487,13 @@ function HostKeyCard({ info, onChange }: { info: SourceInfo; onChange: (i: Sourc
   );
 }
 
-function DumpUserCard({ info, onChange }: { info: SourceInfo; onChange: (i: SourceInfo) => void }) {
+function DumpUserCard({
+  info,
+  onChange,
+}: {
+  info: SourceInfo;
+  onChange: (i: SourceInfo) => void;
+}) {
   const [creds, setCreds] = useState<DBCredentials | null>(null);
   const [confirmNew, setConfirmNew] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -371,12 +522,19 @@ function DumpUserCard({ info, onChange }: { info: SourceInfo; onChange: (i: Sour
 
   if (creds) {
     return (
-      <section className="ui-card ui-card-body ui-stack ui-attention" aria-labelledby="mig-dbsql">
+      <section
+        className="ui-card ui-card-body ui-stack ui-attention"
+        aria-labelledby="mig-dbsql"
+      >
         <h2 id="mig-dbsql" className="ui-flush" ref={heading} tabIndex={-1}>
           {t("migrate.db.sqlTitle")}
         </h2>
         <p className="ui-flush">
-          <Trans i18nKey="migrate.db.sqlText" values={{ user: creds.user }} components={{ code1: <code />, code2: <code /> }} />
+          <Trans
+            i18nKey="migrate.db.sqlText"
+            values={{ user: creds.user }}
+            components={{ code1: <code />, code2: <code /> }}
+          />
         </p>
         <CopyBlock label={t("migrate.db.sqlLabel")} text={creds.sql} />
         <div className="ui-row">
@@ -393,7 +551,11 @@ function DumpUserCard({ info, onChange }: { info: SourceInfo; onChange: (i: Sour
       <div className="ui-stack">
         {info.dbUser ? (
           <p className="ui-flush">
-            <Trans i18nKey="migrate.db.readAs" values={{ user: info.dbUser }} components={{ code: <code /> }} />
+            <Trans
+              i18nKey="migrate.db.readAs"
+              values={{ user: info.dbUser }}
+              components={{ code: <code /> }}
+            />
           </p>
         ) : (
           <p className="ui-flush">{t("migrate.db.needUser")}</p>
@@ -403,7 +565,11 @@ function DumpUserCard({ info, onChange }: { info: SourceInfo; onChange: (i: Sour
           <div className="ui-stack-tight">
             <p className="ui-flush">{t("migrate.db.newPasswordText")}</p>
             <div className="ui-row">
-              <Button variant="primary" disabled={busy} onClick={() => void generate()}>
+              <Button
+                variant="primary"
+                disabled={busy}
+                onClick={() => void generate()}
+              >
                 {t("migrate.db.newPassword")}
               </Button>
               <Button disabled={busy} onClick={() => setConfirmNew(false)}>
@@ -416,9 +582,13 @@ function DumpUserCard({ info, onChange }: { info: SourceInfo; onChange: (i: Sour
             <Button
               variant={info.dbUser ? "secondary" : "primary"}
               disabled={busy}
-              onClick={() => (info.dbUser ? setConfirmNew(true) : void generate())}
+              onClick={() =>
+                info.dbUser ? setConfirmNew(true) : void generate()
+              }
             >
-              {info.dbUser ? t("migrate.db.newPassword") : t("migrate.db.createUser")}
+              {info.dbUser
+                ? t("migrate.db.newPassword")
+                : t("migrate.db.createUser")}
             </Button>
           </div>
         )}
@@ -429,7 +599,13 @@ function DumpUserCard({ info, onChange }: { info: SourceInfo; onChange: (i: Sour
 
 // ScanOld lets the panel scan the old server itself over the locked key
 // (ADR-0026 Addendum 1) and opens the plan of the stored report.
-function ScanOld({ ready, onOpen }: { ready: boolean; onOpen: (id: string) => void }) {
+function ScanOld({
+  ready,
+  onOpen,
+}: {
+  ready: boolean;
+  onOpen: (id: string) => void;
+}) {
   const [job, setJob] = useState<ScanJob | null>(null);
   const [usage, setUsage] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -518,27 +694,48 @@ function ScanOld({ ready, onOpen }: { ready: boolean; onOpen: (id: string) => vo
     <section className="ui-stack" aria-label={t("migrate.scan.title")}>
       <p className="ui-flush">{t("migrate.scan.intro")}</p>
       <label className="ui-check">
-        <input type="checkbox" checked={usage} disabled={running} onChange={(e) => setUsage(e.target.checked)} />
+        <input
+          type="checkbox"
+          checked={usage}
+          disabled={running}
+          onChange={(e) => setUsage(e.target.checked)}
+        />
         {t("migrate.scan.usage")}
       </label>
-      {job?.state === "failed" && <Notice tone="err" title={t("migrate.scan.failed")}>{job.error}</Notice>}
+      {job?.state === "failed" && (
+        <Notice tone="err" title={t("migrate.scan.failed")}>
+          {job.error}
+        </Notice>
+      )}
       {error && <Notice tone="err" title={error} />}
       <div className="ui-row">
-        <Button variant="primary" icon={<MagnifyingGlass size={16} aria-hidden="true" />} disabled={running} onClick={() => void start()}>
-          {job?.state === "failed" ? t("migrate.scan.again") : t("migrate.scan.start")}
+        <Button
+          variant="primary"
+          icon={<MagnifyingGlass size={16} aria-hidden="true" />}
+          disabled={running}
+          onClick={() => void start()}
+        >
+          {job?.state === "failed"
+            ? t("migrate.scan.again")
+            : t("migrate.scan.start")}
         </Button>
         {running && (
           <span className="ui-row" role="status" aria-busy="true">
             <Badge tone="off">{label}</Badge>
             {job?.started && !collecting && (
               <span className="ui-hint">
-                <Trans i18nKey="migrate.scan.since" components={{ time: <RelTime iso={job.started} /> }} />
+                <Trans
+                  i18nKey="migrate.scan.since"
+                  components={{ time: <RelTime iso={job.started} /> }}
+                />
               </span>
             )}
           </span>
         )}
       </div>
-      {job?.state === "running" && !collecting && job.progress && <ScanSteps p={job.progress} />}
+      {job?.state === "running" && !collecting && job.progress && (
+        <ScanSteps p={job.progress} />
+      )}
     </section>
   );
 }
@@ -548,15 +745,28 @@ function ScanOld({ ready, onOpen }: { ready: boolean; onOpen: (id: string) => vo
 function ScanSteps({ p }: { p: ScanProgress }) {
   const { t } = useTranslation();
   if (p.step === "connect" || p.total === 0) return null;
-  const detail = t(`migrate.scan.of.${p.step}`, { done: formatCount(p.done), total: formatCount(p.total), count: p.total });
+  const detail = t(`migrate.scan.of.${p.step}`, {
+    done: formatCount(p.done),
+    total: formatCount(p.total),
+    count: p.total,
+  });
   return (
     <div className="ui-stack">
-      <Progress label={t(`migrate.scan.bar.${p.step}`)} value={p.done} max={p.total} detail={detail} />
+      <Progress
+        label={t(`migrate.scan.bar.${p.step}`)}
+        value={p.done}
+        max={p.total}
+        detail={detail}
+      />
       {p.step === "usage" && p.item && (
         <p className="ui-flush ui-hint">
           <Trans
             i18nKey="migrate.scan.home"
-            values={{ user: p.item, files: formatCount(p.files ?? 0), size: formatBytes(p.bytes ?? 0) }}
+            values={{
+              user: p.item,
+              files: formatCount(p.files ?? 0),
+              size: formatBytes(p.bytes ?? 0),
+            }}
             components={{ code: <code /> }}
           />
         </p>
@@ -565,7 +775,13 @@ function ScanSteps({ p }: { p: ScanProgress }) {
   );
 }
 
-function ReportsCard({ ready, onOpen }: { ready: boolean; onOpen: (id: string) => void }) {
+function ReportsCard({
+  ready,
+  onOpen,
+}: {
+  ready: boolean;
+  onOpen: (id: string) => void;
+}) {
   const [reports, setReports] = useState<Report[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -624,16 +840,38 @@ function ReportsCard({ ready, onOpen }: { ready: boolean; onOpen: (id: string) =
   }
 
   const columns: Column<Report>[] = [
-    { key: "created", header: t("migrate.reports.uploaded"), sortValue: (r) => r.createdAt, cell: (r) => <RelTime iso={r.createdAt} /> },
-    { key: "sites", header: t("migrate.reports.sites"), sortValue: (r) => r.sites, cell: (r) => r.sites },
+    {
+      key: "created",
+      header: t("migrate.reports.uploaded"),
+      sortValue: (r) => r.createdAt,
+      cell: (r) => <RelTime iso={r.createdAt} />,
+    },
+    {
+      key: "sites",
+      header: t("migrate.reports.sites"),
+      sortValue: (r) => r.sites,
+      cell: (r) => r.sites,
+    },
     {
       key: "actions",
       header: t("migrate.reports.actions"),
       srHeader: true,
       cell: (r) => (
         <RowActions>
-          <IconLink label={t("migrate.reports.showPlan")} text={t("migrate.reports.showPlan")} icon={<ListChecks size={16} />} href={importHash({ report: r.id })} />
-          <IconButton label={t("migrate.reports.deleteReport")} text={t("migrate.reports.delete")} icon={<Trash size={16} />} danger disabled={busy} onClick={() => setConfirmDelete(r.id)} />
+          <IconLink
+            label={t("migrate.reports.showPlan")}
+            text={t("migrate.reports.showPlan")}
+            icon={<ListChecks size={16} />}
+            href={importHash({ report: r.id })}
+          />
+          <IconButton
+            label={t("migrate.reports.deleteReport")}
+            text={t("migrate.reports.delete")}
+            icon={<Trash size={16} />}
+            danger
+            disabled={busy}
+            onClick={() => setConfirmDelete(r.id)}
+          />
         </RowActions>
       ),
     },
@@ -647,16 +885,34 @@ function ReportsCard({ ready, onOpen }: { ready: boolean; onOpen: (id: string) =
           <summary>{t("migrate.reports.manual")}</summary>
           <div className="ui-stack">
             <p className="ui-flush">{t("migrate.reports.manualIntro")}</p>
-            <pre className="ui-code" aria-label={t("migrate.reports.commandLabel")}>
+            <pre
+              className="ui-code"
+              aria-label={t("migrate.reports.commandLabel")}
+            >
               {scanCommand}
             </pre>
-            <form className="ui-stack" onSubmit={(e) => void upload(e)} noValidate>
+            <form
+              className="ui-stack"
+              onSubmit={(e) => void upload(e)}
+              noValidate
+            >
               <Field label={t("migrate.reports.file")}>
-                <input className="ui-file" ref={file} type="file" accept="application/json,.json" />
+                <input
+                  className="ui-file"
+                  ref={file}
+                  type="file"
+                  accept="application/json,.json"
+                />
               </Field>
               <div className="ui-row">
-                <Button type="submit" icon={<UploadSimple size={16} aria-hidden="true" />} disabled={busy}>
-                  {busy ? t("migrate.reports.uploading") : t("migrate.reports.upload")}
+                <Button
+                  type="submit"
+                  icon={<UploadSimple size={16} aria-hidden="true" />}
+                  disabled={busy}
+                >
+                  {busy
+                    ? t("migrate.reports.uploading")
+                    : t("migrate.reports.upload")}
                 </Button>
               </div>
             </form>
@@ -664,10 +920,18 @@ function ReportsCard({ ready, onOpen }: { ready: boolean; onOpen: (id: string) =
         </details>
         {error && <Notice tone="err" title={error} />}
         {confirmDelete && (
-          <div className="ui-stack-tight" role="alertdialog" aria-label={t("migrate.reports.deleteReport")}>
+          <div
+            className="ui-stack-tight"
+            role="alertdialog"
+            aria-label={t("migrate.reports.deleteReport")}
+          >
             <p className="ui-flush">{t("migrate.reports.deleteText")}</p>
             <div className="ui-row">
-              <Button variant="danger" disabled={busy} onClick={() => void remove(confirmDelete)}>
+              <Button
+                variant="danger"
+                disabled={busy}
+                onClick={() => void remove(confirmDelete)}
+              >
                 {t("migrate.reports.deleteReport")}
               </Button>
               <Button disabled={busy} onClick={() => setConfirmDelete("")}>
@@ -695,20 +959,51 @@ function ReportsCard({ ready, onOpen }: { ready: boolean; onOpen: (id: string) =
   );
 }
 
-const tlsLabel = (tls: PlanSite["tls"]): string => (["none", "reissue", "copy"].includes(tls) ? i18n.t(`migrate.tls.${tls}`) : tls);
+const tlsLabel = (tls: PlanSite["tls"]): string =>
+  ["none", "reissue", "copy"].includes(tls)
+    ? i18n.t(`migrate.tls.${tls}`)
+    : tls;
 
 type Status = { word: string; tone: Tone; rank: number; value: string };
 
 function statusOf(s: PlanSite): Status {
-  if (existsHere(s)) return { word: i18n.t("migrate.status.created"), tone: "ok", rank: 2, value: "created" };
-  if (s.action === "import") return { word: i18n.t("migrate.status.ready"), tone: "ok", rank: 1, value: "import" };
-  if (s.action === "review") return { word: i18n.t("migrate.status.review"), tone: "warn", rank: 0, value: "review" };
-  return { word: i18n.t("migrate.status.skipped"), tone: "off", rank: 3, value: "skip" };
+  if (existsHere(s))
+    return {
+      word: i18n.t("migrate.status.created"),
+      tone: "ok",
+      rank: 2,
+      value: "created",
+    };
+  if (s.action === "import")
+    return {
+      word: i18n.t("migrate.status.ready"),
+      tone: "ok",
+      rank: 1,
+      value: "import",
+    };
+  if (s.action === "review")
+    return {
+      word: i18n.t("migrate.status.review"),
+      tone: "warn",
+      rank: 0,
+      value: "review",
+    };
+  return {
+    word: i18n.t("migrate.status.skipped"),
+    tone: "off",
+    rank: 3,
+    value: "skip",
+  };
 }
 
 const sentence = (m: string) => m.charAt(0).toUpperCase() + m.slice(1) + ".";
 
-type PlanProps = { report: string; ready: boolean; query: URLSearchParams; onQuery: (q: URLSearchParams) => void };
+type PlanProps = {
+  report: string;
+  ready: boolean;
+  query: URLSearchParams;
+  onQuery: (q: URLSearchParams) => void;
+};
 
 // PlanView shows what the scan report proposes for each site, and one site
 // of it with the steps to move it.
@@ -754,7 +1049,11 @@ function PlanView({ report, ready, query, onQuery }: PlanProps) {
     return (
       <>
         <PageHead title={t("migrate.plan.title")} actions={back} />
-        {error ? <Notice tone="err" title={error} /> : <p aria-busy="true">{t("common.status.loading")}</p>}
+        {error ? (
+          <Notice tone="err" title={error} />
+        ) : (
+          <p aria-busy="true">{t("common.status.loading")}</p>
+        )}
       </>
     );
   }
@@ -776,14 +1075,29 @@ function PlanView({ report, ready, query, onQuery }: PlanProps) {
         </>
       );
     }
-    return <PlanSiteView report={report} site={site} php={php} ready={ready} back={planLink} onChange={load} />;
+    return (
+      <PlanSiteView
+        report={report}
+        site={site}
+        php={php}
+        ready={ready}
+        back={planLink}
+        onChange={load}
+      />
+    );
   }
 
   const s = rep.plan.summary;
   // The scan measures the homes unless it was told not to (skipUsage); a
   // plan without any measured home leaves the column and the total out.
   const measured = rep.plan.sites.some(isMeasured);
-  const total = rep.plan.sites.reduce((a, p) => ({ bytes: a.bytes + (p.homeBytes ?? 0), files: a.files + (p.homeInodes ?? 0) }), { bytes: 0, files: 0 });
+  const total = rep.plan.sites.reduce(
+    (a, p) => ({
+      bytes: a.bytes + (p.homeBytes ?? 0),
+      files: a.files + (p.homeInodes ?? 0),
+    }),
+    { bytes: 0, files: 0 },
+  );
   const columns: Column<PlanSite>[] = [
     {
       key: "site",
@@ -791,13 +1105,30 @@ function PlanView({ report, ready, query, onQuery }: PlanProps) {
       sortValue: siteKey,
       cell: (p) => (
         <div className="ui-cell-main">
-          <a href={importHash({ report, site: siteKey(p) })}>{p.name || p.source}</a>
-          <span>{p.domains.length ? p.domains.join(", ") : t("migrate.plan.noDomain")}</span>
+          <a href={importHash({ report, site: siteKey(p) })}>
+            {p.name || p.source}
+          </a>
+          <span>
+            {p.domains.length
+              ? p.domains.join(", ")
+              : t("migrate.plan.noDomain")}
+          </span>
         </div>
       ),
     },
-    { key: "type", header: t("migrate.plan.type"), sortValue: (p) => p.type, cell: (p) => typeLabel(p.type) },
-    { key: "php", header: t("migrate.plan.php"), sortValue: (p) => p.php, cell: (p) => p.php || <span className="ui-hint">{t("migrate.plan.none")}</span> },
+    {
+      key: "type",
+      header: t("migrate.plan.type"),
+      sortValue: (p) => p.type,
+      cell: (p) => typeLabel(p.type),
+    },
+    {
+      key: "php",
+      header: t("migrate.plan.php"),
+      sortValue: (p) => p.php,
+      cell: (p) =>
+        p.php || <span className="ui-hint">{t("migrate.plan.none")}</span>,
+    },
     ...(measured
       ? [
           {
@@ -819,7 +1150,9 @@ function PlanView({ report, ready, query, onQuery }: PlanProps) {
             <span className="ui-row">
               <Badge tone={st.tone}>{st.word}</Badge>
             </span>
-            {p.reasons.length > 0 && st.value !== "created" && <p className="ui-hint ui-flush">{sentence(p.reasons[0]!.msg)}</p>}
+            {p.reasons.length > 0 && st.value !== "created" && (
+              <p className="ui-hint ui-flush">{sentence(p.reasons[0]!.msg)}</p>
+            )}
           </div>
         );
       },
@@ -829,23 +1162,46 @@ function PlanView({ report, ready, query, onQuery }: PlanProps) {
   const q = (query.get("q") ?? "").trim().toLowerCase();
   const status = query.get("status") ?? "";
   const shown = rep.plan.sites.filter(
-    (p) => (!q || siteKey(p).toLowerCase().includes(q) || p.domains.some((d) => d.includes(q))) && (!status || statusOf(p).value === status),
+    (p) =>
+      (!q ||
+        siteKey(p).toLowerCase().includes(q) ||
+        p.domains.some((d) => d.includes(q))) &&
+      (!status || statusOf(p).value === status),
   );
   const sortKey = query.get("sort");
-  const sort: Sort = sortKey ? { key: sortKey, dir: query.get("dir") === "desc" ? "desc" : "asc" } : { key: "status", dir: "asc" };
+  const sort: Sort = sortKey
+    ? { key: sortKey, dir: query.get("dir") === "desc" ? "desc" : "asc" }
+    : { key: "status", dir: "asc" };
 
   return (
     <>
       <PageHead
         title={t("migrate.plan.title")}
-        description={<Trans i18nKey="migrate.plan.from" components={{ time: <RelTime iso={rep.createdAt} /> }} />}
+        description={
+          <Trans
+            i18nKey="migrate.plan.from"
+            components={{ time: <RelTime iso={rep.createdAt} /> }}
+          />
+        }
         actions={back}
       />
       <Notice
         tone="info"
         title={
-          t("migrate.plan.summary", { sites: s.sites, ready: s.import, review: s.review, skip: s.skip }) +
-          (measured ? " " + t("migrate.plan.total", { count: total.files, files: formatCount(total.files), size: formatBytes(total.bytes) }) : "")
+          t("migrate.plan.summary", {
+            sites: s.sites,
+            ready: s.import,
+            review: s.review,
+            skip: s.skip,
+          }) +
+          (measured
+            ? " " +
+              t("migrate.plan.total", {
+                count: total.files,
+                files: formatCount(total.files),
+                size: formatBytes(total.bytes),
+              })
+            : "")
         }
       >
         {!ready ? t("migrate.plan.notReady") : t("migrate.plan.open")}
@@ -861,7 +1217,12 @@ function PlanView({ report, ready, query, onQuery }: PlanProps) {
             value={query.get("q") ?? ""}
             onChange={(e) => set({ q: e.target.value })}
           />
-          <select className="ui-select" aria-label={t("migrate.plan.status")} value={status} onChange={(e) => set({ status: e.target.value })}>
+          <select
+            className="ui-select"
+            aria-label={t("migrate.plan.status")}
+            value={status}
+            onChange={(e) => set({ status: e.target.value })}
+          >
             <option value="">{t("migrate.plan.allSites")}</option>
             <option value="review">{t("migrate.status.review")}</option>
             <option value="import">{t("migrate.status.ready")}</option>
@@ -885,20 +1246,45 @@ function PlanView({ report, ready, query, onQuery }: PlanProps) {
 
 // isMeasured tells whether the scan measured the site's old home. A reverse
 // proxy site has no home, so it never counts as measured.
-const isMeasured = (p: PlanSite) => !p.proxy && (p.homeBytes !== undefined || p.homeInodes !== undefined);
+const isMeasured = (p: PlanSite) =>
+  !p.proxy && (p.homeBytes !== undefined || p.homeInodes !== undefined);
 
 // SpaceValue shows what the old home uses: its size and its number of files.
 function SpaceValue({ site }: { site: PlanSite }) {
   const { t } = useTranslation();
-  if (site.proxy) return <span className="ui-hint">{t("migrate.plan.none")}</span>;
-  if (!isMeasured(site)) return <span className="ui-hint">{t("migrate.plan.notMeasured")}</span>;
+  if (site.proxy)
+    return <span className="ui-hint">{t("migrate.plan.none")}</span>;
+  if (!isMeasured(site))
+    return <span className="ui-hint">{t("migrate.plan.notMeasured")}</span>;
   const files = site.homeInodes ?? 0;
-  return <>{t("migrate.plan.spaceValue", { count: files, files: formatCount(files), size: formatBytes(site.homeBytes ?? 0) })}</>;
+  return (
+    <>
+      {t("migrate.plan.spaceValue", {
+        count: files,
+        files: formatCount(files),
+        size: formatBytes(site.homeBytes ?? 0),
+      })}
+    </>
+  );
 }
 
-type SiteViewProps = { report: string; site: PlanSite; php: string[]; ready: boolean; back: ReactNode; onChange: () => Promise<void> };
+type SiteViewProps = {
+  report: string;
+  site: PlanSite;
+  php: string[];
+  ready: boolean;
+  back: ReactNode;
+  onChange: () => Promise<void>;
+};
 
-function PlanSiteView({ report, site, php, ready, back, onChange }: SiteViewProps) {
+function PlanSiteView({
+  report,
+  site,
+  php,
+  ready,
+  back,
+  onChange,
+}: SiteViewProps) {
   const created = existsHere(site);
   const st = statusOf(site);
   const title = site.name || site.source;
@@ -916,8 +1302,18 @@ function PlanSiteView({ report, site, php, ready, back, onChange }: SiteViewProp
         actions={back}
       />
       {site.reasons.length > 0 && !created && (
-        <Notice tone={site.action === "skip" ? "info" : "warn"} title={site.action === "review" ? t("migrate.site.checkFirst") : t("migrate.site.why")}>
-          <ul className="ui-plain-list" aria-label={t("migrate.site.reasons", { name: title })}>
+        <Notice
+          tone={site.action === "skip" ? "info" : "warn"}
+          title={
+            site.action === "review"
+              ? t("migrate.site.checkFirst")
+              : t("migrate.site.why")
+          }
+        >
+          <ul
+            className="ui-plain-list"
+            aria-label={t("migrate.site.reasons", { name: title })}
+          >
             {site.reasons.map((r) => (
               <li key={r.code + r.msg}>{sentence(r.msg)}</li>
             ))}
@@ -925,9 +1321,16 @@ function PlanSiteView({ report, site, php, ready, back, onChange }: SiteViewProp
         </Notice>
       )}
       <Card title={t("migrate.site.oldServer")}>
-        <dl className="ui-facts" aria-label={t("migrate.site.planFor", { name: title })}>
+        <dl
+          className="ui-facts"
+          aria-label={t("migrate.site.planFor", { name: title })}
+        >
           <dt>{t("migrate.site.domains")}</dt>
-          <dd>{site.domains.length ? site.domains.join(", ") : t("migrate.plan.none")}</dd>
+          <dd>
+            {site.domains.length
+              ? site.domains.join(", ")
+              : t("migrate.plan.none")}
+          </dd>
           {site.redirectFrom.length > 0 && (
             <>
               <dt>{t("migrate.site.redirects")}</dt>
@@ -935,7 +1338,9 @@ function PlanSiteView({ report, site, php, ready, back, onChange }: SiteViewProp
                 {site.redirectFrom.join(", ")}
                 {site.wwwRedirect && (
                   <span className="ui-hint ui-flush">
-                    {site.wwwRedirect === "to-www" ? t("migrate.site.wwwRedirect") : t("migrate.site.nonWwwRedirect")}
+                    {site.wwwRedirect === "to-www"
+                      ? t("migrate.site.wwwRedirect")
+                      : t("migrate.site.nonWwwRedirect")}
                   </span>
                 )}
               </dd>
@@ -974,7 +1379,9 @@ function PlanSiteView({ report, site, php, ready, back, onChange }: SiteViewProp
           {site.customSnippets > 0 && (
             <>
               <dt>{t("migrate.site.customNginx")}</dt>
-              <dd>{t("migrate.site.directives", { count: site.customSnippets })}</dd>
+              <dd>
+                {t("migrate.site.directives", { count: site.customSnippets })}
+              </dd>
             </>
           )}
           {site.cronJobs > 0 && (
@@ -987,11 +1394,19 @@ function PlanSiteView({ report, site, php, ready, back, onChange }: SiteViewProp
       </Card>
       {(site.action === "import" || site.action === "review") && (
         <Card title={t("migrate.site.createTitle")}>
-          <CreateForm report={report} site={site} php={php} onChange={onChange} />
+          <CreateForm
+            report={report}
+            site={site}
+            php={php}
+            onChange={onChange}
+          />
         </Card>
       )}
       {created && site.cronImport > 0 && (
-        <Notice tone="info" title={t("migrate.site.cronPaused", { count: site.cronImport })} />
+        <Notice
+          tone="info"
+          title={t("migrate.site.cronPaused", { count: site.cronImport })}
+        />
       )}
       {created && site.proxy && (
         <Notice tone="info" title={t("migrate.site.proxyNoAccount")} />
@@ -1021,7 +1436,17 @@ function PlanSiteView({ report, site, php, ready, back, onChange }: SiteViewProp
   );
 }
 
-function CreateForm({ report, site, php, onChange }: { report: string; site: PlanSite; php: string[]; onChange: () => Promise<void> }) {
+function CreateForm({
+  report,
+  site,
+  php,
+  onChange,
+}: {
+  report: string;
+  site: PlanSite;
+  php: string[];
+  onChange: () => Promise<void>;
+}) {
   const [reviewed, setReviewed] = useState(false);
   const [version, setVersion] = useState(site.php);
   const [line, setLine] = useState(site.node ?? "");
@@ -1060,13 +1485,21 @@ function CreateForm({ report, site, php, onChange }: { report: string; site: Pla
       .catch(() => setPython(null));
   }, [site.python]);
   const installedPy = python?.installed.map((i) => i.line) ?? [];
-  const pyLines = python?.releases.map((r) => r.line) ?? (site.python ? [site.python] : []);
+  const pyLines =
+    python?.releases.map((r) => r.line) ?? (site.python ? [site.python] : []);
   const installed = node?.installed.map((i) => i.major) ?? [];
-  const lines = node?.releases.map((r) => r.major) ?? (site.node ? [site.node] : []);
+  const lines =
+    node?.releases.map((r) => r.major) ?? (site.node ? [site.node] : []);
   const choosePool = pools.length > 1;
   const chosen = pools.find((p) => p.name === pool);
-  const tooSmall = !!(chosen?.available && site.homeBytes && chosen.freeBytes !== undefined && site.homeBytes > chosen.freeBytes);
-  const choices = site.php && !php.includes(site.php) ? [site.php, ...php] : php;
+  const tooSmall = !!(
+    chosen?.available &&
+    site.homeBytes &&
+    chosen.freeBytes !== undefined &&
+    site.homeBytes > chosen.freeBytes
+  );
+  const choices =
+    site.php && !php.includes(site.php) ? [site.php, ...php] : php;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -1101,7 +1534,11 @@ function CreateForm({ report, site, php, onChange }: { report: string; site: Pla
       {site.php && choices.length > 0 && (
         <div className="ui-narrow">
           <Field label={t("migrate.create.php", { name: site.name })}>
-            <select className="ui-select" value={version} onChange={(e) => setVersion(e.target.value)}>
+            <select
+              className="ui-select"
+              value={version}
+              onChange={(e) => setVersion(e.target.value)}
+            >
               {choices.map((v) => (
                 <option key={v} value={v}>
                   {v}
@@ -1114,12 +1551,21 @@ function CreateForm({ report, site, php, onChange }: { report: string; site: Pla
       )}
       {site.node && lines.length > 0 && (
         <div className="ui-narrow">
-          <Field label={t("migrate.create.node", { name: site.name })} hint={t("migrate.create.nodeHint")}>
-            <select className="ui-select" value={line} onChange={(e) => setLine(e.target.value)}>
+          <Field
+            label={t("migrate.create.node", { name: site.name })}
+            hint={t("migrate.create.nodeHint")}
+          >
+            <select
+              className="ui-select"
+              value={line}
+              onChange={(e) => setLine(e.target.value)}
+            >
               {lines.map((v) => (
                 <option key={v} value={v}>
                   Node.js {v}
-                  {node && !installed.includes(v) ? t("migrate.notInstalled") : ""}
+                  {node && !installed.includes(v)
+                    ? t("migrate.notInstalled")
+                    : ""}
                 </option>
               ))}
             </select>
@@ -1128,12 +1574,21 @@ function CreateForm({ report, site, php, onChange }: { report: string; site: Pla
       )}
       {site.python && pyLines.length > 0 && (
         <div className="ui-narrow">
-          <Field label={t("migrate.create.python", { name: site.name })} hint={t("migrate.create.pythonHint")}>
-            <select className="ui-select" value={pyLine} onChange={(e) => setPyLine(e.target.value)}>
+          <Field
+            label={t("migrate.create.python", { name: site.name })}
+            hint={t("migrate.create.pythonHint")}
+          >
+            <select
+              className="ui-select"
+              value={pyLine}
+              onChange={(e) => setPyLine(e.target.value)}
+            >
               {pyLines.map((v) => (
                 <option key={v} value={v}>
                   {t("migrate.create.pythonLine", { line: v })}
-                  {python && !installedPy.includes(v) ? t("migrate.notInstalled") : ""}
+                  {python && !installedPy.includes(v)
+                    ? t("migrate.notInstalled")
+                    : ""}
                 </option>
               ))}
             </select>
@@ -1142,16 +1597,30 @@ function CreateForm({ report, site, php, onChange }: { report: string; site: Pla
       )}
       {site.proxy && (
         <p className="ui-flush">
-          <Trans i18nKey="migrate.create.proxy" values={{ target: site.proxy }} components={{ code: <code /> }} />
+          <Trans
+            i18nKey="migrate.create.proxy"
+            values={{ target: site.proxy }}
+            components={{ code: <code /> }}
+          />
         </p>
       )}
       {choosePool && (
         <div className="ui-narrow">
           <Field
             label={t("migrate.create.pool", { name: site.name })}
-            hint={site.homeBytes ? t("migrate.create.poolHomeUses", { size: formatBytes(site.homeBytes) }) : t("migrate.create.poolHint")}
+            hint={
+              site.homeBytes
+                ? t("migrate.create.poolHomeUses", {
+                    size: formatBytes(site.homeBytes),
+                  })
+                : t("migrate.create.poolHint")
+            }
           >
-            <select className="ui-select" value={pool} onChange={(e) => setPool(e.target.value)}>
+            <select
+              className="ui-select"
+              value={pool}
+              onChange={(e) => setPool(e.target.value)}
+            >
               {pools.map((p) => (
                 <option key={p.name} value={p.name} disabled={!p.available}>
                   {poolLabel(p)}
@@ -1161,41 +1630,74 @@ function CreateForm({ report, site, php, onChange }: { report: string; site: Pla
           </Field>
         </div>
       )}
-      {choosePool && tooSmall && <Notice tone="err" title={t("migrate.create.poolTooSmall", { pool })} />}
-      {choosePool && !tooSmall && poolNote(chosen) && <Notice tone="warn" title={poolNote(chosen)} />}
+      {choosePool && tooSmall && (
+        <Notice tone="err" title={t("migrate.create.poolTooSmall", { pool })} />
+      )}
+      {choosePool && !tooSmall && poolNote(chosen) && (
+        <Notice tone="warn" title={poolNote(chosen)} />
+      )}
       {site.pageCache && (
         <label className="ui-check">
-          <input type="checkbox" checked={cache} onChange={(e) => setCache(e.target.checked)} />
-          {t("migrate.create.pageCache", { preset: presetLabel[site.pageCache as Preset] ?? site.pageCache })}
+          <input
+            type="checkbox"
+            checked={cache}
+            onChange={(e) => setCache(e.target.checked)}
+          />
+          {t("migrate.create.pageCache", {
+            preset: presetLabel[site.pageCache as Preset] ?? site.pageCache,
+          })}
         </label>
       )}
       {site.profile === "wordpress" && (
         <p className="ui-hint">
-          <Trans i18nKey="migrate.create.wordpress" components={{ code1: <code />, code2: <code />, code3: <code /> }} />
+          <Trans
+            i18nKey="migrate.create.wordpress"
+            components={{ code1: <code />, code2: <code />, code3: <code /> }}
+          />
         </p>
       )}
       {review && (
         <label className="ui-check">
-          <input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={reviewed}
+            onChange={(e) => setReviewed(e.target.checked)}
+          />
           {t("migrate.create.reviewed", { name: site.name })}
         </label>
       )}
       {error && <Notice tone="err" title={error} />}
       <div className="ui-row">
-        <Button type="submit" variant="primary" disabled={busy || (choosePool && tooSmall)}>
-          {busy ? t("migrate.create.creating") : t("migrate.create.submit", { name: site.name })}
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={busy || (choosePool && tooSmall)}
+        >
+          {busy
+            ? t("migrate.create.creating")
+            : t("migrate.create.submit", { name: site.name })}
         </Button>
       </div>
     </form>
   );
 }
 
-function ImportForm({ report, site, ready }: { report: string; site: PlanSite; ready: boolean }) {
-  const [dbs, setDbs] = useState("");
-  const [here, setHere] = useState<string[]>([]);
+function ImportForm({
+  report,
+  site,
+  ready,
+}: {
+  report: string;
+  site: PlanSite;
+  ready: boolean;
+}) {
+  const [rows, setRows] = useState<DBRow[]>([]);
+  const [here, setHere] = useState<string[] | null>(null);
   const [job, setJob] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const nextKey = useRef(0);
+  const touched = useRef(false);
   const { t } = useTranslation();
 
   useEffect(() => {
@@ -1204,15 +1706,45 @@ function ImportForm({ report, site, ready }: { report: string; site: PlanSite; r
       .catch(() => undefined);
   }, [site.name]);
 
+  // One row per database the site has here, under the same name on the
+  // old server: the usual case after creating them by hand. Rows the admin
+  // changed already are never replaced.
   useEffect(() => {
     listDatabases()
-      .then((all) => setHere(all.filter((d) => d.site === site.name).map((d) => d.name)))
+      .then((all) => {
+        const names = all
+          .filter((d) => d.site === site.name)
+          .map((d) => d.name);
+        setHere(names);
+        if (!touched.current)
+          setRows(
+            names.map((n) => ({ key: nextKey.current++, from: n, to: n })),
+          );
+      })
       .catch(() => setHere([]));
   }, [site.name]);
 
+  function change(key: number, patch: Partial<DBRow>) {
+    touched.current = true;
+    setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  }
+
+  function add() {
+    touched.current = true;
+    setRows((rs) => {
+      const free = (here ?? []).find((n) => !rs.some((r) => r.to === n)) ?? "";
+      return [...rs, { key: nextKey.current++, from: "", to: free }];
+    });
+  }
+
+  function remove(key: number) {
+    touched.current = true;
+    setRows((rs) => rs.filter((r) => r.key !== key));
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const { maps, problem } = parseDBMap(dbs);
+    const { maps, problem } = checkDBRows(rows);
     if (problem) {
       setError(problem);
       return;
@@ -1229,26 +1761,125 @@ function ImportForm({ report, site, ready }: { report: string; site: PlanSite; r
     }
   }
 
+  const dbPage = formatHash({
+    page: "sites",
+    site: { name: site.name, tab: "databases" },
+  });
   return (
     <div className="ui-stack">
       <p className="ui-flush">
         <Trans i18nKey="migrate.import.intro" components={{ code: <code /> }} />
       </p>
       <form className="ui-stack" onSubmit={(e) => void submit(e)} noValidate>
-        <Field
-          label={t("migrate.import.databases", { name: site.name })}
-          hint={
-            t("migrate.import.databasesHint") +
-            " " +
-            (here.length ? t("migrate.import.siteHas", { list: here.join(", ") }) : t("migrate.import.createFirst"))
-          }
-        >
-          <textarea className="ui-input ui-textarea ui-mono" value={dbs} onChange={(e) => setDbs(e.target.value)} rows={2} spellCheck={false} />
-        </Field>
+        <fieldset className="ui-fieldset">
+          <legend>{t("migrate.import.databases", { name: site.name })}</legend>
+          <div className="mig-dbs">
+            {here === null ? (
+              <p aria-busy="true">{t("migrate.import.loadingDatabases")}</p>
+            ) : here.length === 0 ? (
+              <p className="ui-hint ui-flush">
+                <Trans
+                  i18nKey="migrate.import.noDatabases"
+                  values={{ name: site.name }}
+                  components={{ a: <a href={dbPage} /> }}
+                />
+              </p>
+            ) : (
+              <>
+                <p className="ui-hint ui-flush">
+                  {t("migrate.import.databasesHint")}
+                </p>
+                {rows.length > 0 && (
+                  <div
+                    className="mig-dbs-grid"
+                    role="group"
+                    aria-label={t("migrate.import.databasesList")}
+                  >
+                    <span className="mig-dbs-head" aria-hidden="true">
+                      {t("migrate.import.oldName")}
+                    </span>
+                    <span aria-hidden="true" />
+                    <span className="mig-dbs-head" aria-hidden="true">
+                      {t("migrate.import.hereName")}
+                    </span>
+                    <span aria-hidden="true" />
+                    {rows.map((r, i) => (
+                      <Fragment key={r.key}>
+                        <input
+                          className="ui-input ui-mono"
+                          aria-label={t("migrate.import.oldNameRow", {
+                            row: i + 1,
+                          })}
+                          value={r.from}
+                          onChange={(e) =>
+                            change(r.key, { from: e.target.value })
+                          }
+                          spellCheck={false}
+                          autoCapitalize="off"
+                          autoComplete="off"
+                        />
+                        <ArrowRight
+                          size={16}
+                          className="mig-dbs-arrow"
+                          aria-hidden="true"
+                        />
+                        <select
+                          className="ui-select ui-mono"
+                          aria-label={t("migrate.import.hereNameRow", {
+                            row: i + 1,
+                          })}
+                          value={r.to}
+                          onChange={(e) =>
+                            change(r.key, { to: e.target.value })
+                          }
+                        >
+                          {r.to === "" && (
+                            <option value="">
+                              {t("migrate.import.choose")}
+                            </option>
+                          )}
+                          {here.map((n) => (
+                            <option key={n} value={n}>
+                              {n}
+                            </option>
+                          ))}
+                        </select>
+                        <IconButton
+                          label={t("migrate.import.removeRow", { row: i + 1 })}
+                          icon={<Trash size={16} />}
+                          onClick={() => remove(r.key)}
+                        />
+                      </Fragment>
+                    ))}
+                  </div>
+                )}
+                {rows.length === 0 && (
+                  <p className="ui-hint ui-flush">
+                    {t("migrate.import.noneChosen")}
+                  </p>
+                )}
+                <div className="ui-row">
+                  <Button
+                    small
+                    icon={<Plus size={16} aria-hidden="true" />}
+                    onClick={add}
+                    disabled={rows.length >= 50}
+                  >
+                    {t("migrate.import.addDatabase")}
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+        </fieldset>
         {error && <Notice tone="err" title={error} />}
         <div className="ui-row">
           <Button type="submit" variant="primary" disabled={busy || !ready}>
-            {busy ? t("migrate.import.starting") : job ? t("migrate.import.again", { name: site.name }) : t("migrate.import.submit", { name: site.name })}
+            {busy
+              ? t("migrate.import.starting")
+              : job
+                ? t("migrate.import.again", { name: site.name })
+                : t("migrate.import.submit", { name: site.name })}
           </Button>
         </div>
       </form>
@@ -1257,7 +1888,12 @@ function ImportForm({ report, site, ready }: { report: string; site: PlanSite; r
   );
 }
 
-const jobTone: Record<ImportJob["state"], Tone> = { queued: "off", running: "warn", done: "ok", failed: "err" };
+const jobTone: Record<ImportJob["state"], Tone> = {
+  queued: "off",
+  running: "warn",
+  done: "ok",
+  failed: "err",
+};
 
 function ImportStatus({ id }: { id: string }) {
   const [job, setJob] = useState<ImportJob | null>(null);
@@ -1285,13 +1921,25 @@ function ImportStatus({ id }: { id: string }) {
     return () => clearInterval(t);
   }, [active, load]);
 
-  if (!job) return error ? <Notice tone="err" title={error} /> : <p aria-busy="true">{t("migrate.import.loading")}</p>;
+  if (!job)
+    return error ? (
+      <Notice tone="err" title={error} />
+    ) : (
+      <p aria-busy="true">{t("migrate.import.loading")}</p>
+    );
 
   const state =
-    { queued: t("migrate.import.queued"), running: t("migrate.import.running"), done: t("migrate.import.done"), failed: t("migrate.import.failed") }[job.state] ??
-    job.state;
+    {
+      queued: t("migrate.import.queued"),
+      running: t("migrate.import.running"),
+      done: t("migrate.import.done"),
+      failed: t("migrate.import.failed"),
+    }[job.state] ?? job.state;
   return (
-    <section className="ui-stack ui-subsection" aria-label={t("migrate.import.label", { name: job.site })}>
+    <section
+      className="ui-stack ui-subsection"
+      aria-label={t("migrate.import.label", { name: job.site })}
+    >
       <dl className="ui-facts">
         <dt>{t("migrate.import.import")}</dt>
         <dd>
@@ -1301,7 +1949,12 @@ function ImportStatus({ id }: { id: string }) {
           </span>
         </dd>
         <dt>{t("migrate.import.copied")}</dt>
-        <dd>{t("migrate.import.copiedValue", { count: job.files, size: formatBytes(job.bytes) })}</dd>
+        <dd>
+          {t("migrate.import.copiedValue", {
+            count: job.files,
+            size: formatBytes(job.bytes),
+          })}
+        </dd>
         <dt>{t("migrate.import.unchanged")}</dt>
         <dd>{formatCount(job.unchanged)}</dd>
         <dt>{t("migrate.import.deleted")}</dt>
@@ -1315,14 +1968,19 @@ function ImportStatus({ id }: { id: string }) {
               {job.dumps.map((d, i) => (
                 <div key={d}>
                   <span className="ui-mono ui-break">{d}</span>
-                  {job.databases?.[i] && t("migrate.import.dumpFor", { database: job.databases[i].to })}
+                  {job.databases?.[i] &&
+                    t("migrate.import.dumpFor", {
+                      database: job.databases[i].to,
+                    })}
                 </div>
               ))}
             </dd>
           </>
         )}
       </dl>
-      {job.dumps && job.dumps.length > 0 && job.state === "done" && <DumpLoads id={job.id} />}
+      {job.dumps && job.dumps.length > 0 && job.state === "done" && (
+        <DumpLoads id={job.id} />
+      )}
       {job.error && <Notice tone="err" title={job.error} />}
       {job.skippedPaths && job.skippedPaths.length > 0 && (
         <details>
@@ -1344,8 +2002,10 @@ function ImportStatus({ id }: { id: string }) {
 
 function loadLabel(l: DumpLoad): { word: string; tone: Tone } {
   if (!l.job) return { word: i18n.t("migrate.loads.notStarted"), tone: "off" };
-  if (l.job.state === "running") return { word: i18n.t("migrate.loads.loading"), tone: "warn" };
-  if (l.job.state === "done") return { word: i18n.t("migrate.loads.loaded"), tone: "ok" };
+  if (l.job.state === "running")
+    return { word: i18n.t("migrate.loads.loading"), tone: "warn" };
+  if (l.job.state === "done")
+    return { word: i18n.t("migrate.loads.loaded"), tone: "ok" };
   return { word: i18n.t("migrate.loads.failed"), tone: "err" };
 }
 
@@ -1390,10 +2050,15 @@ function DumpLoads({ id }: { id: string }) {
     }
   }
 
-  const unfinished = loads?.some((l) => !l.job || l.job.state === "failed") ?? false;
+  const unfinished =
+    loads?.some((l) => !l.job || l.job.state === "failed") ?? false;
 
   return (
-    <div className="ui-stack-tight" aria-label={t("migrate.loads.title")} role="group">
+    <div
+      className="ui-stack-tight"
+      aria-label={t("migrate.loads.title")}
+      role="group"
+    >
       <strong>{t("migrate.loads.title")}</strong>
       {loads === null ? (
         !error && <p aria-busy="true">{t("migrate.loads.loadingList")}</p>
@@ -1410,7 +2075,9 @@ function DumpLoads({ id }: { id: string }) {
                 <dd>
                   <span className="ui-row">
                     <Badge tone={s.tone}>{s.word}</Badge>
-                    {l.job?.state === "done" && l.job.finished && <RelTime iso={l.job.finished} />}
+                    {l.job?.state === "done" && l.job.finished && (
+                      <RelTime iso={l.job.finished} />
+                    )}
                   </span>
                   {why && <p className="ui-hint ui-flush">{why}</p>}
                 </dd>
@@ -1445,7 +2112,9 @@ function Activate({ site }: { site: string }) {
     setError("");
     try {
       const r = await activateImport(site);
-      setDone(t("migrate.activate.done", { site: r.site, previous: r.previous }));
+      setDone(
+        t("migrate.activate.done", { site: r.site, previous: r.previous }),
+      );
       setConfirm(false);
     } catch (err) {
       setError(migrationMessage(err));
@@ -1459,10 +2128,18 @@ function Activate({ site }: { site: string }) {
   return (
     <div className="ui-stack-tight">
       {confirm ? (
-        <div className="ui-stack-tight" role="alertdialog" aria-label={t("migrate.activate.label", { site })}>
+        <div
+          className="ui-stack-tight"
+          role="alertdialog"
+          aria-label={t("migrate.activate.label", { site })}
+        >
           <p className="ui-flush">{t("migrate.activate.text", { site })}</p>
           <div className="ui-row">
-            <Button variant="primary" disabled={busy} onClick={() => void activate()}>
+            <Button
+              variant="primary"
+              disabled={busy}
+              onClick={() => void activate()}
+            >
               {t("migrate.activate.confirm", { site })}
             </Button>
             <Button disabled={busy} onClick={() => setConfirm(false)}>
@@ -1472,7 +2149,9 @@ function Activate({ site }: { site: string }) {
         </div>
       ) : (
         <div className="ui-row">
-          <Button onClick={() => setConfirm(true)}>{t("migrate.activate.button")}</Button>
+          <Button onClick={() => setConfirm(true)}>
+            {t("migrate.activate.button")}
+          </Button>
         </div>
       )}
       {error && <Notice tone="err" title={error} />}
@@ -1480,12 +2159,21 @@ function Activate({ site }: { site: string }) {
   );
 }
 
-const draftActionLabel = (a: DraftItem["action"]): string => (["kept", "rewritten", "dropped"].includes(a) ? i18n.t(`migrate.snippets.${a}`) : a);
+const draftActionLabel = (a: DraftItem["action"]): string =>
+  ["kept", "rewritten", "dropped"].includes(a)
+    ? i18n.t(`migrate.snippets.${a}`)
+    : a;
 
 // SnippetDraftForm reviews the custom nginx directives of an imported site
 // once (ADR-0017): the draft drops what Hostashi does itself, points paths
 // at this server, and the person edits and saves it as the site's snippets.
-function SnippetDraftForm({ report, site }: { report: string; site: PlanSite }) {
+function SnippetDraftForm({
+  report,
+  site,
+}: {
+  report: string;
+  site: PlanSite;
+}) {
   const [draft, setDraft] = useState<SnippetDraft | null>(null);
   const [server, setServer] = useState("");
   const [root, setRoot] = useState("");
@@ -1535,7 +2223,9 @@ function SnippetDraftForm({ report, site }: { report: string; site: PlanSite }) 
   if (!draft) {
     return (
       <div className="ui-stack">
-        <p className="ui-flush">{t("migrate.snippets.intro", { count: site.customSnippets })}</p>
+        <p className="ui-flush">
+          {t("migrate.snippets.intro", { count: site.customSnippets })}
+        </p>
         <div className="ui-row">
           <Button disabled={busy} onClick={() => void load()}>
             {t("migrate.snippets.review")}
@@ -1547,21 +2237,50 @@ function SnippetDraftForm({ report, site }: { report: string; site: PlanSite }) 
   }
 
   return (
-    <form className="ui-stack" onSubmit={(e) => void save(e)} noValidate aria-label={t("migrate.snippets.formLabel", { site: site.name })}>
-      <ul className="ui-plain-list ui-stack-tight" aria-label={t("migrate.snippets.listLabel", { site: site.name })}>
+    <form
+      className="ui-stack"
+      onSubmit={(e) => void save(e)}
+      noValidate
+      aria-label={t("migrate.snippets.formLabel", { site: site.name })}
+    >
+      <ul
+        className="ui-plain-list ui-stack-tight"
+        aria-label={t("migrate.snippets.listLabel", { site: site.name })}
+      >
         {draft.items.map((it, i) => (
           <li key={String(i)}>
             <Trans
               i18nKey="migrate.snippets.item"
-              values={{ context: it.context, line: it.line, action: draftActionLabel(it.action) }}
+              values={{
+                context: it.context,
+                line: it.line,
+                action: draftActionLabel(it.action),
+              }}
               components={{ code: <code /> }}
             />
-            {it.reason ? ". " + it.reason.charAt(0).toUpperCase() + it.reason.slice(1) + "." : ""}
+            {it.reason
+              ? ". " +
+                it.reason.charAt(0).toUpperCase() +
+                it.reason.slice(1) +
+                "."
+              : ""}
           </li>
         ))}
       </ul>
-      <SnippetField label={t("migrate.snippets.server")} hint={t("migrate.snippets.serverHint")} value={server} onChange={setServer} problems={problems?.server} />
-      <SnippetField label={t("migrate.snippets.root")} hint={t("migrate.snippets.rootHint")} value={root} onChange={setRoot} problems={problems?.root} />
+      <SnippetField
+        label={t("migrate.snippets.server")}
+        hint={t("migrate.snippets.serverHint")}
+        value={server}
+        onChange={setServer}
+        problems={problems?.server}
+      />
+      <SnippetField
+        label={t("migrate.snippets.root")}
+        hint={t("migrate.snippets.rootHint")}
+        value={root}
+        onChange={setRoot}
+        problems={problems?.root}
+      />
       {error && <Notice tone="err" title={error} />}
       {done && <Notice tone="ok" title={done} />}
       <div className="ui-row">

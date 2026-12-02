@@ -208,7 +208,7 @@ func (r CloudPanelImportRequest) Validate() error {
 	seen := map[string]bool{}
 
 	for _, d := range r.Databases {
-		if err := ValidateDBName(d.From); err != nil {
+		if err := ValidateForeignDBName(d.From); err != nil {
 			return fmt.Errorf("database on the old server: %w", err)
 		}
 

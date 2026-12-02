@@ -334,6 +334,48 @@ dd > .ui-badge {
   font-weight: var(--field-label-weight);
   color: var(--fg);
 }
+/* CloudPanel import: databases on the old server and here, one row each */
+.mig-dbs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.mig-dbs-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.mig-dbs-head {
+  font-size: var(--label-size);
+  color: var(--muted);
+}
+.mig-dbs-arrow {
+  color: var(--muted);
+}
+.mig-dbs-grid > .ui-select {
+  width: 100%;
+}
+@media (max-width: 719.98px) {
+  /* Old name above the database here; the arrow points down. */
+  .mig-dbs-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .mig-dbs-head,
+  .mig-dbs-grid > span[aria-hidden] {
+    display: none;
+  }
+  .mig-dbs-arrow {
+    display: none;
+  }
+  .mig-dbs-grid > input {
+    grid-column: 1 / -1;
+  }
+  .mig-dbs-grid > .ui-select {
+    margin-bottom: var(--space-3);
+  }
+}
+
 /* A group of form fields with a heading, one rule above each but the first */
 .ui-group {
   padding-top: var(--space-4);
@@ -392,8 +434,18 @@ dd > .ui-badge {
   line-height: calc(var(--control-h) - 2px);
   /* A chevron from two 1.5px strokes, one per half */
   background-image:
-    linear-gradient(45deg, transparent calc(50% - 0.75px), var(--muted) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px)),
-    linear-gradient(135deg, transparent calc(50% - 0.75px), var(--muted) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px));
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 0.75px),
+      var(--muted) calc(50% - 0.75px) calc(50% + 0.75px),
+      transparent calc(50% + 0.75px)
+    ),
+    linear-gradient(
+      135deg,
+      transparent calc(50% - 0.75px),
+      var(--muted) calc(50% - 0.75px) calc(50% + 0.75px),
+      transparent calc(50% + 0.75px)
+    );
   background-position:
     right 18px center,
     right 12px center;
@@ -1174,7 +1226,8 @@ a.ui-btn {
   top: var(--app-top-h, 0px);
   z-index: 4;
   background: var(--surface);
-  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0
+    0;
 }
 .ui-files-bar[data-stuck="true"] {
   --control-h: 32px;
@@ -1245,7 +1298,9 @@ a.ui-btn {
 /* The table head keeps its height: a lower head would move the sentinel
    (below the bar) and let the bar flip between full and compact. */
 .ui-files-bar[data-stuck="true"] ~ .ui-files-drop .ui-table thead th {
-  box-shadow: inset 0 -1px 0 var(--line), 0 6px 12px -8px color-mix(in srgb, var(--fg) 35%, transparent);
+  box-shadow:
+    inset 0 -1px 0 var(--line),
+    0 6px 12px -8px color-mix(in srgb, var(--fg) 35%, transparent);
 }
 @media (max-width: 600px) {
   .ui-files-bar[data-stuck="true"] {
@@ -2340,7 +2395,9 @@ html:has(.ui-files) {
     grid-row: 1;
     grid-column: 2;
   }
-  .ui-table:not([data-compact]) tr:has(> td > .ui-check-cell) td[data-actions]:not(:has(> .ui-check-cell)) {
+  .ui-table:not([data-compact])
+    tr:has(> td > .ui-check-cell)
+    td[data-actions]:not(:has(> .ui-check-cell)) {
     grid-column: 3;
   }
 }

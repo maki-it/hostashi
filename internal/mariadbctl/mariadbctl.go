@@ -47,6 +47,11 @@ type Run struct {
 	Password string
 	Socket   string // server socket, empty for the default
 
+	// Foreign marks Database as the name of a database on a server that
+	// only gets dumped, such as the old server of a CloudPanel import: it
+	// follows agentapi.ValidateForeignDBName. Export only.
+	Foreign bool
+
 	// Remote is set for a database on an external server (ADR-0041
 	// addendum 1); Socket is then ignored.
 	Remote *Remote
@@ -82,7 +87,12 @@ func Export(ctx context.Context, r Run, out io.Writer) error {
 }
 
 func run(ctx context.Context, r Run, bin string, args []string, in io.Reader, out io.Writer) error {
-	if err := agentapi.ValidateDBName(r.Database); err != nil {
+	validate := agentapi.ValidateDBName
+	if r.Foreign && bin == Dump {
+		validate = agentapi.ValidateForeignDBName
+	}
+
+	if err := validate(r.Database); err != nil {
 		return fmt.Errorf("%w: %w", ErrFailed, err)
 	}
 
