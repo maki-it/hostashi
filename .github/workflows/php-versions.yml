@@ -44,8 +44,20 @@ jobs:
       pull-requests: write
       actions: write
     steps:
+      # Pushes and pull requests of the app start their checks without
+      # approval (see the top of this file).
+      - name: Get the automation app's token
+        id: app
+        if: github.event_name != 'pull_request' && vars.AUTOMATION_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.AUTOMATION_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          token: ${{ steps.app.outputs.token || github.token }}
           # Only scheduled and manual runs push; pull requests only report.
           persist-credentials: ${{ github.event_name != 'pull_request' }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -62,7 +74,8 @@ jobs:
       - name: Open or update the pull request
         if: github.event_name != 'pull_request'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          VIA_APP: ${{ steps.app.outputs.token != '' }}
           REPO: ${{ github.repository }}
         run: |
           if git diff --quiet; then
@@ -108,6 +121,10 @@ jobs:
             gh pr edit "$pr" --repo "$REPO" --body-file "$RUNNER_TEMP/body.md"
           fi
 
-          for wf in go.yml web.yml licenses.yml; do
-            gh workflow run "$wf" --repo "$REPO" --ref "$BRANCH"
-          done
+          # GITHUB_TOKEN starts no pull_request checks without approval:
+          # start them on the branch here.
+          if [ "$VIA_APP" != true ]; then
+            for wf in go.yml web.yml licenses.yml; do
+              gh workflow run "$wf" --repo "$REPO" --ref "$BRANCH"
+            done
+          fi
