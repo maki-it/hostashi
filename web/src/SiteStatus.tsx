@@ -34,7 +34,7 @@ import { formatBytes, getSiteLimits, type SiteLimits } from "./limits";
 import { formatHash, type SiteTab } from "./routes";
 import { getSiteScan, type SiteScan } from "./scan";
 import type { SiteGroup } from "./SiteNav";
-import { hasAccount, type Site } from "./sites";
+import { hasAccount, siteType, type Site } from "./sites";
 import { Card, IconButton, Menu, type MenuItem } from "./ui";
 import { relativeTime } from "./ui/Time";
 
@@ -181,7 +181,8 @@ export function StatusTiles({ site, groups, admin }: { site: Site; groups: SiteG
     );
   }
 
-  if (d.dbs) {
+  // A static site rarely needs a database: no tile until it has one.
+  if (d.dbs && (d.dbs.length > 0 || siteType(site) !== "static")) {
     const dbs = d.dbs;
     // Sizes are known for local databases only (ADR-0057); the panel caches
     // them for a few minutes.

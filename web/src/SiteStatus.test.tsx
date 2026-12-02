@@ -93,6 +93,22 @@ describe("StatusTiles", () => {
     expect(tile).not.toHaveAttribute("data-tone");
   });
 
+  it("leaves the tile out for a static site without a database", async () => {
+    routes();
+    const docs: Site = { ...blog, type: "static", php: "" };
+    render(<StatusTiles site={docs} groups={groupsForSite(docs)} admin={false} />);
+    const tiles = within(screen.getByRole("list", { name: "Status of blog" }));
+    expect(await tiles.findByRole("link", { name: /Cron/ })).toBeInTheDocument();
+    expect(tiles.queryByRole("link", { name: /Databases/ })).toBeNull();
+  });
+
+  it("shows the databases a static site has", async () => {
+    routes({ ["GET " + base + "/databases"]: { body: { databases: [{ name: "notes", site: "blog", server: "localhost", users: [], createdAt: "2026-11-19T08:00:00Z", sizeBytes: 1024 }] } } });
+    const docs: Site = { ...blog, type: "static", php: "" };
+    render(<StatusTiles site={docs} groups={groupsForSite(docs)} admin={false} />);
+    expect(await within(screen.getByRole("list", { name: "Status of blog" })).findByRole("link", { name: /Databases/ })).toHaveTextContent("1 database");
+  });
+
   it("names external databases without a size", async () => {
     routes({ ["GET " + base + "/databases"]: { body: { databases: [{ name: "crm", site: "blog", server: "db1", users: [], createdAt: "2026-11-19T08:00:00Z" }] } } });
     render(<StatusTiles site={blog} groups={groupsForSite(blog)} admin={false} />);
