@@ -90,6 +90,7 @@ Index of all architecture decision records; the full texts are in [`adr/`](adr/)
 | 0084 | Excluding a site from backups | Accepted on 2026-12-01 ([adr/0084](adr/0084-excluding-a-site-from-backups.md)) | |
 | 0085 | Starting PHP pools on demand | Accepted on 2026-12-01 ([adr/0085](adr/0085-php-pools-on-demand.md)) | |
 | 0086 | Custom nginx snippets for reverse proxy sites | Accepted on 2026-12-01 ([adr/0086](adr/0086-snippets-for-reverse-proxy-sites.md)) | |
+| 0088 | An agency role between user and manager | Accepted on 2026-12-02 ([adr/0088](adr/0088-agency-role.md)) | |
 
 ---
 
@@ -550,3 +551,7 @@ These questions were asked before the first line of code. They are all answered:
 ## ADR-0086 Custom nginx snippets for reverse proxy sites
 
 **Full text (status Accepted, 2026-12-01, by Kim):** [adr/0086](adr/0086-snippets-for-reverse-proxy-sites.md). Summary: reverse proxy sites get the custom snippets of ADR-0029, which every other type except redirect already has. Same two slots, allowlist, double check in panel and agent, `nginx -t` with rollback, admins only, no migration. Differences on proxy sites: no file directives, and Hostashi's own directives in `location /` are refused with a clear reason instead of a failing `nginx -t`. A `proxy_pass` to the site's own target is rendered to the agent-checked upstream with Hostashi's headers and TLS verification; the same works for the app port of Node.js and Python sites. A server snippet may set `client_max_body_size` on proxy and app sites. The importer offers a proxy site's directives as a draft. Decided (Kim, 2026-12-01): proxy sites only, not redirect; `proxy_pass` to other hosts stays allowed under the ADR-0029 rule.
+
+## ADR-0088 An agency role between user and manager
+
+**Full text (status Accepted, 2026-12-02, by Kim):** [adr/0088](adr/0088-agency-role.md). Summary: a fourth fixed role `agency` ("Agentur") for someone who hosts their own customers' sites on the server. Like a `user`, an agency sees only the sites granted by an admin; on those sites it has the site rights of a `manager` (domains, HTTP-01 certificates, disable, delete, type, Git setup, malware management, cache sizes) and may exclude them from backups. It may create sites up to a maximum number per account that an admin sets (default 0), in the default pool with the default limits. Limits, the pool choice, PHP programs, private proxy targets, parked domains, snippets, DNS-01 and everything server-wide stay with managers and admins. Second factor required. Migration 0082 adds the role to the `CHECK`, `users.max_sites`, and lets grants hold for agencies. Not reseller: an agency creates no accounts. Decided (Kim, 2026-12-02): the role, named `agency`; creating sites up to a maximum.
