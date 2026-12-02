@@ -96,6 +96,9 @@ const names: Record<string, string> = {
   agent: "Agent",
   php: "PHP-FPM",
   valkey: "Object cache (Valkey)",
+  node: "Node.js app",
+  python: "Python app",
+  app: "App",
 };
 
 /** serviceName is the label of a catalog ID, in the current language. */

@@ -47,8 +47,11 @@ The table lists each service with its state, how long it has been running, its m
 | Panel, Agent | Nothing: Hostashi manages them itself. |
 | PHP-FPM of a site | Start, restart, reload. |
 | Object cache (Valkey) of a site | Start, restart. |
+| Node.js app, Python app or App of a site | Start, stop, restart, also while it is stopped. An app stopped on its site page stays stopped: start it there. |
 
-Stopping a service always asks first. A site's own PHP and Valkey services are also shown on the site's **Overview** tab.
+Stopping a service always asks first. A site's own PHP, Valkey and app services also have their own tab on the site page: **Operations → Services** (for administrators). **Actions → Restart PHP** (or **Services**) opens it.
+
+![The Services tab of a site](images/site-services.png)
 
 **Recent events** below the table lists the last 30 days: automatic restarts after a crash, failures, a failed service running again, and every action someone took, with the account's name. Every action is also written to the [audit log](Audit-log.md).
 

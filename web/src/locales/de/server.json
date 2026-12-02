@@ -87,7 +87,10 @@
       "clamonacc": "Echtzeit-Virenscan (clamonacc)",
       "panel": "Panel",
       "agent": "Agent",
-      "valkey": "Objekt-Cache (Valkey)"
+      "valkey": "Objekt-Cache (Valkey)",
+      "node": "Node.js-App",
+      "python": "Python-App",
+      "app": "App"
     },
     "state": {
       "notInstalled": "Nicht installiert",
@@ -154,6 +157,7 @@
     "loading": "Dienste werden geladen …",
     "close": "Schließen",
     "none": "Keine Dienste.",
+    "noneSite": "Diese Site hat keine eigenen Dienste: kein PHP, keinen Objekt-Cache und keine App.",
     "summary": {
       "problems": "{{bad}} von {{count}} mit Problem",
       "allRunning": "Alle {{count}} laufen",

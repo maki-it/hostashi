@@ -26,6 +26,7 @@
       "malware": "Virenscan",
       "ssh": "SSH & SFTP",
       "usage": "Nutzung",
+      "services": "Dienste",
       "limits": "Limits",
       "logs": "Logs",
       "realip": "Besucheradresse",

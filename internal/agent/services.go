@@ -12,6 +12,7 @@ import (
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
+	"github.com/maki-it/hostashi/internal/appunit"
 	"github.com/maki-it/hostashi/internal/hoststats"
 	"github.com/maki-it/hostashi/internal/objcache"
 	"github.com/maki-it/hostashi/internal/php"
@@ -46,6 +47,7 @@ var (
 	errNotInstall  = &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: "the service is not installed"}
 	errSiteNoPHP   = &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "the site has no PHP"}
 	errSiteNoCache = &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "the site has no object cache"}
+	errSiteNoApp   = &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "the site has no such app"}
 	errCachePaused = &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: "the site is disabled; its object cache comes back with the site"}
 	errNoWebGen    = &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: "nginx has no configuration from Hostashi yet"}
 	errWebBusy     = &agentrpc.Error{Code: agentrpc.CodeConflict, Message: "the web server configuration is being changed, try again"}
@@ -100,10 +102,11 @@ type ref struct {
 	onDemand       bool
 }
 
-// siteUnits returns the PHP and Valkey units per site, sorted by site.
-func (o *serviceOps) siteUnits(ctx context.Context) (phpUnits, cacheUnits []ref) {
+// siteUnits returns the PHP, Valkey and app units per site, sorted by
+// site.
+func (o *serviceOps) siteUnits(ctx context.Context) (phpUnits, cacheUnits, appUnits []ref) {
 	if o.h == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	if o.h.php != nil {
@@ -128,6 +131,17 @@ func (o *serviceOps) siteUnits(ctx context.Context) (phpUnits, cacheUnits []ref)
 		}
 	}
 
+	if o.h.apps != nil {
+		apps, err := o.h.apps.Apps()
+		if err != nil {
+			o.log.WarnContext(ctx, "services: read app state", "err", err)
+		}
+
+		for site, a := range apps {
+			appUnits = append(appUnits, ref{id: agentapi.AppServiceID(a), site: site, unit: appunit.UnitOf(a)})
+		}
+	}
+
 	bySite := func(a, b ref) int {
 		if a.site < b.site {
 			return -1
@@ -141,8 +155,9 @@ func (o *serviceOps) siteUnits(ctx context.Context) (phpUnits, cacheUnits []ref)
 	}
 	slices.SortFunc(phpUnits, bySite)
 	slices.SortFunc(cacheUnits, bySite)
+	slices.SortFunc(appUnits, bySite)
 
-	return phpUnits, cacheUnits
+	return phpUnits, cacheUnits, appUnits
 }
 
 // resolve maps a catalog row and site to its unit, or an error a caller
@@ -194,6 +209,22 @@ func (o *serviceOps) resolve(id, site string) (agentapi.Service, string, error) 
 		}
 
 		return svc, objcache.Unit(site), nil
+	case "node", "python", "app":
+		if o.h.apps == nil {
+			return svc, "", errSiteNoApp
+		}
+
+		apps, err := o.h.apps.Apps()
+		if err != nil {
+			return svc, "", err
+		}
+
+		a, ok := apps[site]
+		if !ok || agentapi.AppServiceID(a) != id {
+			return svc, "", errSiteNoApp
+		}
+
+		return svc, appunit.UnitOf(a), nil
 	}
 
 	return svc, "", errNoServices
@@ -220,9 +251,9 @@ func (o *serviceOps) status(ctx context.Context, req agentapi.ServicesStatusRequ
 			}
 		}
 
-		p, c := o.siteUnits(ctx)
+		p, c, a := o.siteUnits(ctx)
 
-		refs = append(append(refs, p...), c...)
+		refs = append(append(append(refs, p...), c...), a...)
 		if len(refs) > agentapi.MaxServiceStates {
 			refs = refs[:agentapi.MaxServiceStates]
 		}
@@ -323,7 +354,7 @@ func (o *serviceOps) action(ctx context.Context, req agentapi.ServiceActionReque
 		return agentapi.ServiceState{}, errNotInstall
 	}
 
-	if err := o.run(ctx, svc, unit, req.Action); err != nil {
+	if err := o.run(ctx, svc, req.Site, unit, req.Action); err != nil {
 		o.log.WarnContext(ctx, "service action failed", "service", svc.ID, "site", req.Site, "action", req.Action, "err", err)
 
 		var rpcErr *agentrpc.Error
@@ -366,7 +397,7 @@ func (o *serviceOps) actionError(ctx context.Context, unit string) error {
 	return &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: fmt.Sprintf("%s did not start: %s. Its log: journalctl -u %s", unit, why, unit)}
 }
 
-func (o *serviceOps) run(ctx context.Context, svc agentapi.Service, unit, action string) error {
+func (o *serviceOps) run(ctx context.Context, svc agentapi.Service, site, unit, action string) error {
 	switch svc.ID {
 	case "nginx":
 		// Every nginx action goes through the reconciler: its lock keeps
@@ -395,6 +426,12 @@ func (o *serviceOps) run(ctx context.Context, svc agentapi.Service, unit, action
 
 			return errSSHDConfig
 		}
+	case "node", "python", "app":
+		// The app's manager keeps an app stopped in the panel stopped
+		// and checks its program first (ADR-0054).
+		_, err := o.h.apps.Action(ctx, site, action)
+
+		return mapAppError(err)
 	case "php", "valkey":
 		// The same lock as web.apply and site.delete, so a site's units
 		// are not restarted while they are rebuilt or removed.
