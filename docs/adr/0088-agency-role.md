@@ -120,4 +120,4 @@ Per-grant permissions, custom roles, agencies who create users or grant sites to
 1. A fourth fixed role with the site rights of a `manager` on its granted sites only, and no server pages (option A)? **Decided (Kim, 2026-12-02): yes, named `agency`.**
 2. May an agency create sites (which would then be granted to it automatically)? **Decided (Kim, 2026-12-02): yes, up to a maximum number of sites per account that an admin sets.**
 3. May an agency delete its granted sites? **Decided (Kim, 2026-12-02): yes**; the deleted site's backups stay for Kim (ADR-0074).
-4. May an agency (and a manager) exclude its granted sites from backups (ADR-0084)? Recommendation: **yes**, the exclusion shows on the site and on Kim's backup page, and lands in the audit log.
+4. May an agency (and a manager) exclude its granted sites from backups (ADR-0084)? **Decided (Kim, 2026-12-02): yes**; the exclusion shows on the site and on the admins' backup page, and lands in the audit log.
