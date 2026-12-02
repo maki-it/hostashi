@@ -28,6 +28,7 @@
     "list": "Deploys of {{site}}",
     "commit": "Commit {{commit}} at the Git host",
     "rollbackTo": "Rollback to release {{release}}",
+    "rollbackToOld": "Rollback to an older release",
     "release": "Release {{release}}",
     "hideLog": "Hide log",
     "showLog": "Show log",

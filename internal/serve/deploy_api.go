@@ -17,9 +17,16 @@ import (
 
 // deployJSON is one deploy run or rollback of a site (ADR-0062).
 type deployJSON struct {
+	// ID names the run in the API; it is shared by all sites.
 	ID int64 `json:"id"`
+	// Number counts the runs of the site from 1; the panel shows it.
+	Number int64 `json:"number"`
 	// Release is the release directory below .deploy/releases.
 	Release string `json:"release"`
+	// ReleaseNumber is the number of the deploy that made the release: the
+	// run's own for a deploy, the target's for a rollback; 0 when that
+	// deploy is no longer in the history.
+	ReleaseNumber int64 `json:"releaseNumber"`
 	// Kind is "deploy" (a new release) or "rollback" (back to a kept one).
 	Kind string `json:"kind"`
 	// Source is "panel", "api" or "webhook".
@@ -59,7 +66,7 @@ func rfc3339(t time.Time) string {
 
 func toDeployJSON(d store.SiteDeploy) deployJSON {
 	return deployJSON{
-		ID: d.ID, Release: d.Release, Kind: d.Kind, Source: d.Source,
+		ID: d.ID, Number: d.Number, Release: d.Release, ReleaseNumber: d.ReleaseNumber, Kind: d.Kind, Source: d.Source,
 		Commit: d.Commit, Author: d.Author, Message: d.Message, State: d.State, Error: d.Error,
 		CreatedAt: rfc3339(d.Created), StartedAt: rfc3339(d.Started), FinishedAt: rfc3339(d.Finished),
 		ReleaseRemoved: d.ReleaseRemoved,

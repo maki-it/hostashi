@@ -2904,8 +2904,14 @@
           "message": {
             "type": "string"
           },
+          "number": {
+            "type": "integer"
+          },
           "release": {
             "type": "string"
+          },
+          "releaseNumber": {
+            "type": "integer"
           },
           "releaseRemoved": {
             "type": "boolean"
@@ -2929,7 +2935,9 @@
           "id",
           "kind",
           "message",
+          "number",
           "release",
+          "releaseNumber",
           "releaseRemoved",
           "source",
           "startedAt",

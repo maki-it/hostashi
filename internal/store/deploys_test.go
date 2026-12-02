@@ -3,6 +3,7 @@
 package store
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strconv"
@@ -154,5 +155,148 @@ func TestMarkReleasesRemoved(t *testing.T) {
 
 	if d, _ := s.SiteDeploy(ctx, site.ID, queued.ID); d.ReleaseRemoved {
 		t.Fatalf("queued %+v", d)
+	}
+}
+
+// Runs are numbered per site from 1, deploys and rollbacks alike; a
+// rollback carries the number of the deploy it goes back to.
+func TestSiteDeployNumbers(t *testing.T) {
+	s := open(t, dbPath(t))
+	ctx := t.Context()
+	now := time.Unix(2_000_000, 0).UTC()
+
+	run := func(siteID int64, kind, release string) SiteDeploy {
+		t.Helper()
+
+		d, err := s.CreateSiteDeploy(ctx, SiteDeploy{SiteID: siteID, Kind: kind, Source: DeploySourcePanel, Release: release}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if err := s.FinishSiteDeploy(ctx, SiteDeploy{ID: d.ID, State: DeploySucceeded}, now); err != nil {
+			t.Fatal(err)
+		}
+
+		return d
+	}
+
+	a, err := s.CreateSite(ctx, "aa", "default", "8.4", []string{"a.example.com"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	b, err := s.CreateSite(ctx, "bb", "default", "8.4", []string{"b.example.com"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for want := int64(1); want <= 3; want++ {
+		if d := run(a.ID, DeployKindDeploy, ""); d.Number != want || d.ReleaseNumber != want {
+			t.Fatalf("site a run %d: %+v", want, d)
+		}
+	}
+
+	first := run(b.ID, DeployKindDeploy, "")
+	if first.Number != 1 || first.ReleaseNumber != 1 || first.ID == 1 {
+		t.Fatalf("site b first: %+v", first)
+	}
+
+	run(b.ID, DeployKindDeploy, "")
+
+	back := run(b.ID, DeployKindRollback, first.Release)
+	if back.Number != 3 || back.ReleaseNumber != 1 {
+		t.Fatalf("rollback: %+v", back)
+	}
+
+	if got, _ := s.SiteDeploy(ctx, b.ID, back.ID); got.Number != 3 || got.ReleaseNumber != 1 {
+		t.Fatalf("stored rollback: %+v", got)
+	}
+
+	// A rollback to a release no run is known for has release number 0.
+	if gone := run(b.ID, DeployKindRollback, "999"); gone.Number != 4 || gone.ReleaseNumber != 0 {
+		t.Fatalf("rollback to unknown: %+v", gone)
+	}
+
+	// Numbers keep counting when the history drops old runs.
+	for range MaxDeployHistory {
+		run(a.ID, DeployKindDeploy, "")
+	}
+
+	list, err := s.SiteDeploys(ctx, a.ID, 1)
+	if err != nil || len(list) != 1 || list[0].Number != 3+MaxDeployHistory {
+		t.Fatalf("after trim: %+v %v", list, err)
+	}
+}
+
+// The migration numbers the runs already stored per site, in their order,
+// and gives rollbacks the number of their target.
+func TestDeployNumbersMigration(t *testing.T) {
+	migrations = migrationsBefore(t, "deploy_numbers")
+
+	t.Cleanup(func() { migrations = embedded })
+
+	ctx := context.Background()
+	p := dbPath(t)
+
+	s, err := Open(ctx, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pre := []string{
+		`INSERT INTO sites (id, name, pool, state, type, php, created_at, updated_at) VALUES (1, 'aa', 'default', 'active', 'static', '', 1, 1)`,
+		`INSERT INTO sites (id, name, pool, state, type, php, created_at, updated_at) VALUES (2, 'bb', 'default', 'active', 'static', '', 1, 1)`,
+	}
+
+	runs := []struct {
+		id      int64
+		site    int64
+		kind    string
+		release string
+	}{
+		{10, 1, "deploy", "10"},
+		{11, 1, "deploy", "11"},
+		{69, 2, "deploy", "69"},
+		{70, 1, "rollback", "10"},
+		{71, 2, "deploy", "71"},
+		{72, 2, "rollback", "5"},
+	}
+
+	for _, r := range runs {
+		pre = append(pre, `INSERT INTO site_deploys (id, site_id, release_dir, kind, source, state, created_at)
+			VALUES (`+strconv.FormatInt(r.id, 10)+`, `+strconv.FormatInt(r.site, 10)+`, '`+r.release+`', '`+r.kind+`', 'panel', 'succeeded', 1)`)
+	}
+
+	for _, q := range pre {
+		if err := s.RawExec(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	_ = s.Close()
+
+	migrations = embedded
+
+	s = open(t, p)
+
+	want := map[int64][2]int64{10: {1, 1}, 11: {2, 2}, 70: {3, 1}, 69: {1, 1}, 71: {2, 2}, 72: {3, 0}}
+
+	for _, site := range []int64{1, 2} {
+		list, err := s.SiteDeploys(ctx, site, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		for _, d := range list {
+			if w := want[d.ID]; d.Number != w[0] || d.ReleaseNumber != w[1] || d.Release == "" {
+				t.Errorf("run %d: number %d release %d, want %v", d.ID, d.Number, d.ReleaseNumber, w)
+			}
+		}
+	}
+
+	// The next run of site b goes on from its own count.
+	d, err := s.CreateSiteDeploy(ctx, SiteDeploy{SiteID: 2, Kind: DeployKindDeploy, Source: DeploySourceAPI}, time.Unix(2, 0))
+	if err != nil || d.Number != 4 || d.Release != strconv.FormatInt(d.ID, 10) {
+		t.Fatalf("next: %+v %v", d, err)
 	}
 }

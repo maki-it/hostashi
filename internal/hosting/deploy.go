@@ -176,7 +176,7 @@ func (s *Service) Deploy(ctx context.Context, actor int64, name, source string) 
 		return store.SiteDeploy{}, err
 	}
 
-	s.audit(ctx, actor, "site.deploy", site.Name, map[string]string{"id": strconv.FormatInt(d.ID, 10), "branch": g.Branch, "source": source})
+	s.audit(ctx, actor, "site.deploy", site.Name, map[string]string{"id": strconv.FormatInt(d.ID, 10), "number": strconv.FormatInt(d.Number, 10), "branch": g.Branch, "source": source})
 	s.kickDeploys()
 
 	return s.st.SiteDeploy(ctx, site.ID, d.ID)
@@ -476,7 +476,7 @@ func (s *Service) Rollback(ctx context.Context, actor int64, name string, id int
 
 	s.finishDeploy(ctx, site.Name, d, store.DeploySucceeded, warn)
 	s.audit(ctx, actor, "site.deploy.rollback", site.Name, map[string]string{
-		"id": strconv.FormatInt(d.ID, 10), "to": strconv.FormatInt(target.ID, 10), "commit": target.Commit,
+		"id": strconv.FormatInt(d.ID, 10), "number": strconv.FormatInt(d.Number, 10), "to": strconv.FormatInt(target.ID, 10), "toNumber": strconv.FormatInt(target.Number, 10), "commit": target.Commit,
 	})
 
 	return s.st.SiteDeploy(ctx, site.ID, d.ID)
