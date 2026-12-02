@@ -188,6 +188,14 @@ func defaults(r Run) ([]byte, error) {
 		out += "socket=" + r.Socket + "\n"
 	}
 
+	// A foreign server is reached through an SSH tunnel that already
+	// encrypts the way. Clients from MariaDB 11.4 on require TLS by
+	// default and refuse an older server without it (error 2026), as
+	// MariaDB 10.11 on a CloudPanel server is.
+	if r.Foreign {
+		out += "skip-ssl\n"
+	}
+
 	return []byte(out), nil
 }
 
@@ -240,6 +248,7 @@ var dumpHints = map[string]string{
 	"2003": "cannot connect to the database server",
 	"2005": "cannot connect to the database server",
 	"2013": "lost the connection to the database server",
+	"2026": "TLS to the database server failed",
 }
 
 // describe returns a fixed text: the server error number and the line of

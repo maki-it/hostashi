@@ -27,6 +27,12 @@ func TestDefaultsRejectsInjection(t *testing.T) {
 	if err != nil || string(got) != "[client]\nuser=hostashi_job_0123456789abcdef\npassword=Secret-pass_12345\nsocket=/run/mysqld/mysqld.sock\n" {
 		t.Fatalf("%q %v", got, err)
 	}
+
+	// The old CloudPanel server, through the SSH tunnel: no TLS asked for.
+	got, err = defaults(Run{User: "hostashi_import", Password: "Secret-pass_12345", Socket: "/tmp/x/db.sock", Foreign: true})
+	if err != nil || string(got) != "[client]\nuser=hostashi_import\npassword=Secret-pass_12345\nsocket=/tmp/x/db.sock\nskip-ssl\n" {
+		t.Fatalf("%q %v", got, err)
+	}
 }
 
 func TestRunRefusesRootAndBadNames(t *testing.T) {
@@ -65,11 +71,12 @@ func TestDescribe(t *testing.T) {
 
 	// mariadb-dump's own lines, as MariaDB 10.11 writes them.
 	for stderr, want := range map[string]string{
-		`mariadb-dump: Got error: 1045: "Access denied for user 'secret'@'localhost' (using password: YES)" when trying to connect`: "mariadbctl: failed: server error 1045, the database user or its password is not accepted",
-		`mariadb-dump: Got error: 1049: "Unknown database 'secret'" when selecting the database`:                                    "mariadbctl: failed: server error 1049, no database of that name",
-		`mariadb-dump: Got error: 2002: "Can't connect to local server through socket '/tmp/secret' (2)" when trying to connect`:    "mariadbctl: failed: server error 2002, cannot connect to the database server",
-		"mariadb-dump: Couldn't execute 'show events': Access denied for user 'secret'@'127.0.0.1' to database 'secret' (1044)\n":   "mariadbctl: failed: server error 1044, access denied to the database",
-		`mariadb-dump: Got error: 1932: "secret" when using LOCK TABLES`:                                                            "mariadbctl: failed: server error 1932",
+		`mariadb-dump: Got error: 1045: "Access denied for user 'secret'@'localhost' (using password: YES)" when trying to connect`:  "mariadbctl: failed: server error 1045, the database user or its password is not accepted",
+		`mariadb-dump: Got error: 1049: "Unknown database 'secret'" when selecting the database`:                                     "mariadbctl: failed: server error 1049, no database of that name",
+		`mariadb-dump: Got error: 2002: "Can't connect to local server through socket '/tmp/secret' (2)" when trying to connect`:     "mariadbctl: failed: server error 2002, cannot connect to the database server",
+		"mariadb-dump: Couldn't execute 'show events': Access denied for user 'secret'@'127.0.0.1' to database 'secret' (1044)\n":    "mariadbctl: failed: server error 1044, access denied to the database",
+		`mariadb-dump: Got error: 2026: "TLS/SSL error: SSL is required, but the server does not support it" when trying to connect`: "mariadbctl: failed: server error 2026, TLS to the database server failed",
+		`mariadb-dump: Got error: 1932: "secret" when using LOCK TABLES`:                                                             "mariadbctl: failed: server error 1932",
 	} {
 		if got := describe(errors.New("exit status 2"), []byte(stderr)).Error(); got != want {
 			t.Errorf("%s:\n got %s\nwant %s", stderr, got, want)
