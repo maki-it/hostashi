@@ -24,6 +24,10 @@ on:
         description: the only files the pull request may change, separated by spaces
         required: true
         type: string
+    secrets:
+      AUTOMATION_APP_PRIVATE_KEY:
+        description: private key of the automation app (optional)
+        required: false
 
 permissions:
   contents: read
@@ -41,9 +45,23 @@ jobs:
       actions: write
       checks: read
     steps:
+      # A merge queue entry made with GITHUB_TOKEN starts no merge_group
+      # checks, so the entry times out (seen on #788, 2026-12-02). The
+      # app's token adds the pull request like a maintainer would. Without
+      # the app (variable unset), GITHUB_TOKEN is used as before.
+      - name: Get the automation app's token
+        id: app
+        if: vars.AUTOMATION_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.AUTOMATION_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - name: Wait for the checks and merge
         env:
           GH_TOKEN: ${{ github.token }}
+          MERGE_TOKEN: ${{ steps.app.outputs.token || github.token }}
           REPO: ${{ github.repository }}
           BRANCH: ${{ inputs.branch }}
           FILES: ${{ inputs.files }}
@@ -93,7 +111,7 @@ jobs:
           # With the merge queue on main, gh only adds the pull request to
           # the queue, and the queue merges it once its checks pass on top
           # of main. Without the queue, it merges right away.
-          gh pr merge "$pr" --repo "$REPO" --squash --match-head-commit "$sha"
+          GH_TOKEN=$MERGE_TOKEN gh pr merge "$pr" --repo "$REPO" --squash --match-head-commit "$sha"
           owner=${REPO%/*} name=${REPO#*/}
           state=""
           for i in $(seq 1 120); do
