@@ -830,6 +830,8 @@ const routes = [
         { id: "agent", unit: "hostashi-agent.service", installed: true, active: "active", sub: "running", memoryBytes: 28311552, memoryKnown: true, activeSince: day(6), startedAt: day(6), actions: [], restarts24h: 0 },
         { id: "php", site: "blog", unit: "hostashi-php-8.4@blog.service", installed: true, active: "active", sub: "running", memoryBytes: 67108864, memoryKnown: true, activeSince: day(6), startedAt: day(6), actions: ["start", "restart", "reload"], restarts24h: 0 },
         { id: "php", site: "staging", unit: "hostashi-php-8.4@staging.service", installed: true, active: "inactive", sub: "dead", onDemand: true, actions: ["start", "restart", "reload"], restarts24h: 0 },
+        { id: "node", site: "app", unit: "hostashi-node@app.service", installed: true, active: "active", sub: "running", memoryBytes: 88080384, memoryKnown: true, activeSince: day(2), startedAt: day(2), actions: ["start", "stop", "restart"], restarts24h: 0 },
+        { id: "python", site: "api", unit: "hostashi-python@api.service", installed: true, active: "inactive", sub: "dead", actions: ["start", "stop", "restart"], restarts24h: 0 },
       ],
     }),
   ],

@@ -36,7 +36,7 @@ const siteAction = async (page, item) => {
 
 const shots = [
   { name: "sites", hash: "#/sites", ready: "table" },
-  { name: "services", hash: "#/services", ready: "text=Real-time virus scan (clamonacc)", full: true },
+  { name: "services", hash: "#/services", ready: "text=/clamonacc/", full: true },
   { name: "site-new", hash: "#/sites?new=1", ready: "form" },
   {
     name: "site-new-profile",

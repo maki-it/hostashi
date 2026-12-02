@@ -87,7 +87,10 @@
       "clamonacc": "Echtzeit-Virenscan (clamonacc)",
       "panel": "Panel",
       "agent": "Agent",
-      "valkey": "Objekt-Cache (Valkey)"
+      "valkey": "Objekt-Cache (Valkey)",
+      "node": "Node.js-App",
+      "python": "Python-App",
+      "app": "App"
     },
     "state": {
       "notInstalled": "Nicht installiert",

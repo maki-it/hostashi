@@ -141,7 +141,7 @@ var catalog = []spec{
 	},
 	{
 		Name: "list_services", Op: "listServices",
-		Description: "The server's managed services (nginx, PHP-FPM, MariaDB, Valkey and others) with their state and restarts.",
+		Description: "The server's managed services (nginx, PHP-FPM, MariaDB, Valkey, the sites' apps and others) with their state and restarts.",
 	},
 	{
 		Name: "list_service_events", Op: "listServiceEvents",

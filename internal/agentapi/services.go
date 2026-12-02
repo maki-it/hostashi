@@ -61,6 +61,24 @@ var Services = []Service{
 	{ID: "agent", Unit: "hostashi-agent.service", Actions: []string{}},
 	{ID: "php", PerSite: true, Actions: []string{ServiceStart, ServiceRestart, ServiceReload}},
 	{ID: "valkey", PerSite: true, Actions: []string{ServiceStart, ServiceRestart}},
+	// The app of a Node.js, Python or app site (ADR-0054, ADR-0061). The
+	// actions go through the app's own manager, so an app kept stopped in
+	// the panel is not started here.
+	{ID: "node", PerSite: true, Actions: []string{ServiceStart, ServiceStop, ServiceRestart}},
+	{ID: "python", PerSite: true, Actions: []string{ServiceStart, ServiceStop, ServiceRestart}},
+	{ID: "app", PerSite: true, Actions: []string{ServiceStart, ServiceStop, ServiceRestart}},
+}
+
+// AppServiceID is the catalog row of a site's app.
+func AppServiceID(a AppSpec) string {
+	switch {
+	case a.IsPython():
+		return "python"
+	case a.Binary():
+		return "app"
+	}
+
+	return "node"
 }
 
 // LookupService returns the catalog row of id.
@@ -144,9 +162,9 @@ func (r ServicesStatusRequest) Validate() error {
 	return ValidateServiceRef(r.ID, r.Site)
 }
 
-// MaxServiceStates bounds the answer: the system services plus two per
-// site.
-const MaxServiceStates = 16 + 2*MaxSites
+// MaxServiceStates bounds the answer: the system services plus up to
+// three per site (PHP, Valkey and an app).
+const MaxServiceStates = 16 + 3*MaxSites
 
 // ServicesStatusResponse lists the states in catalog order, per-site
 // services sorted by site.

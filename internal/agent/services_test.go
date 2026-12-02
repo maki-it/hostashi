@@ -16,6 +16,7 @@ import (
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
+	"github.com/maki-it/hostashi/internal/appunit"
 	"github.com/maki-it/hostashi/internal/hoststats"
 	"github.com/maki-it/hostashi/internal/objcache"
 	"github.com/maki-it/hostashi/internal/php"
@@ -396,5 +397,142 @@ func TestHostStatsThroughServer(t *testing.T) {
 	// "/" and the test's pool are measured; both may be one file system.
 	if st.CPUs != 1 || st.Memory.TotalBytes != 102400 || len(st.Net) != 1 || len(st.Disks) == 0 || st.Disks[0].Name != "root" {
 		t.Fatalf("%+v", st)
+	}
+}
+
+// appCtl records the app manager's systemctl calls.
+type appCtl struct {
+	mu    sync.Mutex
+	calls []string
+}
+
+func (a *appCtl) add(s string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.calls = append(a.calls, s)
+
+	return nil
+}
+
+func (a *appCtl) take() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	c := a.calls
+	a.calls = nil
+
+	return c
+}
+
+func (a *appCtl) DaemonReload(context.Context) error        { return nil }
+func (a *appCtl) Start(_ context.Context, u string) error   { return a.add("start " + u) }
+func (a *appCtl) Stop(_ context.Context, u string) error    { return a.add("stop " + u) }
+func (a *appCtl) Restart(_ context.Context, u string) error { return a.add("restart " + u) }
+func (a *appCtl) ResetFailed(context.Context, string) error { return nil }
+func (a *appCtl) Run(context.Context, string) error         { return nil }
+func (a *appCtl) Show(context.Context, string, ...string) (map[string]string, error) {
+	return map[string]string{"ActiveState": "active"}, nil
+}
+
+// The apps of Node.js, Python and app sites are listed with their real
+// state, also while kept stopped, and their actions go through the app
+// manager, which keeps a stopped app stopped.
+func TestServicesListApps(t *testing.T) {
+	dir := t.TempDir()
+	appDir := filepath.Join(dir, "apps")
+
+	if err := os.MkdirAll(appDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	state := `{
+		"web":  {"app": {"site": "web", "node": "22", "workdir": "", "startKind": "script", "start": "server.js", "port": 3000}, "uid": 1001},
+		"off":  {"app": {"site": "off", "node": "22", "workdir": "", "startKind": "script", "start": "server.js", "port": 3001, "stopped": true}, "uid": 1002},
+		"api":  {"app": {"site": "api", "node": "", "python": "3.13", "workdir": "", "startKind": "wsgi", "start": "app:app", "port": 3002}, "uid": 1003},
+		"tool": {"app": {"site": "tool", "node": "", "workdir": "", "startKind": "", "start": "", "port": 3003}, "uid": 1004}
+	}`
+	if err := os.WriteFile(filepath.Join(appDir, "state.json"), []byte(state), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := &fakeServices{active: map[string]string{"hostashi-node@off.service": "inactive"}}
+	ctl := &appCtl{}
+	apps := &appunit.Manager{
+		Dir: appDir, UnitDir: filepath.Join(dir, "units"), Ctl: ctl,
+		Site: func(string) (appunit.Site, error) { return appunit.Site{Home: dir, UID: 1001}, nil },
+	}
+
+	c, _ := startSiteAgentCfg(t, Config{Services: svc, Apps: apps})
+	ctx := context.Background()
+
+	res, err := agentapi.ServicesStatus.Call(ctx, c, agentapi.ServicesStatusRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got []string
+
+	for _, s := range res.Services {
+		if s.Site != "" {
+			got = append(got, s.ID+"/"+s.Site+"="+s.Unit+":"+s.Active)
+		}
+	}
+
+	want := []string{
+		"python/api=hostashi-python@api.service:active",
+		"node/off=hostashi-node@off.service:inactive",
+		"app/tool=hostashi-app@tool.service:active",
+		"node/web=hostashi-node@web.service:active",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("site services\n got %q\nwant %q", got, want)
+	}
+
+	one, err := agentapi.ServicesStatus.Call(ctx, c, agentapi.ServicesStatusRequest{ID: "python", Site: "api"})
+	if err != nil || len(one.Services) != 1 || one.Services[0].Unit != "hostashi-python@api.service" {
+		t.Fatalf("one: %+v %v", one, err)
+	}
+
+	for _, tc := range []struct {
+		req  agentapi.ServiceActionRequest
+		call []string
+	}{
+		{agentapi.ServiceActionRequest{ID: "node", Site: "web", Action: "restart"}, []string{"restart hostashi-node@web.service"}},
+		{agentapi.ServiceActionRequest{ID: "node", Site: "web", Action: "stop"}, []string{"stop hostashi-node@web.service"}},
+		{agentapi.ServiceActionRequest{ID: "node", Site: "off", Action: "stop"}, []string{"stop hostashi-node@off.service"}},
+		{agentapi.ServiceActionRequest{ID: "app", Site: "tool", Action: "start"}, []string{"start hostashi-app@tool.service"}},
+	} {
+		st, err := agentapi.ServiceAction.Call(ctx, c, tc.req)
+		if err != nil || st.ID != tc.req.ID || st.Site != tc.req.Site {
+			t.Fatalf("%+v: %+v %v", tc.req, st, err)
+		}
+
+		if calls := ctl.take(); !slices.Equal(calls, tc.call) {
+			t.Fatalf("%+v: calls %q, want %q", tc.req, calls, tc.call)
+		}
+
+		if calls := svc.take(); len(calls) != 0 {
+			t.Fatalf("%+v: systemctl directly: %q", tc.req, calls)
+		}
+	}
+
+	for _, tc := range []struct {
+		req  agentapi.ServiceActionRequest
+		code string
+	}{
+		// Kept stopped in the panel: started there, not here.
+		{agentapi.ServiceActionRequest{ID: "node", Site: "off", Action: "start"}, agentrpc.CodePrecondition},
+		// The row must match the site's app.
+		{agentapi.ServiceActionRequest{ID: "python", Site: "web", Action: "restart"}, agentrpc.CodeNotFound},
+		{agentapi.ServiceActionRequest{ID: "node", Site: "nosuch", Action: "restart"}, agentrpc.CodeNotFound},
+		{agentapi.ServiceActionRequest{ID: "app", Site: "tool", Action: "reload"}, agentrpc.CodeInvalidArgument},
+	} {
+		_, err := agentapi.ServiceAction.Call(ctx, c, tc.req)
+		wantCode(t, err, tc.code)
+
+		if calls := ctl.take(); len(calls) != 0 {
+			t.Fatalf("%+v ran %q", tc.req, calls)
+		}
 	}
 }

@@ -911,6 +911,25 @@ func (m *Manager) Action(ctx context.Context, site, action string) (agentapi.App
 	return m.status(ctx, e.App), nil
 }
 
+// Apps returns the app of every site that has one, by site (for the
+// service list, ADR-0052). The values have no environment.
+func (m *Manager) Apps() (map[string]agentapi.AppSpec, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	st, err := m.load()
+	if err != nil {
+		return nil, err
+	}
+
+	out := make(map[string]agentapi.AppSpec, len(st))
+	for site, e := range st {
+		out[site] = e.App
+	}
+
+	return out, nil
+}
+
 // Status reports a site's app; a site without one has State "".
 func (m *Manager) Status(ctx context.Context, site string) (agentapi.AppStatus, error) {
 	if err := agentapi.ValidateSiteUser(site); err != nil {

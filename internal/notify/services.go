@@ -43,6 +43,7 @@ var serviceNames = map[string]string{
 	"php":       "PHP",
 	"valkey":    "the object cache (Valkey)",
 	"node":      "the Node.js app",
+	"python":    "the Python app",
 	"app":       "the app",
 }
 
@@ -61,6 +62,7 @@ var germanServiceNames = map[string]string{
 	"php":       "PHP",
 	"valkey":    "der Objekt-Cache (Valkey)",
 	"node":      "die Node.js-App",
+	"python":    "die Python-App",
 	"app":       "die App",
 }
 
