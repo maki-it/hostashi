@@ -194,8 +194,14 @@
     "removeRow": "Remove row {{row}}",
     "addDatabase": "Add database",
     "noneChosen": "No databases: only the files are copied.",
-    "noDatabases": "{{name}} has no database yet, so only the files are copied. To copy databases too, first <a>create them on the site's Databases tab</a>. Names here use lowercase letters, digits and _, for example shop_live for shop-live.",
-    "loadingDatabases": "Loading the site's databases…"
+    "loadingDatabases": "Loading the site's databases…",
+    "create": "Create new",
+    "createNamed": "Create new: {{name}}",
+    "createHint": "New databases are created with a user of the same name when the import starts; the password is shown once.",
+    "createdLabel": "New databases",
+    "createdTitle": "Save these passwords now",
+    "createdText": "The panel shows them only once. Put them into the site's configuration, for example wp-config.php, after the import.",
+    "copyPassword": "Copy the password of {{name}}"
   },
   "loads": {
     "notStarted": "Not started",
@@ -238,7 +244,9 @@
     "enterOld": "Enter the name on the old server.",
     "oldChars": "Use 1 to 64 characters: letters, digits, _, $ and -, not starting with -.",
     "reserved": "This is a database of the server itself.",
-    "chooseHere": "Choose the database here."
+    "chooseHere": "Choose the database here.",
+    "exists": "{{name}} exists here already; choose it in the list.",
+    "newName": "cannot create {{name}}: {{problem}}"
   },
   "errors": {
     "invalid_report": "This is not a valid scan report: {{message}}. Create it with hostashi cloudpanel scan -json -full.",

@@ -194,8 +194,14 @@
     "removeRow": "Zeile {{row}} entfernen",
     "addDatabase": "Datenbank hinzufügen",
     "noneChosen": "Keine Datenbanken: Es werden nur die Dateien kopiert.",
-    "noDatabases": "{{name}} hat noch keine Datenbank, daher werden nur die Dateien kopiert. Um auch Datenbanken zu kopieren, <a>lege sie zuerst im Reiter „Datenbanken“ der Site an</a>. Namen hier bestehen aus Kleinbuchstaben, Ziffern und _, zum Beispiel shop_live für shop-live.",
-    "loadingDatabases": "Lade die Datenbanken der Site …"
+    "loadingDatabases": "Lade die Datenbanken der Site …",
+    "create": "Neu anlegen",
+    "createNamed": "Neu anlegen: {{name}}",
+    "createHint": "Neue Datenbanken werden beim Start des Imports mit einem gleichnamigen Benutzer angelegt; das Passwort wird einmal angezeigt.",
+    "createdLabel": "Neue Datenbanken",
+    "createdTitle": "Speichere diese Passwörter jetzt",
+    "createdText": "Das Panel zeigt sie nur einmal. Trag sie nach dem Import in die Konfiguration der Site ein, zum Beispiel in wp-config.php.",
+    "copyPassword": "Passwort von {{name}} kopieren"
   },
   "loads": {
     "notStarted": "Nicht gestartet",
@@ -238,7 +244,9 @@
     "enterOld": "Gib den Namen auf dem alten Server ein.",
     "oldChars": "1 bis 64 Zeichen: Buchstaben, Ziffern, _, $ und -, nicht mit - am Anfang.",
     "reserved": "Das ist eine Datenbank des Servers selbst.",
-    "chooseHere": "Wähle die Datenbank hier."
+    "chooseHere": "Wähle die Datenbank hier.",
+    "exists": "{{name}} gibt es hier schon; wähle sie in der Liste.",
+    "newName": "{{name}} kann nicht angelegt werden: {{problem}}"
   },
   "errors": {
     "invalid_report": "Das ist kein gültiger Scan-Bericht: {{message}}. Erzeuge ihn mit hostashi cloudpanel scan -json -full.",
