@@ -210,14 +210,39 @@ func registerClones(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logg
 
 		name := r.PathValue("name")
 
+		// A refresh copies the source's files and databases into the clone
+		// and can put the source into maintenance, so it needs the source
+		// as well: a grant (or a token's site list) for the clone alone
+		// must not reach another site's data (ADR-0070, ADR-0088).
+		v, err := svc.Clone(ctx, name)
+		if err != nil {
+			cloneFail(log, w, err, "refresh clone")
+
+			return
+		}
+
+		if v.Source != "" {
+			ok, err := a.reachesOther(r, p, v.Source)
+			if err != nil {
+				a.fail(w, err, "check site grant")
+
+				return
+			}
+
+			if !ok {
+				writeError(w, http.StatusForbidden, "source_forbidden", "the refresh copies the source site, which you cannot reach")
+
+				return
+			}
+		}
+
 		if err := svc.RefreshClone(ctx, p.User.ID, name, in.Maintenance); err != nil {
 			cloneFail(log, w, err, "refresh clone")
 
 			return
 		}
 
-		v, err := svc.Clone(ctx, name)
-		if err != nil {
+		if v, err = svc.Clone(ctx, name); err != nil {
 			cloneFail(log, w, err, "read clone")
 
 			return

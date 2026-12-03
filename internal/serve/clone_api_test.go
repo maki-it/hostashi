@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -109,5 +110,60 @@ func TestCloneOverHTTP(t *testing.T) {
 	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/shop/clone", header: bearerHeader(tok.Token), body: body}); rec.Code != http.StatusForbidden ||
 		!strings.Contains(rec.Body.String(), "databases:write") {
 		t.Fatalf("scope: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// A refresh copies the source into the clone: a grant or a token's site
+// list for the clone alone does not reach it.
+func TestCloneRefreshNeedsSource(t *testing.T) {
+	e := newAPIWithAgent(t, &stubAgent{})
+	c := e.adminCookie(t)
+	e.sites.EnableClones(&stubClones{})
+
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites", cookie: c, body: `{"name":"shop","php":"8.4","domains":["shop.example.com"]}`}); rec.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/shop/clone", cookie: c, body: `{"name":"shop-stage","domain":"stage.shop.example.com","staging":true}`}); rec.Code != http.StatusAccepted {
+		t.Fatalf("clone: %d %s", rec.Code, rec.Body)
+	}
+
+	ada, uid := matrixLogin(t, e, c, "ada", "agency")
+	grant := func(sites string) {
+		t.Helper()
+
+		if rec := e.do(t, reqOpts{method: "PUT", path: userPath(uid, "/grants"), cookie: c, body: `{"sites":[` + sites + `]}`}); rec.Code != http.StatusOK {
+			t.Fatalf("grant: %d %s", rec.Code, rec.Body)
+		}
+	}
+
+	refresh := func(o reqOpts) *httptest.ResponseRecorder {
+		o.method, o.path = "POST", "/api/v1/sites/shop-stage/clone/refresh"
+
+		return e.do(t, o)
+	}
+
+	grant(`"shop-stage"`)
+
+	if rec := refresh(reqOpts{cookie: ada}); rec.Code != http.StatusForbidden || errCode(t, rec) != "source_forbidden" {
+		t.Errorf("agency with the clone only: %d %s, want 403 source_forbidden", rec.Code, rec.Body)
+	}
+
+	// With the source too the refresh gets through to the copy, which is
+	// still busy here.
+	grant(`"shop-stage","shop"`)
+
+	if rec := refresh(reqOpts{cookie: ada}); rec.Code != http.StatusConflict {
+		t.Errorf("agency with both: %d %s, want 409", rec.Code, rec.Body)
+	}
+
+	limited := e.createToken(t, c, `{"name":"stage","scopes":["sites:write"],"sites":["shop-stage"],"expiresInDays":1}`)
+	if rec := refresh(reqOpts{header: bearerHeader(limited.Token)}); rec.Code != http.StatusForbidden || errCode(t, rec) != "source_forbidden" {
+		t.Errorf("token limited to the clone: %d %s, want 403 source_forbidden", rec.Code, rec.Body)
+	}
+
+	both := e.createToken(t, c, `{"name":"both","scopes":["sites:write"],"sites":["shop-stage","shop"],"expiresInDays":1}`)
+	if rec := refresh(reqOpts{header: bearerHeader(both.Token)}); rec.Code != http.StatusConflict {
+		t.Errorf("token with both: %d %s, want 409", rec.Code, rec.Body)
 	}
 }
