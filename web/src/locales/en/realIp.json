@@ -1,12 +1,12 @@
 {
   "site": {
-    "title": "Real visitor address",
+    "title": "Real IP",
     "intro": "Behind a CDN or load balancer, every request seems to come from the proxy. With this on, nginx takes the visitor's address from a header, but only for requests that really come from the proxies listed here. Logs, PHP, the app and the maintenance allowlist then see the visitor.",
     "behind": "This site is behind a proxy or CDN",
     "direct": "Visitors can still reach the server directly, past the proxy. Let ports 80 and 443 through only from the proxy if the site must not be reached otherwise."
   },
   "panel": {
-    "title": "Real visitor address of the panel",
+    "title": "Real IP of the panel",
     "intro": "Only for a panel address behind a CDN or load balancer. nginx then takes the visitor's address from a header, but only for requests from the proxies listed here. The audit log, the login limit and the panel allowlist then see the visitor instead of the proxy.",
     "behind": "The panel is behind a proxy or CDN",
     "direct": "Visitors can still reach the panel directly, past the proxy. The panel allowlist on the Firewall page also checks the visitor's address once this is on, so list the visitors there, not the proxy."

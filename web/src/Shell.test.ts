@@ -15,7 +15,7 @@ describe("pageTitle", () => {
   it("puts a site's tab before its name", () => {
     expect(pageTitle(parseHash("#/sites/blog"), host)).toBe("blog · panel.example.com");
     expect(pageTitle(parseHash("#/sites/blog/logs"), host)).toBe("Logs · blog · panel.example.com");
-    expect(pageTitle(parseHash("#/sites/blog/realip"), host)).toBe("Visitor address · blog · panel.example.com");
+    expect(pageTitle(parseHash("#/sites/blog/realip"), host)).toBe("Real IP · blog · panel.example.com");
   });
   it("falls back to the product name without a host", () => {
     expect(pageTitle(parseHash("#/sites"), "")).toBe("Sites · Hostashi");

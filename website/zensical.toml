@@ -55,7 +55,7 @@ nav = [
       { "Application profiles" = "docs/Application-profiles.md" },
       { "Security headers" = "docs/Security-headers.md" },
       { "Access protection" = "docs/Access-protection.md" },
-      { "Real visitor address" = "docs/Real-visitor-address.md" },
+      { "Real IP" = "docs/Real-visitor-address.md" },
       { "Virus scan" = "docs/Virus-scan.md" },
     ] },
     { "Logs and usage" = [
