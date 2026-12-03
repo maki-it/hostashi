@@ -121,7 +121,7 @@ None left.
 
 ## Addendum 2: disk I/O of the server
 
-**Status:** Proposed. **Decides:** Kim. **Related:** ADR-0016 (storage pools), ADR-0063 (resource usage per site, which already has disk I/O per site), Addendum 1.
+**Status:** Accepted (Kim, 2026-12-03, in the project thread). **Decides:** Kim. **Related:** ADR-0016 (storage pools), ADR-0063 (resource usage per site, which already has disk I/O per site), Addendum 1.
 
 ### Context
 
