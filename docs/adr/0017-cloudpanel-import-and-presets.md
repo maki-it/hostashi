@@ -107,9 +107,9 @@ Part 4 asks for a short spec per preset before it is built. This is the spec for
 - **Not rendered** while the site is disabled; redirect, reverse proxy and app sites refuse the rules.
 - **Tests:** a real nginx answers every rule (including case variants, the folder without slash and the rate limit), validation refuses absolute paths, `..`, quotes, braces, `$`, regular expression text and over-long lists, and no rendered pattern holds `\t`, `\r` or `\n`.
 
-## Addendum 2: more secret file endings and blocked endings per site (Proposed, 2026-12-03)
+## Addendum 2: more secret file endings and blocked endings per site (Accepted, Kim, 2026-12-03)
 
-**Status:** Proposed. **Decides:** Kim.
+**Status:** Accepted (2026-12-03, by Kim). **Decides:** Kim.
 
 **Context.** Kim asked whether the hardening rules should also block `.sh` or `.exe`. nginx never runs either: the risk is only that the file is served, for example a `deploy.sh` that holds passwords, or malware an attacker uploaded (the virus scanner, ADR-0064, looks for that). Both endings are also ordinary downloads: installers, tools, an `install.sh` like Hostashi's own. A fixed rule would break such sites and hardly stops an attacker, who renames the file. The fixed list of Addendum 1 can't be changed per site, so today there is no way to block an ending for one site only.
 
@@ -119,7 +119,7 @@ Part 4 asks for a short spec per preset before it is built. This is the spec for
 2. Leave everything as it is. Keeps the gap for endings that are almost never public on purpose, such as SQLite databases and private keys.
 3. **Recommended:** extend the fixed list only with endings that are secret by nature, and add a free list of blocked endings per site and profile for everything that depends on the site.
 
-**Decision (proposed).**
+**Decision.**
 
 - **Fixed list** (`configFiles`) gains SQLite databases `.sqlite`, `.sqlite3`, `.db` and private keys and key stores `.pem`, `.key`, `.p12`, `.pfx` [A: rarely a wanted download; `.key` is also the Apple Keynote ending, which we accept]. Sites that have the switch on get the new endings with the next render after the update, without a change by a person.
 - **Blocked endings** (`denyExtensions`): a new list in `agentapi.WebHardening`, empty in every built-in profile. Each entry starts with `.`, then letters and digits in parts separated by `.` (for example `.sh`, `.exe`, `.tar.gz`), at most 16 characters, at most 20 entries, no duplicates, stored in lowercase and compared without case. nginx gets one `location ~*` with a regular expression built in Go from `regexp.QuoteMeta`, rendered with the other rules before `location /` and the PHP location; every match answers 404. It works for static and PHP sites and does not need PHP.
