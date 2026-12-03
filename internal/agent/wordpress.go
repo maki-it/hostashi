@@ -60,6 +60,19 @@ func (h *siteOps) registerWordPress(s *agentrpc.Server) {
 		return st, mapWPError(err)
 	})
 
+	agentrpc.Handle(s, agentapi.WPDBConfigStart, func(ctx context.Context, _ agentrpc.Caller, req agentapi.WPDBConfigRequest) (agentapi.WPInstallStatus, error) {
+		if h.wp == nil {
+			return agentapi.WPInstallStatus{}, errNoWordPress
+		}
+
+		h.mu.Lock()
+		defer h.mu.Unlock()
+
+		st, err := h.wp.StartDBConfig(ctx, req)
+
+		return st, mapWPError(err)
+	})
+
 	agentrpc.Handle(s, agentapi.DotEnvCloneStart, func(ctx context.Context, _ agentrpc.Caller, req agentapi.DotEnvCloneRequest) (agentapi.WPInstallStatus, error) {
 		if h.wp == nil {
 			return agentapi.WPInstallStatus{}, errNoWordPress
@@ -129,7 +142,8 @@ func mapWPError(err error) error {
 		return nil
 	case errors.Is(err, sites.ErrNotFound):
 		return &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "unknown site"}
-	case errors.Is(err, wpunit.ErrBusy), errors.Is(err, wpunit.ErrNotEmpty), errors.Is(err, wpunit.ErrNoWordPress):
+	case errors.Is(err, wpunit.ErrBusy), errors.Is(err, wpunit.ErrNotEmpty), errors.Is(err, wpunit.ErrNoWordPress),
+		errors.Is(err, wpunit.ErrNoConfig):
 		return &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: err.Error()}
 	}
 

@@ -24,6 +24,19 @@ type fakeWP struct {
 	// dropIn is the name of the object cache drop-in.
 	dropIn string
 	socket bool
+	// config: the document root has a wp-config.php.
+	config    bool
+	dbConfigs []agentapi.WPDBConfigRequest
+}
+
+func (f *fakeWP) WPDBConfigStart(_ context.Context, req agentapi.WPDBConfigRequest) (agentapi.WPInstallStatus, error) {
+	if err := req.Validate(); err != nil {
+		return agentapi.WPInstallStatus{}, &agentrpc.Error{Code: agentrpc.CodeInvalidArgument, Message: err.Error()}
+	}
+
+	f.dbConfigs = append(f.dbConfigs, req)
+
+	return agentapi.WPInstallStatus{Site: req.Site, State: "running"}, nil
 }
 
 func (f *fakeWP) WPInstallStart(_ context.Context, req agentapi.WPInstallRequest) (agentapi.WPInstallStatus, error) {
@@ -41,7 +54,7 @@ func (f *fakeWP) WPInstallStart(_ context.Context, req agentapi.WPInstallRequest
 }
 
 func (f *fakeWP) WPInstallStatus(_ context.Context, req agentapi.WPStatusRequest) (agentapi.WPInstallStatus, error) {
-	st := agentapi.WPInstallStatus{Site: req.Site, State: agentapi.WPNone, Database: f.db, Installed: f.db != "", CronOff: f.cronOff, PurgePlugin: f.purge, ObjectCacheDropIn: f.dropIn, ObjectCacheSocket: f.socket}
+	st := agentapi.WPInstallStatus{Site: req.Site, State: agentapi.WPNone, Database: f.db, Installed: f.db != "", CronOff: f.cronOff, PurgePlugin: f.purge, ObjectCacheDropIn: f.dropIn, ObjectCacheSocket: f.socket, Config: f.config || f.db != ""}
 	if len(f.reqs) > 0 {
 		st.State = "succeeded"
 	}

@@ -17,7 +17,8 @@ type stubWP struct {
 	reqs []agentapi.WPInstallRequest
 	err  error
 	// st, when set, is the status the agent reports.
-	st *agentapi.WPInstallStatus
+	st        *agentapi.WPInstallStatus
+	dbConfigs []agentapi.WPDBConfigRequest
 }
 
 func (s *stubWP) WPInstallStart(_ context.Context, req agentapi.WPInstallRequest) (agentapi.WPInstallStatus, error) {
@@ -26,6 +27,12 @@ func (s *stubWP) WPInstallStart(_ context.Context, req agentapi.WPInstallRequest
 	}
 
 	s.reqs = append(s.reqs, req)
+
+	return agentapi.WPInstallStatus{Site: req.Site, State: "running"}, nil
+}
+
+func (s *stubWP) WPDBConfigStart(_ context.Context, req agentapi.WPDBConfigRequest) (agentapi.WPInstallStatus, error) {
+	s.dbConfigs = append(s.dbConfigs, req)
 
 	return agentapi.WPInstallStatus{Site: req.Site, State: "running"}, nil
 }
@@ -128,6 +135,40 @@ func TestWordPressOverHTTP(t *testing.T) {
 			t.Fatalf("scope %s: %d %s", p, rec.Code, rec.Body)
 		}
 	}
+
+	// Writing a database into an existing wp-config.php: only with one,
+	// only a database of the site and one of its users, and a token needs
+	// databases:write too. The new password is never answered.
+	const dbPath = "/api/v1/sites/blog/wordpress/database"
+
+	dbBody := `{"database":"blog_wp","user":"blog_wp"}`
+
+	if rec := e.do(t, reqOpts{method: "POST", path: dbPath, cookie: c, body: dbBody}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "no_wp_config") {
+		t.Fatalf("without wp-config.php: %d %s", rec.Code, rec.Body)
+	}
+
+	wp.st = &agentapi.WPInstallStatus{State: "succeeded", Installed: true, Config: true, Database: "old_wp", DBUser: "old_wp", DBHost: "127.0.0.1"}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/blog/wordpress", cookie: c}); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `"config":true,"dbUser":"old_wp","dbHost":"127.0.0.1"`) {
+		t.Fatalf("status: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "POST", path: dbPath, header: bearerHeader(tok.Token), body: dbBody}); rec.Code != http.StatusForbidden {
+		t.Fatalf("scope: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "POST", path: dbPath, cookie: c, body: `{"database":"nope","user":"blog_wp"}`}); rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown database: %d %s", rec.Code, rec.Body)
+	}
+
+	rec = e.do(t, reqOpts{method: "POST", path: dbPath, cookie: c, body: dbBody})
+	if rec.Code != http.StatusAccepted || len(wp.dbConfigs) != 1 || strings.Contains(rec.Body.String(), wp.dbConfigs[0].Password) ||
+		!strings.Contains(rec.Body.String(), `"host":"localhost","backup":".hostashi/import/wp-config-`) {
+		t.Fatalf("set database: %d %s", rec.Code, rec.Body)
+	}
+
+	wp.st = nil
 
 	// The reinstall needs the site's name as confirmation.
 	wp.err = nil

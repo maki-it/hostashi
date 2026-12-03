@@ -66,6 +66,8 @@ var (
 	// ErrNotEmpty: the document root holds files; the quick install never
 	// writes over a site's files.
 	ErrNotEmpty = errors.New("wpunit: the document root is not empty")
+	// ErrNoConfig: the document root has no wp-config.php to change.
+	ErrNoConfig = errors.New("wpunit: the document root has no wp-config.php")
 )
 
 // Controller drives systemd (phpctl's deploy controller on a server).
@@ -327,6 +329,42 @@ func (m *Manager) StartClone(ctx context.Context, req agentapi.WPCloneRequest) (
 	return st, err
 }
 
+// StartDBConfig queues pointing the site's WordPress at a database of
+// this server (site.wordpress.dbconfig) in the same unit. The password
+// goes into the dbpass credential.
+func (m *Manager) StartDBConfig(ctx context.Context, req agentapi.WPDBConfigRequest) (agentapi.WPInstallStatus, error) {
+	if err := req.Validate(); err != nil {
+		return agentapi.WPInstallStatus{}, err
+	}
+
+	st, err := m.start(ctx, req.Site, func(acct Site) (map[string][]byte, error) {
+		job := wpcli.Job{DBConfig: &wpcli.DBConfigJob{
+			PHP: req.PHP, Path: docRoot(acct.Home, req.WebDir), Home: acct.Home,
+			Database: req.Database, User: req.User, Backup: req.Backup,
+		}}
+		if err := job.DBConfig.Validate(); err != nil {
+			return nil, err
+		}
+
+		if c := inspect(acct.Home, req.WebDir); !c.config {
+			return nil, ErrNoConfig
+		}
+
+		raw, err := json.Marshal(job)
+		if err != nil {
+			return nil, fmt.Errorf("wpunit: %w", err)
+		}
+
+		// The unit loads every credential; the admin password is unused.
+		return map[string][]byte{wpcli.CredJob: raw, wpcli.CredDBPass: []byte(req.Password), wpcli.CredAdminPass: nil}, nil
+	})
+	if err == nil {
+		m.log().InfoContext(ctx, "wordpress database configuration started", "site", req.Site, "database", req.Database)
+	}
+
+	return st, err
+}
+
 // StartDotEnv queues the .env step of a cloned Laravel or Symfony site
 // (site.dotenv.clone, ADR-0070) in the same unit.
 func (m *Manager) StartDotEnv(ctx context.Context, req agentapi.DotEnvCloneRequest) (agentapi.WPInstallStatus, error) {
@@ -454,14 +492,24 @@ var cronOffRe = regexp.MustCompile(`(?mi)^\s*define\(\s*['"]DISABLE_WP_CRON['"]\
 // dbNameRe finds DB_NAME in wp-config.php as WP-CLI writes it.
 var dbNameRe = regexp.MustCompile(`define\(\s*['"]DB_NAME['"]\s*,\s*['"]([A-Za-z0-9_]{1,64})['"]\s*\)`)
 
+// dbUserRe and dbHostRe find DB_USER and DB_HOST in wp-config.php; values
+// with quotes or code in them are not read.
+var (
+	dbUserRe = regexp.MustCompile(`define\(\s*['"]DB_USER['"]\s*,\s*['"]([A-Za-z0-9_.@-]{1,80})['"]\s*\)`)
+	dbHostRe = regexp.MustCompile(`define\(\s*['"]DB_HOST['"]\s*,\s*['"]([A-Za-z0-9_.:/\[\]-]{1,255})['"]\s*\)`)
+)
+
 // redisPathRe finds WP_REDIS_PATH in wp-config.php (ADR-0080 part 5).
 var redisPathRe = regexp.MustCompile(`(?m)^\s*define\(\s*['"]WP_REDIS_PATH['"]\s*,\s*['"]([^'"\n]{1,200})['"]\s*\)`)
 
 // configState is what inspect reads.
 type configState struct {
 	installed, empty bool
-	db               string
-	cronOff          bool
+	// config: the document root has a regular wp-config.php.
+	config         bool
+	db             string
+	dbUser, dbHost string
+	cronOff        bool
 	// redisPath is WP_REDIS_PATH, the socket Redis Object Cache uses.
 	redisPath string
 }
@@ -492,8 +540,8 @@ func inspect(home, webDir string) configState {
 		return err == nil && fi.Mode().IsRegular()
 	}
 
-	c := configState{installed: regular("wp-config.php") || regular("wp-includes/version.php")}
-	if !regular("wp-config.php") {
+	c := configState{installed: regular("wp-config.php") || regular("wp-includes/version.php"), config: regular("wp-config.php")}
+	if !c.config {
 		return c
 	}
 
@@ -510,6 +558,14 @@ func inspect(home, webDir string) configState {
 
 	if m := dbNameRe.FindSubmatch(b); m != nil && agentapi.ValidateDBName(string(m[1])) == nil {
 		c.db = string(m[1])
+	}
+
+	if m := dbUserRe.FindSubmatch(b); m != nil {
+		c.dbUser = string(m[1])
+	}
+
+	if m := dbHostRe.FindSubmatch(b); m != nil {
+		c.dbHost = string(m[1])
 	}
 
 	if m := redisPathRe.FindSubmatch(b); m != nil {
@@ -677,6 +733,7 @@ func (m *Manager) Status(ctx context.Context, req agentapi.WPStatusRequest) (age
 	out := agentapi.WPInstallStatus{Site: req.Site, State: agentapi.WPNone}
 	c := inspect(acct.Home, req.WebDir)
 	out.Installed, out.Empty, out.Database, out.CronOff = c.installed, c.empty, c.db, c.cronOff
+	out.Config, out.DBUser, out.DBHost = c.config, c.dbUser, c.dbHost
 	out.ObjectCacheSocket = c.redisPath != "" && c.redisPath == objcache.DefaultSocketDir+"/"+req.Site+"/valkey.sock"
 
 	if out.Installed {

@@ -10327,6 +10327,9 @@
       "WordPress": {
         "additionalProperties": false,
         "properties": {
+          "config": {
+            "type": "boolean"
+          },
           "cron": {
             "anyOf": [
               {
@@ -10338,6 +10341,12 @@
             ]
           },
           "database": {
+            "type": "string"
+          },
+          "dbHost": {
+            "type": "string"
+          },
+          "dbUser": {
             "type": "string"
           },
           "empty": {
@@ -10377,6 +10386,7 @@
           }
         },
         "required": [
+          "config",
           "empty",
           "installed",
           "state"
@@ -10433,6 +10443,46 @@
         "properties": {
           "enabled": {
             "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "WordPressDatabase": {
+        "additionalProperties": false,
+        "properties": {
+          "backup": {
+            "type": "string"
+          },
+          "database": {
+            "type": "string"
+          },
+          "host": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "backup",
+          "database",
+          "host",
+          "state",
+          "user"
+        ],
+        "type": "object"
+      },
+      "WordPressDatabaseInInput": {
+        "additionalProperties": false,
+        "properties": {
+          "database": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -27577,6 +27627,69 @@
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "sites.wordpress:manage"
+      }
+    },
+    "/api/v1/sites/{name}/wordpress/database": {
+      "post": {
+        "operationId": "setSiteWordPressDatabase",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WordPressDatabaseInInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WordPressDatabase"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:write"
+            ]
+          }
+        ],
+        "summary": "Write a database of the site into its wp-config.php",
+        "tags": [
+          "sites"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.wordpress:install"
       }
     },
     "/api/v1/sites/{name}/wordpress/dumps": {

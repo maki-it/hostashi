@@ -28,6 +28,24 @@ type wordPressIn struct {
 	Discourage bool `json:"discourage,omitempty"`
 }
 
+// wordPressDatabaseIn names a database of the site on the local server
+// and one of its users.
+type wordPressDatabaseIn struct {
+	Database string `json:"database"`
+	User     string `json:"user"`
+}
+
+// wordPressDatabaseJSON is a started database configuration. Backup is
+// the copy of the previous wp-config.php, relative to the site's home.
+// The new password is never returned.
+type wordPressDatabaseJSON struct {
+	State    string `json:"state"`
+	Database string `json:"database"`
+	User     string `json:"user"`
+	Host     string `json:"host"`
+	Backup   string `json:"backup"`
+}
+
 // wordPressReinstallIn replaces the site's document root with a new
 // WordPress. Confirm is the site's name, typed by the person.
 type wordPressReinstallIn struct {
@@ -48,6 +66,12 @@ type wordPressJSON struct {
 	Installed bool   `json:"installed"`
 	Empty     bool   `json:"empty"`
 	Database  string `json:"database,omitempty"`
+	// Config: the document root has a wp-config.php. DBUser and DBHost
+	// are DB_USER and DB_HOST from it when they are plain values; the
+	// password is never read.
+	Config bool   `json:"config"`
+	DBUser string `json:"dbUser,omitempty"`
+	DBHost string `json:"dbHost,omitempty"`
 	// Cron is the real cron of an installed WordPress (ADR-0080 part 3).
 	Cron *wordPressCronJSON `json:"cron,omitempty"`
 	// ObjectCache is how an installed WordPress uses the site's object
@@ -109,6 +133,7 @@ type wordPressStartJSON struct {
 func toWordPressJSON(st agentapi.WPInstallStatus) wordPressJSON {
 	return wordPressJSON{
 		State: st.State, Error: st.Error, Log: st.Log, Installed: st.Installed, Empty: st.Empty, Database: st.Database,
+		Config: st.Config, DBUser: st.DBUser, DBHost: st.DBHost,
 	}
 }
 
@@ -138,6 +163,12 @@ func writeWordPressStart(w http.ResponseWriter, got hosting.WordPressStart) {
 func wordPressFail(log *slog.Logger, w http.ResponseWriter, err error, what string) {
 	if errors.Is(err, hosting.ErrNoWordPress) {
 		writeError(w, http.StatusConflict, "wordpress_unavailable", "the WordPress install is not available on this panel")
+
+		return
+	}
+
+	if errors.Is(err, hosting.ErrNoWPConfig) {
+		writeError(w, http.StatusConflict, "no_wp_config", "the site's document root has no wp-config.php")
 
 		return
 	}
@@ -287,6 +318,39 @@ func registerWordPress(mux *routeMux, a authn, svc *hosting.Service, log *slog.L
 		}
 
 		writeWordPressStart(w, got)
+	}))
+
+	// Points the site's existing WordPress, such as one moved from
+	// CloudPanel, at a local database of the site: the user gets a new
+	// password, which only goes into wp-config.php, and the previous file
+	// is kept below the home. It changes a database password, so it also
+	// needs databases:write. The run is read like an install.
+	mux.Op("POST /api/v1/sites/{name}/wordpress/database", openapi.Operation{
+		ID: "setSiteWordPressDatabase", Tag: "sites", Summary: "Write a database of the site into its wp-config.php",
+		In: wordPressDatabaseIn{}, Out: wordPressDatabaseJSON{}, Status: http.StatusAccepted,
+	}, a.allow("sites.wordpress:install", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		if !mayWriteDatabases(w, p) {
+			return
+		}
+
+		var in wordPressDatabaseIn
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
+		defer cancel()
+
+		got, err := svc.SetWordPressDatabase(ctx, p.User.ID, r.PathValue("name"), in.Database, in.User)
+		if err != nil {
+			wordPressFail(log, w, err, "set WordPress database")
+
+			return
+		}
+
+		writeJSON(w, http.StatusAccepted, wordPressDatabaseJSON{
+			State: got.Status.State, Database: got.Database, User: got.User, Host: got.Host, Backup: got.Backup,
+		})
 	}))
 
 	// Empties the document root as the site user and installs a new
