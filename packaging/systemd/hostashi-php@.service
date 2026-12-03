@@ -14,6 +14,14 @@ Description=PHP @VERSION@ FastCGI for Hostashi site %i
 Documentation=https://github.com/maki-it/hostashi
 After=network.target
 ConditionPathExists=/var/lib/hostashi-agent/php/%i.conf
+# Only the site's current version: the agent writes this drop-in for that
+# version alone and it carries the sandbox (the site's home, its slice, the
+# other pools hidden). The pool file above is the same for every version,
+# so without this a manual start of another version, such as
+# hostashi-php-8.6@<site> for a site on 8.4, ran a second master outside
+# the site's slice that saw the whole pool read only and took over the
+# site's socket.
+ConditionPathExists=/etc/systemd/system/hostashi-php-@VERSION@@%i.service.d/50-hostashi-slice.conf
 
 [Service]
 # No core dumps: they would hold keys, passwords and session data (ADR-0033).
