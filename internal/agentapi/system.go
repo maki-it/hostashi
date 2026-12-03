@@ -104,6 +104,39 @@ type SystemInfo struct {
 	// Updates is the state of the hostashi package (ADR-0050); absent
 	// when the server was not set up from the package.
 	Updates *SystemUpdates `json:"updates,omitempty"`
+	// Host describes the machine: operating system, processors, memory
+	// and public addresses.
+	Host SystemHost `json:"host"`
+}
+
+// MaxHostAddrs bounds each address list of SystemHost.
+const MaxHostAddrs = 32
+
+// SystemHost is what the server runs on. The agent reads it from
+// /etc/os-release, uname, /proc and the interfaces on every call; a value
+// it cannot read stays empty.
+type SystemHost struct {
+	// OS is PRETTY_NAME of /etc/os-release, such as "Debian GNU/Linux 13
+	// (trixie)".
+	OS string `json:"os"`
+	// Kernel is the kernel release, Arch the machine (uname -r, uname -m).
+	Kernel string `json:"kernel"`
+	Arch   string `json:"arch"`
+	// CPUs counts the logical processors the kernel runs (vCPUs on a
+	// virtual machine); CPUModel is the first model name of
+	// /proc/cpuinfo, empty where the kernel names none.
+	CPUs     int    `json:"cpus"`
+	CPUModel string `json:"cpuModel,omitempty"`
+	// MemoryBytes is MemTotal of /proc/meminfo.
+	MemoryBytes uint64 `json:"memoryBytes"`
+	// IPv4 and IPv6 are the public addresses on the server's interfaces,
+	// sorted.
+	IPv4 []string `json:"ipv4"`
+	IPv6 []string `json:"ipv6"`
+	// NAT reports that no interface has a public IPv4 address but one has
+	// a private one: the public address is on a router or the provider's
+	// network, and the agent does not ask an outside service for it.
+	NAT bool `json:"nat"`
 }
 
 // SystemUpdates says which hostashi package is installed, which one apt

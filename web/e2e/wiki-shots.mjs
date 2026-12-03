@@ -489,6 +489,7 @@ const shots = [
       await page.getByText("Virus scan of 2 items started.").waitFor();
     },
   },
+  { name: "system-server", hash: "#/system", ready: "text=/Public IPv4|Öffentliche IPv4/" },
   {
     name: "system-malware",
     hash: "#/system",

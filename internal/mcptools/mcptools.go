@@ -153,7 +153,7 @@ var catalog = []spec{
 	},
 	{
 		Name: "get_system", Op: "getSystem",
-		Description: "The server's hostname, time zone, clock, uptime, and whether a reboot is pending.",
+		Description: "The server's hostname, time zone, clock, uptime, whether a reboot is pending, its operating system, kernel, CPUs, memory and public IP addresses.",
 	},
 	{
 		Name: "run_doctor", Op: "runDoctor",

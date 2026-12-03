@@ -8,7 +8,7 @@ import { LogRetentionCard } from "./Logs";
 import { MalwareEngineCard } from "./Malware";
 import { MetricsCard } from "./Metrics";
 import { PanelRealIPCard } from "./RealIP";
-import { formatDateTime } from "./format";
+import { formatBytes, formatDateTime, formatNumber } from "./format";
 import { formatHash } from "./routes";
 import { serviceMessage } from "./services";
 import {
@@ -25,10 +25,11 @@ import {
   uptime,
   versionLabel,
   waitForPanel,
+  type SystemHost,
   type SystemInfo,
   type SystemUpdates,
 } from "./system";
-import { Badge, Button, Card, Field, Notice, PageHead, Switch } from "./ui";
+import { Badge, Button, Card, CopyButton, Field, Notice, PageHead, Switch } from "./ui";
 
 type RebootState = { phase: "idle" } | { phase: "going-down" | "starting" } | { phase: "back" } | { phase: "lost" };
 
@@ -181,6 +182,7 @@ function Overview({
           </dd>
           <dt>{t("server.system.server.uptime")}</dt>
           <dd>{uptime(info.uptimeSeconds)}</dd>
+          {info.host && <HostFacts host={info.host} />}
         </dl>
         {edit === "hostname" && (
           <HostnameForm
@@ -214,6 +216,61 @@ function Overview({
         )}
       </div>
     </Card>
+  );
+}
+
+// HostFacts lists what the server runs on, inside the Server card's list.
+function HostFacts({ host }: { host: SystemHost }) {
+  const { t } = useTranslation();
+  const unknown = <span className="ui-hint">{t("server.system.server.unknown")}</span>;
+  const addrs = (list: string[], nat: boolean) =>
+    list.length > 0 ? (
+      <span className="ui-stack-tight">
+        {list.map((a) => (
+          <span key={a} className="ui-copy">
+            <code>{a}</code>
+            <CopyButton icon text={a} label={t("server.system.server.copyAddress", { address: a })} />
+          </span>
+        ))}
+      </span>
+    ) : nat ? (
+      <>
+        <Badge tone="warn">{t("server.system.server.nat")}</Badge>{" "}
+        <span className="ui-hint">{t("server.system.server.natHint")}</span>
+      </>
+    ) : (
+      <span className="ui-hint">{t("server.system.server.noAddress")}</span>
+    );
+  const kernel = [host.kernel, host.arch].filter(Boolean).join(" · ");
+  return (
+    <>
+      <dt>{t("server.system.server.os")}</dt>
+      <dd>
+        {host.os || unknown}
+        {kernel && (
+          <>
+            {" "}
+            <span className="ui-hint">{t("server.system.server.kernel", { kernel })}</span>
+          </>
+        )}
+      </dd>
+      <dt>{t("server.system.server.cpus")}</dt>
+      <dd>
+        {host.cpus > 0 ? formatNumber(host.cpus) : unknown}
+        {host.cpuModel && (
+          <>
+            {" "}
+            <span className="ui-hint">{host.cpuModel}</span>
+          </>
+        )}
+      </dd>
+      <dt>{t("server.system.server.memory")}</dt>
+      <dd>{host.memoryBytes > 0 ? formatBytes(host.memoryBytes) : unknown}</dd>
+      <dt>{t("server.system.server.ipv4")}</dt>
+      <dd>{addrs(host.ipv4 ?? [], host.nat)}</dd>
+      <dt>{t("server.system.server.ipv6")}</dt>
+      <dd>{addrs(host.ipv6 ?? [], false)}</dd>
+    </>
   );
 }
 
