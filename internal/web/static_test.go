@@ -179,6 +179,7 @@ func TestAssetCacheHeaders(t *testing.T) {
 	} {
 		_, h, _ := e.fetchFull(t, "alpha.example.com", p)
 		got := h.Values("Cache-Control")
+
 		if (want == "" && len(got) != 0) || (want != "" && (len(got) != 1 || got[0] != want)) {
 			t.Errorf("%s: Cache-Control %q, want %q", p, got, want)
 		}
