@@ -325,31 +325,13 @@ export function migrationMessage(err: unknown): string {
   return apiErrorText(err);
 }
 
-// Finishing an import: point an imported WordPress at its databases here
-// and remove what the import left in the site's home.
-
-// WPConfig is the database part of an imported site's wp-config.php. The
-// password is never sent; suggested is the database and user of this
-// server that the import mapped the old database to.
-export type WPConfig = {
-  found: boolean;
-  path: string; // relative to the site's home
-  current?: { database: string; user: string; host: string };
-  suggested?: { database: string; user: string };
-  updated?: string; // when the panel last wrote it
-  backup?: string; // the copy of the file before that, relative to the home
-};
-
-export type WPConfigResult = { database: string; user: string; host: string; backup: string };
+// Finishing an import: remove what the import left in the site's home.
 
 export type LeftoverKind = "import" | "dumps" | "webroot" | "wpconfig";
 export type Leftover = { path: string; kind: LeftoverKind; bytes: number; files: number; modified: string };
 
 const finishPath = (site: string) => "/migrations/cloudpanel/sites/" + encodeURIComponent(site);
 
-export const getWPConfig = (site: string) => request<WPConfig>("GET", finishPath(site) + "/wpconfig");
-export const setWPConfig = (site: string, database: string, user: string) =>
-  request<WPConfigResult>("POST", finishPath(site) + "/wpconfig", { database, user });
 export const listLeftovers = async (site: string) =>
   (await request<{ leftovers: Leftover[] }>("GET", finishPath(site) + "/leftovers")).leftovers;
 export const removeLeftovers = async (site: string, paths: string[], confirm: string) =>

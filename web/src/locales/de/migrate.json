@@ -141,7 +141,6 @@
     "filesTitle": "Dateien und Datenbanken",
     "dnsTitle": "DNS-Umstellung",
     "space": "Speicher des Homes",
-    "wpconfigTitle": "WordPress-Datenbank",
     "leftoversTitle": "Aufräumen"
   },
   "create": {
@@ -310,25 +309,6 @@
       "usage_other": "{{done}} von {{total}} Site-Benutzern"
     },
     "home": "Gerade: <code>/home/{{user}}</code>, bisher {{files}} Dateien, {{size}}"
-  },
-  "wpconfig": {
-    "loading": "wp-config.php wird gelesen …",
-    "notFound": "Keine wp-config.php in {{path}}. Verwende zuerst die importierten Dateien als Web-Root oder trag die Datenbank von Hand in die Datei ein.",
-    "intro": "WordPress liest noch die Datenbank des alten Servers aus <code>{{path}}</code>. Hostashi schreibt die Datenbank hier hinein, mit einem neuen Passwort für ihren Benutzer.",
-    "now": "wp-config.php jetzt",
-    "nowDatabase": "DB_NAME",
-    "nowUser": "DB_USER",
-    "nowHost": "DB_HOST",
-    "updated": "Von Hostashi gesetzt",
-    "database": "Datenbank hier",
-    "user": "Datenbank-Benutzer",
-    "noDatabase": "{{site}} hat hier noch keine Datenbank. Importiere zuerst die Datenbanken.",
-    "passwordHint": "Hostashi gibt <code>{{user}}</code> ein neues Passwort und schreibt es nur in die wp-config.php. Alles andere, das sich als dieser Benutzer anmeldet, braucht dann auch das neue Passwort.",
-    "submit": "In wp-config.php schreiben",
-    "again": "Erneut mit neuem Passwort schreiben",
-    "writing": "Wird geschrieben …",
-    "done": "wp-config.php verwendet jetzt {{database}} als {{user}} auf localhost.",
-    "backup": "Die vorherige Datei bleibt als <code>{{backup}}</code> erhalten, außerhalb des Web-Roots."
   },
   "leftovers": {
     "loading": "Reste werden gesucht …",

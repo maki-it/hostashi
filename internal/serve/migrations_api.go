@@ -256,6 +256,46 @@ func registerMigrations(mux *routeMux, a authn, svc *cpmigrate.Service, log *slo
 		writeJSON(w, http.StatusOK, res)
 	}))
 
+	// Leftovers are what imports left in a site's home: the import
+	// directory, the dumps, web roots kept by an activation and copies of
+	// wp-config.php. Nothing else of the site can be named.
+	mux.Op("GET /api/v1/migrations/cloudpanel/sites/{name}/leftovers", openapi.Operation{
+		ID: "listCloudPanelLeftovers", Tag: "migrations", Summary: "List what imports left in a site's home", Out: agentapi.CloudPanelLeftoverList{},
+	}, a.allow("migrations:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
+		defer cancel()
+
+		l, err := svc.Leftovers(ctx, r.PathValue("name"))
+		if err != nil {
+			importFail(log, w, err, "list cloudpanel leftovers")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, agentapi.CloudPanelLeftoverList{Leftovers: l})
+	}))
+
+	mux.Op("POST /api/v1/migrations/cloudpanel/sites/{name}/leftovers/remove", openapi.Operation{
+		ID: "removeCloudPanelLeftovers", Tag: "migrations", Summary: "Remove leftovers of imports from a site's home", In: leftoversRemoveIn{}, Out: agentapi.CloudPanelLeftoversRemoved{},
+	}, a.allow("migrations:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		var in leftoversRemoveIn
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
+		defer cancel()
+
+		removed, err := svc.RemoveLeftovers(ctx, p.User.ID, r.PathValue("name"), in.Paths, in.Confirm)
+		if err != nil {
+			importFail(log, w, err, "remove cloudpanel leftovers")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, agentapi.CloudPanelLeftoversRemoved{Removed: removed})
+	}))
+
 	// ?site=NAME limits the list to one site. The agent keeps the last 50
 	// imports; each entry leaves out the skipped paths.
 	mux.Op("GET /api/v1/migrations/cloudpanel/imports", openapi.Operation{
@@ -565,6 +605,13 @@ func siteCreator(sites *hosting.Service, log *slog.Logger) cpmigrate.SiteCreator
 	}
 }
 
+// leftoversRemoveIn names the leftovers to remove; confirm is the site's
+// name.
+type leftoversRemoveIn struct {
+	Paths   []string `json:"paths"`
+	Confirm string   `json:"confirm"`
+}
+
 // RPCCloudPanelImports starts and reads imports in the agent.
 type RPCCloudPanelImports struct{ C *agentrpc.Client }
 
@@ -583,6 +630,20 @@ func (c RPCCloudPanelImports) List(ctx context.Context, site string) ([]agentapi
 // Activate implements cpmigrate.Importer.
 func (c RPCCloudPanelImports) Activate(ctx context.Context, site string) (agentapi.CloudPanelActivated, error) {
 	return agentapi.CloudPanelActivate.Call(ctx, c.C, agentapi.CloudPanelActivateRequest{Site: site})
+}
+
+// Leftovers implements cpmigrate.Importer.
+func (c RPCCloudPanelImports) Leftovers(ctx context.Context, site string) ([]agentapi.CloudPanelLeftover, error) {
+	l, err := agentapi.CloudPanelLeftovers.Call(ctx, c.C, agentapi.CloudPanelLeftoversRequest{Site: site})
+
+	return l.Leftovers, err
+}
+
+// RemoveLeftovers implements cpmigrate.Importer.
+func (c RPCCloudPanelImports) RemoveLeftovers(ctx context.Context, site string, paths []string) ([]string, error) {
+	r, err := agentapi.CloudPanelLeftoversRm.Call(ctx, c.C, agentapi.CloudPanelLeftoversRemoveRequest{Site: site, Paths: paths})
+
+	return r.Removed, err
 }
 
 // Get implements cpmigrate.Importer.

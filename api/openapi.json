@@ -1747,6 +1747,71 @@
         },
         "type": "object"
       },
+      "CloudPanelLeftover": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "modified": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bytes",
+          "files",
+          "kind",
+          "modified",
+          "path"
+        ],
+        "type": "object"
+      },
+      "CloudPanelLeftoverList": {
+        "additionalProperties": false,
+        "properties": {
+          "leftovers": {
+            "items": {
+              "$ref": "#/components/schemas/CloudPanelLeftover"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "leftovers"
+        ],
+        "type": "object"
+      },
+      "CloudPanelLeftoversRemoved": {
+        "additionalProperties": false,
+        "properties": {
+          "removed": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "removed"
+        ],
+        "type": "object"
+      },
       "CloudPanelReport": {
         "additionalProperties": false,
         "properties": {
@@ -4450,6 +4515,24 @@
           "line",
           "source"
         ],
+        "type": "object"
+      },
+      "LeftoversRemoveInInput": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "type": "string"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "Limits": {
@@ -16327,6 +16410,122 @@
           }
         ],
         "summary": "Wait for the DNS switch, then turn HTTPS on",
+        "tags": [
+          "migrations"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "migrations:write"
+      }
+    },
+    "/api/v1/migrations/cloudpanel/sites/{name}/leftovers": {
+      "get": {
+        "operationId": "listCloudPanelLeftovers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudPanelLeftoverList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "migrations:read"
+            ]
+          }
+        ],
+        "summary": "List what imports left in a site's home",
+        "tags": [
+          "migrations"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "migrations:read"
+      }
+    },
+    "/api/v1/migrations/cloudpanel/sites/{name}/leftovers/remove": {
+      "post": {
+        "operationId": "removeCloudPanelLeftovers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeftoversRemoveInInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudPanelLeftoversRemoved"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "migrations:write"
+            ]
+          }
+        ],
+        "summary": "Remove leftovers of imports from a site's home",
         "tags": [
           "migrations"
         ],
