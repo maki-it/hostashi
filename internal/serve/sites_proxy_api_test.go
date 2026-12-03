@@ -222,8 +222,10 @@ func TestProxyPrivateTargetAgency(t *testing.T) {
 	}
 
 	create := func(cookie *http.Cookie, name, target string) *httptest.ResponseRecorder {
-		return e.do(t, reqOpts{method: "POST", path: "/api/v1/sites", cookie: cookie,
-			body: `{"name":"` + name + `","domains":["` + name + `.example.com"],"type":"proxy","proxy":{"target":"` + target + `"}}`})
+		return e.do(t, reqOpts{
+			method: "POST", path: "/api/v1/sites", cookie: cookie,
+			body: `{"name":"` + name + `","domains":["` + name + `.example.com"],"type":"proxy","proxy":{"target":"` + target + `"}}`,
+		})
 	}
 
 	for _, target := range []string{"http://10.0.0.5:8006", "http://internal.example.net"} {
