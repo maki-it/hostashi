@@ -283,6 +283,7 @@ func registerMail(mux *routeMux, a authn, relay MailRelay, send MailSender, st S
 			Body: "This is a test email from the Hostashi panel.\n\n" +
 				"It was sent by " + u.Username + " through " + c.Host + ":" + strconv.Itoa(c.Port) + ".\n" +
 				"If you did not expect it, you can ignore it.\n",
+			Lang: mail.English,
 		}
 
 		uid := u.ID

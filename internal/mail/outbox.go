@@ -101,6 +101,8 @@ func NewOutbox(st OutboxStore, relay Relay, box *secrets.Box, log *slog.Logger) 
 type sealedMessage struct {
 	Subject string `json:"s"`
 	Body    string `json:"b"`
+	Lang    Lang   `json:"l,omitempty"`
+	Action  string `json:"a,omitempty"`
 }
 
 // sealContext binds a stored message to its recipient, so a row's body
@@ -137,7 +139,7 @@ func (o *Outbox) Enqueue(ctx context.Context, m Message, e Envelope) (bool, erro
 		}
 	}
 
-	pt, err := json.Marshal(sealedMessage{Subject: m.Subject, Body: m.Body})
+	pt, err := json.Marshal(sealedMessage{Subject: m.Subject, Body: m.Body, Lang: m.Lang, Action: m.Action})
 	if err != nil {
 		return false, fmt.Errorf("mail: %w", err)
 	}
@@ -284,7 +286,7 @@ func (o *Outbox) one(ctx context.Context, cfg Config, configured bool, m store.O
 		return o.fail(ctx, m, "the stored message cannot be opened", false)
 	}
 
-	msgID, err := o.Send(ctx, cfg, Message{To: m.Recipient, Subject: sm.Subject, Body: sm.Body})
+	msgID, err := o.Send(ctx, cfg, Message{To: m.Recipient, Subject: sm.Subject, Body: sm.Body, Lang: sm.Lang, Action: sm.Action})
 	if err == nil {
 		if err := o.st.MailSent(ctx, m.ID, o.Now(), cut(msgID)); err != nil {
 			return err
