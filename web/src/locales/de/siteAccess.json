@@ -1,7 +1,7 @@
 {
   "settings": {
     "title": "Zugriffsschutz",
-    "intro": "nginx prüft diese Regeln, bevor die Site eine Anfrage sieht, für jede Datei und Seite. Let's Encrypt erreicht die Site weiterhin, Zertifikate werden also weiter erneuert. Hinter einem CDN wie Cloudflare schalte zuerst unter Betrieb die <a>Besucheradresse</a> ein, sonst sehen die Regeln das CDN statt des Besuchers.",
+    "intro": "nginx prüft diese Regeln, bevor die Site eine Anfrage sieht, für jede Datei und Seite. Let's Encrypt erreicht die Site weiterhin, Zertifikate werden also weiter erneuert. Hinter einem CDN wie Cloudflare aktiviere zuerst unter Betrieb die Einstellung <a>Echte IP</a>, sonst sehen die Regeln das CDN statt des Besuchers.",
     "ipRule": "IP-Regel",
     "everybody": "Alle dürfen zugreifen",
     "allow": "Nur diese Adressen dürfen zugreifen",

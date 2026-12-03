@@ -36,7 +36,7 @@ There is no "copy to live". Copying the database back would overwrite everything
 | all files of the home folder, except `.ssh` and the Git deploy cache | domains and certificates: the copy has its own |
 | every database on this server, as a new database with its own user and password | databases on [external database servers](Databases.md): an application that uses one is not configured, and its copy stops with a message |
 | site type, PHP version, PHP settings, web options and nginx snippets | the page cache: it starts empty |
-| limits, security headers, visitor address, access rules (without the password users) | the object cache's content: the copy gets a new, empty one |
+| limits, security headers, real IP, access rules (without the password users) | the object cache's content: the copy gets a new, empty one |
 | the application profile and its hardening rules | Git deploy and its webhook |
 | cron jobs: paused in a staging copy | SSH keys |
 | the app's environment variables | |

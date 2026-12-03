@@ -144,6 +144,6 @@ The same English term is always translated the same way.
 | two-factor | Zwei-Faktor | two-factor authentication: Zwei-Faktor-Anmeldung |
 | usage | Auslastung | the Usage tab |
 | virus scan | Virenscan | |
-| visitor address | Besucheradresse | the Real IP tab |
+| real IP | echte IP | the Real IP tab: Echte IP |
 | web root | Web-Root | das Web-Root |
 | working directory | Arbeitsverzeichnis | |

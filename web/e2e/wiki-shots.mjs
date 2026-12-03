@@ -509,7 +509,7 @@ const shots = [
   {
     name: "system-panel",
     hash: "#/system",
-    ready: "text=Real visitor address of the panel",
+    ready: "text=Real IP of the panel",
     act: async (page) => page.getByRole("heading", { name: /^Panel certificate/ }).evaluate((h) => h.scrollIntoView({ block: "start" })),
   },
   { name: "health-panel-tls", hash: "#/health", ready: "table" },
