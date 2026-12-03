@@ -548,6 +548,15 @@ body=$(x curl -fsS -H 'Host: www.blog.example.com' http://127.0.0.1/)
 [ "$body" = "hello from blog" ] || fail "site answered '$body'"
 enc=$(x curl -fsS -o /dev/null -D - -H 'Accept-Encoding: br' -H 'Host: blog.example.com' http://127.0.0.1/app.css | tr -d '\r' | grep -i '^content-encoding:' || true)
 [ "$enc" = "Content-Encoding: br" ] || fail "no brotli response ($enc)"
+# Asset cache (ADR-0054): assets get a lifetime, pages are revalidated
+# (issue #802), the directory index included.
+[ "$(api PUT /api/v1/sites/blog/web '{"dir":"","spa":false,"assetCache":true}')" = 200 ] || fail "asset cache on: $(x cat /tmp/api.out)"
+cc() { x curl -fsS -o /dev/null -D - -H 'Host: blog.example.com' "http://127.0.0.1$1" | tr -d '\r' | grep -i '^cache-control:' || true; }
+[ "$(cc /app.css)" = "Cache-Control: max-age=2592000" ] || fail "asset Cache-Control: '$(cc /app.css)'"
+[ "$(cc /)" = "Cache-Control: no-cache" ] || fail "page Cache-Control: '$(cc /)'"
+[ "$(cc /index.html)" = "Cache-Control: no-cache" ] || fail "index.html Cache-Control: '$(cc /index.html)'"
+[ "$(api PUT /api/v1/sites/blog/web '{"dir":"","spa":false,"assetCache":false}')" = 200 ] || fail "asset cache off: $(x cat /tmp/api.out)"
+[ -z "$(cc /app.css)" ] || fail "Cache-Control without the asset cache: '$(cc /app.css)'"
 
 step "file manager helper runs as the site user (ADR-0040)"
 sock=$(x /usr/bin/hostashi site files blog)
