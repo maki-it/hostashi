@@ -28,6 +28,8 @@ An application profile tells the panel what runs on a static or PHP site, such a
 | TYPO3 | 8.2 | `htdocs/public` | no PHP in `fileadmin` and `typo3temp` |
 | Drupal | 8.3 | `htdocs/web` | no PHP in `sites/default/files` |
 
+TYPO3 has no rate limited PHP file on purpose: its backend and frontend logins run through `index.php`, and TYPO3 already limits failed logins per address itself (by default 5 in 15 minutes for the backend, 10 for the frontend). A limit on `index.php` would slow down every visitor.
+
 The folder a profile serves only applies to new sites. Changing the profile of an existing site never touches its files or its web root.
 
 ## Choose a profile for a new site
