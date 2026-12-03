@@ -85,7 +85,7 @@ func registerSystem(mux *routeMux, a authn, sys SystemAgent, st Settings, log *s
 	}
 
 	mux.Op("GET /api/v1/system", openapi.Operation{
-		ID: "getSystem", Tag: "system", Summary: "The server's hostname, time zone, clock, uptime and pending reboot",
+		ID: "getSystem", Tag: "system", Summary: "The server's hostname, time zone, clock, uptime, pending reboot, operating system, processors, memory and public addresses",
 		Out: agentapi.SystemInfo{},
 	}, a.allow("system:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
 		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)

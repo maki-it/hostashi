@@ -9240,6 +9240,62 @@
         },
         "type": "object"
       },
+      "SystemHost": {
+        "additionalProperties": false,
+        "properties": {
+          "arch": {
+            "type": "string"
+          },
+          "cpuModel": {
+            "type": "string"
+          },
+          "cpus": {
+            "type": "integer"
+          },
+          "ipv4": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "ipv6": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "kernel": {
+            "type": "string"
+          },
+          "memoryBytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "nat": {
+            "type": "boolean"
+          },
+          "os": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "arch",
+          "cpus",
+          "ipv4",
+          "ipv6",
+          "kernel",
+          "memoryBytes",
+          "nat",
+          "os"
+        ],
+        "type": "object"
+      },
       "SystemHostnameInput": {
         "additionalProperties": false,
         "properties": {
@@ -9254,6 +9310,9 @@
         "properties": {
           "cloudInit": {
             "type": "boolean"
+          },
+          "host": {
+            "$ref": "#/components/schemas/SystemHost"
           },
           "hostname": {
             "type": "string"
@@ -9298,6 +9357,7 @@
         },
         "required": [
           "cloudInit",
+          "host",
           "hostname",
           "ntpSynchronized",
           "rebootRequired",
@@ -28674,7 +28734,7 @@
             ]
           }
         ],
-        "summary": "The server's hostname, time zone, clock, uptime and pending reboot",
+        "summary": "The server's hostname, time zone, clock, uptime, pending reboot, operating system, processors, memory and public addresses",
         "tags": [
           "system"
         ],

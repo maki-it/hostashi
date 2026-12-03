@@ -18,6 +18,25 @@ export type SystemInfo = {
   cloudInit: boolean;
   /** The hostashi package (ADR-0050); absent when the server was not set up from it. */
   updates?: SystemUpdates;
+  /** The machine; absent from an agent older than the panel. */
+  host?: SystemHost;
+};
+
+/** SystemHost is what the server runs on; a value the agent could not read is empty. */
+export type SystemHost = {
+  /** PRETTY_NAME of /etc/os-release. */
+  os: string;
+  kernel: string;
+  arch: string;
+  /** Logical processors (vCPUs on a virtual machine). */
+  cpus: number;
+  cpuModel?: string;
+  memoryBytes: number;
+  /** Public addresses on the server's interfaces. */
+  ipv4: string[];
+  ipv6: string[];
+  /** No public IPv4 on any interface but a private one: the server is behind NAT. */
+  nat: boolean;
 };
 
 export type SystemUpdates = {

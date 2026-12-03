@@ -15,7 +15,16 @@ Open **System** in the Server part of the menu.
 
 ## Server
 
-The first card shows the hostname, the time zone, the server's clock and whether it is synchronized, and the uptime. **Reboot needed** appears when installed updates wait for a reboot, with the packages that asked for it. The server never reboots by itself.
+The first card shows the hostname, the time zone, the server's clock and whether it is synchronized, and the uptime. Below them it shows what the server runs on:
+
+- **Operating system** from `/etc/os-release`, with the kernel release and architecture.
+- **vCPUs / cores**: the logical processors the kernel runs, with the processor model where the kernel names one.
+- **Memory**: the total RAM.
+- **Public IPv4** and **Public IPv6**: the public addresses on the server's network interfaces, each with a copy button. Hostashi does not ask an outside service for them. **Behind NAT** means the server only has a private IPv4 address: the public one is on a router or the provider's network.
+
+![The Server card on the System page](images/system-server.png)
+
+**Reboot needed** appears when installed updates wait for a reboot, with the packages that asked for it. The server never reboots by itself.
 
 ## Hostname
 

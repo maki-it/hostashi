@@ -123,6 +123,41 @@ describe("System", () => {
     expect(calls.some((c) => c.method === "PUT" && c.path === "/api/v1/system/auto-update" && JSON.stringify(c.body) === '{"on":true}')).toBe(true);
   });
 
+  it("shows the operating system, processors, memory and public addresses", async () => {
+    const host = {
+      os: "Debian GNU/Linux 13 (trixie)",
+      kernel: "6.12.48+deb13-amd64",
+      arch: "x86_64",
+      cpus: 4,
+      cpuModel: "AMD EPYC 9454P 48-Core Processor",
+      memoryBytes: 8 * 1024 ** 3,
+      ipv4: ["203.0.113.7"],
+      ipv6: ["2001:db8::10", "2001:db8::11"],
+      nat: false,
+    };
+    mockFetch({ "GET /api/v1/system": { body: { ...info, host } }, "GET /api/v1/system/timezones": { body: zones } });
+    render(<System />);
+    const card = await screen.findByRole("region", { name: "Server" });
+    const fact = (label: string) => within(card).getByText(label).nextElementSibling;
+    expect(fact("Operating system")).toHaveTextContent("Debian GNU/Linux 13 (trixie) Kernel 6.12.48+deb13-amd64 · x86_64");
+    expect(fact("vCPUs / cores")).toHaveTextContent("4 AMD EPYC 9454P 48-Core Processor");
+    expect(fact("Memory")).toHaveTextContent("8 GiB");
+    expect(within(card).getByRole("button", { name: "Copy 203.0.113.7" })).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Copy 2001:db8::11" })).toBeInTheDocument();
+    expect(within(card).queryByText("Behind NAT")).toBeNull();
+  });
+
+  it("says when the server is behind NAT or has no address", async () => {
+    const host = { os: "", kernel: "", arch: "", cpus: 0, memoryBytes: 0, ipv4: [], ipv6: [], nat: true };
+    mockFetch({ "GET /api/v1/system": { body: { ...info, host } }, "GET /api/v1/system/timezones": { body: zones } });
+    render(<System />);
+    const card = await screen.findByRole("region", { name: "Server" });
+    const fact = (label: string) => within(card).getByText(label).nextElementSibling;
+    expect(fact("Operating system")).toHaveTextContent("Unknown");
+    expect(fact("Public IPv4")).toHaveTextContent("Behind NAT");
+    expect(fact("Public IPv6")).toHaveTextContent("None on the server");
+  });
+
   it("has no updates card without the package", async () => {
     mockFetch({ "GET /api/v1/system": { body: info }, "GET /api/v1/system/timezones": { body: zones } });
     render(<System />);

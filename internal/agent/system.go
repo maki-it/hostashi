@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -65,6 +66,9 @@ type systemOps struct {
 	now  func() time.Time
 	// after schedules the reboot; time.AfterFunc in production.
 	after func(time.Duration, func())
+	// uname and ifAddrs default to the kernel's; tests replace them.
+	uname   func() (release, machine string)
+	ifAddrs func() ([]net.Addr, error)
 
 	mu        sync.Mutex // orders hostname and time zone changes
 	rebooting bool
@@ -218,6 +222,7 @@ func (o *systemOps) info(ctx context.Context) (agentapi.SystemInfo, error) {
 	}
 
 	info.Updates = o.updates(ctx)
+	info.Host = o.host(ctx)
 
 	return info, nil
 }
