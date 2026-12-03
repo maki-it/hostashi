@@ -31,17 +31,17 @@ Below the charts, the card **Memory breakdown** splits the site's memory at this
 ![The card Memory breakdown of a site](images/site-memory.png)
 
 - **In use** is the same number as in the memory chart. The bar splits it into four parts:
-    - **Processes**: memory that PHP, Node.js, Python or another program of the site allocated itself. A PHP script that loads a lot of data shows up here.
-    - **Shared**: shared memory and files in memory: PHP's OPcache and the site's private `/tmp` (on Debian 13 `/tmp` lives in memory).
-    - **File cache**: site files the kernel read recently and keeps in memory. It is freed when memory runs short.
-    - **Kernel**: what the kernel needs for the site's processes and files.
+  - **Processes**: memory that PHP, Node.js, Python or another program of the site allocated itself. A PHP script that loads a lot of data shows up here.
+  - **Shared**: shared memory and files in memory: PHP's OPcache and the site's private `/tmp` (on Debian 13 `/tmp` lives in memory).
+  - **File cache**: site files the kernel read recently and keeps in memory. It is freed when memory runs short.
+  - **Kernel**: what the kernel needs for the site's processes and files.
 - Older file cache is not counted at all; the line below the legend says how much there is.
 - **By service** shows the same parts for each unit of the site: PHP-FPM, object cache, app, cron jobs, the file manager, Git deploys and the SSH and SFTP sessions.
 - **By process** lists each process with:
-    - **Private**: memory only this process has. It is what the process costs on its own and what is freed when it ends. The list is sorted by it, so the most expensive PHP worker is on top.
-    - **Share (PSS)**: its fair share of everything it maps, shared pages split between the processes that use them.
-    - **Mapped (RSS)**: everything it maps, shared pages counted in full. Adding up RSS counts the OPcache once per worker.
-    - **Swap** and when the process started.
+  - **Private**: memory only this process has. It is what the process costs on its own and what is freed when it ends. The list is sorted by it, so the most expensive PHP worker is on top.
+  - **Share (PSS)**: its fair share of everything it maps, shared pages split between the processes that use them.
+  - **Mapped (RSS)**: everything it maps, shared pages counted in full. Adding up RSS counts the OPcache once per worker.
+  - **Swap** and when the process started.
 
 PHP starts its workers when requests come in and stops them after 10 seconds without one. The workers of a slow page show up while it loads. The 100 largest processes are listed.
 

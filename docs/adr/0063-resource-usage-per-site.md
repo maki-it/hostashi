@@ -119,4 +119,3 @@ Kim asked to see what in a site's PHP-FPM takes so much memory (2026-12-03) and 
 - Per process: private (Private_Clean + Private_Dirty), PSS, RSS, swap and the start time. The 100 processes with the most private memory are returned; a process that ends while it is read is skipped. `comm` is cut to printable ASCII, as a site's program may name itself [V: `internal/sitestats/memory_test.go`, `internal/agent/metrics_test.go`].
 - API `GET /api/v1/sites/{name}/memory` with the action `sites.usage:read` of the usage chart, so every role sees it for its own sites; it adds the site's memory limit [V: `internal/serve/memory_api_test.go`].
 - Not in this step: what a worker is running right now (script, request time, peak memory). That needs PHP-FPM's status page on a socket only the agent can read (`pm.status_listen`) and gets its own ADR if Kim wants it.
-
