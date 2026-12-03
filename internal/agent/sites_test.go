@@ -23,6 +23,9 @@ type memAccounts struct {
 	mu    sync.Mutex
 	users map[string]sites.Account
 	homes map[string]string
+	// busy, if set, reports that the user still has processes: Delete
+	// then refuses like userdel does.
+	busy func(name string) bool
 }
 
 func (m *memAccounts) SetHome(_ context.Context, name, home string) error {
@@ -79,6 +82,10 @@ func (m *memAccounts) Delete(_ context.Context, name string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	if _, ok := m.users[name]; ok && m.busy != nil && m.busy(name) {
+		return sites.ErrInUse
+	}
+
 	delete(m.users, name)
 
 	return nil
@@ -113,6 +120,13 @@ func startSiteAgentCfg(t *testing.T, cfg Config) (*agentrpc.Client, string) {
 // startSiteAgentPools is startSiteAgentCfg with more pools, each a folder
 // next to the default pool, named after it.
 func startSiteAgentPools(t *testing.T, cfg Config, more ...string) (*agentrpc.Client, string) {
+	t.Helper()
+
+	return startSiteAgentAccounts(t, cfg, &memAccounts{users: map[string]sites.Account{}}, more...)
+}
+
+// startSiteAgentAccounts is startSiteAgentPools with the given accounts.
+func startSiteAgentAccounts(t *testing.T, cfg Config, acc *memAccounts, more ...string) (*agentrpc.Client, string) {
 	t.Helper()
 
 	base, err := filepath.EvalSymlinks(t.TempDir())
@@ -150,7 +164,7 @@ func startSiteAgentPools(t *testing.T, cfg Config, more ...string) (*agentrpc.Cl
 		t.Fatal(err)
 	}
 
-	mgr := sites.NewManager(reg, &memAccounts{users: map[string]sites.Account{}}, sites.Options{OwnerUID: owner})
+	mgr := sites.NewManager(reg, acc, sites.Options{OwnerUID: owner})
 
 	sock := filepath.Join(run, "agent.sock")
 	cfg.Version, cfg.Sites = "t", mgr
