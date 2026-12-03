@@ -4,7 +4,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { Doctor } from "./Doctor";
+import { Doctor, SITE_PAGE } from "./Doctor";
 import type { DoctorReport } from "./doctor";
 import { setLanguage } from "./i18n";
 import { mockFetch } from "./test-utils";
@@ -27,27 +27,61 @@ function Harness({ initial = "" }: { initial?: string }) {
   return <Doctor query={query} onQuery={setQuery} />;
 }
 
-const rowTexts = () =>
-  within(screen.getByRole("table", { name: "Checks" }))
+const rowTexts = (name: string) =>
+  within(screen.getByRole("table", { name }))
     .getAllByRole("row")
     .slice(1)
     .map((r) => r.textContent ?? "");
 
+// Many sites, one with a problem, to see the page fold the rest away.
+function manySites(n: number): DoctorReport {
+  const checks: DoctorReport["checks"] = [{ id: "system.os", status: "ok", summary: "Debian GNU/Linux 13 (trixie) is supported" }];
+  for (let i = 0; i < n; i++) {
+    const site = "site" + String(i).padStart(4, "0");
+    checks.push({ id: "site.disk", site, status: "ok", summary: "disk space: 1.0 GiB of 10.0 GiB (10 %)" });
+    checks.push({ id: "site.tls", site, status: i === 7 ? "warn" : "ok", summary: i === 7 ? "certificate valid until 2026-12-01 (5 days)" : "certificate valid" });
+  }
+  return { status: "warn", checkedAt: "2026-11-20T09:30:00Z", counts: { ok: checks.length - 1, warn: 1, fail: 0 }, checks };
+}
+
 describe("Doctor", () => {
-  it("lists the checks problems first, with where and hints", async () => {
+  it("shows the server's problems and one row per site with problems", async () => {
     mockFetch({ "GET /api/v1/doctor?lang=en": { body: report } });
     render(<Harness />);
 
     expect(await screen.findByText("1 check failed, 1 warning.")).toBeInTheDocument();
-    const rows = rowTexts();
-    expect(rows[0]).toContain("Certificate");
-    expect(rows[0]).toContain("Site shop");
-    expect(rows[0]).toContain("Failed");
-    expect(rows[1]).toContain("Disk limits");
-    expect(rows[1]).toContain("Run the installer again.");
-    expect(rows[1]).toContain("Server");
-    expect(rows.at(-1)).toContain("OK");
-    expect(screen.getAllByRole("link", { name: "Site shop" })[0]).toHaveAttribute("href", "#/sites/shop");
+    const server = rowTexts("Server checks");
+    expect(server).toHaveLength(1);
+    expect(server[0]).toContain("Disk limits");
+    expect(server[0]).toContain("Run the installer again.");
+    expect(screen.queryByText("Operating system")).not.toBeInTheDocument();
+
+    const sites = rowTexts("Sites");
+    expect(sites).toHaveLength(1);
+    expect(sites[0]).toContain("shop");
+    expect(sites[0]).toContain("Certificate");
+    expect(sites[0]).toContain("The renewal did not work.");
+    expect(sites[0]).toContain("Failed");
+    expect(sites[0]).not.toContain("disk space");
+    expect(screen.getByRole("link", { name: "shop" })).toHaveAttribute("href", "#/sites/shop");
+  });
+
+  it("unfolds the server's OK checks and all checks of a site", async () => {
+    const user = userEvent.setup();
+    mockFetch({ "GET /api/v1/doctor?lang=en": { body: report } });
+    render(<Harness />);
+
+    await user.click(await screen.findByRole("button", { name: "Show 1 OK check" }));
+    expect(rowTexts("Server checks")).toHaveLength(2);
+    expect(rowTexts("Server checks")[1]).toContain("Operating system");
+    await user.click(screen.getByRole("button", { name: "Hide OK checks" }));
+    expect(rowTexts("Server checks")).toHaveLength(1);
+
+    const more = screen.getByRole("button", { name: "2 checks" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    await user.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("disk space: 1.0 GiB of 10.0 GiB (10 %)")).toBeInTheDocument();
   });
 
   it("speaks German", async () => {
@@ -56,10 +90,10 @@ describe("Doctor", () => {
     render(<Harness />);
 
     expect(await screen.findByText("1 Prüfung fehlgeschlagen, 1 Warnung.")).toBeInTheDocument();
-    const rows = within(screen.getByRole("table", { name: "Prüfungen" })).getAllByRole("row");
-    expect(rows[1]?.textContent).toContain("Zertifikat");
-    expect(rows[1]?.textContent).toContain("Fehlgeschlagen");
-    expect(rows[2]?.textContent).toContain("Speicherlimits");
+    expect(rowTexts("Server-Prüfungen")[0]).toContain("Speicherlimits");
+    expect(rowTexts("Sites")[0]).toContain("Zertifikat");
+    expect(rowTexts("Sites")[0]).toContain("Fehlgeschlagen");
+    expect(screen.getByRole("button", { name: "1 OK-Prüfung zeigen" })).toBeInTheDocument();
   });
 
   // The server writes summaries and hints; switching the language asks
@@ -80,15 +114,14 @@ describe("Doctor", () => {
     expect(calls.map((c) => c.path)).toEqual(["/api/v1/doctor?lang=en", "/api/v1/doctor?lang=de"]);
   });
 
-  it("keeps checks with the same ID apart when sorting", async () => {
-    const user = userEvent.setup();
+  it("keeps checks with the same ID apart", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     mockFetch({
       "GET /api/v1/doctor?lang=en": {
         body: {
           ...report,
           checks: [
-            { id: "system.disk", status: "ok", summary: "/: 32.7 GiB free of 39.2 GiB (83 %)" },
+            { id: "system.disk", status: "warn", summary: "/: 3.7 GiB free of 39.2 GiB (9 %)" },
             { id: "system.disk", status: "warn", summary: "/srv/vol1: 3.1 GiB free of 39.1 GiB (8 %)" },
           ],
         },
@@ -96,12 +129,8 @@ describe("Doctor", () => {
     });
     render(<Harness />);
 
-    await screen.findByRole("table", { name: "Checks" });
-    expect(rowTexts()[0]).toContain("/srv/vol1");
-    await user.click(screen.getByRole("button", { name: /^Check$/i }));
-    const rows = rowTexts();
-    expect(rows).toHaveLength(2);
-    expect(rows.filter((r) => r.includes("/srv/vol1"))).toHaveLength(1);
+    await screen.findByRole("table", { name: "Server checks" });
+    expect(rowTexts("Server checks")).toHaveLength(2);
     expect(logged.mock.calls.flat().join(" ")).not.toContain("same key");
     logged.mockRestore();
   });
@@ -140,24 +169,45 @@ describe("Doctor", () => {
     expect(screen.getByRole("link", { name: "Firewall" })).toHaveAttribute("href", "#/firewall?tab=blocked");
   });
 
-  it("filters by the address and checks again", async () => {
+  it("folds the sites without problems away and finds any site", async () => {
+    const user = userEvent.setup();
+    mockFetch({ "GET /api/v1/doctor?lang=en": { body: manySites(250) } });
+    render(<Harness />);
+
+    await screen.findByRole("table", { name: "Sites" });
+    expect(rowTexts("Sites")).toHaveLength(1);
+    expect(rowTexts("Sites")[0]).toContain("site0007");
+    expect(screen.getByText("249 sites without problems.")).toBeInTheDocument();
+    expect(screen.getByText("The check is OK.")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Find a site"), "site012");
+    expect(rowTexts("Sites")).toHaveLength(10);
+    expect(rowTexts("Sites")[0]).toContain("2 checks, all OK");
+
+    await user.clear(screen.getByLabelText("Find a site"));
+    await user.click(screen.getByRole("button", { name: "Show all sites" }));
+    // The site with a problem comes first, then the first page.
+    const rows = rowTexts("Sites");
+    expect(rows).toHaveLength(SITE_PAGE);
+    expect(rows[0]).toContain("site0007");
+    expect(screen.getByText("100 of 250 sites shown.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show 100 more" }));
+    await user.click(screen.getByRole("button", { name: "Show 50 more" }));
+    expect(rowTexts("Sites")).toHaveLength(250);
+  });
+
+  it("checks again", async () => {
     const user = userEvent.setup();
     let current = report;
     const calls = mockFetch({ "GET /api/v1/doctor?lang=en": () => ({ body: current }) });
-    render(<Harness initial="show=problems" />);
-    await screen.findByRole("table", { name: "Checks" });
-    expect(screen.queryByText("Operating system")).not.toBeInTheDocument();
-    expect(screen.getByText("Certificate")).toBeInTheDocument();
-
-    await user.type(screen.getByLabelText("Filter checks"), "shop");
-    expect(rowTexts()).toHaveLength(1);
-
-    await user.selectOptions(screen.getByLabelText("Show"), "");
-    expect(rowTexts()).toHaveLength(2);
+    render(<Harness />);
+    await screen.findByRole("table", { name: "Sites" });
 
     current = { status: "ok", checkedAt: "2026-11-20T09:31:00Z", counts: { ok: 1, warn: 0, fail: 0 }, checks: [report.checks[0]!] };
     await user.click(screen.getByRole("button", { name: "Check again" }));
     expect(await screen.findByText("Everything is fine.")).toBeInTheDocument();
+    expect(screen.getByText("The check is OK.")).toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Sites" })).toBeNull();
     expect(calls.filter((c) => c.path === "/api/v1/doctor?lang=en").length).toBe(2);
   });
 
