@@ -537,6 +537,55 @@ func (h *siteOps) register(s *agentrpc.Server) {
 			}
 		}
 
+		// Everything that runs as the site user must end before the
+		// account goes: userdel refuses a user with processes, and the
+		// delete would stop in state deleting. The object cache (Valkey)
+		// runs as long as the site exists, so it goes first; then the
+		// units of cron jobs, deploys, WordPress and scans, so no timer
+		// starts one again; then whatever still runs in the site's slice
+		// or its user's slice (a running cron job, SSH and SFTP sessions).
+		if h.objc != nil {
+			if err := h.objc.Remove(ctx, req.User); err != nil {
+				return agentapi.SiteDeleteResponse{}, fmt.Errorf("stop object cache of site %s: %w", req.User, err)
+			}
+		}
+
+		if h.cron != nil {
+			if err := h.cron.Remove(ctx, req.User); err != nil {
+				h.log.ErrorContext(ctx, "remove cron jobs of site to delete", "site", req.User, "err", err)
+			}
+		}
+
+		if h.deploy != nil {
+			if err := h.deploy.Remove(ctx, req.User); err != nil {
+				h.log.ErrorContext(ctx, "remove deploy unit of site to delete", "site", req.User, "err", err)
+			}
+		}
+
+		for _, m := range []*wpunit.Manager{h.wp, h.wptask} {
+			if m == nil {
+				continue
+			}
+
+			if err := m.Remove(ctx, req.User); err != nil {
+				h.log.ErrorContext(ctx, "remove wordpress unit of site to delete", "site", req.User, "err", err)
+			}
+		}
+
+		if h.scan != nil {
+			if err := h.scan.Remove(ctx, req.User); err != nil {
+				h.log.ErrorContext(ctx, "remove scan unit of site to delete", "site", req.User, "err", err)
+			}
+		}
+
+		if h.slices != nil && siteErr == nil {
+			if err := h.slices.Stop(ctx, req.User, site.UID); err != nil && !errors.Is(err, siteslice.ErrNoStop) {
+				h.log.ErrorContext(ctx, "site delete: stop the site", "site", req.User, "err", err)
+
+				return agentapi.SiteDeleteResponse{}, &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: "the processes of the site could not be stopped"}
+			}
+		}
+
 		// Redirect and reverse proxy sites have no account (ADR-0054): only
 		// the certificate is left to remove.
 		if _, ok := h.m.Home(req.User); !ok && !req.AccountOnly && h.certs != nil && req.User != agentapi.PanelCert && agentapi.ValidateParkName(req.User) != nil {
@@ -563,40 +612,6 @@ func (h *siteOps) register(s *agentrpc.Server) {
 
 			if err := h.slices.Remove(ctx, req.User, uid); err != nil {
 				h.log.ErrorContext(ctx, "remove slice of deleted site", "site", req.User, "err", err)
-			}
-		}
-
-		if h.cron != nil {
-			if err := h.cron.Remove(ctx, req.User); err != nil {
-				h.log.ErrorContext(ctx, "remove cron jobs of deleted site", "site", req.User, "err", err)
-			}
-		}
-
-		if h.deploy != nil {
-			if err := h.deploy.Remove(ctx, req.User); err != nil {
-				h.log.ErrorContext(ctx, "remove deploy unit of deleted site", "site", req.User, "err", err)
-			}
-		}
-
-		for _, m := range []*wpunit.Manager{h.wp, h.wptask} {
-			if m == nil {
-				continue
-			}
-
-			if err := m.Remove(ctx, req.User); err != nil {
-				h.log.ErrorContext(ctx, "remove wordpress unit of deleted site", "site", req.User, "err", err)
-			}
-		}
-
-		if h.scan != nil {
-			if err := h.scan.Remove(ctx, req.User); err != nil {
-				h.log.ErrorContext(ctx, "remove scan unit of deleted site", "site", req.User, "err", err)
-			}
-		}
-
-		if h.objc != nil {
-			if err := h.objc.Remove(ctx, req.User); err != nil {
-				h.log.ErrorContext(ctx, "remove object cache of deleted site", "site", req.User, "err", err)
 			}
 		}
 

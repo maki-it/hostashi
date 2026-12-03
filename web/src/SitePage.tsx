@@ -509,6 +509,12 @@ function Overview({
           <DeleteSite site={site} canPark={canPark} admin={admin} />
         </section>
       )}
+      {site.state === "deleting" && staff && (
+        <section className="ui-danger-zone" aria-labelledby={`danger-${site.name}`}>
+          <h2 id={`danger-${site.name}`}>{t("sites.details.danger")}</h2>
+          <FinishDelete site={site} />
+        </section>
+      )}
     </>
   );
 }
@@ -843,6 +849,43 @@ function DeleteSite({ site, canPark, admin }: { site: Site; canPark: boolean; ad
           {error && <Notice tone="err" title={error} />}
         </form>
       )}
+    </Card>
+  );
+}
+
+// FinishDelete repeats a delete that stopped halfway: the site is in state
+// deleting, already out of the web server, and a delete finishes the job.
+// The name was typed when the delete started, so one click is enough.
+function FinishDelete({ site }: { site: Site }) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function again() {
+    setBusy(true);
+    setError("");
+    try {
+      await deleteSite(site.name);
+      window.location.hash = formatHash({ page: "sites" });
+    } catch (err) {
+      setError(siteMessage(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card title={t("sites.delete.title")}>
+      <div className="ui-stack">
+        <Notice tone="warn" title={t("sites.delete.unfinished")}>
+          <p>{t("sites.delete.unfinishedText")}</p>
+        </Notice>
+        <div className="ui-row">
+          <Button variant="danger" disabled={busy} onClick={() => void again()}>
+            {t("sites.delete.again", { site: site.name })}
+          </Button>
+        </div>
+        {error && <Notice tone="err" title={error} />}
+      </div>
     </Card>
   );
 }
