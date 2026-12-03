@@ -83,7 +83,18 @@
     "created": "Created",
     "ready": "Ready",
     "review": "Review",
-    "skipped": "Skipped"
+    "skipped": "Skipped",
+    "queued": "Waiting to import",
+    "dumping": "Copying databases…",
+    "copying": "Copying files…",
+    "loadWait": "Importing databases…",
+    "loading": "Importing database…",
+    "imported": "Imported",
+    "failed": "Import failed",
+    "loadFailed": "Database import failed",
+    "importing": "Importing",
+    "failedFilter": "Failed",
+    "dbDetail": "{{name}}: {{detail}}"
   },
   "plan": {
     "title": "Plan",

@@ -491,3 +491,75 @@ export const removeLeftovers = async (
       { paths, confirm },
     )
   ).removed;
+
+// listAllImports returns the kept imports of all sites, newest first.
+export const listAllImports = async () =>
+  (
+    await request<{ imports: ImportJob[] }>(
+      "GET",
+      "/migrations/cloudpanel/imports",
+    )
+  ).imports;
+
+// SiteImport is where the import of a created site stands: what runs now,
+// or how the last one ended. The plan shows it instead of "Created".
+export type SiteImport =
+  | { kind: "none" }
+  | { kind: "queued" }
+  | { kind: "databases" }
+  | { kind: "files"; files: number; bytes: number }
+  | { kind: "loadWait" }
+  | { kind: "loading"; database: string; read: number; size: number }
+  | { kind: "imported" }
+  | { kind: "failed"; error?: string | undefined }
+  | { kind: "loadFailed"; database: string; error?: string | undefined };
+
+// siteImport reads the newest import of a site and the loads of its dumps.
+// loads is undefined when they are not known; a done import then counts as
+// imported, since its files are copied.
+export function siteImport(job?: ImportJob, loads?: DumpLoad[]): SiteImport {
+  if (!job) return { kind: "none" };
+  switch (job.state) {
+    case "queued":
+      return { kind: "queued" };
+    case "running":
+      return job.phase === "files"
+        ? { kind: "files", files: job.files, bytes: job.bytes }
+        : { kind: "databases" };
+    case "failed":
+      return { kind: "failed", error: job.error };
+  }
+  if (!job.dumps?.length || loads === undefined) return { kind: "imported" };
+  // The panel starts the loads by itself shortly after the import is done.
+  if (loads.length === 0) return { kind: "loadWait" };
+  const running = loads.find((l) => l.job?.state === "running");
+  if (running)
+    return {
+      kind: "loading",
+      database: running.database,
+      read: running.job?.read ?? 0,
+      size: running.job?.size ?? 0,
+    };
+  const failed = loads.find(
+    (l) => l.job?.state === "failed" || (!l.job && l.error),
+  );
+  if (failed)
+    return {
+      kind: "loadFailed",
+      database: failed.database,
+      error: failed.job?.error ?? failed.error,
+    };
+  if (loads.some((l) => !l.job)) return { kind: "loadWait" };
+  return { kind: "imported" };
+}
+
+// importActive tells whether the state still changes on its own.
+export const importActive = (s: SiteImport) =>
+  ["queued", "databases", "files", "loadWait", "loading"].includes(s.kind);
+
+// newestImports keeps the newest import of each site of a newest first list.
+export function newestImports(list: ImportJob[]): Map<string, ImportJob> {
+  const out = new Map<string, ImportJob>();
+  for (const j of list) if (!out.has(j.site)) out.set(j.site, j);
+  return out;
+}

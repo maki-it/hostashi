@@ -817,6 +817,156 @@ describe("Migrate", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("shows the running step of an import instead of Created", async () => {
+    const report = { id: "r1", sites: 5, createdAt: "2026-12-03T09:00:00Z" };
+    const created = (name: string) => ({
+      ...planSite(name, "skip"),
+      reasons: exists,
+      exists: true,
+    });
+    const job = (site: string, over: Partial<ImportJob>): ImportJob => ({
+      id: "imp-" + site,
+      site,
+      remoteUser: site,
+      docRoot: "/home/" + site + "/htdocs/" + site + ".example",
+      dir: "cloudpanel-import",
+      state: "done",
+      created: "2026-12-03T10:00:00Z",
+      files: 0,
+      bytes: 0,
+      unchanged: 0,
+      deleted: 0,
+      skipped: 0,
+      ...over,
+    });
+    mockFetch({
+      [`GET ${base}/source`]: { body: readySource },
+      [`GET ${base}/reports/r1`]: {
+        body: {
+          ...report,
+          plan: plan([
+            created("shop"),
+            created("blog"),
+            created("wiki"),
+            created("news"),
+            created("old"),
+          ]),
+        },
+      },
+      "GET /api/v1/php/versions": {
+        body: { installed: ["8.3"], supported: ["8.3"], legacy: [] },
+      },
+      [`GET ${base}/imports`]: {
+        body: {
+          imports: [
+            job("shop", {
+              state: "running",
+              phase: "files",
+              files: 1234,
+              bytes: 2048,
+            }),
+            job("blog", { dumps: ["cloudpanel-import-db/blog.sql"] }),
+            job("wiki", {
+              state: "failed",
+              error: "the old server refused the key",
+            }),
+            job("news", {}),
+            // An older import of shop does not count.
+            job("shop", { id: "imp-shop-old", state: "failed" }),
+          ],
+        },
+      },
+      [`GET ${base}/imports/imp-blog/loads`]: {
+        body: {
+          loads: [
+            {
+              database: "blog",
+              path: "cloudpanel-import-db/blog.sql",
+              job: {
+                id: "j1",
+                state: "running",
+                started: "2026-12-03T10:05:00Z",
+                read: 512,
+                size: 2048,
+              },
+            },
+          ],
+        },
+      },
+    });
+    render(<Harness initial="report=r1" />);
+    const table = within(await screen.findByRole("table", { name: "Plan" }));
+    const row = (name: string) =>
+      within(table.getByRole("link", { name }).closest("tr")!);
+    await waitFor(() =>
+      expect(row("shop").getByText("Copying files…")).toBeInTheDocument(),
+    );
+    expect(row("shop").getByText("1,234 files, 2 KiB")).toBeInTheDocument();
+    expect(row("blog").getByText("Importing database…")).toBeInTheDocument();
+    expect(
+      row("blog").getByText("blog: 25 % (512 B of 2 KiB)"),
+    ).toBeInTheDocument();
+    expect(row("wiki").getByText("Import failed")).toBeInTheDocument();
+    expect(
+      row("wiki").getByText("the old server refused the key"),
+    ).toBeInTheDocument();
+    expect(row("news").getByText("Imported")).toBeInTheDocument();
+    // A created site without an import stays "Created".
+    expect(row("old").getByText("Created")).toBeInTheDocument();
+  });
+
+  it("filters the plan by the import state", async () => {
+    const user = userEvent.setup();
+    const created = (name: string) => ({
+      ...planSite(name, "skip"),
+      reasons: exists,
+      exists: true,
+    });
+    mockFetch({
+      [`GET ${base}/source`]: { body: readySource },
+      [`GET ${base}/reports/r1`]: {
+        body: {
+          id: "r1",
+          sites: 2,
+          createdAt: "2026-12-03T09:00:00Z",
+          plan: plan([created("shop"), created("blog")]),
+        },
+      },
+      "GET /api/v1/php/versions": {
+        body: { installed: ["8.3"], supported: ["8.3"], legacy: [] },
+      },
+      [`GET ${base}/imports`]: {
+        body: {
+          imports: [
+            {
+              id: "i1",
+              site: "shop",
+              remoteUser: "shop",
+              docRoot: "/home/shop/htdocs/shop.example",
+              dir: "cloudpanel-import",
+              state: "queued",
+              created: "2026-12-03T10:00:00Z",
+              files: 0,
+              bytes: 0,
+              unchanged: 0,
+              deleted: 0,
+              skipped: 0,
+            },
+          ],
+        },
+      },
+    });
+    render(<Harness initial="report=r1" />);
+    const table = within(await screen.findByRole("table", { name: "Plan" }));
+    expect(await table.findByText("Waiting to import")).toBeInTheDocument();
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Status" }),
+      "importing",
+    );
+    expect(table.getByRole("link", { name: "shop" })).toBeInTheDocument();
+    expect(table.queryByRole("link", { name: "blog" })).not.toBeInTheDocument();
+  });
+
   it("creates the databases a site does not have yet and shows their passwords once", async () => {
     const user = userEvent.setup();
     const report = { id: "r1", sites: 1, createdAt: "2026-11-19T09:00:00Z" };

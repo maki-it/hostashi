@@ -10,7 +10,12 @@ import {
   newDBName,
   oldDBProblem,
   ttlLabel,
+  importActive,
+  newestImports,
+  siteImport,
   type DBRow,
+  type DumpLoad,
+  type ImportJob,
   type PlanSite,
 } from "./cloudpanel";
 
@@ -264,5 +269,131 @@ describe("ttlLabel", () => {
   it("returns nothing for values that are not a TTL", () => {
     expect(ttlLabel(-1)).toBe("");
     expect(ttlLabel(Number.NaN)).toBe("");
+  });
+});
+
+describe("siteImport", () => {
+  const job = (over: Partial<ImportJob> = {}): ImportJob => ({
+    id: "imp1",
+    site: "shop",
+    remoteUser: "shop",
+    docRoot: "/home/shop/htdocs/shop.example",
+    dir: "cloudpanel-import",
+    state: "done",
+    created: "2026-12-03T10:00:00Z",
+    files: 0,
+    bytes: 0,
+    unchanged: 0,
+    deleted: 0,
+    skipped: 0,
+    ...over,
+  });
+  const load = (
+    database: string,
+    state?: "running" | "done" | "failed",
+    over: Partial<DumpLoad> = {},
+  ): DumpLoad => ({
+    database,
+    path: "cloudpanel-import-db/" + database + ".sql",
+    ...(state && {
+      job: { id: "j-" + database, state, started: "2026-12-03T10:05:00Z" },
+    }),
+    ...over,
+  });
+  const dumps = { dumps: ["cloudpanel-import-db/shop.sql"] };
+
+  it("is none without an import", () => {
+    expect(siteImport(undefined)).toEqual({ kind: "none" });
+  });
+
+  it("follows the steps of a running import", () => {
+    expect(siteImport(job({ state: "queued" }))).toEqual({ kind: "queued" });
+    expect(siteImport(job({ state: "running", phase: "databases" }))).toEqual({
+      kind: "databases",
+    });
+    // A running import before its first phase reports dumps first.
+    expect(siteImport(job({ state: "running" }))).toEqual({
+      kind: "databases",
+    });
+    expect(
+      siteImport(
+        job({ state: "running", phase: "files", files: 12, bytes: 3000 }),
+      ),
+    ).toEqual({ kind: "files", files: 12, bytes: 3000 });
+  });
+
+  it("tells why an import failed", () => {
+    expect(siteImport(job({ state: "failed", error: "refused" }))).toEqual({
+      kind: "failed",
+      error: "refused",
+    });
+  });
+
+  it("is imported once the files are copied without dumps", () => {
+    expect(siteImport(job(), [])).toEqual({ kind: "imported" });
+  });
+
+  it("waits for and follows the loads of the dumps", () => {
+    expect(siteImport(job(dumps), [])).toEqual({ kind: "loadWait" });
+    expect(siteImport(job(dumps), [load("shop")])).toEqual({
+      kind: "loadWait",
+    });
+    const running = load("shop", "running");
+    running.job!.read = 50;
+    running.job!.size = 200;
+    expect(siteImport(job(dumps), [load("blog", "done"), running])).toEqual({
+      kind: "loading",
+      database: "shop",
+      read: 50,
+      size: 200,
+    });
+    expect(siteImport(job(dumps), [load("shop", "done")])).toEqual({
+      kind: "imported",
+    });
+  });
+
+  it("shows a failed load, also one that could not start", () => {
+    const failed = load("shop", "failed");
+    failed.job!.error = "ERROR 1142";
+    expect(siteImport(job(dumps), [load("blog", "done"), failed])).toEqual({
+      kind: "loadFailed",
+      database: "shop",
+      error: "ERROR 1142",
+    });
+    expect(
+      siteImport(job(dumps), [
+        load("shop", undefined, { error: "no such database" }),
+      ]),
+    ).toEqual({
+      kind: "loadFailed",
+      database: "shop",
+      error: "no such database",
+    });
+  });
+
+  it("counts a done import as imported while its loads are unknown", () => {
+    expect(siteImport(job(dumps), undefined)).toEqual({ kind: "imported" });
+  });
+
+  it("tells which states still change", () => {
+    expect(
+      importActive({ kind: "loading", database: "x", read: 0, size: 0 }),
+    ).toBe(true);
+    expect(importActive({ kind: "queued" })).toBe(true);
+    expect(importActive({ kind: "imported" })).toBe(false);
+    expect(importActive({ kind: "failed" })).toBe(false);
+    expect(importActive({ kind: "none" })).toBe(false);
+  });
+
+  it("keeps the newest import of each site", () => {
+    const m = newestImports([
+      job({ id: "b2", site: "blog" }),
+      job({ id: "s2", site: "shop" }),
+      job({ id: "b1", site: "blog" }),
+    ]);
+    expect([...m.entries()].map(([k, v]) => k + "=" + v.id)).toEqual([
+      "blog=b2",
+      "shop=s2",
+    ]);
   });
 });

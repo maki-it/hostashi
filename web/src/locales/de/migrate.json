@@ -83,7 +83,18 @@
     "created": "Angelegt",
     "ready": "Bereit",
     "review": "Prüfen",
-    "skipped": "Übersprungen"
+    "skipped": "Übersprungen",
+    "queued": "Wartet auf Import",
+    "dumping": "Kopiert Datenbanken…",
+    "copying": "Kopiert Dateien…",
+    "loadWait": "Importiert Datenbanken…",
+    "loading": "Importiert Datenbank…",
+    "imported": "Importiert",
+    "failed": "Import fehlgeschlagen",
+    "loadFailed": "Datenbank-Import fehlgeschlagen",
+    "importing": "Import läuft",
+    "failedFilter": "Fehlgeschlagen",
+    "dbDetail": "{{name}}: {{detail}}"
   },
   "plan": {
     "title": "Plan",
