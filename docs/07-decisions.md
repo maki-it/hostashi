@@ -91,6 +91,7 @@ Index of all architecture decision records; the full texts are in [`adr/`](adr/)
 | 0085 | Starting PHP pools on demand | Accepted on 2026-12-01 ([adr/0085](adr/0085-php-pools-on-demand.md)) | |
 | 0086 | Custom nginx snippets for reverse proxy sites | Accepted on 2026-12-01 ([adr/0086](adr/0086-snippets-for-reverse-proxy-sites.md)) | |
 | 0088 | An agency role between user and manager | Accepted on 2026-12-02 ([adr/0088](adr/0088-agency-role.md)) | |
+| 0089 | Banning path scanners with fail2ban | Proposed ([adr/0089](adr/0089-banning-path-scanners.md)) | |
 
 ---
 
@@ -555,3 +556,7 @@ These questions were asked before the first line of code. They are all answered:
 ## ADR-0088 An agency role between user and manager
 
 **Full text (status Accepted, 2026-12-02, by Kim):** [adr/0088](adr/0088-agency-role.md). Summary: a fourth fixed role `agency` ("Agentur") for someone who hosts their own customers' sites on the server. Like a `user`, an agency sees only the sites granted by an admin; on those sites it has the site rights of a `manager` (domains, HTTP-01 certificates, disable, delete, type, Git setup, malware management, cache sizes) and may exclude them from backups. It may create sites up to a maximum number per account that an admin sets (default 0), in the default pool with the default limits. Limits, the pool choice, PHP programs, private proxy targets, parked domains, snippets, DNS-01 and everything server-wide stay with managers and admins. Second factor required. Migration 0082 adds the role to the `CHECK`, `users.max_sites`, and lets grants hold for agencies. Not reseller: an agency creates no accounts. Decided (Kim, 2026-12-02): the role, named `agency`; creating sites up to a maximum.
+
+## ADR-0089 Banning path scanners with fail2ban
+
+**Full text (status Proposed, drafted 2026-12-03):** [adr/0089](adr/0089-banning-path-scanners.md). Summary: a fifth fail2ban jail `hostashi-scanner`. nginx writes a separate log with only time and address for requests that end in 403, 404 or 444 and whose path is on a fixed, conservative bait list (`.env`, `/.git/`, config backups, `phpinfo.php`, known exploit paths; never `/.well-known/`, `config.js`, `wp-login.php` or `xmlrpc.php`). Five hits in 10 minutes ban the address on the web ports for one day. Sites with real client IP on are not counted; Cloudflare's ranges are never banned by this jail. The panel gets an on/off switch for this jail and a server-wide never-block list for all jails, admin only. On by default. No migration, no new `os/exec` exception.
