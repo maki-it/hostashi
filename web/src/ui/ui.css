@@ -328,6 +328,7 @@ dd > .ui-badge {
   padding: 0;
 }
 .ui-field > label,
+.ui-field-label,
 .ui-fieldset > legend {
   font-family: var(--field-label-font);
   font-size: var(--field-label-size);
