@@ -1,9 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it } from "vitest";
-import { cronLabel, existsHere, checkDBRows, hostProblem, newDBName, oldDBProblem, ttlLabel, type DBRow, type PlanSite } from "./cloudpanel";
+import {
+  cronLabel,
+  existsHere,
+  checkDBRows,
+  initialDBRows,
+  hostProblem,
+  newDBName,
+  oldDBProblem,
+  ttlLabel,
+  type DBRow,
+  type PlanSite,
+} from "./cloudpanel";
 
-const site = (action: PlanSite["action"], codes: string[], exists = false): PlanSite => ({
+const site = (
+  action: PlanSite["action"],
+  codes: string[],
+  exists = false,
+): PlanSite => ({
   name: "shop",
   type: "php",
   domains: ["shop.example"],
@@ -22,10 +37,21 @@ const site = (action: PlanSite["action"], codes: string[], exists = false): Plan
 
 describe("oldDBProblem", () => {
   it("takes names CloudPanel allows, but no option and no server schema", () => {
-    for (const n of ["shop", "vr-magictouch", "Shop_DB", "1shop", "wp$1"]) expect(oldDBProblem(n)).toBe("");
+    for (const n of ["shop", "vr-magictouch", "Shop_DB", "1shop", "wp$1"])
+      expect(oldDBProblem(n)).toBe("");
     expect(oldDBProblem("")).toBe("Enter the name on the old server.");
-    for (const n of ["-shop", "shop.wp", "shop wp", "a;b", "shöp", "a".repeat(65)]) expect(oldDBProblem(n)).toMatch(/^Use 1 to 64/);
-    expect(oldDBProblem("MySQL")).toBe("This is a database of the server itself.");
+    for (const n of [
+      "-shop",
+      "shop.wp",
+      "shop wp",
+      "a;b",
+      "shöp",
+      "a".repeat(65),
+    ])
+      expect(oldDBProblem(n)).toMatch(/^Use 1 to 64/);
+    expect(oldDBProblem("MySQL")).toBe(
+      "This is a database of the server itself.",
+    );
   });
 });
 
@@ -39,10 +65,20 @@ describe("newDBName", () => {
 });
 
 describe("checkDBRows", () => {
-  const row = (from: string, to: string, create = false, key = 0): DBRow => ({ key, from, to, create });
+  const row = (from: string, to: string, create = false, key = 0): DBRow => ({
+    key,
+    from,
+    to,
+    create,
+  });
   it("turns rows into the request and the databases to create", () => {
     expect(checkDBRows([])).toEqual({ maps: [], create: [], problem: "" });
-    expect(checkDBRows([row(" vr-magictouch ", "", true), row("shop", "shop", false, 1)], ["shop"])).toEqual({
+    expect(
+      checkDBRows(
+        [row(" vr-magictouch ", "", true), row("shop", "shop", false, 1)],
+        ["shop"],
+      ),
+    ).toEqual({
       maps: [
         { from: "vr-magictouch", to: "vr_magictouch" },
         { from: "shop", to: "shop" },
@@ -52,14 +88,103 @@ describe("checkDBRows", () => {
     });
   });
   it("names the row of the first problem", () => {
-    expect(checkDBRows([row("ok", "ok"), row("", "b")]).problem).toBe("Row 2: Enter the name on the old server.");
-    expect(checkDBRows([row("-x", "a")]).problem).toMatch(/^Row 1: Use 1 to 64/);
-    expect(checkDBRows([row("a", "")]).problem).toBe("Row 1: Choose the database here.");
-    expect(checkDBRows([row("a", "shop"), row("b", "shop")]).problem).toBe("Row 2: shop is named twice.");
-    expect(checkDBRows([row("shop", "", true)], ["shop"]).problem).toBe("Row 1: shop exists here already; choose it in the list.");
-    expect(checkDBRows([row("hostashi-x", "", true)]).problem).toMatch(/^Row 1: cannot create hostashi_x: /);
-    expect(checkDBRows([row("a-b", "", true), row("a_b", "", true)]).problem).toBe("Row 2: a_b is named twice.");
-    expect(checkDBRows(Array.from({ length: 51 }, (_, i) => row(`a${i}`, `b${i}`, false, i))).problem).toBe("At most 50 databases per import.");
+    expect(checkDBRows([row("ok", "ok"), row("-x", "b")]).problem).toMatch(
+      /^Row 2: Use 1 to 64/,
+    );
+    expect(checkDBRows([row("-x", "a")]).problem).toMatch(
+      /^Row 1: Use 1 to 64/,
+    );
+    expect(checkDBRows([row("a", "")]).problem).toBe(
+      "Row 1: Choose the database here.",
+    );
+    expect(checkDBRows([row("a", "shop"), row("b", "shop")]).problem).toBe(
+      "Row 2: shop is named twice.",
+    );
+    expect(checkDBRows([row("shop", "", true)], ["shop"]).problem).toBe(
+      "Row 1: shop exists here already; choose it in the list.",
+    );
+    expect(checkDBRows([row("hostashi-x", "", true)]).problem).toMatch(
+      /^Row 1: cannot create hostashi_x: /,
+    );
+    expect(
+      checkDBRows([row("a-b", "", true), row("a_b", "", true)]).problem,
+    ).toBe("Row 2: a_b is named twice.");
+    expect(
+      checkDBRows(
+        Array.from({ length: 51 }, (_, i) => row(`a${i}`, `b${i}`, false, i)),
+      ).problem,
+    ).toBe("At most 50 databases per import.");
+  });
+});
+
+describe("checkDBRows empty rows", () => {
+  const row = (from: string, to: string, create = false, key = 0): DBRow => ({
+    key,
+    from,
+    to,
+    create,
+  });
+  it("leaves out rows without an old name", () => {
+    expect(checkDBRows([row("", "", true)])).toEqual({
+      maps: [],
+      create: [],
+      problem: "",
+    });
+    expect(
+      checkDBRows([row("  ", "shop"), row("a", "shop", false, 1)], ["shop"]),
+    ).toEqual({ maps: [{ from: "a", to: "shop" }], create: [], problem: "" });
+    // The row number still counts the empty line.
+    expect(checkDBRows([row("", "", true), row("a", "")]).problem).toBe(
+      "Row 2: Choose the database here.",
+    );
+  });
+});
+
+describe("initialDBRows", () => {
+  const keys = () => {
+    let k = 0;
+    return () => k++;
+  };
+  const strip = (rs: DBRow[]) =>
+    rs.map(({ from, to, create }) => ({ from, to, create }));
+  it("has no row without databases, here or found", () => {
+    expect(initialDBRows([], [], keys())).toEqual([]);
+  });
+  it("offers the databases here under their own name when nothing was found", () => {
+    expect(strip(initialDBRows([], ["a", "b"], keys()))).toEqual([
+      { from: "a", to: "a", create: false },
+      { from: "b", to: "b", create: false },
+    ]);
+  });
+  it("maps found databases to the same or the derived name here", () => {
+    expect(
+      strip(
+        initialDBRows(["shop", "Shop-Logs"], ["shop_logs", "shop"], keys()),
+      ),
+    ).toEqual([
+      { from: "shop", to: "shop", create: false },
+      { from: "Shop-Logs", to: "shop_logs", create: false },
+    ]);
+  });
+  it("takes the only database here for the only one left", () => {
+    expect(strip(initialDBRows(["typo3_live"], ["t3"], keys()))).toEqual([
+      { from: "typo3_live", to: "t3", create: false },
+    ]);
+    expect(
+      strip(initialDBRows(["shop", "typo3_live"], ["shop", "t3"], keys())),
+    ).toEqual([
+      { from: "shop", to: "shop", create: false },
+      { from: "typo3_live", to: "t3", create: false },
+    ]);
+  });
+  it("creates new databases when it cannot tell", () => {
+    expect(strip(initialDBRows(["typo3_live"], [], keys()))).toEqual([
+      { from: "typo3_live", to: "", create: true },
+    ]);
+    expect(strip(initialDBRows(["a", "b"], ["x"], keys()))).toEqual([
+      { from: "a", to: "", create: true },
+      { from: "b", to: "", create: true },
+    ]);
   });
 });
 
@@ -72,8 +197,12 @@ describe("hostProblem", () => {
 
   it("rejects bad hosts and ports", () => {
     expect(hostProblem("", "22")).toBe("Enter the old server's address.");
-    expect(hostProblem("web2 .example", "22")).toBe("Use an IP address or a lowercase DNS name.");
-    expect(hostProblem("-web2", "22")).toBe("Use an IP address or a lowercase DNS name.");
+    expect(hostProblem("web2 .example", "22")).toBe(
+      "Use an IP address or a lowercase DNS name.",
+    );
+    expect(hostProblem("-web2", "22")).toBe(
+      "Use an IP address or a lowercase DNS name.",
+    );
     expect(hostProblem("web2", "0")).toBe("Use a port from 1 to 65535.");
     expect(hostProblem("web2", "65536")).toBe("Use a port from 1 to 65535.");
     expect(hostProblem("web2", "22a")).toBe("Use a port from 1 to 65535.");
@@ -82,9 +211,24 @@ describe("hostProblem", () => {
 
 describe("existsHere", () => {
   it("follows the plan's exists flag", () => {
-    expect(existsHere(site("skip", ["site_exists", "domain_taken"], true))).toBe(true);
+    expect(
+      existsHere(site("skip", ["site_exists", "domain_taken"], true)),
+    ).toBe(true);
     // Review reasons stay in the plan after the site was created.
-    expect(existsHere(site("skip", ["site_exists", "domain_taken", "custom_snippets", "tls_name_mismatch"], true))).toBe(true);
+    expect(
+      existsHere(
+        site(
+          "skip",
+          [
+            "site_exists",
+            "domain_taken",
+            "custom_snippets",
+            "tls_name_mismatch",
+          ],
+          true,
+        ),
+      ),
+    ).toBe(true);
     expect(existsHere(site("skip", ["domain_taken"]))).toBe(false);
     expect(existsHere(site("skip", ["site_exists", "user_twice"]))).toBe(false);
     expect(existsHere(site("import", []))).toBe(false);
@@ -93,9 +237,15 @@ describe("existsHere", () => {
 
 describe("cronLabel", () => {
   it("splits carried and manual jobs", () => {
-    expect(cronLabel({ cronJobs: 3, cronImport: 3 })).toBe("3: 3 created paused");
-    expect(cronLabel({ cronJobs: 3, cronImport: 1 })).toBe("3: 1 created paused, 2 to set up by hand");
-    expect(cronLabel({ cronJobs: 2, cronImport: 0 })).toBe("2: 2 to set up by hand");
+    expect(cronLabel({ cronJobs: 3, cronImport: 3 })).toBe(
+      "3: 3 created paused",
+    );
+    expect(cronLabel({ cronJobs: 3, cronImport: 1 })).toBe(
+      "3: 1 created paused, 2 to set up by hand",
+    );
+    expect(cronLabel({ cronJobs: 2, cronImport: 0 })).toBe(
+      "2: 2 to set up by hand",
+    );
   });
 });
 

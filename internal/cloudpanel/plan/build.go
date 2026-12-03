@@ -116,7 +116,16 @@ type Site struct {
 	// reasons, such as nginx directives or certificate findings, do not
 	// change that.
 	Exists bool `json:"exists"`
+	// Databases are the databases the old site's configuration names
+	// (wp-config.php, TYPO3, .env); the import form offers them.
+	Databases []Database `json:"databases"`
 	// Source is the vhost file on the old server, to find the site in the report.
+	Source string `json:"source"`
+}
+
+// Database is a database on the old server and the file that names it.
+type Database struct {
+	Name   string `json:"name"`
 	Source string `json:"source"`
 }
 
@@ -190,8 +199,12 @@ func siteOf(s scan.Site, t Target, users, domains map[string]int) Site {
 		Name: s.User, Type: s.Type, Domains: nonNil(s.Domains), RedirectFrom: nonNil(s.RedirectFrom),
 		DocRoot: s.DocRoot, Custom: len(s.Custom), Cron: len(s.Cron), CronImport: len(CronJobs(s)),
 		SSHKeys: len(SSHKeys(s)), ObjectCache: s.ObjectCache,
-		Reasons: []Reason{}, Source: first(s.Sources),
+		Reasons: []Reason{}, Databases: []Database{}, Source: first(s.Sources),
 	}
+	for _, d := range s.Databases {
+		ps.Databases = append(ps.Databases, Database{Name: d.Name, Source: d.Source})
+	}
+
 	if s.Usage != nil {
 		ps.HomeBytes, ps.HomeInodes = s.Usage.Bytes, s.Usage.Inodes
 	}
@@ -204,6 +217,7 @@ func siteOf(s scan.Site, t Target, users, domains map[string]int) Site {
 	// its cron jobs or its SSH keys comes with it.
 	if s.Type == typeProxy {
 		ps.CronImport, ps.SSHKeys, ps.ObjectCache, ps.HomeBytes, ps.HomeInodes = 0, 0, false, 0, 0
+		ps.Databases = []Database{}
 	}
 
 	var skipped []string

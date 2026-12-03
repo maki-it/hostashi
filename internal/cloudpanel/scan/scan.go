@@ -525,6 +525,7 @@ func (s *scanner) vhostFile(p string) {
 	s.used[user] = true
 
 	s.siteType(&site, app, p)
+	s.appDatabases(&site)
 	s.tls(&site, primary, p)
 	s.cron(&site)
 	s.sshKeys(&site)
