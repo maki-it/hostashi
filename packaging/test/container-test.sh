@@ -2745,6 +2745,13 @@ for v in 7.4 8.1 "$def"; do
   [ "$(api PUT /api/v1/sites/legacy/php "{\"php\":\"$v\"}")" = 200 ] || fail "switch to $v: $(x cat /tmp/api.out)"
   x systemctl is-active --quiet "hostashi-php-$v@legacy.service" || fail "PHP $v unit of the site not running"
   exposure "hostashi-php-$v@legacy.service" 3.0
+  # A unit of another version never starts for the site: it would run
+  # without the site's drop-in (sandbox, slice) and take over its socket.
+  for o in 7.4 8.1 "$def"; do
+    [ "$o" != "$v" ] || continue
+    x systemctl start "hostashi-php-$o@legacy.service" 2>/dev/null || true
+    ! x systemctl is-active --quiet "hostashi-php-$o@legacy.service" || fail "PHP $o unit started for a site on $v"
+  done
   body=$(x curl -fsS -H 'Host: legacy.example.com' http://127.0.0.1/index.php)
   [ "$body" = "php $v {\"ok\":true}" ] || fail "PHP $v site answered '$body'"
 done

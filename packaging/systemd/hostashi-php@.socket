@@ -14,6 +14,8 @@
 Description=PHP @VERSION@ FastCGI socket for Hostashi site %i
 Documentation=https://github.com/maki-it/hostashi
 ConditionPathExists=/var/lib/hostashi-agent/php/%i.conf
+# Only for the site's current version, like the service.
+ConditionPathExists=/etc/systemd/system/hostashi-php-@VERSION@@%i.service.d/50-hostashi-slice.conf
 
 [Socket]
 ListenStream=/run/hostashi-php/%i/php-fpm.sock
