@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Checks website/docs/.well-known/security.txt (RFC 9116).
+"""Stamps and checks the built security.txt (RFC 9116) of hostashi.com.
 
-Fails when a required field is missing, when "Expires" is not a valid date,
-lies more than a year ahead, or passes within WARN_DAYS. The Docs workflow
-runs this on pull requests and every week, so the file is renewed in time.
+The source website/docs/.well-known/security.txt has no "Expires": this
+script adds it to the copy in the build, VALID_DAYS after the build. The
+Website workflow also rebuilds every month, so the published date never
+comes close to passing.
 
-Usage: check_security_txt.py [path] [--now 2026-12-03T00:00:00Z]
+    python3 website/tools/security_txt.py website/site/.well-known/security.txt
+
+It fails when a required field is missing or wrong. --now sets the build
+time for tests.
 """
 
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-WARN_DAYS = 30
-MAX_AHEAD = timedelta(days=366)
+# RFC 9116 recommends less than a year.
+VALID_DAYS = 180
 CANONICAL = "https://hostashi.com/.well-known/security.txt"
-DEFAULT = Path(__file__).resolve().parent.parent / "docs" / ".well-known" / "security.txt"
 
 
 def parse_time(value: str) -> datetime:
@@ -26,7 +29,7 @@ def parse_time(value: str) -> datetime:
     return t
 
 
-def check(text: str, now: datetime) -> list[str]:
+def fields_of(text: str) -> tuple[dict[str, list[str]], list[str]]:
     fields: dict[str, list[str]] = {}
     errors = []
     for n, line in enumerate(text.splitlines(), 1):
@@ -38,13 +41,25 @@ def check(text: str, now: datetime) -> list[str]:
             errors.append(f"line {n}: not a field: {line!r}")
             continue
         fields.setdefault(name.strip().lower(), []).append(value.strip())
+    return fields, errors
 
+
+def stamp(text: str, now: datetime) -> str:
+    """Replaces any Expires line with one VALID_DAYS after now."""
+    lines = [l for l in text.splitlines() if not l.strip().lower().startswith("expires:")]
+    exp = (now + timedelta(days=VALID_DAYS)).astimezone(timezone.utc).replace(microsecond=0)
+    lines.append("Expires: " + exp.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    return "\n".join(lines) + "\n"
+
+
+def check(text: str, now: datetime) -> list[str]:
+    fields, errors = fields_of(text)
     if not fields.get("contact"):
         errors.append("Contact is missing")
     for c in fields.get("contact", []):
         if not c.startswith(("https://", "mailto:")):
             errors.append(f"Contact {c!r}: use https:// or mailto:")
-    if CANONICAL not in fields.get("canonical", []):
+    if fields.get("canonical") != [CANONICAL]:
         errors.append(f"Canonical must be {CANONICAL}")
 
     expires = fields.get("expires", [])
@@ -56,30 +71,31 @@ def check(text: str, now: datetime) -> list[str]:
     except ValueError as e:
         errors.append(f"Expires {expires[0]!r}: {e}")
         return errors
-    if exp > now + MAX_AHEAD:
-        errors.append(f"Expires {expires[0]} is more than a year ahead")
-    elif exp <= now:
-        errors.append(f"Expires {expires[0]} has passed: renew it")
-    elif exp <= now + timedelta(days=WARN_DAYS):
-        errors.append(f"Expires {expires[0]} is less than {WARN_DAYS} days away: renew it")
+    if not now < exp <= now + timedelta(days=365):
+        errors.append(f"Expires {expires[0]} must lie within the next year")
     return errors
 
 
 def main(argv: list[str]) -> int:
-    path, now = DEFAULT, datetime.now(timezone.utc)
     args = list(argv)
+    now = datetime.now(timezone.utc)
     if "--now" in args:
         i = args.index("--now")
         now = parse_time(args[i + 1])
         del args[i : i + 2]
-    if args:
-        path = Path(args[0])
-    errors = check(path.read_text(encoding="utf-8"), now)
+    if len(args) != 1:
+        print(__doc__, file=sys.stderr)
+        return 2
+    path = Path(args[0])
+    text = stamp(path.read_text(encoding="utf-8"), now)
+    errors = check(text, now)
     for e in errors:
         print(f"::error file={path}::security.txt: {e}")
-    if not errors:
-        print(f"{path}: ok")
-    return 1 if errors else 0
+    if errors:
+        return 1
+    path.write_text(text, encoding="utf-8")
+    print(f"{path}: {text.strip().splitlines()[-1]}")
+    return 0
 
 
 if __name__ == "__main__":
