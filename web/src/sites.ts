@@ -116,10 +116,13 @@ export type SiteType = "static" | "php" | "node" | "app" | "python" | "proxy" | 
  */
 export type SiteWeb = { dir: string; spa: boolean; assetCache: boolean; assetCacheSeconds?: number; assetCacheExts?: string[] };
 
-// Mirror of agentapi's asset cache bounds and defaults (ADR-0054).
+// Mirror of agentapi's asset cache bounds and defaults (ADR-0054), with
+// the same values and order as agentapi.DefaultAssetCacheExts, which the
+// server reports for a site without its own list: "Use the defaults" must
+// not reorder what the server shows (TestAssetCacheDefaultsMatchPanel).
 export const assetCacheDefaults = {
   seconds: 30 * 24 * 3600,
-  exts: ["css", "js", "mjs", "woff", "woff2", "ttf", "otf", "eot", "svg", "svgz", "png", "jpg", "jpeg", "gif", "webp", "avif", "ico", "mp4", "webm", "ogg", "ogv"],
+  exts: ["css", "js", "mjs", "woff", "woff2", "ttf", "otf", "eot", "svg", "png", "jpg", "jpeg", "gif", "webp", "avif", "ico", "svgz", "mp4", "webm", "ogg", "ogv"],
 };
 export const assetCacheUnits = [
   { value: 60, get label() { return i18n.t("siteApp.web.root.units.minutes"); } },
