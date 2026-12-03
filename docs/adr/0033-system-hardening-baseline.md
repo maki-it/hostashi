@@ -126,4 +126,3 @@ Running PHP masters and app servers keep their old sandbox until they restart. N
 - Positive: TYPO3 and other applications that use setgid folders work with their default settings. No per-site setting, no edit of application files by Hostashi.
 - Negative: on a pool without `nosuid`, a site can leave a setuid or setgid file that keeps its bit. Only the site's own user and group can be gained by running it, and only someone who can reach the site's home, which is the site user, root and www-data [A]. The systemd exposure score of these units rises slightly. The container test still bounds it.
 - Not changed: `NoNewPrivileges`, the capability bounding sets, the system call filter and the namespace restrictions stay as they are.
-
