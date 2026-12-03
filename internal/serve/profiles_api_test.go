@@ -55,7 +55,7 @@ func TestProfilesOverHTTP(t *testing.T) {
 	got = siteProfileJSON{}
 
 	rec = e.do(t, reqOpts{method: "PUT", path: "/api/v1/sites/blog/profile", cookie: c, body: `{"profile":"wordpress","hardening":{"configFiles":true,"noPhpDirs":["wp-content/uploads"],"limitFiles":["wp-login.php"]}}`})
-	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil || got.Profile != "wordpress" || !got.Changed || len(got.Defaults.DenyFiles) != 1 {
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil || got.Profile != "wordpress" || !got.Changed || len(got.Defaults.DenyFiles) != 2 {
 		t.Fatalf("set: %d %s", rec.Code, rec.Body)
 	}
 
@@ -70,8 +70,18 @@ func TestProfilesOverHTTP(t *testing.T) {
 		t.Fatalf("reset: %d %s", rec.Code, rec.Body)
 	}
 
-	if h := webHardeningOf(ag, "blog"); h == nil || len(h.DenyFiles) != 1 {
+	if h := webHardeningOf(ag, "blog"); h == nil || len(h.DenyFiles) != 2 {
 		t.Fatalf("web state after reset: %+v", h)
+	}
+
+	// Blocked endings are one more list; only they differ from the profile.
+	rec = e.do(t, reqOpts{method: "PUT", path: "/api/v1/sites/blog/profile", cookie: c, body: `{"profile":"wordpress","hardening":{"configFiles":true,"noPhpDirs":["wp-content/uploads"],"denyFiles":["xmlrpc.php","readme.html"],"limitFiles":["wp-login.php"],"denyExtensions":[".sh",".tar.gz"]}}`})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"changed":true`) {
+		t.Fatalf("endings: %d %s", rec.Code, rec.Body)
+	}
+
+	if h := webHardeningOf(ag, "blog"); h == nil || !reflect.DeepEqual(h.DenyExtensions, []string{".sh", ".tar.gz"}) || len(h.DenyFiles) != 2 {
+		t.Fatalf("web state with endings: %+v", h)
 	}
 
 	for name, c2 := range map[string]struct {
@@ -84,6 +94,8 @@ func TestProfilesOverHTTP(t *testing.T) {
 		"needs PHP":             {"docs", `{"profile":"static","hardening":{"limitFiles":["x.php"]}}`, http.StatusUnprocessableEntity},
 		"hostile path":          {"blog", `{"profile":"php","hardening":{"denyFiles":["a;return 200"]}}`, http.StatusUnprocessableEntity},
 		"absolute":              {"blog", `{"profile":"php","hardening":{"denyDirs":["/etc"]}}`, http.StatusUnprocessableEntity},
+		"PHP ending":            {"blog", `{"profile":"php","hardening":{"denyExtensions":[".php"]}}`, http.StatusUnprocessableEntity},
+		"hostile ending":        {"blog", `{"profile":"php","hardening":{"denyExtensions":[".sh\"|x"]}}`, http.StatusUnprocessableEntity},
 		"redirect site":         {"go", `{"profile":"php"}`, http.StatusConflict},
 	} {
 		if rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/sites/" + c2.site + "/profile", cookie: c, body: c2.body}); rec.Code != c2.code {

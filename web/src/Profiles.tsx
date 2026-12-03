@@ -47,7 +47,7 @@ function rulesText(p: Profile): string {
   const h = p.hardening;
   const parts: string[] = [];
   if (h.configFiles) parts.push(i18n.t("profiles.rules.dumps"));
-  const n = (h.noPhpDirs?.length ?? 0) + (h.denyDirs?.length ?? 0) + (h.denyFiles?.length ?? 0) + (h.limitFiles?.length ?? 0);
+  const n = (h.noPhpDirs?.length ?? 0) + (h.denyDirs?.length ?? 0) + (h.denyFiles?.length ?? 0) + (h.limitFiles?.length ?? 0) + (h.denyExtensions?.length ?? 0);
   if (n > 0) parts.push(i18n.t("profiles.rules.paths", { count: n }));
   return parts.length > 0 ? parts.join(", ") : i18n.t("profiles.rules.none");
 }
@@ -393,6 +393,9 @@ function ProfileEditor({
           </Field>
           <Field label={t("profiles.editor.denyFiles")} hint={pathHint}>
             <textarea className="ui-input" rows={3} value={f.denyFiles} onChange={field("denyFiles")} spellCheck={false} />
+          </Field>
+          <Field label={t("profiles.editor.denyExtensions")} hint={t("profiles.editor.denyExtensionsHint", { max: maxPaths })}>
+            <textarea className="ui-input" rows={3} value={f.denyExtensions} onChange={field("denyExtensions")} spellCheck={false} autoCapitalize="none" />
           </Field>
           {php && (
             <Field label={t("profiles.editor.noPhpDirs")} hint={pathHint}>

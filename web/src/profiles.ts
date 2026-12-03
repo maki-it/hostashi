@@ -12,6 +12,7 @@ export type WebHardening = {
   denyDirs?: string[];
   denyFiles?: string[];
   limitFiles?: string[];
+  denyExtensions?: string[];
 };
 
 export type Profile = {
@@ -72,6 +73,7 @@ export type HardeningForm = {
   denyDirs: string;
   denyFiles: string;
   limitFiles: string;
+  denyExtensions: string;
 };
 
 const join = (l?: string[]) => (l ?? []).join("\n");
@@ -83,6 +85,7 @@ export function toHardeningForm(h: WebHardening): HardeningForm {
     denyDirs: join(h.denyDirs),
     denyFiles: join(h.denyFiles),
     limitFiles: join(h.limitFiles),
+    denyExtensions: join(h.denyExtensions),
   };
 }
 
@@ -93,6 +96,20 @@ export function parsePaths(text: string): string[] {
   for (const line of text.split("\n")) {
     const p = line.trim().replace(/^\/+|\/+$/g, "");
     if (p !== "" && !out.includes(p)) out.push(p);
+  }
+  return out;
+}
+
+// parseEndings reads one file ending per line, in lowercase and with the
+// leading dot added when it was left out ("sh" becomes ".sh"). Endings may
+// also be separated by spaces or commas.
+export function parseEndings(text: string): string[] {
+  const out: string[] = [];
+  for (const word of text.split(/[\s,]+/)) {
+    const w = word.trim().toLowerCase();
+    if (w === "" || w === ".") continue;
+    const e = w.startsWith(".") ? w : "." + w;
+    if (!out.includes(e)) out.push(e);
   }
   return out;
 }
@@ -110,6 +127,8 @@ export function fromHardeningForm(f: HardeningForm, php: boolean): WebHardening 
     const l = keep ? parsePaths(text) : [];
     if (l.length > 0) (h as Record<string, unknown>)[key] = l;
   }
+  const endings = parseEndings(f.denyExtensions);
+  if (endings.length > 0) h.denyExtensions = endings;
   return h;
 }
 

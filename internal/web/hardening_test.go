@@ -15,11 +15,12 @@ import (
 
 // wpHardening are the WordPress rules of ADR-0017 Part 4.
 var wpHardening = agentapi.WebHardening{
-	ConfigFiles: true,
-	NoPHPDirs:   []string{"wp-content/uploads"},
-	DenyDirs:    []string{"private.d"},
-	DenyFiles:   []string{"xmlrpc.php"},
-	LimitFiles:  []string{"wp-login.php"},
+	ConfigFiles:    true,
+	DenyExtensions: []string{".sh", ".tar.gz"},
+	NoPHPDirs:      []string{"wp-content/uploads"},
+	DenyDirs:       []string{"private.d"},
+	DenyFiles:      []string{"xmlrpc.php"},
+	LimitFiles:     []string{"wp-login.php"},
 }
 
 func TestHardeningPHPSite(t *testing.T) {
@@ -119,9 +120,13 @@ func TestHardeningStaticSite(t *testing.T) {
 	ctx := t.Context()
 
 	s := e.site(t, "alpha", "static", "alpha.example.com")
-	s.Hardening = agentapi.WebHardening{ConfigFiles: true, DenyFiles: []string{"secret.txt"}}
+	s.Hardening = agentapi.WebHardening{ConfigFiles: true, DenyFiles: []string{"secret.txt"}, DenyExtensions: []string{".sh", ".tar.gz"}}
 
-	for name, body := range map[string]string{"dump.sql": "dump", "secret.txt": "s", "public.txt": "p"} {
+	for name, body := range map[string]string{
+		"dump.sql": "dump", "secret.txt": "s", "public.txt": "p",
+		"app.sqlite": "db", "data.db": "db", "server.KEY": "k", "cert.pem": "k",
+		"deploy.sh": "sh", "DEPLOY.SH": "sh", "site.tar.gz": "tar", "site.gz": "gz", "fish.shx": "x",
+	} {
 		if err := os.WriteFile(filepath.Join(s.Root, name), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -135,7 +140,11 @@ func TestHardeningStaticSite(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for p, want := range map[string]int{"/dump.sql": 404, "/secret.txt": 404, "/public.txt": 200, "/": 200} {
+	for p, want := range map[string]int{
+		"/dump.sql": 404, "/secret.txt": 404, "/public.txt": 200, "/": 200,
+		"/app.sqlite": 404, "/data.db": 404, "/server.KEY": 404, "/cert.pem": 404,
+		"/deploy.sh": 404, "/DEPLOY.SH": 404, "/site.tar.gz": 404, "/site.gz": 200, "/fish.shx": 200,
+	} {
 		if code, _ := e.fetchPath(t, "alpha.example.com", p); code != want {
 			t.Errorf("%s: %d, want %d", p, code, want)
 		}
@@ -169,6 +178,7 @@ func TestHardeningRender(t *testing.T) {
 		"location = /xmlrpc.php {",
 		"limit_req zone=hostashi_limit_616c706861 burst=10 nodelay;",
 		`(?:\.sql|\.sql\.gz|`,
+		`location ~* "(?:\.sh|\.tar\.gz)$"`,
 	} {
 		if !strings.Contains(conf, want) {
 			t.Errorf("missing %q in\n%s", want, conf)

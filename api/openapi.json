@@ -10380,6 +10380,15 @@
               "null"
             ]
           },
+          "denyExtensions": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "denyFiles": {
             "items": {
               "type": "string"
@@ -10417,6 +10426,15 @@
             "type": "boolean"
           },
           "denyDirs": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "denyExtensions": {
             "items": {
               "type": "string"
             },

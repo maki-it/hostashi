@@ -149,7 +149,7 @@ func Normalize(p Profile) Profile {
 	p = p.clone()
 	p.Builtin = false
 
-	for _, l := range []*[]string{&p.Hardening.NoPHPDirs, &p.Hardening.DenyDirs, &p.Hardening.DenyFiles, &p.Hardening.LimitFiles, &p.Checklist} {
+	for _, l := range []*[]string{&p.Hardening.NoPHPDirs, &p.Hardening.DenyDirs, &p.Hardening.DenyFiles, &p.Hardening.LimitFiles, &p.Hardening.DenyExtensions, &p.Checklist} {
 		if len(*l) == 0 {
 			*l = nil
 		}
@@ -183,6 +183,9 @@ type yamlHardening struct {
 	DenyDirs    []string `yaml:"denyDirs,omitempty"`
 	DenyFiles   []string `yaml:"denyFiles,omitempty"`
 	LimitFiles  []string `yaml:"limitFiles,omitempty"`
+	// DenyExtensions was added after version 1 came out; it is optional,
+	// so files without it stay valid.
+	DenyExtensions []string `yaml:"denyExtensions,omitempty"`
 }
 
 type yamlCron struct {
@@ -198,7 +201,7 @@ func ExportYAML(p Profile) ([]byte, error) {
 		Version: YAMLVersion, Name: p.Name, Title: p.Title, Type: p.Type, MinPHP: p.MinPHP, WebDir: p.WebDir,
 		Hardening: yamlHardening{
 			ConfigFiles: p.Hardening.ConfigFiles, NoPHPDirs: p.Hardening.NoPHPDirs, DenyDirs: p.Hardening.DenyDirs,
-			DenyFiles: p.Hardening.DenyFiles, LimitFiles: p.Hardening.LimitFiles,
+			DenyFiles: p.Hardening.DenyFiles, LimitFiles: p.Hardening.LimitFiles, DenyExtensions: p.Hardening.DenyExtensions,
 		},
 		PageCache: p.PageCache, Checklist: p.Checklist,
 	}
@@ -262,7 +265,7 @@ func ImportYAML(in []byte) (Profile, error) {
 		Name: d.Name, Title: d.Title, Type: d.Type, MinPHP: d.MinPHP, WebDir: d.WebDir, PageCache: d.PageCache, Checklist: d.Checklist,
 		Hardening: agentapi.WebHardening{
 			ConfigFiles: d.Hardening.ConfigFiles, NoPHPDirs: d.Hardening.NoPHPDirs, DenyDirs: d.Hardening.DenyDirs,
-			DenyFiles: d.Hardening.DenyFiles, LimitFiles: d.Hardening.LimitFiles,
+			DenyFiles: d.Hardening.DenyFiles, LimitFiles: d.Hardening.LimitFiles, DenyExtensions: d.Hardening.DenyExtensions,
 		},
 	}
 

@@ -34,6 +34,11 @@ type WebHardening struct {
 	// minute and client address, with a burst of LimitBurst, and 429 above
 	// it, for example "wp-login.php". They need PHP.
 	LimitFiles []string `json:"limitFiles,omitempty"`
+	// DenyExtensions are file name endings that are never served (404),
+	// wherever they are below the document root, for example ".sh" or
+	// ".tar.gz" (ADR-0017 Addendum 2). Lowercase; nginx compares them
+	// without case.
+	DenyExtensions []string `json:"denyExtensions,omitempty"`
 }
 
 // MaxHardeningPaths bounds each path list of WebHardening.
@@ -54,11 +59,54 @@ var ConfigFileSuffixes = []string{
 	".sql", ".sql.gz", ".sql.bz2", ".sql.xz", ".sql.zst", ".dump",
 	".bak", ".backup", ".old", ".orig", ".save", ".swp", ".swo", "~",
 	".log", ".env", ".ini",
+	// SQLite databases and private keys (ADR-0017 Addendum 2).
+	".sqlite", ".sqlite3", ".db",
+	".pem", ".key", ".p12", ".pfx",
+}
+
+// MaxExtensionLen bounds each entry of WebHardening.DenyExtensions, with
+// its leading dot.
+const MaxExtensionLen = 16
+
+// phpExtensions are the endings PHP-FPM runs. Blocking them would answer
+// 404 for every PHP page of the site; folders without PHP are the rule
+// for that.
+var phpExtensions = []string{".php", ".phtml", ".phar"}
+
+// ValidateExtension checks one entry of WebHardening.DenyExtensions: a dot,
+// then lowercase letters and digits in parts separated by single dots, at
+// most MaxExtensionLen characters, and no PHP ending.
+func ValidateExtension(e string) error {
+	if len(e) < 2 || len(e) > MaxExtensionLen {
+		return fmt.Errorf("blocked ending %q: use 2 to %d characters", e, MaxExtensionLen)
+	}
+
+	if e[0] != '.' {
+		return fmt.Errorf("blocked ending %q: start with a dot, for example .sh", e)
+	}
+
+	for _, part := range strings.Split(e[1:], ".") {
+		if part == "" {
+			return fmt.Errorf("blocked ending %q: no empty part between dots", e)
+		}
+
+		for _, c := range part {
+			if (c < 'a' || c > 'z') && (c < '0' || c > '9') {
+				return fmt.Errorf("blocked ending %q: use lowercase letters, digits and dots only", e)
+			}
+		}
+	}
+
+	if slices.Contains(phpExtensions, e) {
+		return fmt.Errorf("blocked ending %q: PHP files can't be blocked by ending; use folders without PHP", e)
+	}
+
+	return nil
 }
 
 // IsZero reports whether no rule beyond the fixed ones is set.
 func (h WebHardening) IsZero() bool {
-	return !h.ConfigFiles && len(h.NoPHPDirs) == 0 && len(h.DenyDirs) == 0 && len(h.DenyFiles) == 0 && len(h.LimitFiles) == 0
+	return !h.ConfigFiles && len(h.NoPHPDirs) == 0 && len(h.DenyDirs) == 0 && len(h.DenyFiles) == 0 && len(h.LimitFiles) == 0 && len(h.DenyExtensions) == 0
 }
 
 // Validate checks every path list. php tells whether the site runs PHP,
@@ -100,6 +148,24 @@ func (h WebHardening) Validate(php bool) error {
 
 			seen[p] = true
 		}
+	}
+
+	if len(h.DenyExtensions) > MaxHardeningPaths {
+		return fmt.Errorf("hardening: more than %d blocked endings", MaxHardeningPaths)
+	}
+
+	seenExt := map[string]bool{}
+
+	for _, e := range h.DenyExtensions {
+		if err := ValidateExtension(e); err != nil {
+			return fmt.Errorf("hardening: %w", err)
+		}
+
+		if seenExt[e] {
+			return fmt.Errorf("hardening: blocked ending %q is listed twice", e)
+		}
+
+		seenExt[e] = true
 	}
 
 	for _, f := range h.LimitFiles {

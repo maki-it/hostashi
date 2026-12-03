@@ -335,7 +335,7 @@ const homeFiles = [
 ];
 
 // Application profiles (ADR-0069), as GET /api/v1/profiles lists them.
-const wpRules = { configFiles: true, noPhpDirs: ["wp-content/uploads"], denyFiles: ["xmlrpc.php"], limitFiles: ["wp-login.php"] };
+const wpRules = { configFiles: true, noPhpDirs: ["wp-content/uploads"], denyFiles: ["xmlrpc.php", "readme.html"], limitFiles: ["wp-login.php"] };
 const wpChecklist = ["xmlrpc.php is blocked; allow it in the hardening settings if an app or plugin needs it.", "wp-login.php is rate limited per address."];
 // The server block preview of blog (ADR-0069), as web.Preview renders it
 // for its WordPress rules.
@@ -401,13 +401,22 @@ server {
         return 404;
     }
 
-    # Dumps, backups, logs and editor copies are never served (ADR-0017).
-    location ~* "(?:\.sql|\.sql\.gz|\.sql\.bz2|\.sql\.xz|\.sql\.zst|\.dump|\.bak|\.backup|\.old|\.orig|\.save|\.swp|\.swo|~|\.log|\.env|\.ini)$" {
+    # Dumps, backups, logs, databases, keys and editor copies are never served (ADR-0017).
+    location ~* "(?:\.sql|\.sql\.gz|\.sql\.bz2|\.sql\.xz|\.sql\.zst|\.dump|\.bak|\.backup|\.old|\.orig|\.save|\.swp|\.swo|~|\.log|\.env|\.ini|\.sqlite|\.sqlite3|\.db|\.pem|\.key|\.p12|\.pfx)$" {
+        return 404;
+    }
+
+    # Blocked file endings (ADR-0017 Addendum 2).
+    location ~* "(?:\.sh|\.zip)$" {
         return 404;
     }
 
     # PHP never runs in these folders (ADR-0017).
     location ~* "^/(?:wp-content/uploads)/.*\.(?:php|phtml|phar)$" {
+        return 404;
+    }
+
+    location = /readme.html {
         return 404;
     }
 
@@ -531,13 +540,14 @@ const profileList = [
   { name: "shopware6", title: "Shopware 6", type: "php", minPhp: "8.2", webDir: "public", hardening: { configFiles: true }, builtin: true },
   { name: "typo3", title: "TYPO3", type: "php", minPhp: "8.2", webDir: "public", hardening: { configFiles: true, noPhpDirs: ["fileadmin", "typo3temp"] }, builtin: true },
   { name: "drupal", title: "Drupal", type: "php", minPhp: "8.3", webDir: "web", hardening: { configFiles: true, noPhpDirs: ["sites/default/files"] }, builtin: true },
-  // An own profile: a copy of WordPress with readme.html blocked as well.
+  // An own profile: a copy of WordPress that also blocks shell scripts and
+  // zip archives by their ending.
   {
     name: "agency-wp",
     title: "Agency WordPress",
     type: "php",
     minPhp: "8.2",
-    hardening: { ...wpRules, denyFiles: ["xmlrpc.php", "readme.html"] },
+    hardening: { ...wpRules, denyExtensions: [".sh", ".zip"] },
     pageCache: "wordpress",
     checklist: ["Install the agency's plugin set from the shared repository."],
     builtin: false,
@@ -545,14 +555,14 @@ const profileList = [
 ];
 const allProfiles = {
   profiles: profileList,
-  configFileSuffixes: [".sql", ".sql.gz", ".sql.bz2", ".sql.xz", ".sql.zst", ".dump", ".bak", ".backup", ".old", ".orig", ".save", ".swp", ".swo", "~", ".log", ".env", ".ini"],
+  configFileSuffixes: [".sql", ".sql.gz", ".sql.bz2", ".sql.xz", ".sql.zst", ".dump", ".bak", ".backup", ".old", ".orig", ".save", ".swp", ".swo", "~", ".log", ".env", ".ini", ".sqlite", ".sqlite3", ".db", ".pem", ".key", ".p12", ".pfx"],
   limitPerMinute: 12,
   limitBurst: 10,
   maxPaths: 20,
 };
 const profileChoices = {
   profiles: profileList.filter((p) => p.type === "php"),
-  configFileSuffixes: [".sql", ".sql.gz", ".sql.bz2", ".sql.xz", ".sql.zst", ".dump", ".bak", ".backup", ".old", ".orig", ".save", ".swp", ".swo", "~", ".log", ".env", ".ini"],
+  configFileSuffixes: [".sql", ".sql.gz", ".sql.bz2", ".sql.xz", ".sql.zst", ".dump", ".bak", ".backup", ".old", ".orig", ".save", ".swp", ".swo", "~", ".log", ".env", ".ini", ".sqlite", ".sqlite3", ".db", ".pem", ".key", ".p12", ".pfx"],
   limitPerMinute: 12,
   limitBurst: 10,
   maxPaths: 20,
@@ -778,7 +788,7 @@ const routes = [
   })],
   ["GET", /^\/sites\/[^/]+\/profile$/, () => ({
     profile: "wordpress",
-    hardening: { configFiles: true, noPhpDirs: ["wp-content/uploads"], limitFiles: ["wp-login.php"] },
+    hardening: { configFiles: true, noPhpDirs: ["wp-content/uploads"], denyFiles: ["readme.html"], limitFiles: ["wp-login.php"], denyExtensions: [".sh", ".zip"] },
     defaults: profileList[2].hardening,
     changed: true,
     choices: profileChoices,

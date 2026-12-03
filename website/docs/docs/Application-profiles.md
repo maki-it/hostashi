@@ -20,7 +20,7 @@ An application profile tells the panel what runs on a static or PHP site, such a
 |---------|-----------|--------|-----------------------------------------|
 | Static site | – | `htdocs` | none |
 | Generic PHP | any | `htdocs` | none |
-| WordPress | 7.4 | `htdocs` | no PHP in `wp-content/uploads`, `xmlrpc.php` blocked, `wp-login.php` rate limited |
+| WordPress | 7.4 | `htdocs` | no PHP in `wp-content/uploads`, `xmlrpc.php` and `readme.html` blocked, `wp-login.php` rate limited |
 | WooCommerce | 7.4 | `htdocs` | as WordPress |
 | Laravel | 8.2 | `htdocs/public` | none |
 | Symfony | 8.2 | `htdocs/public` | none |
@@ -57,13 +57,16 @@ The panel stores only what differs from the profile. When a later Hostashi versi
 
 | Rule | What nginx does |
 |------|-----------------|
-| **Block database dumps, backups, logs and editor copies** | 404 for files ending in `.sql`, `.sql.gz`, `.sql.bz2`, `.sql.xz`, `.sql.zst`, `.dump`, `.bak`, `.backup`, `.old`, `.orig`, `.save`, `.swp`, `.swo`, `~`, `.log`, `.env` or `.ini`, anywhere below the web root |
+| **Block dumps, backups, logs, databases, keys and editor copies** | 404 for files ending in `.sql`, `.sql.gz`, `.sql.bz2`, `.sql.xz`, `.sql.zst`, `.dump`, `.bak`, `.backup`, `.old`, `.orig`, `.save`, `.swp`, `.swo`, `~`, `.log`, `.env`, `.ini`, SQLite databases (`.sqlite`, `.sqlite3`, `.db`) or private keys (`.pem`, `.key`, `.p12`, `.pfx`), anywhere below the web root |
+| **Blocked file endings** | 404 for files with these endings, anywhere below the web root, for example `.sh`, `.exe` or `.tar.gz`; empty in every built-in profile |
 | **Blocked folders** | 404 for everything in these folders |
 | **Blocked files** | 404 for these files |
 | **Folders without PHP** (PHP sites) | a `.php` file in these folders never runs, it gets 404; other files are served as before |
 | **Rate limited PHP files** (PHP sites) | at most 12 requests per minute per address, 10 more at once, then 429 |
 
 Paths are relative to the web root, one per line, at most 20 per list, for example `wp-content/uploads`. They may contain letters, digits, `.`, `_` and `-`, separated by `/`.
+
+Blocked file endings start with a dot and hold lowercase letters, digits and dots, at most 16 characters and 20 endings; upper and lower case in the address don't matter. They are not blocked by default because many sites offer such files as downloads; add an ending only if the site never does. Left-over backup archives such as `.zip` or `.tar.gz` in the web root are a common leak. PHP endings (`.php`, `.phtml`, `.phar`) can't be blocked this way, because the whole site would answer 404: use **Folders without PHP** instead.
 
 Hidden files and folders such as `.git`, `.env` or `.htaccess` are always blocked with 404, whatever the profile. `/.well-known` stays open, so Let's Encrypt and other checks keep working.
 
@@ -115,6 +118,8 @@ hardening:
     - readme.html
   limitFiles:
     - wp-login.php
+  denyExtensions:
+    - .sh
 pageCache: wordpress
 checklist:
   - Install the agency's plugin set.

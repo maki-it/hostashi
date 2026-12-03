@@ -70,9 +70,10 @@ func TestDiffAndEffective(t *testing.T) {
 	want.ConfigFiles = false
 	want.DenyFiles = nil
 	want.DenyDirs = []string{"private"}
+	want.DenyExtensions = []string{".sh"}
 
 	o := Diff(wp.Hardening, want)
-	if o.ConfigFiles == nil || o.DenyFiles == nil || len(*o.DenyFiles) != 0 || o.DenyDirs == nil || o.NoPHPDirs != nil || o.LimitFiles != nil {
+	if o.ConfigFiles == nil || o.DenyFiles == nil || len(*o.DenyFiles) != 0 || o.DenyDirs == nil || o.NoPHPDirs != nil || o.LimitFiles != nil || o.DenyExtensions == nil {
 		t.Fatalf("diff: %+v", o)
 	}
 
