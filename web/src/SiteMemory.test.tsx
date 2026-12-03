@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
-import { SiteMemoryCard } from "./SiteMemory";
+import { act, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { memoryEvery, SiteMemoryCard } from "./SiteMemory";
 import { mockFetch } from "./test-utils";
 import type { MemoryProcess, SiteMemory } from "./usage";
 
@@ -63,19 +62,29 @@ describe("SiteMemoryCard", () => {
     expect(screen.queryByText(/largest process/)).toBeNull();
   });
 
-  it("reads again on refresh and says when the list is cut", async () => {
-    const user = userEvent.setup();
-    let n = 0;
-    const calls = mockFetch({
-      "GET /api/v1/sites/shop/memory": () => ({ body: memory(n++ === 0 ? {} : { inUse: 300 * MiB, truncated: true }) }),
-    });
-    render(<SiteMemoryCard site="shop" />);
+  it("reads again every 5 s, not while the tab is hidden, and says when the list is cut", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let n = 0;
+      const calls = mockFetch({
+        "GET /api/v1/sites/shop/memory": () => ({ body: memory(n++ === 0 ? {} : { inUse: 300 * MiB, truncated: true }) }),
+      });
+      render(<SiteMemoryCard site="shop" />);
 
-    expect(await screen.findByText("200 MiB")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
-    expect(await screen.findByText("300 MiB")).toBeInTheDocument();
-    expect(screen.getByText("Only the 3 largest processes are listed.")).toBeInTheDocument();
-    expect(calls).toHaveLength(2);
+      expect(await screen.findByText("200 MiB")).toBeInTheDocument();
+      expect(screen.getByText(/updates every 5 s/)).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(memoryEvery));
+      expect(await screen.findByText("300 MiB")).toBeInTheDocument();
+      expect(screen.getByText("Only the 3 largest processes are listed.")).toBeInTheDocument();
+      expect(calls).toHaveLength(2);
+
+      const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+      await act(() => vi.advanceTimersByTimeAsync(memoryEvery * 3));
+      expect(calls).toHaveLength(2);
+      hidden.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows an error and no limit when there is none", async () => {

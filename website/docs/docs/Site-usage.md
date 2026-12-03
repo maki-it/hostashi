@@ -26,9 +26,9 @@ Counted are the site's PHP, Node.js or Python processes, its cron jobs, Git depl
 
 ## What the memory is made of
 
-Below the charts, the card **Memory right now** splits the site's memory at this moment. It is read when the tab opens and again with **Refresh**; it keeps no history.
+Below the charts, the card **Memory breakdown** splits the site's memory at this moment. It reads it again every 5 seconds while the tab is open and keeps no history.
 
-![The card Memory right now of a site](images/site-memory.png)
+![The card Memory breakdown of a site](images/site-memory.png)
 
 - **In use** is the same number as in the memory chart. The bar splits it into four parts:
     - **Processes**: memory that PHP, Node.js, Python or another program of the site allocated itself. A PHP script that loads a lot of data shows up here.
@@ -43,7 +43,7 @@ Below the charts, the card **Memory right now** splits the site's memory at this
     - **Mapped (RSS)**: everything it maps, shared pages counted in full. Adding up RSS counts the OPcache once per worker.
     - **Swap** and when the process started.
 
-PHP starts its workers when requests come in and stops them after 10 seconds without one. To see the workers of a slow page, refresh while it loads. The 100 largest processes are listed.
+PHP starts its workers when requests come in and stops them after 10 seconds without one. The workers of a slow page show up while it loads. The 100 largest processes are listed.
 
 ## Sites by usage
 
@@ -60,6 +60,6 @@ The last hour is kept in memory; 5-minute averages are kept for 48 hours and hou
 ## API and metrics
 
 - `GET /api/v1/sites/NAME/usage?range=1h` (or `24h`, `7d`, `30d`), scope `sites:read`. `cpu` is in percent of one core; `cpus` is the server's cores and `cores` the cores the site may use.
-- `GET /api/v1/sites/NAME/memory`, scope `sites:read`: the split of **Memory right now**, all sizes in bytes. `processes`, `shared`, `cache` and `kernel` add up to `inUse`; `processList` holds the processes.
+- `GET /api/v1/sites/NAME/memory`, scope `sites:read`: the split of **Memory breakdown**, all sizes in bytes. `processes`, `shared`, `cache` and `kernel` add up to `inUse`; `processList` holds the processes.
 - `GET /api/v1/usage/sites?range=24h&sort=cpu` (or `memory`, `traffic`, `io`), admins, scope `services:read`.
 - [`/metrics`](Metrics.md) has `hostashi_site_cpu_seconds_total`, `hostashi_site_memory_bytes`, `hostashi_site_tasks`, `hostashi_site_io_bytes_total`, `hostashi_site_http_bytes_total` and `hostashi_site_http_requests_total`, each with the label `site`.

@@ -41,8 +41,7 @@
     "empty": "No data for this range yet."
   },
   "mem": {
-    "title": "Memory right now",
-    "refresh": "Refresh",
+    "title": "Memory breakdown",
     "inUseNow": "in use",
     "inUse": "In use",
     "parts": {
@@ -67,7 +66,7 @@
     "rss": "Mapped (RSS)",
     "swap": "Swap",
     "started": "Started",
-    "processHint": "Private is what a process holds on its own and would free when it ends. PHP starts workers when requests come in and stops them after 10 s without one, so refresh while the site is busy to see them.",
+    "processHint": "Private is what a process holds on its own and would free when it ends. PHP starts workers when requests come in and stops them after 10 s without one, so they show up while the site is busy.",
     "kinds": {
       "php": "PHP-FPM",
       "cache": "Object cache",
@@ -87,6 +86,7 @@
     "noProcesses": "No processes right now.",
     "truncated_one": "Only the {{count}} largest process is listed.",
     "truncated_other": "Only the {{count}} largest processes are listed.",
-    "pid": "PID {{pid}}"
+    "pid": "PID {{pid}}",
+    "live": "updates every 5 s"
   }
 }

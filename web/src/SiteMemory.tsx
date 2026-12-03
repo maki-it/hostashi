@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ArrowClockwise } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { bytes, serviceMessage } from "./services";
-import { Button, Card, Notice, RelTime, Table, type Column, type Sort } from "./ui";
+import { Card, Notice, RelTime, Table, type Column, type Sort } from "./ui";
 import { getSiteMemory, type MemoryParts, type MemoryProcess, type MemoryUnit, type SiteMemory } from "./usage";
 
 const parts = ["processes", "shared", "cache", "kernel"] as const satisfies readonly (keyof MemoryParts)[];
@@ -23,35 +22,38 @@ function MemoryBar({ value, whole, label }: { value: MemoryParts; whole: number;
 
 // SiteMemoryCard shows what a site's memory is made of right now: the
 // parts, the services and the processes (PHP-FPM workers and others).
+/** memoryEvery is how often the card reads the memory again, in ms. */
+export const memoryEvery = 5000;
+
 export function SiteMemoryCard({ site }: { site: string }) {
   const { t } = useTranslation();
   const [data, setData] = useState<SiteMemory | null>(null);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [reload, setReload] = useState(0);
   const [unitSort, setUnitSort] = useState<Sort>({ key: "inUse", dir: "desc" });
   const [procSort, setProcSort] = useState<Sort>({ key: "private", dir: "desc" });
 
+  // Reads again every few seconds, so PHP workers that only live while
+  // requests come in show up; a hidden browser tab skips the reads.
   useEffect(() => {
     let live = true;
-    setBusy(true);
-    getSiteMemory(site).then(
-      (m) => {
-        if (!live) return;
-        setData(m);
-        setError("");
-        setBusy(false);
-      },
-      (err: unknown) => {
-        if (!live) return;
-        setError(serviceMessage(err));
-        setBusy(false);
-      },
-    );
+    const load = () => {
+      if (document.hidden) return;
+      getSiteMemory(site).then(
+        (m) => {
+          if (!live) return;
+          setData(m);
+          setError("");
+        },
+        (err: unknown) => live && setError(serviceMessage(err)),
+      );
+    };
+    load();
+    const timer = window.setInterval(load, memoryEvery);
     return () => {
       live = false;
+      window.clearInterval(timer);
     };
-  }, [site, reload]);
+  }, [site]);
 
   const kindLabel = (k: MemoryUnit["kind"]) => t(`usage.mem.kinds.${k}`);
   const summary = data ? parts.map((p) => `${t(`usage.mem.parts.${p}`)} ${bytes(data[p])}`).join(", ") : "";
@@ -113,26 +115,19 @@ export function SiteMemoryCard({ site }: { site: string }) {
   ];
 
   return (
-    <Card
-      title={t("usage.mem.title")}
-      actions={
-        <Button small icon={<ArrowClockwise size={16} aria-hidden="true" />} disabled={busy} onClick={() => setReload((n) => n + 1)}>
-          {t("usage.mem.refresh")}
-        </Button>
-      }
-    >
+    <Card title={t("usage.mem.title")}>
       {error && <Notice tone="err" title={error} />}
       {!data ? (
         !error && <p aria-busy="true">{t("usage.loading")}</p>
       ) : (
-        <div className={busy ? "ui-stack ui-charts-busy" : "ui-stack"} aria-busy={busy}>
+        <div className="ui-stack">
           <div className="ui-stack-tight">
             <p className="ui-mem-total ui-flush">
               <strong>{bytes(data.inUse)}</strong> {t("usage.mem.inUseNow")}
               {data.limit > 0 && <span className="ui-hint"> {t("usage.memoryOf", { limit: bytes(data.limit) })}</span>}
               <span className="ui-hint">
                 {" "}
-                · <RelTime iso={data.at} />
+                · {t("usage.mem.live")}
               </span>
             </p>
             <MemoryBar value={data} whole={data.limit > 0 ? Math.max(data.limit, data.inUse) : data.inUse} label={summary} />

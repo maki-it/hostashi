@@ -39,11 +39,11 @@ const shots = [
   {
     name: "site-memory",
     hash: "#/sites/shop/usage",
-    ready: "text=/Memory right now|Speicher jetzt/",
+    ready: "text=/Memory breakdown|Speicheraufteilung/",
     height: 1100,
     act: async (page) => {
       // The sticky top bar would hide the heading: keep it below the bar.
-      await page.getByRole("heading", { name: /^(Memory right now|Speicher jetzt)$/ }).evaluate((h) => {
+      await page.getByRole("heading", { name: /^(Memory breakdown|Speicheraufteilung)$/ }).evaluate((h) => {
         h.style.scrollMarginTop = "96px";
         h.scrollIntoView({ block: "start" });
       });

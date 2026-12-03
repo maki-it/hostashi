@@ -112,7 +112,7 @@ Notes on how the panel side is built; they change no decision.
 
 ## Implementation notes: memory split (2026-12-03)
 
-Kim asked to see what in a site's PHP-FPM takes so much memory (2026-12-03) and agreed to a card "Memory right now" below the usage charts before anything else. These notes change no decision above: the agent still only reads files.
+Kim asked to see what in a site's PHP-FPM takes so much memory (2026-12-03) and agreed to a card "Memory breakdown" (read again every 5 s) below the usage charts before anything else. These notes change no decision above: the agent still only reads files.
 
 - New read-only agent op `sites.memory` for one site, named by its validated system name. It reads `memory.current`, `memory.stat` and `cgroup.procs` of the units directly below the site's slice and of `user-<uid>.slice` (with the cgroups below it, for SSH and SFTP sessions), and for those processes `/proc/<pid>/smaps_rollup`, `comm`, `cmdline` (only to tell the FPM master from its workers) and `stat`. Paths come from the site name and the pids in `cgroup.procs`, never from the request. The agent already has `CAP_SYS_PTRACE`, which reading `smaps_rollup` of another user needs [V: `packaging/systemd/hostashi-agent.service`].
 - The working set (memory.current minus inactive_file, as in the charts) is split into processes (`anon`), shared (`shmem`: OPcache and the unit's `/tmp`), active file cache (`active_file`) and the rest as kernel, each taken at most up to what is left, so the parts always add up. Inactive file cache is reported apart as not counted [V: `internal/sitestats/memory_test.go`].
