@@ -179,6 +179,9 @@ type Deps struct {
 	// Usage serves the resource usage per site (ADR-0063); nil disables
 	// its routes. Needs Sites.
 	Usage SiteUsage
+	// Memory splits one site's memory right now; nil disables its route.
+	// Needs Usage and Sites.
+	Memory SiteMemoryReader
 
 	// System serves the time zone, hostname and reboot (ADR-0060); nil
 	// disables their routes. Needs Auth and Settings (for the audit log).
@@ -392,6 +395,10 @@ func handler(cfg Config, deps Deps) (http.Handler, *routeMux) {
 
 		if deps.Usage != nil && deps.Sites != nil {
 			registerUsage(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Usage, hostingSiteCPU(deps.Sites), log)
+
+			if deps.Memory != nil {
+				registerSiteMemory(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Memory, hostingSiteMemoryLimit(deps.Sites), log)
+			}
 		}
 
 		if deps.System != nil && deps.Settings != nil {
@@ -704,6 +711,7 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	deps.Monitor = mon
 	deps.Usage = mon
+	deps.Memory = RPCServerAgent{C: client}
 	deps.System = RPCSystemAgent{C: client}
 
 	go mon.Run(ctx)

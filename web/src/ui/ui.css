@@ -1921,6 +1921,64 @@ html:has(.ui-files) {
   border-radius: 2px;
   background: var(--series-1);
 }
+/* A site's memory split into its parts (Usage tab). Processes and shared
+   memory use the chart series; the file cache is hatched, as the kernel can
+   free it, and kernel memory is neutral. */
+.ui-mem-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--sunken);
+  overflow: hidden;
+}
+.ui-usage-cell .ui-mem-bar {
+  height: 4px;
+  border-radius: 2px;
+}
+.ui-mem-bar > span {
+  display: block;
+  height: 100%;
+}
+.ui-mem-processes {
+  background: var(--series-1);
+}
+.ui-mem-shared {
+  background: var(--series-2);
+}
+.ui-mem-cache {
+  background: repeating-linear-gradient(135deg, var(--series-1) 0 2px, transparent 2px 5px);
+}
+.ui-mem-kernel {
+  background: var(--line-strong);
+}
+.ui-mem-total {
+  font-size: 15px;
+}
+.ui-mem-total strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.ui-mem-legend {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.ui-mem-legend li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.ui-mem-key {
+  flex: none;
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  transform: translateY(1px);
+}
 /* An empty chart keeps the height of the plot, the times and the table link. */
 .ui-chart-empty {
   display: grid;

@@ -4964,6 +4964,95 @@
         ],
         "type": "object"
       },
+      "MemoryProcess": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pid": {
+            "type": "integer"
+          },
+          "private": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pss": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "role": {
+            "type": "string"
+          },
+          "rss": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "swap": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "pid",
+          "private",
+          "pss",
+          "role",
+          "rss",
+          "swap"
+        ],
+        "type": "object"
+      },
+      "MemoryUnit": {
+        "additionalProperties": false,
+        "properties": {
+          "cache": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "inUse": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kernel": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "processes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "shared": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cache",
+          "inUse",
+          "kernel",
+          "kind",
+          "processes",
+          "shared",
+          "unit"
+        ],
+        "type": "object"
+      },
       "MetricsSetting": {
         "additionalProperties": false,
         "properties": {
@@ -8597,6 +8686,81 @@
           "cloneOf",
           "openFindings",
           "staging"
+        ],
+        "type": "object"
+      },
+      "SiteMemory": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "cache": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "inUse": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kernel": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "processList": {
+            "items": {
+              "$ref": "#/components/schemas/MemoryProcess"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "processes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reclaimable": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "shared": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "site": {
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/MemoryUnit"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "cache",
+          "inUse",
+          "kernel",
+          "limit",
+          "processList",
+          "processes",
+          "reclaimable",
+          "shared",
+          "site",
+          "truncated",
+          "units"
         ],
         "type": "object"
       },
@@ -24510,6 +24674,59 @@
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "sites.malware:scan"
+      }
+    },
+    "/api/v1/sites/{name}/memory": {
+      "get": {
+        "operationId": "getSiteMemory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMemory"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:read"
+            ]
+          }
+        ],
+        "summary": "What a site's memory is made of right now, by part, service and process",
+        "tags": [
+          "sites"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.usage:read"
       }
     },
     "/api/v1/sites/{name}/move": {

@@ -80,3 +80,48 @@ export function count(n: number): string {
 /** fixed writes n with exactly the given decimals in the panel's language. */
 export const fixed = (n: number, digits: number) => formatNumber(n, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
+
+// SiteMemory splits a site's memory right now (what it is made of, which
+// service and which process holds it), so a large number can be explained.
+// inUse matches the usage chart: memory.current minus the inactive file
+// cache, which the kernel frees first. processes + shared + cache + kernel
+// is inUse.
+export type MemoryParts = {
+  processes: number; // anonymous memory of the processes: what PHP or the app allocated
+  shared: number; // shared memory and tmpfs: OPcache and the site's /tmp
+  cache: number; // active file cache: site files read recently
+  kernel: number; // kernel memory charged to the site
+};
+
+export type MemoryUnitKind = "php" | "cache" | "app" | "sessions" | "cron" | "files" | "deploy" | "other";
+
+export type MemoryUnit = MemoryParts & {
+  kind: MemoryUnitKind;
+  unit: string; // the systemd unit or slice, for example hostashi-php-8.4@shop.service
+  inUse: number;
+};
+
+export type MemoryProcess = {
+  pid: number;
+  kind: MemoryUnitKind; // the service it belongs to
+  role: "master" | "worker" | "process";
+  name: string; // the process name (comm), up to 15 characters
+  private: number; // pages only this process has: what it costs on its own
+  pss: number; // its fair share of everything it maps
+  rss: number; // everything it maps, shared pages counted in full
+  swap: number;
+  startedAt: string;
+};
+
+export type SiteMemory = MemoryParts & {
+  site: string;
+  at: string;
+  inUse: number;
+  reclaimable: number; // inactive file cache, not in inUse
+  limit: number; // the site's memory limit, 0 for none
+  units: MemoryUnit[];
+  processList: MemoryProcess[];
+  truncated: boolean; // more processes than the list holds
+};
+
+export const getSiteMemory = (site: string) => request<SiteMemory>("GET", `/sites/${encodeURIComponent(site)}/memory`);

@@ -130,6 +130,7 @@ func newAPIWithAgent(t *testing.T, ag hosting.Agent) *apiEnv {
 	mon := &servermon.Monitor{Agent: sa, Store: st, SiteAgent: sa, SiteStore: st}
 	deps.Monitor = mon
 	deps.Usage = mon
+	deps.Memory = sa
 	sys := newStubSystem()
 	deps.System = sys
 	deps.AuditLog = st

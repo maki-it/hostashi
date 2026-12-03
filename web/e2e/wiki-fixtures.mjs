@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 // The version the panel shows: the newest release tag, so the pictures do
 // not keep an old number. SHOTS_VERSION overrides it; a checkout without
 // tags falls back to a fixed one.
+const MiB = 1024 ** 2;
 const version = (() => {
   if (process.env.SHOTS_VERSION) return process.env.SHOTS_VERSION;
   try {
@@ -646,8 +647,8 @@ const serviceRows = [
   { id: "clamonacc", unit: "clamav-clamonacc.service", installed: true, active: "active", sub: "running", memoryBytes: 12582912, memoryKnown: true, activeSince: day(6), startedAt: day(6), actions: ["start", "restart"], restarts24h: 0 },
   { id: "panel", unit: "hostashi.service", installed: true, active: "active", sub: "running", memoryBytes: 39845888, memoryKnown: true, activeSince: day(6), startedAt: day(6), actions: [], restarts24h: 0 },
   { id: "agent", unit: "hostashi-agent.service", installed: true, active: "active", sub: "running", memoryBytes: 28311552, memoryKnown: true, activeSince: day(6), startedAt: day(6), actions: [], restarts24h: 0 },
-  { id: "php", site: "blog", unit: "hostashi-php-8.4@blog.service", installed: true, active: "active", sub: "running", memoryBytes: 67108864, memoryKnown: true, activeSince: day(6), startedAt: day(6), actions: ["start", "restart", "reload"], restarts24h: 0 },
-  { id: "php", site: "staging", unit: "hostashi-php-8.4@staging.service", installed: true, active: "inactive", sub: "dead", onDemand: true, actions: ["start", "restart", "reload"], restarts24h: 0 },
+  { id: "php", site: "blog", unit: "hostashi-php-8.3@blog.service", installed: true, active: "active", sub: "running", memoryBytes: 67108864, memoryKnown: true, activeSince: day(6), startedAt: day(6), actions: ["start", "restart", "reload"], restarts24h: 0 },
+  { id: "php", site: "staging", unit: "hostashi-php-8.3@staging.service", installed: true, active: "inactive", sub: "dead", onDemand: true, actions: ["start", "restart", "reload"], restarts24h: 0 },
   { id: "node", site: "app", unit: "hostashi-node@app.service", installed: true, active: "active", sub: "running", memoryBytes: 88080384, memoryKnown: true, activeSince: day(2), startedAt: day(2), actions: ["start", "stop", "restart"], restarts24h: 0 },
   { id: "python", site: "api", unit: "hostashi-python@api.service", installed: true, active: "inactive", sub: "dead", actions: ["start", "stop", "restart"], restarts24h: 0 },
 ];
@@ -761,6 +762,8 @@ const routes = [
   ["GET", /^\/sites\/[^/]+\/app$/, () => ({ state: "active", subState: "running", restarts: 0, usedBytes: 86_000_000, since: day(1) })],
   ["GET", /^\/sites\/[^/]+\/backups$/, () => ({ snapshots })],
   ["PUT", /^\/sites\/[^/]+\/backups\/exclusion$/, () => ({ excluded })],
+  ["GET", /^\/sites\/([^/]+)\/usage$/, (m, q) => siteUsage(m[1], q.get("range") || "1h")],
+  ["GET", /^\/sites\/([^/]+)\/memory$/, (m) => siteMemory(m[1])],
   ["GET", /^\/sites\/[^/]+\/limits$/, () => ({ set: true, preset: "", limits: { diskBytes: 10 * 1024 ** 3 }, appliedAt: 1, applyError: "", updatedAt: 1, usage: { enforced: true, bytes: 1_400_000_000, inodes: 21_400, bytesPercent: 13, inodesPercent: 0, level: "ok" } })],
   ["DELETE", /^\/sites\/[^/]+\/backups\/exclusion$/, () => ({ excluded: [] })],
   ["GET", /^\/backups\/deleted$/, () => ({ sites: [{ name: "oldshop", earlier: false, snapshots: 4, oldest: day(20), newest: day(9) }] })],
@@ -949,3 +952,59 @@ export const updatedOverview = {
     },
   },
 };
+
+// One site's usage over a range: a quiet shop with a busy quarter hour.
+function siteUsage(site, range) {
+  const step = { "1h": 15, "24h": 300, "7d": 3600, "30d": 3600 }[range] ?? 15;
+  const n = { "1h": 240, "24h": 288, "7d": 168, "30d": 720 }[range] ?? 240;
+  const end = Date.parse("2026-11-22T18:00:00Z");
+  const points = Array.from({ length: n }, (_, i) => {
+    const busy = i > n * 0.55 && i < n * 0.7 ? 1 : 0;
+    const wave = 0.5 + 0.5 * Math.sin(i / 7);
+    const mem = (150 + 60 * wave + 70 * busy) * MiB;
+    const cpu = 4 + 6 * wave + 35 * busy;
+    return {
+      at: new Date(end - (n - 1 - i) * step * 1000).toISOString(),
+      cpu, cpuMax: cpu * 1.6, mem, memMax: mem * 1.1, cache: 220 * MiB, tasks: 6 + 3 * busy,
+      ioRead: 2000 * wave, ioReadMax: 4000, ioWrite: 30000 * wave, ioWriteMax: 60000,
+      httpReq: 0.4 + 2 * busy, httpIn: 900 + 3000 * busy, httpInMax: 5000, httpOut: 40000 + 150000 * busy, httpOutMax: 250000,
+    };
+  });
+  return { site, range, step, cpus: 4, cores: 1, points };
+}
+
+// What a site's memory is made of right now: PHP-FPM with one heavy
+// worker, an object cache and an SFTP session.
+function siteMemory(site) {
+  const at = "2026-11-22T18:00:00Z";
+  const ago = (s) => new Date(Date.parse(at) - s * 1000).toISOString();
+  const unit = (kind, name, processes, shared, cache, kernel) => ({ kind, unit: name, processes, shared, cache, kernel, inUse: processes + shared + cache + kernel });
+  const units = [
+    unit("php", `hostashi-php-8.3@${site}.service`, 104 * MiB, 70 * MiB, 30 * MiB, 10 * MiB),
+    unit("cache", `hostashi-valkey@${site}.service`, 12 * MiB, 0, 16 * MiB, 1 * MiB),
+    unit("sessions", "user-1003.slice", 2 * MiB, 2 * MiB, 0, 1 * MiB),
+  ];
+  const sum = (k) => units.reduce((a, u) => a + u[k], 0);
+  const proc = (pid, kind, role, name, priv, pss, rss, started) => ({ pid, kind, role, name, private: priv, pss, rss, swap: 0, startedAt: ago(started) });
+  return {
+    site,
+    at,
+    inUse: sum("inUse"),
+    processes: sum("processes"),
+    shared: sum("shared"),
+    cache: sum("cache"),
+    kernel: sum("kernel"),
+    reclaimable: 180 * MiB,
+    limit: 1024 * MiB,
+    units,
+    processList: [
+      proc(48211, "php", "worker", "php-fpm8.3", 62 * MiB, 81 * MiB, 134 * MiB, 41),
+      proc(48377, "php", "worker", "php-fpm8.3", 27.5 * MiB, 44 * MiB, 97 * MiB, 18),
+      proc(48402, "php", "worker", "php-fpm8.3", 11.2 * MiB, 26 * MiB, 79 * MiB, 6),
+      proc(1822, "php", "master", "php-fpm8.3", 8.9 * MiB, 19 * MiB, 46 * MiB, 86400 * 2),
+      proc(1907, "cache", "process", "valkey-server", 12.1 * MiB, 12.4 * MiB, 15 * MiB, 86400 * 2),
+      proc(51230, "sessions", "process", "sftp-server", 1.3 * MiB, 1.9 * MiB, 7 * MiB, 900),
+    ],
+    truncated: false,
+  };
+}
