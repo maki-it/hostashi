@@ -114,6 +114,22 @@ describe("SiteWebSettings", () => {
     expect(writes(calls)[0]?.body).toEqual({ dir: "", spa: false, assetCache: false, assetCacheSeconds: 3600, assetCacheExts: ["css"] });
   });
 
+  it("keeps the server's default file types in their order when restoring the defaults", async () => {
+    const user = userEvent.setup();
+    mockFetch({ "GET /api/v1/sites/docs/headers": headersView });
+    // What the server reports for a site without its own list (agentapi.DefaultAssetCacheExts).
+    const server = ["css", "js", "mjs", "woff", "woff2", "ttf", "otf", "eot", "svg", "png", "jpg", "jpeg", "gif", "webp", "avif", "ico", "svgz", "mp4", "webm", "ogg", "ogv"];
+    const web = { dir: "", spa: false, assetCache: false, assetCacheSeconds: 2592000, assetCacheExts: server };
+    render(<SiteWebSettings site={{ ...site, web }} php={php} onChange={async () => undefined} />);
+    const card = within(screen.getByRole("region", { name: "Web root" }));
+    await user.click(card.getByLabelText(/^Cache assets/));
+    expect(card.getByLabelText("File types")).toHaveValue(server.join(" "));
+    await user.click(card.getByRole("button", { name: "Use the defaults" }));
+    expect(card.getByLabelText("File types")).toHaveValue(server.join(" "));
+    await user.click(card.getByLabelText(/^Cache assets/));
+    expect(card.getByRole("button", { name: "Save web root" })).toBeDisabled();
+  });
+
   it("offers the asset cache but no single-page app for a PHP site", async () => {
     const user = userEvent.setup();
     const calls = mockFetch({ "GET /api/v1/sites/docs/headers": headersView, "GET /api/v1/sites/docs/wordpress": { body: { state: "none" } }, "PUT /api/v1/sites/docs/web": (b: unknown) => ({ body: { ...site, web: b } }) });
