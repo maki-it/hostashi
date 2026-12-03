@@ -120,7 +120,7 @@ The job dumps before it drops to the site user: it listens on a Unix socket in a
 
 ## Addendum 2: several imports at the same time
 
-**Status:** Proposed. **Date drafted:** 2026-12-03. **Decides:** Kim.
+**Status:** Accepted (Kim, 2026-12-03). **Date drafted:** 2026-12-03. **Decides:** Kim.
 
 ### Context
 
@@ -158,4 +158,4 @@ The job dumps before it drops to the site user: it listens on a Unix socket in a
 
 ### Open questions
 
-1. Is 2 by default and at most 4 right for Kim's servers? [A]
+1. ~~Is 2 by default and at most 4 right for Kim's servers?~~ Accepted by Kim (2026-12-03) [V: Kim, thread].
