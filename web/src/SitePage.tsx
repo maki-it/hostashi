@@ -71,6 +71,7 @@ import { PermissionsResetCard } from "./PermissionsReset";
 import { AppliesAtOnce, Badge, Button, Card, Field, IconButton, Notice, Switch } from "./ui";
 import { groupsForSite, SiteNav, type SiteGroup } from "./SiteNav";
 import { useUnsaved } from "./Unsaved";
+import { SiteMemoryCard } from "./SiteMemory";
 import { SiteUsageCard } from "./Usage";
 import { WWWCard } from "./WWW";
 import { DomainsCard, PendingDomainsNotice, WildcardDNSWarning } from "./Domains";
@@ -248,7 +249,12 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
           <LimitSettings site={site} />
         </ReadOnly>
       )}
-      {active === "usage" && <SiteUsageCard site={site.name} />}
+      {active === "usage" && (
+        <>
+          <SiteUsageCard site={site.name} />
+          <SiteMemoryCard site={site.name} />
+        </>
+      )}
       {active === "services" && <Services site={site.name} />}
       {active === "nginx" && (
         <ReadOnly when={role !== "admin"} adminOnly>

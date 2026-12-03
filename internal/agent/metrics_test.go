@@ -4,12 +4,15 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/php"
 	"github.com/maki-it/hostashi/internal/sitestats"
 )
@@ -124,5 +127,54 @@ func TestSitesStats(t *testing.T) {
 
 	if res, err = agentapi.SitesStats.Call(ctx, c, agentapi.SitesStatsRequest{}); err != nil || len(res.Sites) != 1 || res.Sites[0].MemoryKnown {
 		t.Fatalf("broken %+v %v", res, err)
+	}
+}
+
+func TestSiteMemory(t *testing.T) {
+	cg := t.TempDir()
+
+	c, _ := startSiteAgentCfg(t, Config{Disk: &sitestats.DiskCache{}, CgroupRoot: cg})
+	ctx := context.Background()
+
+	if _, err := agentapi.SiteCreate.Call(ctx, c, agentapi.SiteCreateRequest{User: "shop"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// The test process stands in for a PHP worker; /proc is the real one.
+	unit := filepath.Join(sitestats.SliceCgroup(cg, "shop"), "hostashi-php-8.4@shop.service")
+	if err := os.MkdirAll(unit, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	for name, v := range map[string]string{
+		"memory.current": "1000\n", "memory.stat": "anon 600\nfile 300\nshmem 100\nactive_file 150\ninactive_file 50\n",
+		"cgroup.procs": strconv.Itoa(os.Getpid()) + "\n",
+	} {
+		if err := os.WriteFile(filepath.Join(unit, name), []byte(v), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	res, err := agentapi.SiteMemory.Call(ctx, c, agentapi.SiteMemoryRequest{Site: "shop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if res.InUse != 950 || res.Reclaimable != 50 || res.Processes != 600 || res.Shared != 100 || res.Cache != 150 || res.Kernel != 100 || len(res.Units) != 1 {
+		t.Fatalf("%+v", res)
+	}
+
+	if len(res.ProcessList) != 1 || res.ProcessList[0].PID != os.Getpid() || res.ProcessList[0].Rss == 0 || res.ProcessList[0].Kind != agentapi.MemoryUnitPHP {
+		t.Fatalf("processes %+v", res.ProcessList)
+	}
+
+	var ae *agentrpc.Error
+
+	if _, err := agentapi.SiteMemory.Call(ctx, c, agentapi.SiteMemoryRequest{Site: "nope"}); !errors.As(err, &ae) || ae.Code != agentrpc.CodeNotFound {
+		t.Fatalf("unknown site: %v", err)
+	}
+
+	if _, err := agentapi.SiteMemory.Call(ctx, c, agentapi.SiteMemoryRequest{Site: "../etc"}); !errors.As(err, &ae) || ae.Code != agentrpc.CodeInvalidArgument {
+		t.Fatalf("bad name: %v", err)
 	}
 }

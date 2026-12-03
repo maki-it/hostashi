@@ -39,5 +39,54 @@
     "limit": " (limit)",
     "requests": "{{n}} req.",
     "empty": "No data for this range yet."
+  },
+  "mem": {
+    "title": "Memory right now",
+    "refresh": "Refresh",
+    "inUseNow": "in use",
+    "inUse": "In use",
+    "parts": {
+      "processes": "Processes",
+      "shared": "Shared",
+      "cache": "File cache",
+      "kernel": "Kernel"
+    },
+    "explain": {
+      "processes": "memory PHP or the app allocated itself",
+      "shared": "OPcache and the site's /tmp",
+      "cache": "site files read recently; freed when memory runs short",
+      "kernel": "kernel structures for the site's processes and files"
+    },
+    "reclaimable": "Not counted: {{size}} of older file cache, which the kernel frees first.",
+    "byService": "By service",
+    "byProcess": "By process",
+    "service": "Service",
+    "process": "Process",
+    "private": "Private",
+    "pss": "Share (PSS)",
+    "rss": "Mapped (RSS)",
+    "swap": "Swap",
+    "started": "Started",
+    "processHint": "Private is what a process holds on its own and would free when it ends. PHP starts workers when requests come in and stops them after 10 s without one, so refresh while the site is busy to see them.",
+    "kinds": {
+      "php": "PHP-FPM",
+      "cache": "Object cache",
+      "app": "App",
+      "sessions": "SSH and SFTP",
+      "cron": "Cron job",
+      "files": "File manager",
+      "deploy": "Git deploy",
+      "other": "Other"
+    },
+    "roles": {
+      "master": "master",
+      "worker": "worker",
+      "process": "process"
+    },
+    "noServices": "Nothing of this site runs right now.",
+    "noProcesses": "No processes right now.",
+    "truncated_one": "Only the {{count}} largest process is listed.",
+    "truncated_other": "Only the {{count}} largest processes are listed.",
+    "pid": "PID {{pid}}"
   }
 }

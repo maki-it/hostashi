@@ -21,6 +21,7 @@ type statsOps struct {
 	h          *siteOps
 	disk       *sitestats.DiskCache
 	cgroupRoot string
+	procRoot   string               // "" for /proc
 	traffic    *sitetraffic.Counter // nil: no site logs (tests)
 }
 
@@ -31,6 +32,48 @@ func (o *statsOps) register(s *agentrpc.Server) {
 	agentrpc.Handle(s, agentapi.SitesStats, func(ctx context.Context, _ agentrpc.Caller, _ agentapi.SitesStatsRequest) (agentapi.SitesStatsResponse, error) {
 		return o.usage(ctx), nil
 	})
+	agentrpc.Handle(s, agentapi.SiteMemory, func(ctx context.Context, _ agentrpc.Caller, req agentapi.SiteMemoryRequest) (agentapi.SiteMemoryResponse, error) {
+		return o.memory(req.Site)
+	})
+}
+
+// memory splits one site's memory right now: its slice's units, the
+// slice of its SSH and SFTP sessions, and their processes.
+func (o *statsOps) memory(name string) (agentapi.SiteMemoryResponse, error) {
+	var (
+		site  sites.Site
+		found bool
+	)
+
+	for _, s := range o.h.m.List() {
+		if s.User == name {
+			site, found = s, true
+
+			break
+		}
+	}
+
+	if !found {
+		return agentapi.SiteMemoryResponse{}, &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "unknown site"}
+	}
+
+	units, err := sitestats.ReadSliceMemory(sitestats.SliceCgroup(o.cgroupRoot, site.User))
+	if err != nil {
+		return agentapi.SiteMemoryResponse{}, err
+	}
+
+	if site.UID >= siteslice.MinUserUID {
+		u, ok, err := sitestats.ReadUnitMemory(sitestats.UserSliceCgroup(o.cgroupRoot, site.UID))
+		if err != nil {
+			return agentapi.SiteMemoryResponse{}, err
+		}
+
+		if ok {
+			units = append(units, u)
+		}
+	}
+
+	return sitestats.SplitSiteMemory(units, &sitestats.Procs{Root: o.procRoot}, time.Now()), nil
 }
 
 // usage reads the counters of every site's slice and its user slice

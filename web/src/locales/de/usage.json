@@ -39,5 +39,54 @@
     "limit": " (Limit)",
     "requests": "{{n}} Anfr.",
     "empty": "Für diesen Zeitraum gibt es noch keine Daten."
+  },
+  "mem": {
+    "title": "Speicher jetzt",
+    "refresh": "Aktualisieren",
+    "inUseNow": "belegt",
+    "inUse": "Belegt",
+    "parts": {
+      "processes": "Prozesse",
+      "shared": "Geteilt",
+      "cache": "Datei-Cache",
+      "kernel": "Kernel"
+    },
+    "explain": {
+      "processes": "Speicher, den PHP oder die App selbst angefordert hat",
+      "shared": "OPcache und das /tmp der Site",
+      "cache": "zuletzt gelesene Dateien der Site; wird freigegeben, wenn Speicher knapp wird",
+      "kernel": "Kernel-Strukturen für Prozesse und Dateien der Site"
+    },
+    "reclaimable": "Nicht mitgezählt: {{size}} älterer Datei-Cache, den der Kernel zuerst freigibt.",
+    "byService": "Nach Dienst",
+    "byProcess": "Nach Prozess",
+    "service": "Dienst",
+    "process": "Prozess",
+    "private": "Privat",
+    "pss": "Anteil (PSS)",
+    "rss": "Gemappt (RSS)",
+    "swap": "Swap",
+    "started": "Gestartet",
+    "processHint": "Privat ist, was ein Prozess allein belegt und beim Beenden freigibt. PHP startet Worker, wenn Anfragen kommen, und beendet sie nach 10 s ohne Anfrage. Aktualisiere also, während die Site zu tun hat, um sie zu sehen.",
+    "kinds": {
+      "php": "PHP-FPM",
+      "cache": "Objekt-Cache",
+      "app": "App",
+      "sessions": "SSH und SFTP",
+      "cron": "Cronjob",
+      "files": "Dateimanager",
+      "deploy": "Git-Deploy",
+      "other": "Sonstiges"
+    },
+    "roles": {
+      "master": "Master",
+      "worker": "Worker",
+      "process": "Prozess"
+    },
+    "noServices": "Von dieser Site läuft gerade nichts.",
+    "noProcesses": "Gerade keine Prozesse.",
+    "truncated_one": "Nur der größte Prozess ({{count}}) ist aufgeführt.",
+    "truncated_other": "Nur die {{count}} größten Prozesse sind aufgeführt.",
+    "pid": "PID {{pid}}"
   }
 }

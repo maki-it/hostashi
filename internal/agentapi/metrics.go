@@ -85,3 +85,87 @@ type SitesStatsResponse struct {
 // SitesStats reads the cgroup counters of every site. It only reads small
 // files below /sys/fs/cgroup.
 var SitesStats = agentrpc.Op[SitesStatsRequest, SitesStatsResponse]{Name: "sites.stats"}
+
+// SiteMemoryRequest names the site whose memory to split.
+type SiteMemoryRequest struct {
+	Site string `json:"site"`
+}
+
+// Validate checks the site name.
+func (r SiteMemoryRequest) Validate() error { return ValidateSiteUser(r.Site) }
+
+// MemoryParts split a working set (memory.current minus inactive_file):
+// Processes + Shared + Cache + Kernel is InUse.
+type MemoryParts struct {
+	Processes uint64 `json:"processes"` // anonymous memory of the processes
+	Shared    uint64 `json:"shared"`    // shared memory and tmpfs: OPcache, the unit's /tmp
+	Cache     uint64 `json:"cache"`     // active file cache
+	Kernel    uint64 `json:"kernel"`    // kernel memory and the rest
+}
+
+// MemoryUnitKind tells what a unit of a site is.
+type MemoryUnitKind string
+
+// The kinds of MemoryUnitKind.
+const (
+	MemoryUnitPHP      MemoryUnitKind = "php"
+	MemoryUnitCache    MemoryUnitKind = "cache"
+	MemoryUnitApp      MemoryUnitKind = "app"
+	MemoryUnitSessions MemoryUnitKind = "sessions"
+	MemoryUnitCron     MemoryUnitKind = "cron"
+	MemoryUnitFiles    MemoryUnitKind = "files"
+	MemoryUnitDeploy   MemoryUnitKind = "deploy"
+	MemoryUnitOther    MemoryUnitKind = "other"
+)
+
+// MemoryUnit is one unit in the site's slice, or the slice of the site
+// user's SSH and SFTP sessions.
+type MemoryUnit struct {
+	MemoryParts
+
+	Kind  MemoryUnitKind `json:"kind"`
+	Unit  string         `json:"unit"`
+	InUse uint64         `json:"inUse"`
+}
+
+// MemoryRole is what a process does in its unit.
+type MemoryRole string
+
+// The roles of MemoryRole.
+const (
+	MemoryRoleMaster  MemoryRole = "master"
+	MemoryRoleWorker  MemoryRole = "worker"
+	MemoryRoleProcess MemoryRole = "process"
+)
+
+// MemoryProcess is one process of the site.
+type MemoryProcess struct {
+	PID       int            `json:"pid"`
+	Kind      MemoryUnitKind `json:"kind"`
+	Role      MemoryRole     `json:"role"`
+	Name      string         `json:"name"` // comm: printable ASCII, at most 15 bytes
+	Private   uint64         `json:"private"`
+	Pss       uint64         `json:"pss"`
+	Rss       uint64         `json:"rss"`
+	Swap      uint64         `json:"swap"`
+	StartedAt time.Time      `json:"startedAt,omitzero"`
+}
+
+// MaxMemoryProcesses bounds the process list, the largest first.
+const MaxMemoryProcesses = 100
+
+// SiteMemoryResponse splits a site's memory right now.
+type SiteMemoryResponse struct {
+	MemoryParts
+
+	At          time.Time       `json:"at"`
+	InUse       uint64          `json:"inUse"`
+	Reclaimable uint64          `json:"reclaimable"` // inactive file cache, not in InUse
+	Units       []MemoryUnit    `json:"units"`
+	ProcessList []MemoryProcess `json:"processList"`
+	Truncated   bool            `json:"truncated"`
+}
+
+// SiteMemory reads the cgroups of one site and the memory maps of its
+// processes (/proc/<pid>/smaps_rollup). It only reads.
+var SiteMemory = agentrpc.Op[SiteMemoryRequest, SiteMemoryResponse]{Name: "sites.memory"}
