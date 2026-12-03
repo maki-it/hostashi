@@ -3,8 +3,11 @@
 package transfer
 
 import (
+	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
+	"io"
 	"io/fs"
 	"net"
 	"os"
@@ -452,5 +455,96 @@ func TestRemoveAllReadOnlyDir(t *testing.T) {
 
 	if _, err := os.Lstat(filepath.Join(dst, "ro")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("still there: %v", err)
+	}
+}
+
+func TestLargeFile(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+
+	// Many SFTP packets and an odd tail, so the concurrent read must put
+	// every chunk at its place.
+	body := make([]byte, 3<<20+7)
+	_, err := rand.Read(body)
+	must(t, err)
+	must(t, os.WriteFile(filepath.Join(src, "big"), body, 0o644))
+
+	st := run(t, remote(t), src, dst)
+	if st.Files != 1 || st.Bytes != int64(len(body)) {
+		t.Fatalf("stats %+v", st)
+	}
+
+	got, err := os.ReadFile(filepath.Join(dst, "big"))
+	must(t, err)
+
+	if !bytes.Equal(got, body) {
+		t.Fatal("copy differs from the source")
+	}
+}
+
+// writerTo is a remote file that records whether it wrote itself.
+type writerTo struct {
+	File
+	used *bool
+}
+
+func (f writerTo) WriteTo(w io.Writer) (int64, error) {
+	*f.used = true
+
+	return io.Copy(w, f.File)
+}
+
+type writerToRemote struct {
+	Remote
+	used *bool
+	// cancel, if set, runs before the file writes itself.
+	cancel func()
+}
+
+func (r writerToRemote) Open(p string) (File, error) {
+	f, err := r.Remote.Open(p)
+	if err != nil {
+		return nil, err
+	}
+
+	if r.cancel != nil {
+		r.cancel()
+	}
+
+	return writerTo{f, r.used}, nil
+}
+
+func TestWriterToUsed(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	write(t, filepath.Join(src, "a"), "hello", 0o644)
+
+	var used bool
+
+	run(t, writerToRemote{Remote: remote(t), used: &used}, src, dst)
+
+	if !used || read(t, filepath.Join(dst, "a")) != "hello" {
+		t.Fatalf("used %v", used)
+	}
+}
+
+func TestCancelWhileWriting(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	write(t, filepath.Join(src, "a"), "hello", 0o644)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	var used bool
+
+	_, err := Copy(ctx, writerToRemote{Remote: remote(t), used: &used, cancel: cancel}, src, openDir(t, dst), Limits{})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("%v", err)
+	}
+
+	// The half-written temporary file is gone and nothing took the name.
+	names, err := os.ReadDir(dst)
+	must(t, err)
+
+	if len(names) != 0 {
+		t.Fatalf("left behind: %v", names)
 	}
 }
