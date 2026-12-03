@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { Leftovers, suggest, WPConfigForm } from "./ImportFinish";
+import { Leftovers, leftoversChanged, suggest, WPConfigForm } from "./ImportFinish";
 import type { Leftover } from "./cloudpanel";
 import { setLanguage } from "./i18n";
 import { mockFetch } from "./test-utils";
@@ -51,6 +51,30 @@ describe("Leftovers", () => {
     expect(screen.getByRole("checkbox", { name: /^htdocs-before-import/ })).toBeInTheDocument();
   });
 
+  it("lists again after a step of the import and before the removal, keeping choices", async () => {
+    const [wpconfig, , dumps, webroot] = all as [Leftover, Leftover, Leftover, Leftover];
+    let left = [dumps];
+    mockFetch({ ["GET " + base]: () => ({ body: { leftovers: left } }) });
+    const user = userEvent.setup();
+    render(<Leftovers site="blog" />);
+
+    await user.click(await screen.findByRole("checkbox", { name: "cloudpanel-import-db" }));
+    expect(screen.getByRole("checkbox", { name: "cloudpanel-import-db" })).not.toBeChecked();
+
+    // Activating the files keeps the old web root; another site's step is not ours.
+    left = [dumps, webroot];
+    act(() => leftoversChanged("shop"));
+    act(() => leftoversChanged("blog"));
+    expect(await screen.findByRole("checkbox", { name: /^htdocs-before-import/ })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "cloudpanel-import-db" })).not.toBeChecked();
+
+    // wp-config.php was written elsewhere: the removal shows it first.
+    left = [wpconfig, dumps, webroot];
+    await user.click(screen.getByRole("button", { name: /^Remove chosen leftovers/ }));
+    expect(await screen.findByRole("checkbox", { name: wpconfig.path })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Delete 2 entries" })).toBeDisabled();
+  });
+
   it("says when nothing is left, in German too", async () => {
     mockFetch({ ["GET " + base]: { body: { leftovers: [] } } });
     await setLanguage("de");
@@ -87,6 +111,9 @@ describe("WPConfigForm", () => {
   const imports = { imports: [{ id: "a1", site: "blog", databases: [{ from: "oldblog_wp", to: "blog_wp" }] }] };
 
   it("writes the mapped database and shows where the old file went", async () => {
+    const changed: string[] = [];
+    const on = (e: Event) => changed.push((e as CustomEvent<string>).detail);
+    window.addEventListener("hostashi:leftovers-changed", on);
     let state = "succeeded";
     const calls = mockFetch({
       ["GET " + wp]: () => ({ body: { state, installed: true, empty: false, config: true, database: "oldblog_wp", dbUser: "oldblog_wp", dbHost: "127.0.0.1" } }),
@@ -109,6 +136,9 @@ describe("WPConfigForm", () => {
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ database: "blog_wp", user: "blog_wp" });
     expect(await screen.findByText("wp-config.php now uses blog_wp as blog_wp on localhost.", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByText(".hostashi/import/wp-config-20261203T121500Z.php")).toBeInTheDocument();
+    // The kept copy is a leftover now.
+    expect(changed).toEqual(["blog"]);
+    window.removeEventListener("hostashi:leftovers-changed", on);
   });
 
   it("says when the site has no wp-config.php", async () => {
