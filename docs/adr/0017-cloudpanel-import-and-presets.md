@@ -106,3 +106,31 @@ Part 4 asks for a short spec per preset before it is built. This is the spec for
 - **Rate limited files** (`limitFiles`): PHP files that allow 12 requests per minute per client address with a burst of 10, then 429 [A]. One `limit_req_zone` per site, keyed by the client address after the real IP rule (ADR-0059). The WordPress login protection is the rate limited file `wp-login.php`. Needs PHP; a file cannot be blocked and rate limited at once.
 - **Not rendered** while the site is disabled; redirect, reverse proxy and app sites refuse the rules.
 - **Tests:** a real nginx answers every rule (including case variants, the folder without slash and the rate limit), validation refuses absolute paths, `..`, quotes, braces, `$`, regular expression text and over-long lists, and no rendered pattern holds `\t`, `\r` or `\n`.
+
+## Addendum 2: more secret file endings and blocked endings per site (Accepted, Kim, 2026-12-03)
+
+**Status:** Accepted (2026-12-03, by Kim). **Decides:** Kim.
+
+**Context.** Kim asked whether the hardening rules should also block `.sh` or `.exe`. nginx never runs either: the risk is only that the file is served, for example a `deploy.sh` that holds passwords, or malware an attacker uploaded (the virus scanner, ADR-0064, looks for that). Both endings are also ordinary downloads: installers, tools, an `install.sh` like Hostashi's own. A fixed rule would break such sites and hardly stops an attacker, who renames the file. The fixed list of Addendum 1 can't be changed per site, so today there is no way to block an ending for one site only.
+
+**Options.**
+
+1. Add `.sh`, `.exe` and similar to the fixed list. Breaks download sites; rejected.
+2. Leave everything as it is. Keeps the gap for endings that are almost never public on purpose, such as SQLite databases and private keys.
+3. **Recommended:** extend the fixed list only with endings that are secret by nature, and add a free list of blocked endings per site and profile for everything that depends on the site.
+
+**Decision.**
+
+- **Fixed list** (`configFiles`) gains SQLite databases `.sqlite`, `.sqlite3`, `.db` and private keys and key stores `.pem`, `.key`, `.p12`, `.pfx` [A: rarely a wanted download; `.key` is also the Apple Keynote ending, which we accept]. Sites that have the switch on get the new endings with the next render after the update, without a change by a person.
+- **Blocked endings** (`denyExtensions`): a new list in `agentapi.WebHardening`, empty in every built-in profile. Each entry starts with `.`, then letters and digits in parts separated by `.` (for example `.sh`, `.exe`, `.tar.gz`), at most 16 characters, at most 20 entries, no duplicates, stored in lowercase and compared without case. nginx gets one `location ~*` with a regular expression built in Go from `regexp.QuoteMeta`, rendered with the other rules before `location /` and the PHP location; every match answers 404. It works for static and PHP sites and does not need PHP.
+- Validation refuses `.php`, `.phtml` and `.phar`: blocking them would answer 404 for every PHP page of the site. Folders without PHP (`noPhpDirs`) are the tool for that.
+- Typical entries for the hint in the panel: `.sh`, `.exe`, `.zip`, `.tar.gz`, `.7z`, for sites that never offer them as downloads. Backup archives left in the document root are the most common real leak [A], which is why the panel names them.
+- **WordPress and WooCommerce profiles** add the blocked file `readme.html`, which tells the WordPress version. Sites with the profile get it unless they changed the blocked files list themselves (sites store only their differences).
+- **Storage:** the per-site differences are JSON (`site_profiles.overrides`), own profiles are YAML; both gain the optional key `denyExtensions`. No migration.
+- **API and UI:** the hardening object in the API and in `api/openapi.json` gains the list; Security → Hardening shows it as one more list like blocked files, and the server block preview shows the rule.
+
+**Consequences.**
+
+- Owners can close a leak for their own site without a release, and download sites keep working.
+- Every site with config files blocked changes its nginx configuration after the update; a site that serves a `.db` or `.key` file on purpose has to turn the switch off.
+- **Tests:** a real nginx answers 404 for a blocked ending in any case and for the new fixed endings, and serves other files; validation refuses PHP endings, missing dot, `..`, slashes, quotes, regular expression text, over-long entries and over-long lists.
