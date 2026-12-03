@@ -91,13 +91,16 @@ func TestArgumentChecks(t *testing.T) {
 
 	cases := map[string]error{}
 
-	_, cases["no tags"] = r.Backup(ctx, nil, "/home/blog")
-	_, cases["bad tag"] = r.Backup(ctx, []string{"site:Blog"}, "/home/blog")
-	_, cases["tag with comma"] = r.Backup(ctx, []string{"site:a,kind:b"}, "/home/blog")
-	_, cases["no path"] = r.Backup(ctx, []string{"site:blog"})
-	_, cases["relative path"] = r.Backup(ctx, []string{"site:blog"}, "home/blog")
-	_, cases["option path"] = r.Backup(ctx, []string{"site:blog"}, "--files-from=/etc/shadow")
-	_, cases["unclean path"] = r.Backup(ctx, []string{"site:blog"}, "/home//blog")
+	_, cases["no tags"] = r.Backup(ctx, nil, nil, "/home/blog")
+	_, cases["bad tag"] = r.Backup(ctx, []string{"site:Blog"}, nil, "/home/blog")
+	_, cases["tag with comma"] = r.Backup(ctx, []string{"site:a,kind:b"}, nil, "/home/blog")
+	_, cases["no path"] = r.Backup(ctx, []string{"site:blog"}, nil)
+	_, cases["relative path"] = r.Backup(ctx, []string{"site:blog"}, nil, "home/blog")
+	_, cases["option path"] = r.Backup(ctx, []string{"site:blog"}, nil, "--files-from=/etc/shadow")
+	_, cases["unclean path"] = r.Backup(ctx, []string{"site:blog"}, nil, "/home//blog")
+	_, cases["option exclude"] = r.Backup(ctx, []string{"site:blog"}, []string{"--files-from=/etc/shadow"}, "/home/blog")
+	_, cases["pattern exclude"] = r.Backup(ctx, []string{"site:blog"}, []string{"/home/blog/*"}, "/home/blog")
+	_, cases["relative exclude"] = r.Backup(ctx, []string{"site:blog"}, []string{".sessions"}, "/home/blog")
 	_, cases["bad database"] = r.BackupDatabase(ctx, []string{"site:blog"}, "shop; DROP")
 	_, cases["reserved database"] = r.BackupDatabase(ctx, []string{"site:blog"}, "mysql")
 	_, cases["option database"] = r.BackupDatabase(ctx, []string{"site:blog"}, "--all-databases")
@@ -221,6 +224,15 @@ func TestRestic(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// PHP's sessions are left out (ADR-0085): the snapshot holds one file.
+	if err := os.MkdirAll(filepath.Join(src, ".sessions"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(src, ".sessions", "sess_0123"), []byte("user|s:5:\"alice\";"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
 	for name, r := range repos {
 		t.Run(name, func(t *testing.T) {
 			if _, err := r.Snapshots(ctx, []string{"site:blog"}); !errors.Is(err, ErrNoRepository) {
@@ -235,7 +247,7 @@ func TestRestic(t *testing.T) {
 				t.Fatalf("second init: got %v, want ErrExists", err)
 			}
 
-			sum, err := r.Backup(ctx, []string{"site:blog", "kind:files"}, src)
+			sum, err := r.Backup(ctx, []string{"site:blog", "kind:files"}, []string{src + "/.sessions"}, src)
 			if err != nil || !ValidSnapshotID(sum.SnapshotID) || sum.FilesNew != 1 {
 				t.Fatalf("backup: %+v, %v", sum, err)
 			}
@@ -266,7 +278,7 @@ func TestRestic(t *testing.T) {
 			}
 
 			// The snapshot of a deleted site goes by its id (ADR-0074).
-			gone, err := r.Backup(ctx, []string{"site:gone", "kind:files"}, src)
+			gone, err := r.Backup(ctx, []string{"site:gone", "kind:files"}, nil, src)
 			if err != nil {
 				t.Fatalf("backup of gone: %v", err)
 			}

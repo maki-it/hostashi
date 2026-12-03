@@ -305,10 +305,11 @@ func (r *Repo) CatConfig(ctx context.Context) error {
 	return err
 }
 
-// Backup saves the given directories as one snapshot. Every path must be an
-// absolute clean path of plain characters. restic does not follow symlinks
-// and does not cross into other file systems.
-func (r *Repo) Backup(ctx context.Context, tags []string, paths ...string) (Summary, error) {
+// Backup saves the given directories as one snapshot, without the
+// excluded paths. Every path must be an absolute clean path of plain
+// characters, so restic reads none of them as a pattern. restic does not
+// follow symlinks and does not cross into other file systems.
+func (r *Repo) Backup(ctx context.Context, tags, excludes []string, paths ...string) (Summary, error) {
 	if err := checkTags(tags); err != nil {
 		return Summary{}, err
 	}
@@ -323,7 +324,20 @@ func (r *Repo) Backup(ctx context.Context, tags []string, paths ...string) (Summ
 		}
 	}
 
+	if len(excludes) > 32 {
+		return Summary{}, fmt.Errorf("%w: at most 32 excluded paths", ErrInvalid)
+	}
+
 	args := []string{"backup", "--quiet", "--one-file-system", "--exclude-caches", "--tag", strings.Join(tags, ",")}
+
+	for _, x := range excludes {
+		if !isPath(x) {
+			return Summary{}, fmt.Errorf("%w: excluded path %q", ErrInvalid, x)
+		}
+
+		args = append(args, "--exclude", x)
+	}
+
 	args = append(args, "--")
 	args = append(args, paths...)
 

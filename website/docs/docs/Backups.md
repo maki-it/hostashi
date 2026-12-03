@@ -15,6 +15,8 @@ Any SSH server that offers SFTP and accepts key login works: a Hetzner Storage B
 
 A server has one target at a time, either SFTP or S3.
 
+PHP's sessions (the folder `.sessions` in a site's home) are not saved: they are only valid for minutes, hold visitors' logins, and a restore could make old logins valid again.
+
 A run saves one site after the other. From 51 sites on it saves two at the same time, from 200 sites on four, so a run on a server with many small sites stays short. Nothing needs to be set for this.
 
 ## Set up the target
