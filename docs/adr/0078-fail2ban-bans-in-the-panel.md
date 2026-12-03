@@ -88,7 +88,7 @@ No new `os/exec` shape, no migration.
 
 ## Addendum 2: never-block list (Kim's request, 2026-12-03)
 
-**Status:** Proposed. **Date drafted:** 2026-12-03. **Decides:** Kim.
+**Status:** Accepted (Kim, 2026-12-03). **Date drafted:** 2026-12-03. **Decides:** Kim.
 
 **Context.** Kim declined a separate jail for scanners (ADR-0089) and asked instead for a server-wide list of addresses and ranges that no jail ever blocks, for example the office, a VPN or the monitoring server. Today an admin can only unblock after the fact (this ADR) or edit fail2ban's files over SSH (ADR-0021). fail2ban already has the setting for it, `ignoreip`, and Hostashi already writes one for the trusted proxies of the sites (ADR-0059): the file `/etc/fail2ban/jail.d/hostashi-proxies.local`, which replaces the installer's `ignoreip` in `[DEFAULT]` for every jail [V: `internal/f2bproxies`]. No jail of the installer sets its own `ignoreip` [V: `packaging/fail2ban/hostashi.conf`], so the value applies to all four.
 
@@ -100,7 +100,7 @@ No new `os/exec` shape, no migration.
 | B. A new agent operation with its own state file in the agent | Saving does not touch nginx | A second writer of the same `ignoreip` line, which must also know the proxies after a restart; more code |
 | C. `ignoreip = file:/…` with a list file fail2ban reads itself | fail2ban would pick up changes without a reload [U] | Not in the man page of fail2ban 1.1 [V: `jail.conf(5)`, Debian 13]; not boring |
 
-**Decision (recommended): A.**
+**Decision: A.**
 
 - **What an entry is.** An IPv4 or IPv6 address or a CIDR range, with an optional note of at most 100 characters on one line. The note stays in the panel; only the addresses reach the agent and the file. At most 100 entries.
 - **What is refused,** in the panel and again in the agent (`agentapi.CheckNeverBan`): text that is not an address or range, zones and IPv4-mapped IPv6 addresses; ranges wider than **/16 (IPv4)** or **/32 (IPv6)**, so `0.0.0.0/0`, `::/0` or a `/8` can never switch fail2ban off; loopback (always ignored already), link-local, multicast and unspecified addresses; the same range twice. Ranges wider than /24 or /48 are allowed, and the form warns that nobody in them is ever blocked. Addresses are stored in canonical form (`203.0.113.9/24` becomes `203.0.113.0/24`, `198.51.100.7/32` becomes `198.51.100.7`).

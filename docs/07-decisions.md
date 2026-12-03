@@ -518,7 +518,7 @@ These questions were asked before the first line of code. They are all answered:
 
 ## ADR-0078 fail2ban bans in the panel
 
-**Full text (status Accepted, 2026-11-26, by Kim):** [adr/0078](adr/0078-fail2ban-bans-in-the-panel.md). Summary: a card "Blocked addresses" on the Firewall page shows the four Hostashi jails and their banned addresses, and admins can unblock an address. A new `os/exec` exception `internal/f2bctl` runs only `/usr/bin/fail2ban-client` with three fixed argument shapes; the address is checked with `netip`. Decided by Kim on 2026-11-26: on the Firewall page, unblock in all jails at once, in v1. Addendum 2 (Proposed, 2026-12-03): a server-wide never-block list of addresses and ranges (at most /16 or /32 wide) that goes into the existing fail2ban `ignoreip` file with `web.apply`; no migration, no new agent operation.
+**Full text (status Accepted, 2026-11-26, by Kim):** [adr/0078](adr/0078-fail2ban-bans-in-the-panel.md). Summary: a card "Blocked addresses" on the Firewall page shows the four Hostashi jails and their banned addresses, and admins can unblock an address. A new `os/exec` exception `internal/f2bctl` runs only `/usr/bin/fail2ban-client` with three fixed argument shapes; the address is checked with `netip`. Decided by Kim on 2026-11-26: on the Firewall page, unblock in all jails at once, in v1. Addendum 2 (Accepted, Kim, 2026-12-03): a server-wide never-block list of addresses and ranges (at most /16 or /32 wide) that goes into the existing fail2ban `ignoreip` file with `web.apply`; no migration, no new agent operation.
 
 ## ADR-0079 Website and documentation with Zensical, self-hosted on Hostashi
 
