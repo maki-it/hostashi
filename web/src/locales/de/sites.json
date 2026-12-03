@@ -318,7 +318,10 @@
     "backupsWarnText": "Der nächste Backup-Lauf entfernt alle Snapshots dieser Site, Dateien und Datenbanken. <b>Danach lassen sie sich nicht wiederherstellen.</b> Bis zu diesem Lauf kannst du sie auf der Backup-Seite unter Gelöschte Sites behalten.",
     "confirmHintBackups": "Die Site wird mit ihren Dateien, Datenbanken und Backups gelöscht. Das lässt sich nicht rückgängig machen.",
     "backupsFailed": "Die Site ist gelöscht, ihre Backups aber nicht",
-    "backupsFailedText": "Lösch sie auf der <a>Backup-Seite</a> unter Gelöschte Sites."
+    "backupsFailedText": "Lösch sie auf der <a>Backup-Seite</a> unter Gelöschte Sites.",
+    "unfinished": "Das Löschen dieser Site wurde nicht abgeschlossen",
+    "unfinishedText": "Die Site ist schon offline, aber ein Teil liegt noch auf dem Server, etwa ihre Dateien oder ihr Account. Lösch sie erneut, um den Rest zu entfernen.",
+    "again": "{{site}} erneut löschen"
   },
   "confirm": {
     "type": "Zur Bestätigung <code>{{name}}</code> eingeben",

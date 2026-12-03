@@ -318,7 +318,10 @@
     "backupsWarnText": "The next backup run removes every snapshot of this site, files and databases. <b>Once removed, they cannot be restored.</b> Until that run you can keep them on the Backups page under Deleted sites.",
     "confirmHintBackups": "The site is deleted with its files, its databases and its backups. This cannot be undone.",
     "backupsFailed": "The site is deleted, but its backups are not",
-    "backupsFailedText": "Delete them on the <a>Backups page</a> under Deleted sites."
+    "backupsFailedText": "Delete them on the <a>Backups page</a> under Deleted sites.",
+    "unfinished": "Deleting this site did not finish",
+    "unfinishedText": "The site is offline already, but some of it is left on the server, such as its files or its account. Delete it again to remove the rest.",
+    "again": "Delete {{site}} again"
   },
   "confirm": {
     "type": "Type <code>{{name}}</code> to confirm",

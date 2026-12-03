@@ -808,6 +808,24 @@ describe("SitePage", () => {
     expect(within(tabs).getByRole("tab", { name: "App" })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("offers to delete a site again whose delete stopped halfway", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch({
+      ...php,
+      "GET /api/v1/sites": { body: { sites: [{ ...blog, state: "deleting" }] } },
+      "DELETE /api/v1/sites/blog": { status: 409, body: { error: { code: "precondition", message: "site user still has running processes" } } },
+    });
+    render(<PageHarness />);
+    const danger = await screen.findByRole("region", { name: "Danger zone" });
+    expect(within(danger).queryByRole("region", { name: "Availability" })).not.toBeInTheDocument();
+    expect(within(danger).getByText("Deleting this site did not finish")).toBeInTheDocument();
+    await user.click(within(danger).getByRole("button", { name: "Delete blog again" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
+    // A failed try says why and can be repeated.
+    expect(await within(danger).findByText(/running processes/)).toBeInTheDocument();
+    expect(within(danger).getByRole("button", { name: "Delete blog again" })).toBeEnabled();
+  });
+
   it("shows the WordPress tab only for WordPress or an empty web root", async () => {
     const user = userEvent.setup();
     mockFetch({
