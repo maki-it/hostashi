@@ -81,7 +81,7 @@ Index of all architecture decision records; the full texts are in [`adr/`](adr/)
 | 0075 | Wildcard domains for reverse proxy and redirect sites | Accepted on 2026-11-26 ([adr/0075](adr/0075-wildcard-domains-for-proxy-and-redirect-sites.md)) | Planned for 1.1 |
 | 0076 | DNS-01 certificates via DNS provider APIs | Accepted on 2026-11-26 ([adr/0076](adr/0076-dns-01-certificates-via-dns-provider-apis.md)) | Planned for 1.1 |
 | 0077 | Automatic security updates for pinned runtimes | Accepted on 2026-11-26 ([adr/0077](adr/0077-automatic-security-updates-for-pinned-runtimes.md)) | |
-| 0078 | fail2ban bans in the panel | Accepted on 2026-11-26 ([adr/0078](adr/0078-fail2ban-bans-in-the-panel.md)) | |
+| 0078 | fail2ban bans in the panel | Accepted on 2026-11-26, addendum 2 on 2026-12-03 ([adr/0078](adr/0078-fail2ban-bans-in-the-panel.md)) | |
 | 0079 | Website and documentation with Zensical, self-hosted on Hostashi | Accepted on 2026-11-28 ([adr/0079](adr/0079-website-and-docs-with-zensical.md)) | |
 | 0080 | WordPress management after the install | Accepted on 2026-11-29 ([adr/0080](adr/0080-wordpress-management-after-install.md)) | |
 | 0081 | S3-compatible object storage as a backup target | Accepted on 2026-11-29 ([adr/0081](adr/0081-s3-object-storage-as-backup-target.md)) | |
