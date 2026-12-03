@@ -19,10 +19,10 @@ import (
 // Rules for the text:
 //   - "\n-- \n" starts the footer.
 //   - Paragraphs are split by an empty line; lines inside one stay lines.
-//   - A paragraph that is only an http(s) link becomes a button labelled
+//   - A paragraph that is only an http(s) link becomes a button labeled
 //     with Message.Action (or a generic label), with the link written out
 //     below it.
-//   - A paragraph "Label: link" becomes a button labelled Label.
+//   - A paragraph "Label: link" becomes a button labeled Label.
 //
 // Every value is escaped by html/template; only http and https links
 // become href attributes.
