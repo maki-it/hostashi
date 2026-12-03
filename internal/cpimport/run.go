@@ -199,7 +199,9 @@ func run(ctx context.Context, cfg RunConfig, r Import, progress func(string, tra
 	}
 	defer conn.Close()
 
-	client, err := sftp.NewClient(conn)
+	// UseFstat: a file's size for the concurrent read comes from the open
+	// handle, not from its name, which the old side could swap meanwhile.
+	client, err := sftp.NewClient(conn, sftp.UseFstat(true))
 	if err != nil {
 		return st, dumps, fmt.Errorf("sftp: %w", err)
 	}

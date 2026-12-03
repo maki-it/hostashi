@@ -323,7 +323,7 @@ func (c *copier) file(rpath, rel string, parent int, fi fs.FileInfo) error {
 
 	n, err := c.replace(parent, name, func(tmp int) (int64, error) {
 		// The fd stays owned by replace, which closes it.
-		n, err := io.Copy(fdWriter(tmp), ctxReader{c.ctx, f})
+		n, err := c.copyFile(fdWriter(tmp), f)
 		if err == nil {
 			err = unix.Fchmod(tmp, fileMode(fi))
 		}
@@ -566,6 +566,37 @@ func orDot(rel string) string {
 	}
 
 	return rel
+}
+
+// copyFile copies an open remote file to w. An SFTP file writes itself
+// with many read requests in flight (pkg/sftp File.WriteTo), so a large
+// file is bound by the bandwidth and not by one round trip per 32 KiB
+// read; the cancel check then sits on the writing side.
+func (c *copier) copyFile(w io.Writer, f File) (int64, error) {
+	if wt, ok := f.(io.WriterTo); ok {
+		n, err := wt.WriteTo(ctxWriter{c.ctx, w})
+		if err == nil {
+			err = c.ctx.Err()
+		}
+
+		return n, err
+	}
+
+	return io.Copy(w, ctxReader{c.ctx, f})
+}
+
+// ctxWriter stops a long copy when the run is canceled.
+type ctxWriter struct {
+	ctx context.Context //nolint:containedctx // per write
+	w   io.Writer
+}
+
+func (w ctxWriter) Write(p []byte) (int, error) {
+	if err := w.ctx.Err(); err != nil {
+		return 0, err
+	}
+
+	return w.w.Write(p)
 }
 
 // ctxReader stops a long copy when the run is canceled.
