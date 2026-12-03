@@ -2340,7 +2340,13 @@ function DumpLoads({ id }: { id: string }) {
     void load();
   }, [load]);
 
-  const running = loads?.some((l) => l.job?.state === "running") ?? false;
+  // The panel starts the loads a few seconds after the import is done, so
+  // an empty list or a dump without a load yet is read again too, not only
+  // a running load.
+  const running =
+    loads !== null &&
+    (loads.length === 0 ||
+      loads.some((l) => l.job?.state === "running" || (!l.job && !l.error)));
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => void load(), 3000);

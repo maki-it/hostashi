@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -9,7 +10,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Migrate } from "./Migrate";
 import type { ImportJob, Plan, PlanSite, SourceInfo } from "./cloudpanel";
 import { setLanguage } from "./i18n";
@@ -73,6 +74,10 @@ function Harness({ initial = "" }: { initial?: string }) {
   const [query, setQuery] = useState(new URLSearchParams(initial));
   return <Migrate query={query} onQuery={setQuery} />;
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("Migrate", () => {
   it("connects the old server and confirms its host key", async () => {
@@ -965,6 +970,93 @@ describe("Migrate", () => {
     );
     expect(table.getByRole("link", { name: "shop" })).toBeInTheDocument();
     expect(table.queryByRole("link", { name: "blog" })).not.toBeInTheDocument();
+  });
+
+  it("reads the dump loads again until they are done", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const report = { id: "r1", sites: 1, createdAt: "2026-11-19T09:00:00Z" };
+    const done: ImportJob = {
+      id: "imp9",
+      site: "shop",
+      remoteUser: "shop",
+      docRoot: "/home/shop/htdocs/shop.example",
+      dir: "cloudpanel-import",
+      state: "done",
+      created: "2026-11-19T10:00:00Z",
+      finished: "2026-11-19T10:00:05Z",
+      files: 3,
+      bytes: 30,
+      unchanged: 0,
+      deleted: 0,
+      skipped: 0,
+      databases: [{ from: "shop", to: "shop" }],
+      dumps: ["cloudpanel-import-db/shop.sql"],
+    };
+    const load = (state?: "running" | "done") => ({
+      database: "shop",
+      path: "cloudpanel-import-db/shop.sql",
+      ...(state && {
+        job: {
+          id: "j1",
+          state,
+          started: "2026-11-19T10:00:10Z",
+          ...(state === "done" && { finished: "2026-11-19T10:00:20Z" }),
+        },
+      }),
+    });
+    // The panel starts the loads a few seconds after the import is done.
+    const answers = [[], [load()], [load("running")], [load("done")]];
+    let stage = 0;
+    const calls = mockFetch({
+      [`GET ${base}/source`]: { body: readySource },
+      [`GET ${base}/reports/r1`]: {
+        body: {
+          ...report,
+          plan: plan([
+            { ...planSite("shop", "skip"), reasons: exists, exists: true },
+          ]),
+        },
+      },
+      "GET /api/v1/php/versions": {
+        body: { installed: ["8.3"], supported: ["8.3"], legacy: [] },
+      },
+      "GET /api/v1/databases": { body: { databases: [] } },
+      [`GET ${base}/imports`]: { body: { imports: [done] } },
+      [`GET ${base}/imports?site=shop`]: { body: { imports: [done] } },
+      [`GET ${base}/sites/shop/cutover`]: noCutover,
+      [`GET ${base}/sites/shop/leftovers`]: { body: { leftovers: [] } },
+      [`GET ${base}/imports/imp9`]: { body: done },
+      [`GET ${base}/imports/imp9/loads`]: () => ({
+        body: { loads: answers[stage] },
+      }),
+    });
+    render(<Harness initial="report=r1&site=shop" />);
+    const status = within(
+      await screen.findByRole("region", { name: "Import of shop" }),
+    );
+    const loads = within(
+      await status.findByRole("group", { name: "Database loads" }),
+    );
+    expect(
+      await loads.findByText(
+        "The dumps are loaded into the databases shortly.",
+      ),
+    ).toBeInTheDocument();
+    for (const word of ["Not started", "Loading…", "Loaded"]) {
+      stage++;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      expect(await loads.findByText(word)).toBeInTheDocument();
+    }
+    // Once all loads are done, they are not read again.
+    const reads = () =>
+      calls.filter((c) => c.path === `${base}/imports/imp9/loads`).length;
+    const before = reads();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(9000);
+    });
+    expect(reads()).toBe(before);
   });
 
   it("creates the databases a site does not have yet and shows their passwords once", async () => {
