@@ -121,7 +121,10 @@ var builtins = []Profile{
 	{
 		Name: TYPO3, Title: "TYPO3", Type: "php", MinPHP: "8.2", WebDir: "public",
 		Hardening: hardening(agentapi.WebHardening{NoPHPDirs: []string{"fileadmin", "typo3temp"}}), PageCache: agentapi.PageCachePHP,
-		Checklist: []string{"For a composer installation; the site serves its public folder."},
+		Checklist: []string{
+			"For a composer installation; the site serves its public folder.",
+			"TYPO3 rate limits failed logins itself (backend 5, frontend 10 per 15 minutes and address), so no PHP file is rate limited here.",
+		},
 	},
 	{
 		Name: Drupal, Title: "Drupal", Type: "php", MinPHP: "8.3", WebDir: "web",
