@@ -22,7 +22,7 @@ func TestCheckNeverBan(t *testing.T) {
 		"":                "not an IP",
 		"example.com":     "not an IP",
 		"198.51.100.300":  "not an IP",
-		"198.51.100.7 ":   "not an IP",
+		"198.51.100.7,8":  "not an IP",
 		"198.51.100.7/33": "not an IP",
 		"0.0.0.0/0":       "too wide",
 		"10.0.0.0/8":      "too wide",
