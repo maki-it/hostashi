@@ -101,7 +101,7 @@ The other server gets the visitor's address in `X-Forwarded-For` and `X-Real-IP`
 
 ![The nginx tab of a reverse proxy site](images/site-proxy-nginx.png)
 
-Admins can add nginx directives under **Operations → nginx**, for example a longer timeout or an extra header. A reverse proxy site has no files, so `root`, `alias`, `try_files` and similar directives are refused. Hostashi sets `proxy_pass`, the HTTP version and the forwarded headers in its own `location /`; the field **Inside location /** cannot set them again.
+Admins can add nginx directives under **Operations → nginx**, for example a longer timeout or an extra header. A reverse proxy site has no files, so `root`, `alias`, `try_files` and similar directives are refused. Hostashi sets `proxy_pass`, the HTTP version and the forwarded headers in its own `location /`; the field **Inside location /** cannot set them again. The tab shows the saved snippets; **Edit snippets** opens them for changes, and **Format** under each field puts one directive on each line and indents blocks, without changing words, quotes or comments.
 
 For a path with its own settings, write a `location` with a `proxy_pass` to the site's own target, exactly as shown in the tab (scheme, host and port, optionally a path). Hostashi then sends it to the same checked addresses, with the same headers and certificate check as the rest of the site. A WebSocket path that stays open for an hour:
 

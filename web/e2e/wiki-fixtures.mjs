@@ -658,6 +658,7 @@ const routes = [
     root: "proxy_read_timeout 120s;\n",
     updatedAt: "2026-12-01T15:40:00Z",
   })],
+  ["GET", /^\/sites\/blog\/snippets$/, () => ({ server: "", root: "", updatedAt: "2026-11-19T08:00:00Z" })],
   ["GET", /^\/sites\/blog\/cron$/, () => ({ jobs: cronJobs, statusKnown: true })],
   ["GET", /^\/sites\/shop\/cron$/, () => ({ jobs: shopCron, statusKnown: true })],
   ["GET", /^\/sites\/[^/]+\/cron$/, () => ({ jobs: [], statusKnown: true })],
