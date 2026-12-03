@@ -640,6 +640,8 @@ func registerSites(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 		s, err := svc.Create(ctx, p.User.ID, hosting.CreateRequest{
 			Name: in.Name, Title: in.Title, Pool: in.Pool, PHP: in.PHP, Domains: in.Domains, TLS: in.TLS, HSTS: in.HSTS, Headers: in.Headers, Redirect: redirect, Proxy: proxy, App: app,
 			Profile: in.Profile,
+			// An agency creates sites but may not reach the private network.
+			ProxyPrivate: authz.Allowed(authz.Role(p.User.Role), "sites.proxy.private:write"),
 		})
 		if err != nil {
 			headersFail(log, w, err, "create site")

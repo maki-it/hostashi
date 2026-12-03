@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"runtime"
 	"strings"
 	"unicode/utf8"
 
@@ -45,6 +46,24 @@ const (
 	// MaxPasswordBytes bounds the hashing work per request.
 	MaxPasswordBytes = 256
 )
+
+// hashSlots bounds the Argon2id hashes that run at once. Each one holds
+// its memory cost (64 MiB) while it runs, and the login rate limiters
+// count a failure only once its hash is done, so a burst of parallel
+// logins could otherwise take gigabytes and end the panel. Further hashes
+// wait for a slot.
+var hashSlots = make(chan struct{}, max(1, min(runtime.NumCPU(), 4)))
+
+// argonIDKey is argon2.IDKey; tests replace it to watch the slots.
+var argonIDKey = argon2.IDKey
+
+// idKey computes an Argon2id key in one of the hashSlots.
+func idKey(password, salt []byte, t, m uint32, p uint8, keyLen uint32) []byte {
+	hashSlots <- struct{}{}
+	defer func() { <-hashSlots }()
+
+	return argonIDKey(password, salt, t, m, p, keyLen)
+}
 
 // ErrWeakPassword is returned for passwords outside the allowed length.
 var ErrWeakPassword = fmt.Errorf("password must be %d to %d bytes long and at least %d characters",
@@ -84,7 +103,7 @@ func HashPassword(password string) (string, error) {
 		return "", fmt.Errorf("auth: %w", err)
 	}
 
-	key := argon2.IDKey([]byte(password), salt, hashCost.time, hashCost.memoryKiB, argonThreads, argonKeyLen)
+	key := idKey([]byte(password), salt, hashCost.time, hashCost.memoryKiB, argonThreads, argonKeyLen)
 	enc := base64.RawStdEncoding
 
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
@@ -136,7 +155,7 @@ func VerifyPassword(hash, password string) (bool, error) {
 		return false, ErrBadHash
 	}
 
-	got := argon2.IDKey([]byte(password), salt, t, m, p, uint32(len(want))) //nolint:gosec // len(want) <= 64
+	got := idKey([]byte(password), salt, t, m, p, uint32(len(want))) //nolint:gosec // len(want) <= 64
 
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }

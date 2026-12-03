@@ -310,6 +310,10 @@ type CreateRequest struct {
 	// Proxy makes the site a reverse proxy without a Linux account
 	// (ADR-0054), with the same rules as Redirect.
 	Proxy *store.SiteProxy
+	// ProxyPrivate allows a Proxy target in a private network, which only
+	// admins and managers may set (sites.proxy.private:write); without it
+	// such a target is ErrProxyPrivate.
+	ProxyPrivate bool
 	// App makes the site a Node.js site (ADR-0054): an account and files,
 	// no PHP, its app on a loopback port the store hands out. Its Node.js
 	// line must be installed. Port and Stopped are ignored. An App without
@@ -535,7 +539,7 @@ func (s *Service) Create(ctx context.Context, actor int64, req CreateRequest) (s
 	}
 
 	if req.Proxy != nil {
-		if err := s.checkProxy(ctx, *req.Proxy, domains); err != nil {
+		if err := s.checkProxy(ctx, *req.Proxy, domains, req.ProxyPrivate); err != nil {
 			return store.Site{}, err
 		}
 	}

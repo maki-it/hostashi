@@ -459,7 +459,7 @@ func siteCreator(sites *hosting.Service, log *slog.Logger) cpmigrate.SiteCreator
 
 		// A reverse proxy site has no account: nothing else comes with it.
 		if s.Proxy != "" {
-			if _, err := sites.Create(ctx, actor, hosting.CreateRequest{Name: s.Name, Domains: s.Domains, Proxy: &store.SiteProxy{Target: s.Proxy}}); err != nil {
+			if _, err := sites.Create(ctx, actor, hosting.CreateRequest{Name: s.Name, Domains: s.Domains, Proxy: &store.SiteProxy{Target: s.Proxy}, ProxyPrivate: true}); err != nil {
 				return cpmigrate.Created{}, err
 			}
 

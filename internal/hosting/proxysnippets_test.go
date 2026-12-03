@@ -13,7 +13,7 @@ func TestProxySiteSnippets(t *testing.T) {
 	s, ag, _ := newService(t)
 	ctx := t.Context()
 
-	if _, err := s.Create(ctx, 1, CreateRequest{Name: "app", Domains: []string{"app.example.com"}, Proxy: &store.SiteProxy{Target: "http://10.0.0.5:8080/base"}}); err != nil {
+	if _, err := s.Create(ctx, 1, CreateRequest{Name: "app", Domains: []string{"app.example.com"}, Proxy: &store.SiteProxy{Target: "http://10.0.0.5:8080/base"}, ProxyPrivate: true}); err != nil {
 		t.Fatal(err)
 	}
 

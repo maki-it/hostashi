@@ -227,6 +227,21 @@ func (a authn) reaches(w http.ResponseWriter, r *http.Request, p auth.Principal,
 	return ok
 }
 
+// reachesOther reports whether the principal reaches a second site of a
+// request, such as the source of a staging clone: a token's site list and
+// the role's sites, without writing an answer.
+func (a authn) reachesOther(r *http.Request, p auth.Principal, site string) (bool, error) {
+	if !p.TokenReaches(site) {
+		return false, nil
+	}
+
+	if authz.SeesAllSites(authz.Role(p.User.Role)) {
+		return true, nil
+	}
+
+	return a.svc.HasSiteGrant(r.Context(), p.User.ID, site)
+}
+
 // siteFilter returns a function that reports whether the principal sees a
 // site, for filtering lists: the role's sites, narrowed by a token's site
 // list. nil means every site.

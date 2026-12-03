@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"github.com/maki-it/hostashi/internal/auth"
+	"github.com/maki-it/hostashi/internal/authz"
 	"github.com/maki-it/hostashi/internal/hosting"
 	"github.com/maki-it/hostashi/internal/openapi"
 	"github.com/maki-it/hostashi/internal/store"
@@ -93,6 +94,10 @@ func registerSiteType(mux *routeMux, a authn, svc *hosting.Service, log *slog.Lo
 
 			return
 		}
+
+		// An agency changes the type of its sites but may not reach the
+		// private network through a proxy target.
+		req.ProxyPrivate = authz.Allowed(authz.Role(p.User.Role), "sites.proxy.private:write")
 
 		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
 		defer cancel()

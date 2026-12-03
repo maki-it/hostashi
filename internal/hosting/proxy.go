@@ -47,10 +47,17 @@ func (s *Service) proxyAddrs(ctx context.Context, target string, domains []strin
 }
 
 // checkProxy checks the proxy of a site with these domains: the target as
-// written and every address its name resolves to now.
-func (s *Service) checkProxy(ctx context.Context, p store.SiteProxy, domains []string) error {
-	if _, err := s.proxyAddrs(ctx, p.Target, domains); err != nil {
+// written and every address its name resolves to now. Without private, a
+// target that is or resolves to an address in a private network is
+// ErrProxyPrivate, as in SetProxy.
+func (s *Service) checkProxy(ctx context.Context, p store.SiteProxy, domains []string, private bool) error {
+	addrs, err := s.proxyAddrs(ctx, p.Target, domains)
+	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+
+	if a := privateProxyAddr(addrs); a != "" && !private {
+		return fmt.Errorf("%w: %s", ErrProxyPrivate, a)
 	}
 
 	return nil
@@ -108,13 +115,8 @@ func (s *Service) SetProxy(ctx context.Context, actor int64, name string, p stor
 		return store.Site{}, ErrSiteType
 	}
 
-	addrs, err := s.proxyAddrs(ctx, p.Target, site.AllDomains())
-	if err != nil {
-		return store.Site{}, fmt.Errorf("%w: %w", ErrInvalid, err)
-	}
-
-	if a := privateProxyAddr(addrs); a != "" && !private {
-		return store.Site{}, fmt.Errorf("%w: %s", ErrProxyPrivate, a)
+	if err := s.checkProxy(ctx, p, site.AllDomains(), private); err != nil {
+		return store.Site{}, err
 	}
 
 	old, err := s.st.SetSiteProxy(ctx, name, p, s.now())
