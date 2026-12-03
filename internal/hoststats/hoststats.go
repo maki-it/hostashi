@@ -2,7 +2,8 @@
 
 // Package hoststats reads the server's counters for the dashboard
 // (ADR-0052): CPU times, memory, load and uptime from /proc, network
-// counters from /proc/net/dev and file system sizes through statfs. It only
+// counters from /proc/net/dev, file system sizes through statfs and the
+// I/O counters of their block devices from /proc/diskstats. It only
 // reads, keeps nothing and never starts a process.
 package hoststats
 
@@ -39,6 +40,8 @@ type Reader struct {
 	Root string
 	// Statfs defaults to unix.Statfs.
 	Statfs func(path string, st *unix.Statfs_t) error
+	// Stat defaults to unix.Stat; it gives the device a mount is on.
+	Stat func(path string, st *unix.Stat_t) error
 }
 
 func (r Reader) path(p string) string {
@@ -125,6 +128,20 @@ func (r Reader) disks(mounts []Mount) []agentapi.HostDisk {
 		statfs = unix.Statfs
 	}
 
+	stat := r.Stat
+	if stat == nil {
+		stat = unix.Stat
+	}
+
+	// Without /proc/diskstats the disks are still measured, only without
+	// I/O.
+	var devs map[[2]uint32]agentapi.HostDiskIO
+	if len(mounts) > 0 {
+		if b, err := r.read("/proc/diskstats"); err == nil {
+			devs = ParseDiskstats(b)
+		}
+	}
+
 	out := []agentapi.HostDisk{}
 	seen := map[uint64]bool{} // one row per file system, by its ID
 
@@ -146,13 +163,24 @@ func (r Reader) disks(mounts []Mount) []agentapi.HostDisk {
 		seen[id] = true
 
 		bs := uint64(st.Bsize) //nolint:gosec // block size is positive
-		out = append(out, agentapi.HostDisk{
+		d := agentapi.HostDisk{
 			Name:        m.Name,
 			TotalBytes:  st.Blocks * bs,
 			FreeBytes:   st.Bavail * bs,
 			TotalInodes: st.Files,
 			FreeInodes:  st.Ffree,
-		})
+		}
+
+		// btrfs, ZFS and tmpfs have a device number without a line in
+		// /proc/diskstats: no I/O for them.
+		var sd unix.Stat_t
+		if err := stat(m.Path, &sd); err == nil {
+			if io, ok := devs[[2]uint32{unix.Major(sd.Dev), unix.Minor(sd.Dev)}]; ok {
+				d.IO = &io
+			}
+		}
+
+		out = append(out, d)
 	}
 
 	return out
@@ -297,6 +325,51 @@ func ParseUptime(b []byte) (float64, error) {
 // ifaceRe is what the panel may see of an interface name (Linux allows 15
 // bytes of nearly anything; odd names are left out).
 var ifaceRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,15}$`)
+
+// sectorSize is the unit of the sector counters of /proc/diskstats,
+// whatever the device's own sector size [V: kernel
+// Documentation/admin-guide/iostats.rst].
+const sectorSize = 512
+
+// ParseDiskstats reads /proc/diskstats into the counters of every device
+// and partition by major and minor number. Lines it cannot read are left
+// out.
+func ParseDiskstats(b []byte) map[[2]uint32]agentapi.HostDiskIO {
+	out := map[[2]uint32]agentapi.HostDiskIO{}
+
+	for line := range bytes.SplitSeq(b, []byte("\n")) {
+		f := strings.Fields(string(line))
+		if len(f) < 14 {
+			continue
+		}
+
+		var v [5]uint64
+
+		ok := true
+
+		// major, minor, sectors read, sectors written, io_ticks
+		for i, idx := range []int{0, 1, 5, 9, 12} {
+			n, err := strconv.ParseUint(f[idx], 10, 64)
+			if err != nil {
+				ok = false
+
+				break
+			}
+
+			v[i] = n
+		}
+
+		if !ok || v[0] > 1<<32-1 || v[1] > 1<<32-1 {
+			continue
+		}
+
+		out[[2]uint32{uint32(v[0]), uint32(v[1])}] = agentapi.HostDiskIO{
+			ReadBytes: v[2] * sectorSize, WriteBytes: v[3] * sectorSize, BusyMs: v[4],
+		}
+	}
+
+	return out
+}
 
 // ParseNetDev reads /proc/net/dev: every interface except lo, at most
 // agentapi.MaxHostNets, in file order.

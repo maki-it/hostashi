@@ -142,12 +142,43 @@ func TestParseNetDev(t *testing.T) {
 	}
 }
 
+// diskstatsFixture is from a Debian 13 VM with LVM, shortened [V].
+const diskstatsFixture = `   7       0 loop0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   8       0 sda 9000 10 400000 5000 20000 30 800000 9000 0 12000 14000 0 0 0 0 0 0
+   8       1 sda1 8000 10 300000 4000 19000 30 700000 8000 0 11000 12000 0 0 0 0 0 0
+   8      16 sdb 100 0 2048 50 200 0 4096 80 2 345 130
+ 253       0 dm-0 7000 0 200000 3000 18000 0 600000 7000 0 10000 10000 0 0 0 0 0 0
+   x       1 broken 1 2 3 4 5 6 7 8 9 10 11 12 13 14
+   8      32 short 1 2 3
+`
+
+func TestParseDiskstats(t *testing.T) {
+	d := ParseDiskstats([]byte(diskstatsFixture))
+
+	if len(d) != 5 {
+		t.Fatalf("got %d devices: %+v", len(d), d)
+	}
+
+	if got := d[[2]uint32{8, 1}]; got != (agentapi.HostDiskIO{ReadBytes: 300000 * 512, WriteBytes: 700000 * 512, BusyMs: 11000}) {
+		t.Fatalf("sda1: %+v", got)
+	}
+
+	// Kernels before 4.18 have 14 fields; still read.
+	if got := d[[2]uint32{8, 16}]; got != (agentapi.HostDiskIO{ReadBytes: 2048 * 512, WriteBytes: 4096 * 512, BusyMs: 345}) {
+		t.Fatalf("sdb: %+v", got)
+	}
+
+	if len(ParseDiskstats(nil)) != 0 {
+		t.Fatal("empty file")
+	}
+}
+
 func writeProc(t *testing.T, root string) {
 	t.Helper()
 
 	for p, c := range map[string]string{
 		"proc/stat": statFixture, "proc/meminfo": meminfoFixture, "proc/loadavg": "1.00 0.50 0.25 1/1 1\n",
-		"proc/uptime": "100.5 50\n", "proc/net/dev": netFixture,
+		"proc/uptime": "100.5 50\n", "proc/net/dev": netFixture, "proc/diskstats": diskstatsFixture,
 	} {
 		f := filepath.Join(root, p)
 		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
@@ -180,6 +211,17 @@ func TestRead(t *testing.T) {
 		}
 
 		return nil
+	}, Stat: func(p string, st *unix.Stat_t) error {
+		switch p {
+		case "/":
+			st.Dev = unix.Mkdev(253, 0) // LVM
+		case "/srv/data":
+			st.Dev = unix.Mkdev(0, 42) // btrfs: no line in diskstats
+		default:
+			return errors.New("no such file")
+		}
+
+		return nil
 	}}
 
 	s, err := r.Read([]Mount{{"root", "/"}, {"default", "/home"}, {"data", "/srv/data"}, {"gone", "/mnt/gone"}})
@@ -191,8 +233,28 @@ func TestRead(t *testing.T) {
 		t.Fatalf("%+v", s)
 	}
 
-	if len(s.Disks) != 2 || s.Disks[0] != (agentapi.HostDisk{Name: "root", TotalBytes: 4096000, FreeBytes: 1638400, TotalInodes: 50, FreeInodes: 20}) || s.Disks[1].Name != "data" || s.Disks[1].FreeBytes != 5120 {
+	root0 := s.Disks[0]
+	root0.IO = nil
+
+	if len(s.Disks) != 2 || root0 != (agentapi.HostDisk{Name: "root", TotalBytes: 4096000, FreeBytes: 1638400, TotalInodes: 50, FreeInodes: 20}) || s.Disks[1].Name != "data" || s.Disks[1].FreeBytes != 5120 {
 		t.Fatalf("%+v", s.Disks)
+	}
+
+	if io := s.Disks[0].IO; io == nil || *io != (agentapi.HostDiskIO{ReadBytes: 200000 * 512, WriteBytes: 600000 * 512, BusyMs: 10000}) {
+		t.Fatalf("root I/O: %+v", io)
+	}
+
+	if s.Disks[1].IO != nil {
+		t.Fatalf("btrfs I/O: %+v", s.Disks[1].IO)
+	}
+
+	// Without /proc/diskstats the disks stay, without I/O.
+	if err := os.Remove(filepath.Join(root, "proc/diskstats")); err != nil {
+		t.Fatal(err)
+	}
+
+	if s, err = r.Read([]Mount{{"root", "/"}}); err != nil || len(s.Disks) != 1 || s.Disks[0].IO != nil {
+		t.Fatalf("%+v %v", s.Disks, err)
 	}
 
 	// A missing /proc file is an error, not an empty sample.

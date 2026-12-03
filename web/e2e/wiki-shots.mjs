@@ -37,6 +37,29 @@ const siteAction = async (page, item) => {
 const shots = [
   { name: "sites", hash: "#/sites", ready: "table" },
   {
+    name: "dashboard-io",
+    hash: "#/",
+    ready: "text=/Disk I\\/O|Datenträger-I\\/O/",
+    act: async (page) => {
+      await page.getByRole("heading", { name: /^(Disk I\/O|Datenträger-I\/O)/ }).evaluate((h) => {
+        h.style.scrollMarginTop = "96px";
+        h.scrollIntoView({ block: "start" });
+      });
+    },
+  },
+  {
+    name: "dashboard",
+    hash: "#/",
+    ready: "text=/Disk I\\/O|Datenträger-I\\/O/",
+    height: 1200,
+    act: async (page) => {
+      await page.getByRole("heading", { name: /^(Server load|Serverlast)/ }).evaluate((h) => {
+        h.style.scrollMarginTop = "96px";
+        h.scrollIntoView({ block: "start" });
+      });
+    },
+  },
+  {
     name: "site-memory",
     hash: "#/sites/shop/usage",
     ready: "text=/Memory breakdown|Speicheraufteilung/",

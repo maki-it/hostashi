@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/store"
 )
 
@@ -85,5 +86,81 @@ func TestSiteBucketPeaks(t *testing.T) {
 
 	if last.CPU != 6 || last.CPUMax != 41 || last.MemMax != 50 || last.HTTPOut != 1100 || last.HTTPOutMax != 8100 || last.IOWriteMax != 800 || last.IOReadMax != 0 {
 		t.Fatalf("%+v", last)
+	}
+}
+
+// Disk I/O (ADR-0052 addendum 2): rates come from the counters of the
+// same disk in two samples; a disk without counters stays without I/O,
+// and a tier point averages the rates and keeps their peaks.
+func TestDiskIO(t *testing.T) {
+	t0 := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
+	disk := func(name string, rd, wr, busy uint64) agentapi.HostDisk {
+		return agentapi.HostDisk{Name: name, TotalBytes: 100, FreeBytes: 40, IO: &agentapi.HostDiskIO{ReadBytes: rd, WriteBytes: wr, BusyMs: busy}}
+	}
+
+	prev := agentapi.HostStats{Disks: []agentapi.HostDisk{disk("root", 1000, 2000, 100), {Name: "pool", TotalBytes: 10}, disk("new", 0, 0, 0)}}
+	cur := agentapi.HostStats{Disks: []agentapi.HostDisk{
+		disk("root", 1000+15*300, 2000+15*600, 100+1500), // 1.5 s busy in 15 s
+		{Name: "pool", TotalBytes: 10},
+		disk("new", 0, 0, 0),
+		disk("added", 5, 5, 5), // not in prev
+	}}
+	cur.Disks[2].IO = nil // counters gone (remount)
+
+	h, ok := Derive(t0, prev, t0.Add(15*time.Second), cur)
+	if !ok || len(h.Disks) != 4 {
+		t.Fatalf("%v %+v", ok, h.Disks)
+	}
+
+	if d := h.Disks[0]; !d.IO || d.Read != 300 || d.Write != 600 || d.Busy != 10 || d.Used != 60 || d.WriteMax != 600 {
+		t.Fatalf("root %+v", d)
+	}
+
+	for _, d := range h.Disks[1:] {
+		if d.IO || d.Read != 0 || d.Busy != 0 {
+			t.Fatalf("%s %+v", d.Name, d)
+		}
+	}
+
+	// A counter that went back gives no rate.
+	back := agentapi.HostStats{Disks: []agentapi.HostDisk{disk("root", 10, 2000+15*600, 100)}}
+	if h, _ := Derive(t0, prev, t0.Add(15*time.Second), back); h.Disks[0].IO {
+		t.Fatalf("reset %+v", h.Disks[0])
+	}
+
+	// Busy is capped at 100 %.
+	full := agentapi.HostStats{Disks: []agentapi.HostDisk{disk("root", 1000, 2000, 100+20000)}}
+	if h, _ := Derive(t0, prev, t0.Add(15*time.Second), full); h.Disks[0].Busy != 100 {
+		t.Fatalf("busy %+v", h.Disks[0])
+	}
+
+	var b bucket
+
+	var last store.HostSample
+
+	for i := range 4 {
+		p := store.HostSample{At: t0.Add(time.Duration(i) * SampleEvery), Disks: []store.HostDiskSample{
+			{Name: "root", Used: uint64(i), IO: true, Read: 100, Write: 10, Busy: 2},
+			{Name: "pool", Used: 7},
+		}}
+		if i == 2 {
+			p.Disks[0].Write, p.Disks[0].Busy = 410, 50
+		}
+
+		if i == 3 {
+			p.Disks[0].IO, p.Disks[0].Read, p.Disks[0].Write, p.Disks[0].Busy = false, 0, 0, 0 // a sample without rate
+		}
+
+		for _, q := range feed(&b, store.HostTier5m, p) {
+			last = q.h
+		}
+	}
+
+	if r := last.Disks[0]; !r.IO || r.Used != 3 || r.Read != 75 || r.Write != 107.5 || r.WriteMax != 410 || r.BusyMax != 50 || r.ReadMax != 100 {
+		t.Fatalf("root %+v", r)
+	}
+
+	if p := last.Disks[1]; p.IO || p.Read != 0 || p.Used != 7 {
+		t.Fatalf("pool %+v", p)
 	}
 }
