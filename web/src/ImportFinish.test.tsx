@@ -2,8 +2,8 @@
 
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
-import { Leftovers, leftoversChanged, suggest, WPConfigForm } from "./ImportFinish";
+import { describe, expect, it, vi } from "vitest";
+import { Leftovers, leftoversChanged, noConfigPollMs, suggest, WPConfigForm } from "./ImportFinish";
 import type { Leftover } from "./cloudpanel";
 import { setLanguage } from "./i18n";
 import { mockFetch } from "./test-utils";
@@ -150,5 +150,48 @@ describe("WPConfigForm", () => {
     render(<WPConfigForm site="blog" />);
     expect(await screen.findByText(/^No wp-config.php in htdocs\./)).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("finds wp-config.php once the imported files are the web root", async () => {
+    let config = false;
+    const body = () => ({
+      body: config
+        ? { state: "none", installed: true, empty: false, config: true, database: "oldblog_wp", dbUser: "oldblog_wp", dbHost: "127.0.0.1" }
+        : { state: "none", installed: false, empty: true, config: false },
+    });
+    mockFetch({
+      ["GET " + wp]: body,
+      "GET /api/v1/databases": { body: dbs },
+      "GET /api/v1/migrations/cloudpanel/imports?site=blog": { body: imports },
+    });
+    render(<WPConfigForm site="blog" />);
+    expect(await screen.findByText(/^No wp-config.php in htdocs\./)).toBeInTheDocument();
+    config = true;
+    // Another site's swap is not this form's business.
+    act(() => leftoversChanged("shop"));
+    expect(screen.getByText(/^No wp-config.php in htdocs\./)).toBeInTheDocument();
+    act(() => leftoversChanged("blog"));
+    expect(await screen.findByRole("button", { name: "Write to wp-config.php" })).toBeInTheDocument();
+    expect(screen.getByText("127.0.0.1")).toBeInTheDocument();
+  });
+
+  it("looks for wp-config.php again now and then", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let config = false;
+    mockFetch({
+      ["GET " + wp]: () => ({
+        body: config ? { state: "none", installed: true, empty: false, config: true, database: "blog_wp" } : { state: "none", installed: false, empty: true, config: false },
+      }),
+      "GET /api/v1/databases": { body: dbs },
+      "GET /api/v1/migrations/cloudpanel/imports?site=blog": { body: imports },
+    });
+    render(<WPConfigForm site="blog" />);
+    expect(await screen.findByText(/^No wp-config.php in htdocs\./)).toBeInTheDocument();
+    config = true;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(noConfigPollMs);
+    });
+    expect(await screen.findByRole("button", { name: "Write to wp-config.php" })).toBeInTheDocument();
+    vi.useRealTimers();
   });
 });

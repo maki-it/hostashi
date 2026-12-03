@@ -13,7 +13,8 @@ import { getWordPress, setWordPressDatabase, wordPressMessage, type WordPressDat
 import { Button, Field, Notice } from "./ui";
 
 // leftoversEvent tells a shown Leftovers list of a site that a step of the
-// import added to the site's home, so it lists again.
+// import added to the site's home, so it lists again; the WordPress form
+// looks for wp-config.php again on it.
 const leftoversEvent = "hostashi:leftovers-changed";
 
 // leftoversChanged is called after a step that leaves something in the
@@ -22,6 +23,9 @@ const leftoversEvent = "hostashi:leftovers-changed";
 export function leftoversChanged(site: string) {
   window.dispatchEvent(new CustomEvent<string>(leftoversEvent, { detail: site }));
 }
+
+// How often the form looks for wp-config.php while the web root has none.
+export const noConfigPollMs = 10_000;
 
 // The file the form changes, relative to the site's home.
 const configPath = "htdocs/wp-config.php";
@@ -68,6 +72,23 @@ export function WPConfigForm({ site }: { site: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Without wp-config.php in the web root, read again once the imported
+  // files become the web root on this page, and now and then for a swap
+  // made elsewhere (another tab, the command line).
+  const missing = wp !== null && !wp.config;
+  useEffect(() => {
+    if (!missing) return;
+    const on = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === site) void load();
+    };
+    window.addEventListener(leftoversEvent, on);
+    const id = setInterval(() => void load(), noConfigPollMs);
+    return () => {
+      window.removeEventListener(leftoversEvent, on);
+      clearInterval(id);
+    };
+  }, [missing, load, site]);
 
   // While the run goes, read the state again.
   const running = started !== null && wp?.state === "running";
