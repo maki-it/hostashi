@@ -544,8 +544,6 @@
     "starting": "Starting…",
     "createStaging": "Create staging copy",
     "create": "Create copy",
-    "copied": "Copied.",
-    "copyFailed": "Copying is not possible here. Select the password and copy it by hand.",
     "beingMade": "The copy {{site}} is being made.",
     "follow": "<a>Open {{site}}</a> to follow the copy.",
     "saveTitle": "Save the password of the copy now",

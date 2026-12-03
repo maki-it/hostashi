@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ArrowLeft, ArrowRight, Copy, ListChecks, MagnifyingGlass, Plus, Trash, UploadSimple } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, ListChecks, MagnifyingGlass, Plus, Trash, UploadSimple } from "@phosphor-icons/react";
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { ApiError } from "./api";
@@ -61,6 +61,8 @@ import {
   Field,
   IconButton,
   IconLink,
+  CodeBlock,
+  CopyButton,
   CopyValue,
   Notice,
   PageHead,
@@ -143,34 +145,12 @@ export function Migrate({ query = new URLSearchParams(), onQuery = () => undefin
   );
 }
 
-async function copyText(text: string): Promise<string> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return i18n.t("common.status.copied");
-  } catch {
-    return i18n.t("migrate.copyFailed");
-  }
-}
-
 function CopyBlock({ label, text }: { label: string; text: string }) {
-  const [copied, setCopied] = useState("");
   const { t } = useTranslation();
   return (
-    <div className="ui-stack-tight">
-      <pre className="ui-code" aria-label={label}>
-        {text}
-      </pre>
-      <div className="ui-row">
-        <Button icon={<Copy size={16} aria-hidden="true" />} onClick={() => void copyText(text).then(setCopied)}>
-          {t("migrate.copy")}
-        </Button>
-        {copied && (
-          <span role="status" className="ui-hint">
-            {copied}
-          </span>
-        )}
-      </div>
-    </div>
+    <CodeBlock label={label} actions={<CopyButton icon text={text} label={t("migrate.copy", { what: label })} />}>
+      {text}
+    </CodeBlock>
   );
 }
 

@@ -62,8 +62,7 @@
     "text": "Hostashi speichert nur einen Hash und kann es nicht noch einmal anzeigen. Geht es verloren, setze ein neues.",
     "site": "Site",
     "copy": "Passwort kopieren",
-    "saved": "Ich habe es gespeichert",
-    "copyFailed": "Kopieren geht hier nicht. Markiere das Passwort und kopiere es von Hand."
+    "saved": "Ich habe es gespeichert"
   },
   "problems": {
     "noAddress": "Gib mindestens eine Adresse für die IP-Regel ein.",

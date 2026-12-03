@@ -327,6 +327,56 @@ dd > .ui-badge {
   margin-bottom: 6px;
   padding: 0;
 }
+/* A field with icon actions inside it, at the top right (in the middle
+   of a one-line input); the text keeps clear of them. */
+.ui-field-control {
+  position: relative;
+}
+.ui-field-control > .ui-input,
+.ui-field-control > .ui-code {
+  width: 100%;
+  padding-right: 48px;
+}
+.ui-field-control:has(.ui-field-actions > :nth-child(2)) > .ui-input,
+.ui-field-control:has(.ui-field-actions > :nth-child(2)) > .ui-code {
+  padding-right: 82px;
+}
+.ui-field-actions {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.ui-field-control:has(> input) > .ui-field-actions {
+  top: 50%;
+  transform: translateY(-50%);
+}
+.ui-field-actions .ui-icon-btn {
+  width: 30px;
+  height: 30px;
+}
+/* The actions sit at the right edge: their tooltips open to the left. */
+.ui-field-actions .ui-icon-btn::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+/* "Copy by hand" opens below the button instead of covering the text. */
+.ui-field-actions .ui-hint {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 10;
+  width: max-content;
+  max-width: 16rem;
+  margin: 0;
+  padding: 4px 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
 .ui-field > label,
 .ui-field-label,
 .ui-fieldset > legend {

@@ -67,7 +67,6 @@
     "label": "Certificate signing request",
     "hint": "Waiting for its certificate. Creating a new one replaces the key.",
     "copy": "Copy",
-    "copied": "Copied",
     "download": "Download",
     "uploadCert": "Upload its certificate"
   },
