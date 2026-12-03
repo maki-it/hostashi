@@ -23,7 +23,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { ApiError } from "./api";
 import i18n from "./i18n";
 import { Cutover } from "./Cutover";
-import { Leftovers, WPConfigForm } from "./ImportFinish";
+import { Leftovers, leftoversChanged, WPConfigForm } from "./ImportFinish";
 import { SnippetField } from "./Snippets";
 import {
   setSnippets,
@@ -2433,6 +2433,7 @@ function Activate({ site }: { site: string }) {
     setError("");
     try {
       const r = await activateImport(site);
+      leftoversChanged(site);
       setDone(
         t("migrate.activate.done", { site: r.site, previous: r.previous }),
       );

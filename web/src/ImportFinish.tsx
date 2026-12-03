@@ -4,13 +4,24 @@
 // WordPress at its databases on this server, then remove what the import
 // left in the site's home.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { listDatabases, type Database } from "./databases";
 import { formatBytes, formatCount } from "./format";
 import { listImports, listLeftovers, migrationMessage, removeLeftovers, type Leftover } from "./cloudpanel";
 import { getWordPress, setWordPressDatabase, wordPressMessage, type WordPressDatabase, type WordPressStatus } from "./wordpress";
 import { Button, Field, Notice } from "./ui";
+
+// leftoversEvent tells a shown Leftovers list of a site that a step of the
+// import added to the site's home, so it lists again.
+const leftoversEvent = "hostashi:leftovers-changed";
+
+// leftoversChanged is called after a step that leaves something in the
+// site's home: activating the imported files keeps the old web root,
+// writing wp-config.php keeps the old file.
+export function leftoversChanged(site: string) {
+  window.dispatchEvent(new CustomEvent<string>(leftoversEvent, { detail: site }));
+}
 
 // The file the form changes, relative to the site's home.
 const configPath = "htdocs/wp-config.php";
@@ -70,6 +81,12 @@ export function WPConfigForm({ site }: { site: string }) {
     return () => clearInterval(id);
   }, [running, site]);
 
+  // The old wp-config.php is kept as a leftover once the run is through.
+  const finished = started !== null && wp?.state === "succeeded";
+  useEffect(() => {
+    if (finished) leftoversChanged(site);
+  }, [finished, site]);
+
   function chooseDatabase(name: string) {
     setDatabase(name);
     setUser(dbs.find((d) => d.name === name)?.users[0] ?? "");
@@ -93,7 +110,6 @@ export function WPConfigForm({ site }: { site: string }) {
   if (!wp.config) return <Notice tone="info" title={t("migrate.wpconfig.notFound", { path: "htdocs" })} />;
 
   const users = dbs.find((d) => d.name === database)?.users ?? [];
-  const finished = started !== null && wp.state === "succeeded";
   const failed = started !== null && wp.state === "failed";
 
   return (
@@ -174,24 +190,48 @@ export function Leftovers({ site }: { site: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [removed, setRemoved] = useState(0);
+  const seen = useRef<Set<string>>(new Set());
   const { t } = useTranslation();
 
+  // load lists the leftovers again. Choices made for listed entries stay;
+  // a new entry is chosen unless it holds imported files that were not
+  // made the web root: those may still be waiting for it.
   const load = useCallback(async () => {
     try {
       const l = await listLeftovers(site);
+      const before = seen.current;
+      seen.current = new Set(l.map((i) => i.path));
       setItems(l);
-      // Imported files that were not made the web root may still be
-      // waiting for it: they are offered, but not chosen.
-      setChosen(new Set(l.filter((i) => i.kind !== "import").map((i) => i.path)));
+      setChosen((cur) => new Set(l.filter((i) => (before.has(i.path) ? cur.has(i.path) : i.kind !== "import")).map((i) => i.path)));
       setError("");
+      return true;
     } catch (err) {
       setError(migrationMessage(err));
+      return false;
     }
   }, [site]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Steps on this page that leave something in the home say so.
+  useEffect(() => {
+    const on = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === site) void load();
+    };
+    window.addEventListener(leftoversEvent, on);
+    return () => window.removeEventListener(leftoversEvent, on);
+  }, [load, site]);
+
+  // The list may be older than the last step, in another tab too: it is
+  // read again before the removal is confirmed, so all of it is shown.
+  async function openConfirm() {
+    setBusy(true);
+    const ok = await load();
+    setBusy(false);
+    if (ok) setConfirm(true);
+  }
 
   function toggle(path: string, on: boolean) {
     setChosen((c) => {
@@ -266,7 +306,7 @@ export function Leftovers({ site }: { site: string }) {
             </div>
           ) : (
             <div className="ui-row">
-              <Button variant="danger" disabled={chosen.size === 0} onClick={() => setConfirm(true)}>
+              <Button variant="danger" disabled={busy || chosen.size === 0} onClick={() => void openConfirm()}>
                 {t("migrate.leftovers.button", { size: formatBytes(total) })}
               </Button>
             </div>
