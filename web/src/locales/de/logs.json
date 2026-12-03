@@ -38,6 +38,7 @@
   "noMatch": "Keine Zeile passt zum Filter.",
   "rotated": "— das Log wurde rotiert, neue Datei —",
   "autoScroll": "Automatisch scrollen",
+  "wrap": "Zeilen umbrechen",
   "every": "Neue Zeilen erscheinen alle {{seconds}} Sekunden.",
   "pausedHint": "Pausiert: drück Folgen, um neue Zeilen zu sehen.",
   "shown": "{{shown}} von {{total}} Zeilen gezeigt.",

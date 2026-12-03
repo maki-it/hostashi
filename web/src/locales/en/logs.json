@@ -38,6 +38,7 @@
   "noMatch": "No line matches the filter.",
   "rotated": "— the log was rotated, new file —",
   "autoScroll": "Scroll automatically",
+  "wrap": "Wrap lines",
   "every": "New lines appear every {{seconds}} seconds.",
   "pausedHint": "Paused: press Follow to see new lines.",
   "shown": "{{shown}} of {{total}} lines shown.",
