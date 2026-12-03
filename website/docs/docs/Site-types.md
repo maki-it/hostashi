@@ -30,6 +30,8 @@ You choose the type when you create a site ([Sites](Sites.md)) and can change it
 
 The site serves the files in `/home/<name>/htdocs`, or in a folder below it that you set under **Web root**. For a single-page app, turn on **Single-page app**: addresses without a file then get `index.html`.
 
+**Cache assets in the browser** lets browsers keep the listed file types, such as CSS, JavaScript, fonts and images, for the chosen time without asking again (`Cache-Control: max-age`). HTML pages, directory indexes included, get `Cache-Control: no-cache` instead: browsers keep them but check with the server on every visit, which answers with a short `304 Not Modified` when nothing changed, so visitors see a new deploy right away. Add `html` to the file types only if you accept old pages until the time runs out. Answers from PHP keep their own headers.
+
 A PHP site runs its own PHP pool as the site's user. The version is chosen on the **App › PHP** tab; install versions under **Server → Runtimes › PHP**. See [PHP settings](PHP-settings.md).
 
 ## Node.js

@@ -646,6 +646,8 @@ const pageLocSrc = `{{define "pageloc"}}
         add_header Content-Security-Policy "{{.CSP}}" always;
         add_header X-Content-Type-Options nosniff always;
         add_header Cache-Control no-store always;
+        # The site's asset cache (expires) would add a second Cache-Control.
+        expires off;
         {{- if .Retry}}
         add_header Retry-After $hostashi_retry_after always;
         {{- end}}
@@ -687,11 +689,15 @@ limit_req_zone $binary_remote_addr zone={{.Zone}}:1m rate={{.Rate}}r/m;
 {{- end}}{{end}}
 {{- with .Expires}}
 
-# Asset caching (ADR-0054): the listed file types for the chosen time,
-# nothing for everything else.
+# Asset caching (ADR-0054): the listed file types for the chosen time.
+# HTML files, directory indexes included (nginx serves them after an
+# internal redirect to index.html), get "Cache-Control: no-cache", so
+# browsers revalidate pages instead of guessing a lifetime. Everything
+# else, PHP's answers included, keeps its own headers.
 map $uri ${{.Var}} {
     default off;
     "~*\.(?:{{.Exts}})$" {{.Seconds}}s;
+    "~*\.html?$" epoch;
 }
 {{- end}}
 {{- with .Proxy}}

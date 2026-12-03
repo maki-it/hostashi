@@ -34,7 +34,7 @@
         "days": "days"
       },
       "fileTypes": "File types",
-      "fileTypesHint": "Separated by spaces or commas, without the dot. HTML stays fresh unless you add html.",
+      "fileTypesHint": "Separated by spaces or commas, without the dot. Browsers check HTML pages on every visit (no-cache) unless you add html.",
       "defaults": "Use the defaults",
       "servesDir": "The site serves htdocs/{{dir}} now.",
       "servesRoot": "The site serves htdocs now.",

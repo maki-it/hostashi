@@ -158,7 +158,7 @@ None left.
 
 - "Cache assets in the browser" is a switch of `static` and `php` sites; other types refuse it. The single-page app switch stays static only.
 - Time: 1 minute to 365 days, default 30 days. More than a year brings nothing, as HTTP caches cap freshness at one year in practice [A].
-- File types: a list of up to 40 extensions, letters and digits, without the dot. Default: css, js, mjs, woff, woff2, ttf, otf, eot, svg, svgz, png, jpg, jpeg, gif, webp, avif, ico, mp4, webm, ogg, ogv. `php` is refused: PHP answers change per request. HTML stays fresh unless listed.
+- File types: a list of up to 40 extensions, letters and digits, without the dot. Default: css, js, mjs, woff, woff2, ttf, otf, eot, svg, svgz, png, jpg, jpeg, gif, webp, avif, ico, mp4, webm, ogg, ogv. `php` is refused: PHP answers change per request. HTML files that are not listed get `Cache-Control: no-cache` (`expires epoch`), so browsers revalidate pages instead of caching them by heuristics (issue #802).
 - nginx: one `map $uri` per site plus `expires` in the server block; PHP answers reach nginx through `index.php` and never match the map. WordPress and similar software change asset addresses with `?ver=` when a file changes, so a long time is safe there [A].
 - Not taken over, on purpose: `Access-Control-Allow-Origin: *` on all assets (lets every other site embed the files; maybe later as its own switch for fonts) and turning the access log off for assets (statistics and fail2ban need the log).
 - The settings are kept while the switch is off or the type has no asset cache, so turning it on again restores them.

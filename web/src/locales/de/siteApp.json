@@ -34,7 +34,7 @@
         "days": "Tage"
       },
       "fileTypes": "Dateitypen",
-      "fileTypesHint": "Durch Leerzeichen oder Kommas getrennt, ohne Punkt. HTML bleibt frisch, außer du fügst html hinzu.",
+      "fileTypesHint": "Durch Leerzeichen oder Kommas getrennt, ohne Punkt. HTML-Seiten prüft der Browser bei jedem Aufruf neu (no-cache), außer du fügst html hinzu.",
       "defaults": "Standardwerte verwenden",
       "servesDir": "Die Site liefert jetzt htdocs/{{dir}} aus.",
       "servesRoot": "Die Site liefert jetzt htdocs aus.",

@@ -28,13 +28,17 @@ func TestStaticOptionsRender(t *testing.T) {
 	for _, want := range []string{
 		"root /srv/app/htdocs/dist;", "try_files $uri $uri/ /index.html;", "map $uri $hostashi_expires_617070 {", "expires $hostashi_expires_617070;",
 		`"~*\.(?:css|js|mjs|woff|woff2|ttf|otf|eot|svg|png|jpg|jpeg|gif|webp|avif|ico|svgz|mp4|webm|ogg|ogv)$" 2592000s;`,
+		// Pages are revalidated (issue #802), everything else keeps its headers.
+		`"~*\.html?$" epoch;`, "default off;",
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.conf lacks %q:\n%s", want, app)
 		}
 	}
 
-	if own := string(f.Content["sites/own.conf"]); !strings.Contains(own, `"~*\.(?:html|json)$" 3600s;`) {
+	// Listed html wins: nginx takes the first matching regular expression.
+	if own := string(f.Content["sites/own.conf"]); !strings.Contains(own, `"~*\.(?:html|json)$" 3600s;
+    "~*\.html?$" epoch;`) {
 		t.Errorf("own.conf:\n%s", own)
 	}
 
@@ -106,8 +110,11 @@ func TestStaticOptionsServed(t *testing.T) {
 		t.Errorf("asset: %d %q %v", code, body, h)
 	}
 
-	if code, h, _ := e.fetchFull(t, "spa.example.com", "/"); code != http.StatusOK || h.Get("Cache-Control") != "" {
-		t.Errorf("index cached: %d %v", code, h)
+	// Pages are revalidated (issue #802), the app shell of a route too.
+	for _, p := range []string{"/", "/some/route"} {
+		if code, h, _ := e.fetchFull(t, "spa.example.com", p); code != http.StatusOK || h.Get("Cache-Control") != "no-cache" {
+			t.Errorf("page %s: %d %v", p, code, h)
+		}
 	}
 
 	if _, h, _ := e.fetchFull(t, "own.example.com", "/data.json"); h.Get("Cache-Control") != "max-age=3600" {
@@ -125,5 +132,66 @@ func TestStaticOptionsServed(t *testing.T) {
 	// Hidden files stay hidden with the fallback.
 	if code, _ := e.fetchPath(t, "spa.example.com", "/.env"); code != http.StatusNotFound {
 		t.Errorf("hidden file: %d", code)
+	}
+}
+
+// TestAssetCacheHeaders checks the asset cache against a real nginx
+// (issue #802): assets get their lifetime, pages and directory indexes
+// "no-cache", other files nothing, and the maintenance page's files keep
+// their single "no-store".
+func TestAssetCacheHeaders(t *testing.T) {
+	e := newEnv(t)
+	ctx := t.Context()
+
+	s := e.site(t, "alpha", "hello alpha", "alpha.example.com")
+	for name, body := range map[string]string{"app.css": "h1 {}", "about/index.html": "about", "page.htm": "old", "data.txt": "data"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(s.Root, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(filepath.Join(s.Root, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	s.AssetCache = true
+	s.Maintenance = e.page(t, map[string]string{"index.html": "<h1>Back soon</h1>", "css/site.css": "h1 {}"})
+	s.Maintenance.AllowIPs = []string{"127.0.0.1/32"}
+
+	if _, err := e.r.Recover(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := e.r.Apply(ctx, Desired{Sites: []Site{s}}); err != nil {
+		t.Fatal(err)
+	}
+
+	for p, want := range map[string]string{
+		"/":                                  "no-cache",
+		"/index.html":                        "no-cache",
+		"/about/":                            "no-cache",
+		"/PAGE.htm":                          "", // no such file: 404, no header
+		"/page.htm":                          "no-cache",
+		"/app.css":                           "max-age=2592000",
+		"/data.txt":                          "",
+		"/.hostashi/page/maint/":             "no-store",
+		"/.hostashi/page/maint/css/site.css": "no-store",
+	} {
+		_, h, _ := e.fetchFull(t, "alpha.example.com", p)
+		got := h.Values("Cache-Control")
+
+		if (want == "" && len(got) != 0) || (want != "" && (len(got) != 1 || got[0] != want)) {
+			t.Errorf("%s: Cache-Control %q, want %q", p, got, want)
+		}
+	}
+
+	// Listed html wins over the default for pages.
+	s.AssetCacheExts, s.AssetCacheSeconds = []string{"html"}, 60
+	if _, err := e.r.Apply(ctx, Desired{Sites: []Site{s}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, h, _ := e.fetchFull(t, "alpha.example.com", "/"); h.Get("Cache-Control") != "max-age=60" {
+		t.Errorf("listed html: %v", h)
 	}
 }
