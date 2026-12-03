@@ -9899,6 +9899,15 @@
           "role": {
             "type": "string"
           },
+          "sites": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "username": {
             "type": "string"
           }
@@ -29163,7 +29172,7 @@
             "session": []
           }
         ],
-        "summary": "Invite a new account",
+        "summary": "Invite a new account, for a user or agency with the sites it may reach",
         "tags": [
           "users"
         ],

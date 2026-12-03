@@ -465,3 +465,55 @@ func TestGrantNewSiteTo(t *testing.T) {
 		t.Fatalf("site stored after a refused grant: %v", err)
 	}
 }
+
+// TestCreateAccountWithGrants grants sites to a new account in the same
+// transaction: an unknown site or a role that reaches every site leaves
+// nothing behind.
+func TestCreateAccountWithGrants(t *testing.T) {
+	s := open(t, dbPath(t))
+	ctx := context.Background()
+	now := time.Unix(1_800_000_000, 0)
+
+	for _, name := range []string{"alpha", "beta"} {
+		if _, err := s.CreateSite(ctx, name, "default", "8.4", []string{name + ".example"}, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	a, err := s.CreateAccountWithGrants(ctx, "ada", "agency", inv(1, now), []string{"beta", "alpha", "beta"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if g, err := s.SiteGrants(ctx, a.ID); err != nil || !slices.Equal(g, []string{"alpha", "beta"}) {
+		t.Fatalf("grants %v %v", g, err)
+	}
+
+	if _, err := s.CreateAccountWithGrants(ctx, "anna", "user", inv(2, now), []string{"alpha", "missing"}, now); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown site: %v", err)
+	}
+
+	if _, err := s.CreateAccountWithGrants(ctx, "max", "manager", inv(3, now), []string{"alpha"}, now); !errors.Is(err, ErrNotGrantee) {
+		t.Fatalf("manager: %v", err)
+	}
+
+	if _, err := s.CreateAccountWithGrants(ctx, "ada", "user", inv(4, now), []string{"alpha"}, now); !errors.Is(err, ErrUserExists) {
+		t.Fatalf("taken name: %v", err)
+	}
+
+	// Only ada exists, with her two grants; the failed creates left neither
+	// an account nor a grant.
+	all, err := s.Accounts(ctx)
+	if err != nil || len(all) != 1 || all[0].Username != "ada" {
+		t.Fatalf("accounts %+v %v", all, err)
+	}
+
+	if g, _ := s.AllSiteGrants(ctx); len(g) != 1 || len(g[a.ID]) != 2 {
+		t.Fatalf("all grants %v", g)
+	}
+
+	// No sites works for every role.
+	if _, err := s.CreateAccountWithGrants(ctx, "max", "manager", inv(5, now), nil, now); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -3123,3 +3123,87 @@ html:has(.ui-files) {
 .mig-leftovers .ui-check {
   align-items: flex-start;
 }
+
+/* SitePicker: a search, the picked sites as chips and a scrolling list */
+.ui-pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.ui-pick > legend {
+  margin-bottom: 0;
+}
+.ui-pick-icon {
+  display: inline-flex;
+  width: 30px;
+  justify-content: center;
+  color: var(--muted);
+}
+.ui-pick-bar {
+  align-items: center;
+}
+.ui-pick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-pick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 2px 2px 2px 8px;
+  font-size: 13px;
+  color: var(--fg);
+  background: var(--sunken);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.ui-pick-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-pick-chip > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.ui-pick-chip > button:hover {
+  color: var(--fg);
+  background: var(--line);
+}
+.ui-pick-chip > button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.ui-pick-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  align-content: start;
+  gap: var(--space-2) var(--space-4);
+  max-height: 18rem;
+  overflow-y: auto;
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.ui-pick-list > .ui-check {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ui-pick-list > p {
+  grid-column: 1 / -1;
+}
