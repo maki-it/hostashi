@@ -83,6 +83,7 @@ func TestRenewInvitationStore(t *testing.T) {
 	ctx := context.Background()
 
 	now := time.Now()
+
 	a, err := s.CreateAccount(ctx, "anna", "user", Invitation{TokenHash: make32(1), Created: now, Expires: now.Add(time.Hour), Email: "anna@example.com"})
 	if err != nil {
 		t.Fatal(err)
