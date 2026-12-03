@@ -93,6 +93,7 @@ nfpms:
       - fail2ban
       - libnginx-mod-http-brotli-filter
       - libnginx-mod-http-brotli-static
+      - locales
       - logrotate
       - mariadb-server
       - nftables
