@@ -872,6 +872,20 @@ x sh -c 'head -c 2097152 /dev/zero >/tmp/upload.bin'
 body=$(x curl -fsS -H 'Host: wp.example.com' -H 'Content-Type: application/octet-stream' --data-binary @/tmp/upload.bin http://127.0.0.1/ini.php)
 [ "$body" = "256M 64M UTC 2097152" ] || fail "PHP settings or upload: '$body'"
 x rm -f /home/wp/htdocs/ini.php /tmp/upload.bin
+# Site code may create setgid folders (ADR-0033 Addendum 1): TYPO3 does by
+# default (folderCreateMask 2775), and RestrictSUIDSGID made mkdir and
+# chmod with that mode fail with EPERM.
+xi runuser -u wp -- sh -c 'cat >/home/wp/htdocs/sgid.php' <<'PHP'
+<?php
+umask(0002);
+$d = __DIR__ . "/sgid-probe/a/b";
+// mkdir drops the setgid bit itself; TYPO3 then sets it with chmod.
+if (!@mkdir($d, 02775, true)) { echo "mkdir refused"; exit; }
+echo @chmod($d, 02775) ? sprintf("%o", fileperms($d) & 07777) : "chmod refused";
+PHP
+body=$(x curl -fsS -H 'Host: wp.example.com' http://127.0.0.1/sgid.php)
+[ "$body" = 2775 ] || fail "PHP could not create a setgid folder: '$body'"
+x rm -rf /home/wp/htdocs/sgid.php /home/wp/htdocs/sgid-probe
 # The file manager through the panel (ADR-0040): the panel, without root
 # and in its own user namespace, reaches the helper's socket, and the
 # helper writes as the site user.

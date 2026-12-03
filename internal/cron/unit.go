@@ -204,7 +204,9 @@ func (u Unit) Service() ([]byte, error) {
 	w("RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6")
 	w("RestrictNamespaces=yes")
 	w("RestrictRealtime=yes")
-	w("RestrictSUIDSGID=yes")
+	// No RestrictSUIDSGID: applications such as TYPO3 create setgid folders
+	// (folderCreateMask 2775); NoNewPrivileges keeps such bits harmless here
+	// (ADR-0033 Addendum 1).
 	w("LockPersonality=yes")
 	w("SystemCallArchitectures=native")
 

@@ -95,6 +95,11 @@ func TestUnits(t *testing.T) {
 		t.Error("slice without one set")
 	}
 
+	// TYPO3 creates setgid folders (ADR-0033 Addendum 1).
+	if strings.Contains(string(svc), "RestrictSUIDSGID") {
+		t.Error("RestrictSUIDSGID blocks setgid folders of site code")
+	}
+
 	if strings.Contains(string(svc), "TemporaryFileSystem=") {
 		t.Error("hides a pool without one set")
 	}
