@@ -498,7 +498,7 @@ describe("Roles", () => {
     mockFetch({ ...noSetup, "GET /api/v1/auth/me": { body: { username: "uma", role: "user" } }, "GET /api/v1/sites": { body: { sites: [] } } });
     render(<App />);
     expect(await screen.findByRole("link", { name: "Documentation" })).toHaveAttribute("href", "https://hostashi.com/docs/");
-    expect(screen.queryByRole("link", { name: /^Hostashi v/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^v\d/ })).not.toBeInTheDocument();
   });
 });
 
@@ -520,7 +520,7 @@ describe("Shell", () => {
     render(<App />);
     const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(screen.getByRole("link", { name: "Hostashi, overview" })).toHaveAttribute("href", "#/");
-    const version = await screen.findByRole("link", { name: "Hostashi v0.4.0" });
+    const version = await screen.findByRole("link", { name: "v0.4.0" });
     expect(version).toHaveAttribute("href", "https://github.com/maki-it/hostashi/releases/tag/v0.4.0");
     expect(version).toHaveAttribute("target", "_blank");
     expect(version).toHaveAttribute("rel", "noopener noreferrer");

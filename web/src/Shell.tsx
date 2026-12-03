@@ -339,15 +339,15 @@ export function Shell({ user, route, onLogout, onScheme, children }: ShellProps)
           )}
           {/* Everyone gets the docs; only admins see the running version. */}
           <p className="app-version">
+            {isAdmin && version && (
+              <a href={releaseUrl(version)} target="_blank" rel="noopener noreferrer" title={t("shell.releaseNotes")}>
+                {versionLabel(version)}
+              </a>
+            )}
             <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="app-docs">
               <BookOpen size={14} aria-hidden="true" />
               {t("shell.docs")}
             </a>
-            {isAdmin && version && (
-              <a href={releaseUrl(version)} target="_blank" rel="noopener noreferrer" title={t("shell.releaseNotes")}>
-                Hostashi {versionLabel(version)}
-              </a>
-            )}
           </p>
         </div>
       </aside>

@@ -203,8 +203,7 @@ a.app-user-name[aria-current="page"] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
+  gap: 4px 16px;
   margin: -8px 0 0;
   padding: 0 12px;
   font-family: var(--font-mono);
