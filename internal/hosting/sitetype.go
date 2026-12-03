@@ -24,6 +24,9 @@ type TypeRequest struct {
 	Redirect *store.SiteRedirect
 	Proxy    *store.SiteProxy
 	App      *store.SiteApp
+	// ProxyPrivate allows a Proxy target in a private network, as
+	// CreateRequest.ProxyPrivate.
+	ProxyPrivate bool
 }
 
 // accountType reports whether sites of a type run on a Linux account.
@@ -105,7 +108,7 @@ func (s *Service) checkType(ctx context.Context, site store.Site, req TypeReques
 			return c, fmt.Errorf("%w: type proxy needs a target", ErrInvalid)
 		}
 
-		if err := s.checkProxy(ctx, *req.Proxy, site.AllDomains()); err != nil {
+		if err := s.checkProxy(ctx, *req.Proxy, site.AllDomains(), req.ProxyPrivate); err != nil {
 			return c, err
 		}
 

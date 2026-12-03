@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
@@ -199,5 +200,79 @@ func TestProxyPrivateTargetRoles(t *testing.T) {
 		if rec := set(cookie, "http://10.0.0.5"); rec.Code != http.StatusOK {
 			t.Errorf("%s, private target: %d %s", who, rec.Code, rec.Body)
 		}
+	}
+}
+
+// An agency creates sites and changes their type, but a proxy target in a
+// private network stays with admins and managers on every way in: create,
+// type change and the proxy route (ADR-0088, ADR-0054).
+func TestProxyPrivateTargetAgency(t *testing.T) {
+	ag := &stubAgent{}
+	e := newAPIWithAgent(t, ag)
+	c := e.adminCookie(t)
+
+	e.sites.SetResolver(mapResolver{
+		"public.example.net":   {netip.MustParseAddr("203.0.113.7")},
+		"internal.example.net": {netip.MustParseAddr("10.0.0.5")},
+	})
+
+	ada, uid := matrixLogin(t, e, c, "ada", "agency")
+	if rec := e.do(t, reqOpts{method: "PUT", path: userPath(uid, ""), cookie: c, body: `{"maxSites":3}`}); rec.Code != http.StatusOK {
+		t.Fatalf("set maximum: %d %s", rec.Code, rec.Body)
+	}
+
+	create := func(cookie *http.Cookie, name, target string) *httptest.ResponseRecorder {
+		return e.do(t, reqOpts{method: "POST", path: "/api/v1/sites", cookie: cookie,
+			body: `{"name":"` + name + `","domains":["` + name + `.example.com"],"type":"proxy","proxy":{"target":"` + target + `"}}`})
+	}
+
+	for _, target := range []string{"http://10.0.0.5:8006", "http://internal.example.net"} {
+		if rec := create(ada, "inner", target); rec.Code != http.StatusForbidden || errCode(t, rec) != "private_target" {
+			t.Errorf("agency creates %s: %d %s, want 403 private_target", target, rec.Code, rec.Body)
+		}
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/inner", cookie: c}); rec.Code != http.StatusNotFound {
+		t.Fatalf("a refused create left a site: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := create(ada, "outer", "http://public.example.net"); rec.Code != http.StatusCreated {
+		t.Fatalf("agency, public target: %d %s", rec.Code, rec.Body)
+	}
+
+	// The type change of a granted static site.
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites", cookie: ada, body: `{"name":"plain","domains":["plain.example.com"]}`}); rec.Code != http.StatusCreated {
+		t.Fatalf("agency, static site: %d %s", rec.Code, rec.Body)
+	}
+
+	retype := func(cookie *http.Cookie, target string) *httptest.ResponseRecorder {
+		return e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/plain/type", cookie: cookie, body: `{"type":"proxy","proxy":{"target":"` + target + `"}}`})
+	}
+
+	if rec := retype(ada, "http://internal.example.net"); rec.Code != http.StatusForbidden || errCode(t, rec) != "private_target" {
+		t.Errorf("agency type change to a private target: %d %s, want 403 private_target", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/plain", cookie: ada}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"type":"static"`) {
+		t.Fatalf("a refused type change changed the site: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/sites/outer/proxy", cookie: ada, body: `{"target":"http://10.0.0.5"}`}); rec.Code != http.StatusForbidden || errCode(t, rec) != "private_target" {
+		t.Errorf("agency proxy change to a private target: %d %s", rec.Code, rec.Body)
+	}
+
+	for _, ws := range ag.web.Sites {
+		if ws.Proxy != nil && ws.Proxy.Target != "http://public.example.net" {
+			t.Fatalf("a refused target reached the web state: %+v", ws.Proxy)
+		}
+	}
+
+	// Admins keep both ways.
+	if rec := create(c, "admininner", "http://10.0.0.5:8006"); rec.Code != http.StatusCreated {
+		t.Errorf("admin creates a private target: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := retype(c, "http://internal.example.net"); rec.Code != http.StatusOK {
+		t.Errorf("admin type change to a private target: %d %s", rec.Code, rec.Body)
 	}
 }
