@@ -89,6 +89,27 @@ describe("SiteLogs", () => {
     expect(screen.queryByRole("radio", { name: "WordPress install" })).not.toBeInTheDocument();
   });
 
+  it("turns line wrapping off and remembers it", async () => {
+    const user = userEvent.setup();
+    localStorage.removeItem("hostashi.logs.wrap");
+    mockFetch({ "GET /api/v1/sites/blog/logs/access?lines=200": chunk(access) });
+    const { unmount } = render(<SiteLogs site={site} admin={false} />);
+    await screen.findByText(/GET \/cart/);
+    const wrap = screen.getByRole("checkbox", { name: "Wrap lines" });
+    expect(wrap).toBeChecked();
+    expect(screen.getByRole("log")).not.toHaveClass("nowrap");
+    await user.click(wrap);
+    expect(screen.getByRole("log")).toHaveClass("nowrap");
+    expect(localStorage.getItem("hostashi.logs.wrap")).toBe("0");
+    unmount();
+
+    render(<SiteLogs site={site} admin={false} />);
+    await screen.findByText(/GET \/cart/);
+    expect(screen.getByRole("checkbox", { name: "Wrap lines" })).not.toBeChecked();
+    expect(screen.getByRole("log")).toHaveClass("nowrap");
+    localStorage.removeItem("hostashi.logs.wrap");
+  });
+
   it("shows an error from the server", async () => {
     mockFetch({ "GET /api/v1/sites/blog/logs/access?lines=200": { status: 404, body: { error: "not_found", message: "no such log" } } });
     render(<SiteLogs site={site} admin={false} />);

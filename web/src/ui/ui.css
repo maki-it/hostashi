@@ -2024,6 +2024,13 @@ html:has(.ui-files) {
   padding-left: var(--space-2);
   border-left: 3px solid transparent;
 }
+/* Long lines scroll sideways instead of wrapping */
+.ui-log.nowrap .ui-log-line {
+  width: max-content;
+  min-width: 100%;
+  white-space: pre;
+  overflow-wrap: normal;
+}
 .ui-log-line.warn {
   color: var(--warn);
   border-left-color: var(--warn);
