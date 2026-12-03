@@ -93,7 +93,7 @@ The gaps are independent; the options here are about the overall approach.
 
 ## Addendum 1: allow setgid directories in the units that run site code
 
-**Status:** Proposed. **Date drafted:** 2026-12-03. **Decides:** Kim. **Related:** ADR-0015 (limits), ADR-0016 (pools), ADR-0028 (cron), ADR-0067 (permissions reset), ADR-0069 (application profiles).
+**Status:** Accepted (Kim, 2026-12-03). **Date drafted:** 2026-12-03. **Decides:** Kim. **Related:** ADR-0015 (limits), ADR-0016 (pools), ADR-0028 (cron), ADR-0067 (permissions reset), ADR-0069 (application profiles).
 
 ### Context
 
