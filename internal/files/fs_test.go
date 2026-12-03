@@ -220,7 +220,7 @@ func TestNoWayOut(t *testing.T) {
 		t.Errorf("write through a symlink: %v, want ErrSymlink", err)
 	}
 
-	if err := r.Mkdir("link/new"); !errors.Is(err, ErrSymlink) {
+	if err := r.Mkdir("link/new", CreateOptions{}); !errors.Is(err, ErrSymlink) {
 		t.Errorf("mkdir through a symlink: %v", err)
 	}
 
@@ -329,19 +329,19 @@ func TestWriteFile(t *testing.T) {
 func TestCreateAndRename(t *testing.T) {
 	r, home, _ := newRoot(t)
 
-	if err := r.Mkdir("htdocs/img"); err != nil {
+	if err := r.Mkdir("htdocs/img", CreateOptions{}); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := r.Mkdir("htdocs/img"); !errors.Is(err, ErrExists) {
+	if err := r.Mkdir("htdocs/img", CreateOptions{}); !errors.Is(err, ErrExists) {
 		t.Fatalf("mkdir twice: %v", err)
 	}
 
-	if err := r.CreateFile("htdocs/img/x.txt"); err != nil {
+	if err := r.CreateFile("htdocs/img/x.txt", CreateOptions{}); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := r.CreateFile("htdocs/img/x.txt"); !errors.Is(err, ErrExists) {
+	if err := r.CreateFile("htdocs/img/x.txt", CreateOptions{}); !errors.Is(err, ErrExists) {
 		t.Fatalf("touch twice: %v", err)
 	}
 
@@ -381,7 +381,7 @@ func TestMoveCopyDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := r.Mkdir("copy"); err != nil {
+	if err := r.Mkdir("copy", CreateOptions{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -484,5 +484,75 @@ func TestChmod(t *testing.T) {
 
 	if err := r.Chmod([]string{"htdocs/index.php"}, 0o4755); !errors.Is(err, ErrInvalidMode) {
 		t.Fatalf("setuid: %v", err)
+	}
+}
+
+func TestCreateWithParents(t *testing.T) {
+	r, home, outside := newRoot(t)
+	parents := CreateOptions{Parents: true}
+
+	// Without Parents a missing folder is an error, as before.
+	if err := r.CreateFile("config/form.php", CreateOptions{}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("touch without parents: %v, want ErrNotFound", err)
+	}
+
+	if err := r.CreateFile("config/forms/contact.php", parents); err != nil {
+		t.Fatal(err)
+	}
+
+	if st, err := os.Stat(filepath.Join(home, "config", "forms", "contact.php")); err != nil || !st.Mode().IsRegular() || st.Size() != 0 {
+		t.Fatalf("new file: %v, %v", st, err)
+	}
+
+	// Existing folders on the way are fine, the entry itself must be new.
+	if err := r.CreateFile("config/forms/contact.php", parents); !errors.Is(err, ErrExists) {
+		t.Fatalf("touch existing with parents: %v, want ErrExists", err)
+	}
+
+	if err := r.Mkdir("htdocs/sub/a/b", parents); err != nil {
+		t.Fatal(err)
+	}
+
+	if st, err := os.Stat(filepath.Join(home, "htdocs", "sub", "a", "b")); err != nil || !st.IsDir() {
+		t.Fatalf("new folder: %v, %v", st, err)
+	}
+
+	if err := r.Mkdir("htdocs/sub/a", parents); !errors.Is(err, ErrExists) {
+		t.Fatalf("mkdir existing with parents: %v, want ErrExists", err)
+	}
+
+	// A file on the way is not a folder.
+	if err := r.CreateFile("htdocs/index.php/x.php", parents); !errors.Is(err, ErrNotDir) {
+		t.Fatalf("file on the way: %v, want ErrNotDir", err)
+	}
+
+	// A symlink on the way is never followed, not even to create below it.
+	for _, p := range []string{"link/new/x.php", "link/x.php"} {
+		if err := r.CreateFile(p, parents); !errors.Is(err, ErrSymlink) {
+			t.Errorf("touch %q: %v, want ErrSymlink", p, err)
+		}
+
+		if err := r.Mkdir(p, parents); !errors.Is(err, ErrSymlink) {
+			t.Errorf("mkdir %q: %v, want ErrSymlink", p, err)
+		}
+	}
+
+	if ents, _ := os.ReadDir(outside); len(ents) != 1 {
+		t.Fatalf("outside changed: %v", ents)
+	}
+
+	// Paths that leave the home or name it are refused before anything is made.
+	for _, p := range []string{"", "/", "../outside/x", "a/../../x", "a//b", "~/x/../y", "a/./b"} {
+		if err := r.CreateFile(p, parents); err == nil {
+			t.Errorf("touch %q succeeded", p)
+		}
+
+		if err := r.Mkdir(p, parents); err == nil {
+			t.Errorf("mkdir %q succeeded", p)
+		}
+	}
+
+	if _, err := os.Stat(filepath.Join(home, "a")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a refused path left a folder behind: %v", err)
 	}
 }

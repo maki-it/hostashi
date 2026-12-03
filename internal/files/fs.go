@@ -471,8 +471,37 @@ func (r *Root) WriteFile(p string, src io.Reader, o WriteOptions) (Entry, error)
 	return entryOf(name, &st), nil
 }
 
+// CreateOptions shape Mkdir and CreateFile.
+type CreateOptions struct {
+	// Parents creates the missing folders on the way first, like mkdir -p.
+	// The new entry itself must still not exist.
+	Parents bool
+}
+
+// makeParents creates the missing folders above p when o asks for it.
+func (r *Root) makeParents(p string, o CreateOptions) error {
+	if !o.Parents {
+		return nil
+	}
+
+	cp, err := CleanPath(p)
+	if err != nil {
+		return err
+	}
+
+	if cp == "" {
+		return ErrHome
+	}
+
+	return r.mkdirAll(parentOf(cp))
+}
+
 // Mkdir creates the folder p.
-func (r *Root) Mkdir(p string) error {
+func (r *Root) Mkdir(p string, o CreateOptions) error {
+	if err := r.makeParents(p, o); err != nil {
+		return err
+	}
+
 	dir, name, err := r.openParent(p)
 	if err != nil {
 		return err
@@ -487,7 +516,11 @@ func (r *Root) Mkdir(p string) error {
 }
 
 // CreateFile creates the empty file p.
-func (r *Root) CreateFile(p string) error {
+func (r *Root) CreateFile(p string, o CreateOptions) error {
+	if err := r.makeParents(p, o); err != nil {
+		return err
+	}
+
 	dir, name, err := r.openParent(p)
 	if err != nil {
 		return err

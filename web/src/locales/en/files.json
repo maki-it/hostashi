@@ -121,6 +121,7 @@
     "name": "Name",
     "into": "Into the folder",
     "intoHint": "A path in the site's home, for example htdocs/old. Empty is the home itself.",
+    "newHint": "A name, or a path like config/form.php: missing folders are created. ~/ starts at the site's home.",
     "overwrite": "Replace files that exist already",
     "mode": "Mode",
     "modeHint": "Octal, for example 644 for files and 755 for folders. Applies to the entries themselves, not to their content.",
@@ -151,6 +152,7 @@
     "nameSpace": "The name must not start or end with a space.",
     "nameEmpty": "Enter a name.",
     "nameSlash": "The name must not contain “/”.",
+    "pathParts": "Leave out empty parts, “.” and “..”.",
     "nameLong": "The name is longer than 255 bytes.",
     "modeDigits": "Enter three or four octal digits, for example 644.",
     "modeSpecial": "setuid, setgid and the sticky bit cannot be set here."
