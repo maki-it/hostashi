@@ -7,12 +7,15 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -546,5 +549,100 @@ func TestCancelWhileWriting(t *testing.T) {
 
 	if len(names) != 0 {
 		t.Fatalf("left behind: %v", names)
+	}
+}
+
+// slowRemote holds every open for a moment and records how many files
+// were open at the same time.
+type slowRemote struct {
+	Remote
+	mu        *sync.Mutex
+	open, max *int
+	fail      string // a file name whose open fails
+}
+
+var errOpen = errors.New("open refused")
+
+func (r slowRemote) Open(p string) (File, error) {
+	if filepath.Base(p) == r.fail {
+		return nil, errOpen
+	}
+
+	r.mu.Lock()
+	*r.open++
+	*r.max = max(*r.max, *r.open)
+	r.mu.Unlock()
+
+	time.Sleep(5 * time.Millisecond)
+
+	r.mu.Lock()
+	*r.open--
+	r.mu.Unlock()
+
+	return r.Remote.Open(p)
+}
+
+func newSlow(t *testing.T) (slowRemote, *int) {
+	t.Helper()
+
+	m := new(int)
+
+	return slowRemote{Remote: remote(t), mu: new(sync.Mutex), open: new(int), max: m}, m
+}
+
+func TestManyFilesInParallel(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+
+	for i := range 120 {
+		write(t, filepath.Join(src, fmt.Sprintf("d%d/s%d/f%d", i%3, i%5, i)), strconv.Itoa(i), 0o644)
+	}
+
+	r, most := newSlow(t)
+
+	st, err := Copy(context.Background(), r, src, openDir(t, dst), Limits{Workers: 4})
+	must(t, err)
+
+	if st.Files != 120 || *most < 2 || *most > 4 {
+		t.Fatalf("files %d, at most %d open at once", st.Files, *most)
+	}
+
+	for i := range 120 {
+		if got := read(t, filepath.Join(dst, fmt.Sprintf("d%d/s%d/f%d", i%3, i%5, i))); got != strconv.Itoa(i) {
+			t.Fatalf("f%d: %q", i, got)
+		}
+	}
+
+	// A second run with one file gone keeps the rest and removes it.
+	must(t, os.Remove(filepath.Join(src, "d0/s0/f0")))
+
+	st = run(t, r, src, dst)
+	if st.Files != 0 || st.Unchanged != 119 || st.Deleted != 1 {
+		t.Fatalf("sync %+v", st)
+	}
+}
+
+func TestWorkerErrorStopsRun(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+
+	for i := range 40 {
+		write(t, filepath.Join(src, fmt.Sprintf("f%02d", i)), "x", 0o644)
+	}
+
+	r, _ := newSlow(t)
+	r.fail = "f07"
+
+	_, err := Copy(context.Background(), r, src, openDir(t, dst), Limits{Workers: 4})
+	if !errors.Is(err, errOpen) {
+		t.Fatalf("got %v, want the worker's error", err)
+	}
+
+	// No temporary file of an aborted copy stays behind.
+	names, err := os.ReadDir(dst)
+	must(t, err)
+
+	for _, n := range names {
+		if strings.HasPrefix(n.Name(), tmpPrefix) {
+			t.Fatalf("left behind: %s", n.Name())
+		}
 	}
 }
