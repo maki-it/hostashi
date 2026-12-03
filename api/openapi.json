@@ -4213,8 +4213,23 @@
       "HostDiskSample": {
         "additionalProperties": false,
         "properties": {
+          "busy": {
+            "type": "number"
+          },
+          "busyMax": {
+            "type": "number"
+          },
+          "io": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
+          },
+          "read": {
+            "type": "number"
+          },
+          "readMax": {
+            "type": "number"
           },
           "total": {
             "minimum": 0,
@@ -4223,12 +4238,25 @@
           "used": {
             "minimum": 0,
             "type": "integer"
+          },
+          "write": {
+            "type": "number"
+          },
+          "writeMax": {
+            "type": "number"
           }
         },
         "required": [
+          "busy",
+          "busyMax",
+          "io",
           "name",
+          "read",
+          "readMax",
           "total",
-          "used"
+          "used",
+          "write",
+          "writeMax"
         ],
         "type": "object"
       },

@@ -105,7 +105,7 @@ func TestHostSamples(t *testing.T) {
 	h := HostSample{
 		At: base, CPUBusy: 12.5, CPUIOWait: 1, CPUSteal: 0.5, Load1: 0.7,
 		MemUsed: 1 << 30, MemTotal: 4 << 30, SwapUsed: 0, SwapTotal: 1 << 30,
-		Disks: []HostDiskSample{{Name: "root", Used: 10, Total: 100}},
+		Disks: []HostDiskSample{{Name: "root", Used: 10, Total: 100, IO: true, Read: 1.5, Write: 2, Busy: 3, WriteMax: 9}},
 		Net:   []HostNetSample{{Name: "eth0", Rx: 100.5, Tx: 50}},
 	}
 
@@ -140,14 +140,30 @@ func TestHostSamples(t *testing.T) {
 	// A point without peaks reads back with its values as peaks.
 	wantNet := h.Net[0]
 	wantNet.RxMax, wantNet.TxMax = wantNet.Rx, wantNet.Tx
+	wantDisk := h.Disks[0]
+	wantDisk.ReadMax, wantDisk.BusyMax = wantDisk.Read, wantDisk.Busy
 
-	if g := got[0]; g.CPUBusy != 20 || g.MemTotal != 4<<30 || len(g.Disks) != 1 || g.Disks[0] != h.Disks[0] || g.Net[0] != wantNet ||
+	if h.Disks[0].ReadMax != 0 {
+		t.Fatal("PutHostSample changed the caller's disks")
+	}
+
+	if g := got[0]; g.CPUBusy != 20 || g.MemTotal != 4<<30 || len(g.Disks) != 1 || g.Disks[0] != wantDisk || g.Net[0] != wantNet ||
 		g.CPUBusyMax != 20 || g.MemUsedMax != g.MemUsed || g.Load1Max != g.Load1 {
 		t.Fatalf("first %+v", g)
 	}
 
 	if g := got[1]; g.Disks == nil || len(g.Disks) != 0 || g.Net == nil {
 		t.Fatalf("empty lists %+v", g)
+	}
+
+	// Disks of rows from before the I/O was kept read back without it.
+	if _, err := s.w.ExecContext(ctx, `UPDATE host_samples SET disks = '[{"name":"root","used":1,"total":2}]' WHERE tier = ? AND at = ?`,
+		HostTier5m, base.Unix()); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, _ := s.HostSamples(ctx, HostTier5m, base); got[0].Disks[0] != (HostDiskSample{Name: "root", Used: 1, Total: 2}) {
+		t.Fatalf("old row %+v", got[0].Disks)
 	}
 
 	if err := s.PruneHostSamples(ctx, HostTier5m, base.Add(time.Minute)); err != nil {

@@ -41,8 +41,25 @@ func Derive(prevAt time.Time, prev agentapi.HostStats, at time.Time, cur agentap
 		h.CPUSteal = clampPct(100 * steal / total)
 	}
 
+	disksBefore := make(map[string]agentapi.HostDisk, len(prev.Disks))
+	for _, d := range prev.Disks {
+		disksBefore[d.Name] = d
+	}
+
 	for _, d := range cur.Disks {
-		h.Disks = append(h.Disks, store.HostDiskSample{Name: d.Name, Total: d.TotalBytes, Used: sub(d.TotalBytes, d.FreeBytes)})
+		ds := store.HostDiskSample{Name: d.Name, Total: d.TotalBytes, Used: sub(d.TotalBytes, d.FreeBytes)}
+
+		// A rate needs the counters of the same device in both samples;
+		// after a counter reset or a remount there is none this time.
+		if p := disksBefore[d.Name].IO; d.IO != nil && p != nil &&
+			d.IO.ReadBytes >= p.ReadBytes && d.IO.WriteBytes >= p.WriteBytes && d.IO.BusyMs >= p.BusyMs {
+			ds.IO = true
+			ds.Read = float64(d.IO.ReadBytes-p.ReadBytes) / dt
+			ds.Write = float64(d.IO.WriteBytes-p.WriteBytes) / dt
+			ds.Busy = clampPct(float64(d.IO.BusyMs-p.BusyMs) / 10 / dt) // ms per s to percent
+		}
+
+		h.Disks = append(h.Disks, ds)
 	}
 
 	before := make(map[string]agentapi.HostNet, len(prev.Net))
@@ -87,11 +104,15 @@ type bucket struct {
 	nets  map[string][2]float64
 	peaks map[string][2]float64 // highest rx and tx per interface
 	order []string
+	// I/O per disk: sums and highest values of read, write and busy.
+	io     map[string][3]float64
+	ioPeak map[string][3]float64
 }
 
 func (b *bucket) add(h store.HostSample) {
 	if b.n == 0 {
 		b.nets, b.peaks, b.order = map[string][2]float64{}, map[string][2]float64{}, nil
+		b.io, b.ioPeak = map[string][3]float64{}, map[string][3]float64{}
 		b.sum, b.peak = store.HostSample{}, store.HostSample{}
 	}
 
@@ -120,17 +141,28 @@ func (b *bucket) add(h store.HostSample) {
 		pk := b.peaks[n.Name]
 		b.peaks[n.Name] = [2]float64{max(pk[0], n.RxMax), max(pk[1], n.TxMax)}
 	}
+
+	for _, d := range h.Disks {
+		if !d.IO {
+			continue
+		}
+
+		v, pk := b.io[d.Name], b.ioPeak[d.Name]
+		b.io[d.Name] = [3]float64{v[0] + d.Read, v[1] + d.Write, v[2] + d.Busy}
+		b.ioPeak[d.Name] = [3]float64{max(pk[0], d.ReadMax), max(pk[1], d.WriteMax), max(pk[2], d.BusyMax)}
+	}
 }
 
-// avg is the bucket's point, stamped with the bucket's start. Network
-// rates are averaged over all points, so a missing point counts as zero.
+// avg is the bucket's point, stamped with the bucket's start. Network and
+// disk rates are averaged over all points, so a missing point counts as
+// zero.
 func (b *bucket) avg() store.HostSample {
 	n := float64(b.n)
 	cnt := uint64(max(b.n, 1))
 	out := store.HostSample{
 		At: b.start, CPUBusy: b.sum.CPUBusy / n, CPUIOWait: b.sum.CPUIOWait / n, CPUSteal: b.sum.CPUSteal / n,
 		Load1: b.sum.Load1 / n, MemUsed: b.sum.MemUsed / cnt, MemTotal: b.last.MemTotal,
-		SwapUsed: b.sum.SwapUsed / cnt, SwapTotal: b.last.SwapTotal, Disks: b.last.Disks,
+		SwapUsed: b.sum.SwapUsed / cnt, SwapTotal: b.last.SwapTotal, Disks: make([]store.HostDiskSample, 0, len(b.last.Disks)),
 		CPUBusyMax: b.peak.CPUBusyMax, CPUIOWaitMax: b.peak.CPUIOWaitMax, Load1Max: b.peak.Load1Max, MemUsedMax: b.peak.MemUsedMax,
 		Net: make([]store.HostNetSample, 0, len(b.order)),
 	}
@@ -139,6 +171,17 @@ func (b *bucket) avg() store.HostSample {
 		v := b.nets[name]
 		pk := b.peaks[name]
 		out.Net = append(out.Net, store.HostNetSample{Name: name, Rx: v[0] / n, Tx: v[1] / n, RxMax: pk[0], TxMax: pk[1]})
+	}
+
+	for _, d := range b.last.Disks {
+		d.IO, d.Read, d.Write, d.Busy, d.ReadMax, d.WriteMax, d.BusyMax = false, 0, 0, 0, 0, 0, 0
+		if v, ok := b.io[d.Name]; ok {
+			pk := b.ioPeak[d.Name]
+			d.IO, d.Read, d.Write, d.Busy = true, v[0]/n, v[1]/n, v[2]/n
+			d.ReadMax, d.WriteMax, d.BusyMax = pk[0], pk[1], pk[2]
+		}
+
+		out.Disks = append(out.Disks, d)
 	}
 
 	return out

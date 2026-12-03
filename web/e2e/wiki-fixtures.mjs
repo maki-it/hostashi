@@ -9,6 +9,8 @@ import { execFileSync } from "node:child_process";
 // not keep an old number. SHOTS_VERSION overrides it; a checkout without
 // tags falls back to a fixed one.
 const MiB = 1024 ** 2;
+const KiB = 1024;
+const GiB = 1024 ** 3;
 const version = (() => {
   if (process.env.SHOTS_VERSION) return process.env.SHOTS_VERSION;
   try {
@@ -788,6 +790,21 @@ const routes = [
   ["GET", /^\/sites\/[^/]+\/backups$/, () => ({ snapshots })],
   ["PUT", /^\/sites\/[^/]+\/backups\/exclusion$/, () => ({ excluded })],
   ["GET", /^\/sites\/([^/]+)\/usage$/, (m, q) => siteUsage(m[1], q.get("range") || "1h")],
+  ["GET", /^\/dashboard$/, (m, q) => dashboard(q.get("range") || "1h")],
+  [
+    "GET",
+    /^\/usage\/sites$/,
+    (m, q) => ({
+      range: q.get("range") || "1h",
+      sort: q.get("sort") || "cpu",
+      cpus: 4,
+      sites: [
+        { site: "shop", cpuAvg: 14, cpuMax: 61, memAvg: 380 * MiB, memMax: 512 * MiB, ioReadBytes: 210 * MiB, ioWriteBytes: 95 * MiB, httpRequests: 18400, httpInBytes: 12 * MiB, httpOutBytes: 1.6 * GiB, cores: 2 },
+        { site: "blog", cpuAvg: 4, cpuMax: 22, memAvg: 160 * MiB, memMax: 240 * MiB, ioReadBytes: 40 * MiB, ioWriteBytes: 18 * MiB, httpRequests: 5200, httpInBytes: 3 * MiB, httpOutBytes: 410 * MiB, cores: 1 },
+        { site: "docs", cpuAvg: 0.4, cpuMax: 2, memAvg: 0, memMax: 0, ioReadBytes: 2 * MiB, ioWriteBytes: 0, httpRequests: 900, httpInBytes: 0.5 * MiB, httpOutBytes: 95 * MiB, cores: 4 },
+      ],
+    }),
+  ],
   ["GET", /^\/sites\/([^/]+)\/memory$/, (m) => siteMemory(m[1])],
   ["GET", /^\/sites\/[^/]+\/limits$/, () => ({ set: true, preset: "", limits: { diskBytes: 10 * 1024 ** 3 }, appliedAt: 1, applyError: "", updatedAt: 1, usage: { enforced: true, bytes: 1_400_000_000, inodes: 21_400, bytesPercent: 13, inodesPercent: 0, level: "ok" } })],
   ["DELETE", /^\/sites\/[^/]+\/backups\/exclusion$/, () => ({ excluded: [] })],
@@ -996,6 +1013,40 @@ function siteUsage(site, range) {
     };
   });
   return { site, range, step, cpus: 4, cores: 1, points };
+}
+
+// The server's load (ADR-0052): a quiet server with a nightly backup that
+// reads the storage pool and writes the root disk for a while.
+function dashboard(range) {
+  const step = { "1h": 15, "24h": 300, "7d": 3600, "30d": 3600 }[range] ?? 15;
+  const n = { "1h": 240, "24h": 288, "7d": 168, "30d": 720 }[range] ?? 240;
+  const end = Date.parse("2026-11-22T18:00:00Z");
+  const points = Array.from({ length: n }, (_, i) => {
+    const busy = i > n * 0.55 && i < n * 0.68 ? 1 : 0;
+    const wave = 0.5 + 0.5 * Math.sin(i / 9);
+    const cpu = 6 + 5 * wave + 30 * busy;
+    const iowait = 0.4 + 4 * busy;
+    const mem = (2.6 + 0.3 * wave + 0.6 * busy) * GiB;
+    const rootR = 40 * KiB + 30 * KiB * wave + 2 * MiB * busy;
+    const rootW = 300 * KiB + 200 * KiB * wave + 9 * MiB * busy;
+    const poolR = 120 * KiB * wave + 22 * MiB * busy;
+    const poolW = 60 * KiB + 80 * KiB * wave;
+    const disk = (name, used, total, read, write, b) => ({
+      name, used, total, io: true, read, write, busy: b, readMax: read * 1.8, writeMax: write * 2.2, busyMax: Math.min(100, b * 1.7),
+    });
+    return {
+      at: new Date(end - (n - 1 - i) * step * 1000).toISOString(),
+      cpuBusy: cpu, cpuBusyMax: cpu * 1.5, cpuIowait: iowait, cpuIowaitMax: iowait * 2, cpuSteal: 0,
+      load1: 0.3 + 0.4 * wave + 2.1 * busy, load1Max: 0.6 + 0.5 * wave + 3 * busy,
+      memUsed: mem, memUsedMax: mem * 1.05, memTotal: 16 * GiB, swapUsed: 0.2 * GiB, swapTotal: 2 * GiB,
+      disks: [
+        disk("root", 21 * GiB, 38 * GiB, rootR, rootW, 1.5 + 2 * wave + 18 * busy),
+        disk("vol1", 214 * GiB, 492 * GiB, poolR, poolW, 0.8 + 1.5 * wave + 41 * busy),
+      ],
+      net: [{ name: "eth0", rx: 90 * KiB + 60 * KiB * wave, tx: 600 * KiB + 500 * KiB * wave + 3 * MiB * busy, rxMax: 160 * KiB + 80 * KiB * wave, txMax: 900 * KiB + 600 * KiB * wave + 4 * MiB * busy }],
+    };
+  });
+  return { range, step, points };
 }
 
 // What a site's memory is made of right now: PHP-FPM with one heavy

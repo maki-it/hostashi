@@ -174,11 +174,22 @@ func (s *Store) PruneServiceEvents(ctx context.Context, before time.Time) error 
 	return nil
 }
 
-// HostDiskSample is one file system in a host sample.
+// HostDiskSample is one file system in a host sample. Read and Write are
+// bytes per second of its block device and Busy the percentage of time
+// the device had requests in flight (ADR-0052 addendum 2); IO is false
+// when the device has no counters (btrfs, ZFS) or the point is from
+// before they were kept.
 type HostDiskSample struct {
-	Name  string `json:"name"`
-	Used  uint64 `json:"used"`
-	Total uint64 `json:"total"`
+	Name     string  `json:"name"`
+	Used     uint64  `json:"used"`
+	Total    uint64  `json:"total"`
+	IO       bool    `json:"io"`
+	Read     float64 `json:"read"`
+	Write    float64 `json:"write"`
+	Busy     float64 `json:"busy"`
+	ReadMax  float64 `json:"readMax"` // highest 15 s rate of the point's step
+	WriteMax float64 `json:"writeMax"`
+	BusyMax  float64 `json:"busyMax"`
 }
 
 // HostNetSample is one interface in a host sample, in bytes per second.
@@ -224,6 +235,11 @@ func (h *HostSample) FillPeaks() {
 		h.Net[i].RxMax = max(h.Net[i].RxMax, h.Net[i].Rx)
 		h.Net[i].TxMax = max(h.Net[i].TxMax, h.Net[i].Tx)
 	}
+
+	for i := range h.Disks {
+		d := &h.Disks[i]
+		d.ReadMax, d.WriteMax, d.BusyMax = max(d.ReadMax, d.Read), max(d.WriteMax, d.Write), max(d.BusyMax, d.Busy)
+	}
 }
 
 // Tiers of host_samples, as their step in seconds.
@@ -238,7 +254,9 @@ func (s *Store) PutHostSample(ctx context.Context, tier int, h HostSample) error
 		return fmt.Errorf("store: unknown host sample tier %d", tier)
 	}
 
-	h.Net = append([]HostNetSample(nil), h.Net...) // FillPeaks must not change the caller's slice
+	// FillPeaks must not change the caller's slices.
+	h.Net = append([]HostNetSample(nil), h.Net...)
+	h.Disks = append([]HostDiskSample(nil), h.Disks...)
 	h.FillPeaks()
 
 	disks, err := json.Marshal(nonNil(h.Disks))

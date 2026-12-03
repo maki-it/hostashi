@@ -45,6 +45,19 @@ type HostDisk struct {
 	// Inodes, for the warning when a file system runs out of them.
 	TotalInodes uint64 `json:"totalInodes"`
 	FreeInodes  uint64 `json:"freeInodes"`
+	// IO are the counters of the block device the file system is on
+	// (ADR-0052 addendum 2); nil when it has none, as for btrfs, ZFS or
+	// tmpfs.
+	IO *HostDiskIO `json:"io,omitempty"`
+}
+
+// HostDiskIO are the counters of one block device from /proc/diskstats,
+// since boot.
+type HostDiskIO struct {
+	ReadBytes  uint64 `json:"readBytes"`
+	WriteBytes uint64 `json:"writeBytes"`
+	// BusyMs is the time the device had requests in flight (io_ticks).
+	BusyMs uint64 `json:"busyMs"`
 }
 
 // HostNet is one interface of /proc/net/dev, counters since boot.

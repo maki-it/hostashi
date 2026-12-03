@@ -9,7 +9,7 @@ tags:
 **For:** admins. Managers and users see neither the services nor the dashboard.
 { .hs-for }
 
-Hostashi shows the system services the panel depends on, restarts them on request and keeps a history of the server's load: CPU, memory, network and disks.
+Hostashi shows the system services the panel depends on, restarts them on request and keeps a history of the server's load: CPU, memory, network, disk I/O and disks.
 
 ## Dashboard
 
@@ -19,6 +19,7 @@ The **Overview** shows the card **Server load** below the site and health cards.
 - **CPU** shows the busy share of all cores and the share spent waiting for the disk.
 - **Memory** shows memory in use out of the server's total.
 - **Network** shows incoming and outgoing traffic of all interfaces together, in bits per second.
+- **Disk I/O** shows how much is read from and written to the disks of the root file system and the storage pools together, in bytes per second. Next to the title is how busy the busiest disk is now: the share of time it had requests in flight. Near 100 % the disk is the bottleneck. btrfs and ZFS file systems have no counters and are left out. The disk I/O of one site is on its **Usage** tab.
 - **Disks** shows each file system and the swap as they are now. A bar turns orange at 80 % and red at 90 %.
 - Above each chart, every line shows its average (Ø) and its peak over the range, with the time of the peak.
 - In the 24-hour, 7-day and 30-day ranges each point is an average. A light band above the line reaches up to the highest 15-second value within that point, so a short spike stays visible.

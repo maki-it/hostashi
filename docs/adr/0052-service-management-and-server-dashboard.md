@@ -118,3 +118,25 @@ None left.
 
 - Ten more columns, about 80 bytes per row [E]; with roughly 1,300 host rows and as many per site the database grows by well under 1 MB per 10 sites [E].
 - Tests: tier peaks for host and site buckets, the store round trip including rows without peaks, and the ranking's peaks.
+
+## Addendum 2: disk I/O of the server
+
+**Status:** Accepted (Kim, 2026-12-03, in the project thread). **Decides:** Kim. **Related:** ADR-0016 (storage pools), ADR-0063 (resource usage per site, which already has disk I/O per site), Addendum 1.
+
+### Context
+
+- The dashboard shows how full each disk is, and CPU time spent waiting for the disk (iowait), but not how much the disks read and write [V: `internal/servermon`]. Per site the disk I/O exists since ADR-0063 [V: `site_samples.io_read`, `io_write`]. Kim asked for the server's disk I/O as a chart (2026-12-03).
+- The kernel counts sectors read and written and the time with requests in flight per block device and partition in `/proc/diskstats` [V: kernel `Documentation/admin-guide/iostats.rst`]. The device a mount is on is the `st_dev` of `stat(2)` on its path.
+
+### Decision
+
+- `host.stats` reads `/proc/diskstats` once per call and, for each mount it already measures (root and the storage pools), adds the counters of the device under the mount: bytes read, bytes written and busy milliseconds (`io_ticks`). It only reads; no new exec, no new privilege. A mount without a line in `/proc/diskstats` (btrfs, ZFS, tmpfs) has no I/O. Without the file the disks are still measured.
+- The panel turns two samples into read and write bytes per second and a busy percentage per disk, with the tiers and peaks of Addendum 1. They go into the existing `disks` JSON of `host_samples` (`io`, `read`, `write`, `busy`, `readMax`, `writeMax`, `busyMax`): no migration. Rows from before read back with `io` false.
+- The dashboard gets a fifth chart, "Disk I/O": read and write summed over the disks with counters, in bytes per second. Root and each pool are different file systems (the reader skips a second mount of the same one), so nothing counts twice [A: a pool on a partition of the root disk is its own device line]. The title shows how busy the busiest disk is now. The disk bars move next to it.
+- Not now: operations per second, a line per disk, alerts on a busy disk.
+
+### Consequences
+
+- About 150 bytes more JSON per host row with two disks [E]; well under 1 MB in 30 days.
+- A pool on LVM or RAID is counted on its `dm-*` or `md*` device, which is what the file system sees. Partitions count their own I/O; on old kernels their busy time may be missing [A].
+- Tests: parsing `/proc/diskstats` (old and new field counts, broken lines), the device lookup with LVM and btrfs, rates with counter resets, tier averages and peaks, and the store round trip including old rows.

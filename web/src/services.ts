@@ -53,8 +53,24 @@ export type HostPoint = {
   memTotal: number;
   swapUsed: number;
   swapTotal: number;
-  disks: { name: string; used: number; total: number }[];
+  disks: HostDiskPoint[];
   net: { name: string; rx: number; tx: number; rxMax: number; txMax: number }[];
+};
+
+// A disk of a host point. read and write are bytes per second and busy the
+// percentage of time with requests in flight; io is false when the disk has
+// no counters (btrfs, ZFS) or the point is older than them.
+export type HostDiskPoint = {
+  name: string;
+  used: number;
+  total: number;
+  io: boolean;
+  read: number;
+  write: number;
+  busy: number;
+  readMax: number;
+  writeMax: number;
+  busyMax: number;
 };
 
 export type Range = "1h" | "24h" | "7d" | "30d";

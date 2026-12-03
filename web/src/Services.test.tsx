@@ -371,11 +371,30 @@ const point = (at: string, busy: number): HostPoint => ({
   memTotal: 8 * 1024 ** 3,
   swapUsed: 0,
   swapTotal: 0,
-  disks: [{ name: "/", used: 36 * 1024 ** 3, total: 38 * 1024 ** 3 }],
+  disks: [
+    { name: "/", used: 36 * 1024 ** 3, total: 38 * 1024 ** 3, io: true, read: 1000, write: 3000, busy: 12, readMax: 1000, writeMax: 9000, busyMax: 40 },
+    { name: "data", used: 1, total: 2, io: false, read: 0, write: 0, busy: 0, readMax: 0, writeMax: 0, busyMax: 0 },
+  ],
   net: [{ name: "eth0", rx: 1000, tx: 2000, rxMax: 1000, txMax: 2000 }],
 });
 
 describe("ServerDashboard", () => {
+  it("says when no disk has I/O counters", async () => {
+    const p = point("2026-11-21T09:00:00Z", 20);
+    p.disks = p.disks.map((d) => ({ ...d, io: false }));
+    mockFetch({
+      "GET /api/v1/dashboard?range=1h": { body: { range: "1h", step: 15, points: [p] } },
+    });
+    render(<ServerDashboard />);
+
+    expect(
+      await screen.findByText("These file systems have no I/O counters (btrfs, ZFS)."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("figure", { name: "Disk reads and writes per second" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("draws the charts and switches the range", async () => {
     const user = userEvent.setup();
     const calls = mockFetch({
@@ -406,6 +425,11 @@ describe("ServerDashboard", () => {
       screen.getByRole("figure", { name: "Load average over 1 minute" }),
     ).toBeInTheDocument();
     expect(screen.getByText("now 0.42")).toBeInTheDocument();
+    // Disk I/O sums the disks with counters; the busy share is the busiest disk's.
+    expect(
+      screen.getByRole("figure", { name: "Disk reads and writes per second" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("now 12 % busy")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "7d" }));
     expect(
@@ -416,8 +440,8 @@ describe("ServerDashboard", () => {
       screen.getAllByText(
         "No data yet. The panel takes a sample every 15 seconds.",
       ),
-    ).toHaveLength(4);
-    expect(screen.getAllByRole("figure")).toHaveLength(4);
+    ).toHaveLength(5);
+    expect(screen.getAllByRole("figure")).toHaveLength(5);
     expect(calls.map((c) => c.path)).toContain("/api/v1/dashboard?range=7d");
   });
 
@@ -473,7 +497,7 @@ describe("ServerDashboard", () => {
     expect(
       screen.getByRole("heading", { name: "Server load, last hour" }),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole("figure")).toHaveLength(4);
+    expect(screen.getAllByRole("figure")).toHaveLength(5);
     expect(
       screen
         .getByRole("figure", { name: "CPU use in percent" })
