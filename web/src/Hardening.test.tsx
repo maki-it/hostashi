@@ -4,7 +4,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { HardeningCard } from "./Hardening";
-import { fromHardeningForm, parsePaths, toHardeningForm, type Profile, type SiteProfileView, type WebHardening } from "./profiles";
+import { fromHardeningForm, parseEndings, parsePaths, toHardeningForm, type Profile, type SiteProfileView, type WebHardening } from "./profiles";
 import type { Site } from "./sites";
 import { mockFetch } from "./test-utils";
 
@@ -41,6 +41,14 @@ const path = "/api/v1/sites/blog/profile";
 describe("hardening form", () => {
   it("reads one path per line", () => {
     expect(parsePaths(" /wp-content/uploads/ \n\nxmlrpc.php\nxmlrpc.php\n")).toEqual(["wp-content/uploads", "xmlrpc.php"]);
+  });
+
+  it("reads file endings in lowercase with their dot", () => {
+    expect(parseEndings(" .SH\nexe, .tar.gz  .sh\n.\n\n")).toEqual([".sh", ".exe", ".tar.gz"]);
+  });
+
+  it("keeps blocked endings without PHP", () => {
+    expect(fromHardeningForm(toHardeningForm({ denyExtensions: [".sh", ".zip"] }), false)).toEqual({ denyExtensions: [".sh", ".zip"] });
   });
 
   it("round-trips rules and drops the PHP ones without PHP", () => {

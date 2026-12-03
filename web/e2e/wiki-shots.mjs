@@ -132,9 +132,9 @@ const shots = [
       await page.getByText("Export failed", { exact: false }).waitFor();
     },
   },
-  { name: "site-hardening", hash: "#/sites/blog/hardening", ready: "text=Save profile and rules", full: true },
+  { name: "site-hardening", hash: "#/sites/blog/hardening", ready: "text=/Save profile and rules|Profil und Regeln speichern/", full: true },
   { name: "profiles", hash: "#/profiles", ready: "table", full: true },
-  { name: "profile-copy", hash: "#/profiles?copy=wordpress", ready: "text=Add profile", full: true },
+  { name: "profile-copy", hash: "#/profiles?copy=wordpress", ready: "text=/Add profile|Profil hinzufügen/", full: true },
   {
     name: "profile-import",
     hash: "#/profiles?import=1",

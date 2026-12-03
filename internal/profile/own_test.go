@@ -21,6 +21,7 @@ func own(t *testing.T) Profile {
 
 	p.Name, p.Title = "agency-wp", "Agency WordPress"
 	p.Cron = []Cron{{Schedule: "*/5 * * * *", Command: "php wp-cron.php", Note: "WordPress cron."}}
+	p.Hardening.DenyExtensions = []string{".sh", ".tar.gz"}
 
 	return Normalize(p)
 }
@@ -89,7 +90,7 @@ func TestYAMLRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !strings.HasPrefix(string(out), "version: 1\n") || !strings.Contains(string(out), "minPhp: \"7.4\"") {
+	if !strings.HasPrefix(string(out), "version: 1\n") || !strings.Contains(string(out), "minPhp: \"7.4\"") || !strings.Contains(string(out), "denyExtensions:") {
 		t.Errorf("export:\n%s", out)
 	}
 
@@ -136,6 +137,8 @@ func TestImportYAMLRefusals(t *testing.T) {
 		"builtin flag":     base + "builtin: true\n",
 		"nginx in web dir": base + "webDir: \"public; root /etc\"\n",
 		"nginx in path":    base + "  denyFiles: [\"x { deny all; }\"]\n",
+		"PHP ending":       base + "  denyExtensions: [\".php\"]\n",
+		"regexp ending":    base + "  denyExtensions: [\".(sh|exe)\"]\n",
 		"two documents":    base + "---\n" + base,
 		"duplicate key":    base + "name: other\n",
 		"not a mapping":    "- version: 1\n",

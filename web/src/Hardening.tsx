@@ -152,6 +152,16 @@ export function HardeningCard({ site }: { site: Site }) {
             <Field label={t("hardening.denyFiles")} hint={t("hardening.denyFilesHint")}>
               <textarea className="ui-input ui-textarea ui-mono" rows={3} spellCheck={false} value={form.denyFiles} onChange={(e) => set({ denyFiles: e.target.value })} />
             </Field>
+            <Field label={t("hardening.denyExtensions")} hint={t("hardening.denyExtensionsHint")}>
+              <textarea
+                className="ui-input ui-textarea ui-mono"
+                rows={3}
+                spellCheck={false}
+                autoCapitalize="none"
+                value={form.denyExtensions}
+                onChange={(e) => set({ denyExtensions: e.target.value })}
+              />
+            </Field>
             {php && (
               <>
                 <Field label={t("hardening.noPhpDirs")} hint={t("hardening.noPhpDirsHint")}>

@@ -13,6 +13,11 @@ func TestWebHardeningValidate(t *testing.T) {
 		many[i] = "d" + strings.Repeat("x", i+1)
 	}
 
+	manyExt := make([]string, MaxHardeningPaths+1)
+	for i := range manyExt {
+		manyExt[i] = ".e" + strings.Repeat("x", i%10) + string(rune('a'+i))
+	}
+
 	for name, c := range map[string]struct {
 		h   WebHardening
 		php bool
@@ -32,6 +37,20 @@ func TestWebHardeningValidate(t *testing.T) {
 		"limit and deny":     {WebHardening{LimitFiles: []string{"x.php"}, DenyFiles: []string{"x.php"}}, true},
 		"no php dir, no PHP": {WebHardening{NoPHPDirs: []string{"uploads"}}, false},
 		"limit, no PHP":      {WebHardening{LimitFiles: []string{"x.php"}}, false},
+		"ending no dot":      {WebHardening{DenyExtensions: []string{"sh"}}, true},
+		"ending only dot":    {WebHardening{DenyExtensions: []string{"."}}, true},
+		"ending double dot":  {WebHardening{DenyExtensions: []string{".tar..gz"}}, true},
+		"ending trailing":    {WebHardening{DenyExtensions: []string{".tar."}}, true},
+		"ending uppercase":   {WebHardening{DenyExtensions: []string{".SH"}}, true},
+		"ending slash":       {WebHardening{DenyExtensions: []string{".a/b"}}, true},
+		"ending quote":       {WebHardening{DenyExtensions: []string{`.a"`}}, true},
+		"ending regexp":      {WebHardening{DenyExtensions: []string{".(sh|exe)"}}, true},
+		"ending too long":    {WebHardening{DenyExtensions: []string{"." + strings.Repeat("a", MaxExtensionLen)}}, true},
+		"ending php":         {WebHardening{DenyExtensions: []string{".php"}}, true},
+		"ending phtml":       {WebHardening{DenyExtensions: []string{".phtml"}}, true},
+		"ending phar":        {WebHardening{DenyExtensions: []string{".phar"}}, true},
+		"ending twice":       {WebHardening{DenyExtensions: []string{".sh", ".sh"}}, true},
+		"too many endings":   {WebHardening{DenyExtensions: manyExt}, true},
 	} {
 		if err := c.h.Validate(c.php); err == nil {
 			t.Errorf("%s: accepted", name)
@@ -45,6 +64,15 @@ func TestWebHardeningValidate(t *testing.T) {
 
 	if ok.IsZero() || !(WebHardening{}).IsZero() {
 		t.Fatal("IsZero")
+	}
+
+	ext := WebHardening{DenyExtensions: []string{".sh", ".exe", ".tar.gz", ".7z"}}
+	if err := ext.Validate(false); err != nil {
+		t.Fatal(err)
+	}
+
+	if ext.IsZero() {
+		t.Fatal("IsZero with blocked endings")
 	}
 }
 

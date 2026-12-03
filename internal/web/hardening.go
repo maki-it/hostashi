@@ -28,7 +28,14 @@ const hardeningSrc = `{{define "hardening"}}
     {{- with .HD}}
     {{- with .ConfigRe}}
 
-    # Dumps, backups, logs and editor copies are never served (ADR-0017).
+    # Dumps, backups, logs, databases, keys and editor copies are never served (ADR-0017).
+    location ~* "{{.}}" {
+        return 404;
+    }
+    {{- end}}
+    {{- with .ExtRe}}
+
+    # Blocked file endings (ADR-0017 Addendum 2).
     location ~* "{{.}}" {
         return 404;
     }
@@ -67,8 +74,8 @@ const hardeningSrc = `{{define "hardening"}}
 
 // hardeningView is what the hardening template renders for one site.
 type hardeningView struct {
-	ConfigRe, DenyDirsRe, NoPHPRe string
-	DenyFiles, LimitFiles         []string
+	ConfigRe, ExtRe, DenyDirsRe, NoPHPRe string
+	DenyFiles, LimitFiles                []string
 	// Zone is the site's rate limit zone, empty without LimitFiles.
 	Zone        string
 	Rate, Burst int
@@ -106,6 +113,10 @@ func newHardeningView(s Site) *hardeningView {
 
 	if h.ConfigFiles {
 		v.ConfigRe = configFileRe
+	}
+
+	if len(h.DenyExtensions) > 0 {
+		v.ExtRe = quotedAlts(h.DenyExtensions) + "$"
 	}
 
 	if len(h.DenyDirs) > 0 {

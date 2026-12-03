@@ -79,8 +79,9 @@ func hardening(h agentapi.WebHardening) agentapi.WebHardening {
 }
 
 var wordPressRules = hardening(agentapi.WebHardening{
-	NoPHPDirs:  []string{"wp-content/uploads"},
-	DenyFiles:  []string{"xmlrpc.php"},
+	NoPHPDirs: []string{"wp-content/uploads"},
+	// readme.html tells the WordPress version (ADR-0017 Addendum 2).
+	DenyFiles:  []string{"xmlrpc.php", "readme.html"},
 	LimitFiles: []string{"wp-login.php"},
 })
 
@@ -178,6 +179,7 @@ func (p Profile) clone() Profile {
 	h.DenyDirs = slices.Clone(h.DenyDirs)
 	h.DenyFiles = slices.Clone(h.DenyFiles)
 	h.LimitFiles = slices.Clone(h.LimitFiles)
+	h.DenyExtensions = slices.Clone(h.DenyExtensions)
 	p.Hardening = h
 	p.Cron = slices.Clone(p.Cron)
 	p.Checklist = slices.Clone(p.Checklist)
@@ -193,11 +195,13 @@ type Overrides struct {
 	DenyDirs    *[]string `json:"denyDirs,omitempty"`
 	DenyFiles   *[]string `json:"denyFiles,omitempty"`
 	LimitFiles  *[]string `json:"limitFiles,omitempty"`
+	// DenyExtensions are the blocked file endings (ADR-0017 Addendum 2).
+	DenyExtensions *[]string `json:"denyExtensions,omitempty"`
 }
 
 // IsZero reports whether the site follows its profile in everything.
 func (o Overrides) IsZero() bool {
-	return o.ConfigFiles == nil && o.NoPHPDirs == nil && o.DenyDirs == nil && o.DenyFiles == nil && o.LimitFiles == nil
+	return o.ConfigFiles == nil && o.NoPHPDirs == nil && o.DenyDirs == nil && o.DenyFiles == nil && o.LimitFiles == nil && o.DenyExtensions == nil
 }
 
 // Diff returns the overrides that turn base into want: only the values
@@ -227,6 +231,7 @@ func Diff(base, want agentapi.WebHardening) Overrides {
 	o.DenyDirs = list(base.DenyDirs, want.DenyDirs)
 	o.DenyFiles = list(base.DenyFiles, want.DenyFiles)
 	o.LimitFiles = list(base.LimitFiles, want.LimitFiles)
+	o.DenyExtensions = list(base.DenyExtensions, want.DenyExtensions)
 
 	return o
 }
@@ -244,7 +249,7 @@ func Effective(p Profile, o Overrides, php bool) agentapi.WebHardening {
 	for _, f := range []struct {
 		dst *[]string
 		src *[]string
-	}{{&h.NoPHPDirs, o.NoPHPDirs}, {&h.DenyDirs, o.DenyDirs}, {&h.DenyFiles, o.DenyFiles}, {&h.LimitFiles, o.LimitFiles}} {
+	}{{&h.NoPHPDirs, o.NoPHPDirs}, {&h.DenyDirs, o.DenyDirs}, {&h.DenyFiles, o.DenyFiles}, {&h.LimitFiles, o.LimitFiles}, {&h.DenyExtensions, o.DenyExtensions}} {
 		if f.src != nil {
 			*f.dst = slices.Clone(*f.src)
 		}
@@ -254,7 +259,7 @@ func Effective(p Profile, o Overrides, php bool) agentapi.WebHardening {
 		h.NoPHPDirs, h.LimitFiles = nil, nil
 	}
 
-	for _, l := range []*[]string{&h.NoPHPDirs, &h.DenyDirs, &h.DenyFiles, &h.LimitFiles} {
+	for _, l := range []*[]string{&h.NoPHPDirs, &h.DenyDirs, &h.DenyFiles, &h.LimitFiles, &h.DenyExtensions} {
 		if len(*l) == 0 {
 			*l = nil
 		}
