@@ -13,6 +13,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -593,7 +594,7 @@ func TestManyFilesInParallel(t *testing.T) {
 	src, dst := t.TempDir(), t.TempDir()
 
 	for i := range 120 {
-		write(t, filepath.Join(src, fmt.Sprintf("d%d/s%d/f%d", i%3, i%5, i)), fmt.Sprint(i), 0o644)
+		write(t, filepath.Join(src, fmt.Sprintf("d%d/s%d/f%d", i%3, i%5, i)), strconv.Itoa(i), 0o644)
 	}
 
 	r, most := newSlow(t)
@@ -606,7 +607,7 @@ func TestManyFilesInParallel(t *testing.T) {
 	}
 
 	for i := range 120 {
-		if got := read(t, filepath.Join(dst, fmt.Sprintf("d%d/s%d/f%d", i%3, i%5, i))); got != fmt.Sprint(i) {
+		if got := read(t, filepath.Join(dst, fmt.Sprintf("d%d/s%d/f%d", i%3, i%5, i))); got != strconv.Itoa(i) {
 			t.Fatalf("f%d: %q", i, got)
 		}
 	}
