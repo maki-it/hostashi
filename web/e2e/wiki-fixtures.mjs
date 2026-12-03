@@ -1059,6 +1059,7 @@ function siteMemory(site) {
     unit("php", `hostashi-php-8.3@${site}.service`, 104 * MiB, 70 * MiB, 30 * MiB, 10 * MiB),
     unit("cache", `hostashi-valkey@${site}.service`, 12 * MiB, 0, 16 * MiB, 1 * MiB),
     unit("sessions", "user-1003.slice", 2 * MiB, 2 * MiB, 0, 1 * MiB),
+    unit("ended", `hostashi-site-${site}.slice`, 0, 3 * MiB, 140 * MiB, 1 * MiB),
   ];
   const sum = (k) => units.reduce((a, u) => a + u[k], 0);
   const proc = (pid, kind, role, name, priv, pss, rss, started) => ({ pid, kind, role, name, private: priv, pss, rss, swap: 0, startedAt: ago(started) });

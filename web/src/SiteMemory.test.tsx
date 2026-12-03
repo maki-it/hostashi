@@ -52,6 +52,7 @@ describe("SiteMemoryCard", () => {
     const services = screen.getByRole("table", { name: "By service" });
     expect(within(services).getByText("hostashi-php-8.4@shop.service")).toBeInTheDocument();
     expect(within(services).getByText("SSH and SFTP")).toBeInTheDocument();
+    expect(screen.queryByText(/ended processes left behind/)).toBeNull();
 
     const procs = screen.getByRole("table", { name: "By process" });
     const pids = within(procs)
@@ -102,5 +103,15 @@ describe("SiteMemoryCard", () => {
     expect(screen.getByText("No processes right now.")).toBeInTheDocument();
     expect(screen.queryByText(/limit/)).toBeNull();
     expect(screen.queryByText(/Not counted/)).toBeNull();
+  });
+
+  it("explains memory that ended processes left in the slice", async () => {
+    const ended = { kind: "ended" as const, unit: "hostashi-site-shop.slice", inUse: 166 * MiB, processes: 0, shared: 2 * MiB, cache: 164 * MiB, kernel: 0 };
+    mockFetch({ "GET /api/v1/sites/shop/memory": { body: memory({ units: [...memory().units, ended] }) } });
+    render(<SiteMemoryCard site="shop" />);
+
+    const services = await screen.findByRole("table", { name: "By service" });
+    expect(within(services).getByText("Left by ended processes")).toBeInTheDocument();
+    expect(screen.getByText(/ended processes left behind/)).toBeInTheDocument();
   });
 });

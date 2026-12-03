@@ -187,9 +187,53 @@ func TestKindOf(t *testing.T) {
 		"user-1003.slice":                   agentapi.MemoryUnitSessions,
 		"hostashi-wp-task@shop-1.service":   agentapi.MemoryUnitOther,
 		"hostashi-python-venv@shop.service": agentapi.MemoryUnitOther,
+		"hostashi-site-shop.slice":          agentapi.MemoryUnitEnded,
 	} {
 		if got := kindOf(unit); got != want {
 			t.Errorf("%s: %s, want %s", unit, got, want)
 		}
+	}
+}
+
+func TestReadSliceMemoryLeftOver(t *testing.T) {
+	slice := filepath.Join(t.TempDir(), "hostashi-site-shop.slice")
+
+	// The slice counts 200 MiB, its only unit 14 MiB: ended units left
+	// 170 MiB of file cache and 6 MiB of shared memory, as on web3.
+	writeFiles(t, slice, map[string]string{
+		"memory.current": strconv.Itoa(220 * mib),
+		"memory.stat":    memStat(12*mib, 200*mib, 8*mib, 176*mib, 20*mib),
+	})
+	writeFiles(t, filepath.Join(slice, "hostashi-php-8.4@shop.service"), map[string]string{
+		"memory.current": strconv.Itoa(14 * mib),
+		"memory.stat":    memStat(11*mib, 3*mib, 2*mib, 0, 0),
+		"cgroup.procs":   "10\n",
+	})
+
+	units, err := ReadSliceMemory(slice)
+	if err != nil || len(units) != 2 {
+		t.Fatal(units, err)
+	}
+
+	rest := units[1]
+	if rest.Name != "hostashi-site-shop.slice" || len(rest.PIDs) != 0 || rest.Parts.Processes != 1*mib || rest.Parts.Shared != 6*mib ||
+		rest.Parts.Cache != 176*mib || rest.Reclaimable != 20*mib {
+		t.Fatalf("rest %+v", rest)
+	}
+
+	if units[0].InUse+rest.InUse != 200*mib {
+		t.Fatalf("units add up to %d, the slice has %d", units[0].InUse+rest.InUse, 200*mib)
+	}
+
+	got := SplitSiteMemory(units, &Procs{Root: t.TempDir()}, time.Now())
+	if got.InUse != 200*mib || got.Units[1].Kind != agentapi.MemoryUnitEnded {
+		t.Fatalf("%+v", got)
+	}
+
+	// Nothing left over: no extra entry.
+	writeFiles(t, slice, map[string]string{"memory.current": strconv.Itoa(14 * mib), "memory.stat": memStat(11*mib, 3*mib, 2*mib, 0, 0)})
+
+	if units, err := ReadSliceMemory(slice); err != nil || len(units) != 1 {
+		t.Fatal(units, err)
 	}
 }

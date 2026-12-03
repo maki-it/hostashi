@@ -147,6 +147,7 @@ export function SiteMemoryCard({ site }: { site: string }) {
 
           <h3 className="ui-chart-title">{t("usage.mem.byService")}</h3>
           <Table label={t("usage.mem.byService")} columns={unitColumns} rows={data.units} rowKey={(u) => u.unit} sort={unitSort} onSort={setUnitSort} empty={t("usage.mem.noServices")} />
+          {data.units.some((u) => u.kind === "ended" && u.inUse > 0) && <p className="ui-hint ui-flush">{t("usage.mem.endedHint")}</p>}
 
           <h3 className="ui-chart-title">{t("usage.mem.byProcess")}</h3>
           <p className="ui-hint ui-flush">{t("usage.mem.processHint")}</p>

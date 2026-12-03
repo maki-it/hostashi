@@ -115,7 +115,10 @@ const (
 	MemoryUnitCron     MemoryUnitKind = "cron"
 	MemoryUnitFiles    MemoryUnitKind = "files"
 	MemoryUnitDeploy   MemoryUnitKind = "deploy"
-	MemoryUnitOther    MemoryUnitKind = "other"
+	// MemoryUnitEnded is what units that ended left in the site's slice:
+	// mostly file cache and shared memory the kernel moved up to it.
+	MemoryUnitEnded MemoryUnitKind = "ended"
+	MemoryUnitOther MemoryUnitKind = "other"
 )
 
 // MemoryUnit is one unit in the site's slice, or the slice of the site

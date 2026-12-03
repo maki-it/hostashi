@@ -36,7 +36,7 @@ Below the charts, the card **Memory breakdown** splits the site's memory at this
   - **File cache**: site files the kernel read recently and keeps in memory. It is freed when memory runs short.
   - **Kernel**: what the kernel needs for the site's processes and files.
 - Older file cache is not counted at all; the line below the legend says how much there is.
-- **By service** shows the same parts for each unit of the site: PHP-FPM, object cache, app, cron jobs, the file manager, Git deploys and the SSH and SFTP sessions.
+- **By service** shows the same parts for each unit of the site: PHP-FPM, object cache, app, cron jobs, the file manager, Git deploys and the SSH and SFTP sessions. **Left by ended processes** is file cache and shared memory that processes which have ended left behind (cron jobs, deploys, an import, a PHP pool stopped by on-demand mode); the kernel frees it first. With it the services add up to the number in the chart.
 - **By process** lists each process with:
   - **Private**: memory only this process has. It is what the process costs on its own and what is freed when it ends. The list is sorted by it, so the most expensive PHP worker is on top.
   - **Share (PSS)**: its fair share of everything it maps, shared pages split between the processes that use them.

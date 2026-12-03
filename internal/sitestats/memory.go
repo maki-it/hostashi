@@ -63,6 +63,21 @@ const maxPIDs = 1000
 // ReadUnitMemory reads one cgroup directory, including the processes of
 // the cgroups below it. A missing directory is (zero, false, nil).
 func ReadUnitMemory(dir string) (UnitMemory, bool, error) {
+	u, ok, err := readMemory(dir)
+	if err != nil || !ok {
+		return u, ok, err
+	}
+
+	if err := collectPIDs(dir, &u.PIDs, 0); err != nil {
+		return u, false, err
+	}
+
+	return u, true, nil
+}
+
+// readMemory reads the memory of one cgroup directory without its
+// processes.
+func readMemory(dir string) (UnitMemory, bool, error) {
 	u := UnitMemory{Name: filepath.Base(dir)}
 
 	cur, ok, err := readUint(filepath.Join(dir, "memory.current"))
@@ -82,10 +97,6 @@ func ReadUnitMemory(dir string) (UnitMemory, bool, error) {
 	u.Reclaimable = min(kv["inactive_file"], cur)
 	u.InUse = cur - u.Reclaimable
 	u.Parts = splitMemory(u.InUse, kv)
-
-	if err := collectPIDs(dir, &u.PIDs, 0); err != nil {
-		return u, false, err
-	}
 
 	return u, true, nil
 }
@@ -179,7 +190,50 @@ func ReadSliceMemory(slice string) ([]UnitMemory, error) {
 
 	slices.SortFunc(out, func(a, b UnitMemory) int { return strings.Compare(a.Name, b.Name) })
 
+	// The slice also holds what units that ended left behind: when a
+	// cgroup goes away the kernel moves its file cache and shared memory
+	// to the parent. Cron jobs, deploys, an import or a PHP pool stopped
+	// by on-demand mode leave it there, so the slice's own numbers count
+	// more than its units. That rest is one more entry, named after the
+	// slice, so the sum matches the usage chart.
+	if total, ok, err := readMemory(slice); err != nil {
+		return nil, err
+	} else if ok {
+		if rest := leftOver(total, out); rest.InUse > 0 || rest.Reclaimable > 0 {
+			out = append(out, rest)
+		}
+	}
+
 	return out, nil
+}
+
+// leftOver is total minus its units, each part at least zero.
+func leftOver(total UnitMemory, units []UnitMemory) UnitMemory {
+	var sum UnitMemory
+
+	for _, u := range units {
+		sum.Parts = sum.Parts.Add(u.Parts)
+		sum.Reclaimable += u.Reclaimable
+	}
+
+	sub := func(a, b uint64) uint64 {
+		if a > b {
+			return a - b
+		}
+
+		return 0
+	}
+
+	rest := UnitMemory{Name: total.Name, Reclaimable: sub(total.Reclaimable, sum.Reclaimable)}
+	rest.Parts = MemoryParts{
+		Processes: sub(total.Parts.Processes, sum.Parts.Processes),
+		Shared:    sub(total.Parts.Shared, sum.Parts.Shared),
+		Cache:     sub(total.Parts.Cache, sum.Parts.Cache),
+		Kernel:    sub(total.Parts.Kernel, sum.Parts.Kernel),
+	}
+	rest.InUse = rest.Parts.Processes + rest.Parts.Shared + rest.Parts.Cache + rest.Parts.Kernel
+
+	return rest
 }
 
 // Procs reads processes below procRoot (/proc). A process that is gone or
@@ -333,6 +387,8 @@ func kindOf(unit string) agentapi.MemoryUnitKind {
 		return agentapi.MemoryUnitFiles
 	case strings.HasPrefix(unit, "hostashi-deploy@"), strings.HasPrefix(unit, "hostashi-build@"):
 		return agentapi.MemoryUnitDeploy
+	case strings.HasPrefix(unit, "hostashi-site-") && strings.HasSuffix(unit, ".slice"):
+		return agentapi.MemoryUnitEnded
 	case strings.HasPrefix(unit, "user-") && strings.HasSuffix(unit, ".slice"):
 		return agentapi.MemoryUnitSessions
 	default:

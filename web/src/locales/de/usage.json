@@ -75,6 +75,7 @@
       "cron": "Cronjob",
       "files": "Dateimanager",
       "deploy": "Git-Deploy",
+      "ended": "Von beendeten Prozessen",
       "other": "Sonstiges"
     },
     "roles": {
@@ -87,6 +88,7 @@
     "truncated_one": "Nur der größte Prozess ({{count}}) ist aufgeführt.",
     "truncated_other": "Nur die {{count}} größten Prozesse sind aufgeführt.",
     "pid": "PID {{pid}}",
-    "live": "aktualisiert alle 5 s"
+    "live": "aktualisiert alle 5 s",
+    "endedHint": "Datei-Cache und geteilter Speicher, den beendete Prozesse hinterlassen haben, etwa Cronjobs, Deploys, ein Import oder ein gestoppter PHP-Pool. Der Kernel gibt ihn als Erstes frei, wenn Speicher knapp wird."
   }
 }
