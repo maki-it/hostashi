@@ -90,3 +90,40 @@ The gaps are independent; the options here are about the overall approach.
 3. PHP `disable_functions` with the list above on by default for new sites, with a per-site switch? **Decided (Kim, 2026-11-20): yes,** imported sites start with the switch on.
 4. Doctor only warns about the admin's SSH password logins, the installer never changes them? **Decided (Kim, 2026-11-20): yes.**
 5. Panel-managed firewall rules (extra ports, IP allowlists for SSH and the panel) with a rollback timer: in v1 or later? Recommendation was later. **Decided (Kim, 2026-11-20): in v1;** the design is [ADR-0034](0034-firewall-rules-in-panel.md).
+
+## Addendum 1: allow setgid directories in the units that run site code
+
+**Status:** Proposed. **Date drafted:** 2026-12-03. **Decides:** Kim. **Related:** ADR-0015 (limits), ADR-0016 (pools), ADR-0028 (cron), ADR-0067 (permissions reset), ADR-0069 (application profiles).
+
+### Context
+
+- A TYPO3 site imported from CloudPanel worked for about an hour, then every page answered 500. The TYPO3 log said `The directory ".../typo3temp/var/cache/code/typoscript/" can not be created` (exception 1303669848) [V: the site's TYPO3 log, 2026-12-03].
+- TYPO3 creates folders with `SYS.folderCreateMask`, default `2775`, so every `mkdir` carries the setgid bit [V: TYPO3 `DefaultConfiguration.php`]. `RestrictSUIDSGID=yes` makes systemd refuse any `mkdir`, `chmod` or `open` that sets setuid or setgid, with `EPERM` [V: systemd.exec(5)]. Files (`0664`) were fine, new folders were not. The site only failed once TYPO3 needed a cache folder that the import had not brought along [V: access log, 200 until 16:17, 500 from 16:18].
+- Setting `folderCreateMask` to `0775` in the site's `settings.php` fixed it [V: 2026-12-03]. But every TYPO3 site with the default settings hits this, and so does every other application that creates setgid folders, through PHP, cron, an app server or a deploy hook.
+- What the restriction protects against here is small:
+  - A site user can only set setuid and setgid bits to its own user and group. Running such a file gains nothing beyond that site's own rights.
+  - Every unit that runs site code has `NoNewPrivileges=yes`, so a setuid or setgid file gives these processes nothing [V: the unit files].
+  - Homes are `0750` site:www-data, so other site users cannot reach a file in them at all [V: ADR-0032, ADR-0067].
+  - Added pools are mounted `nosuid` [V: ADR-0016 Addendum 1]. The default pool `/home` may not be [A].
+  - The permissions reset strips setuid, setgid and sticky bits again [V: ADR-0067].
+
+### Decision (recommended)
+
+Remove `RestrictSUIDSGID=yes` from the units that run a site's own code as the site user:
+
+- `hostashi-php@` (PHP-FPM)
+- cron jobs (`internal/cron/unit.go`)
+- `hostashi-app@`, `hostashi-node@`, `hostashi-python@` (app servers)
+- `hostashi-deploy@`, `hostashi-build@` (Git deploy and its build steps)
+- `hostashi-wp@`, `hostashi-wp-task@` (WP-CLI)
+
+Every other unit keeps it: panel, agent, file manager, import, restore, backup, scanner, Valkey and the installers. There, no application code decides the folder modes.
+
+Running PHP masters and app servers keep their old sandbox until they restart. New and restarted units get the change.
+
+### Consequences
+
+- Positive: TYPO3 and other applications that use setgid folders work with their default settings. No per-site setting, no edit of application files by Hostashi.
+- Negative: on a pool without `nosuid`, a site can leave a setuid or setgid file that keeps its bit. Only the site's own user and group can be gained by running it, and only someone who can reach the site's home, which is the site user, root and www-data [A]. The systemd exposure score of these units rises slightly. The container test still bounds it.
+- Not changed: `NoNewPrivileges`, the capability bounding sets, the system call filter and the namespace restrictions stay as they are.
+

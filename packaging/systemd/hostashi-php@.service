@@ -64,7 +64,8 @@ NoNewPrivileges=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 RestrictNamespaces=yes
 RestrictRealtime=yes
-RestrictSUIDSGID=yes
+# No RestrictSUIDSGID: site code may create setgid folders, as TYPO3 does
+# by default; NoNewPrivileges keeps such bits harmless (ADR-0033 Addendum 1).
 LockPersonality=yes
 SystemCallArchitectures=native
 # The usual system calls of a service: no mount, module, reboot, swap,
