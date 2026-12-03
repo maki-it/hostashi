@@ -266,6 +266,11 @@ http {
     # nginx warns from about 300 sites on and builds a slower hash; this
     # fits MaxSites sites with several domains each.
     server_names_hash_max_size 16384;
+    # Hostashi's per-site variables carry the site name in hex, so the
+    # longest (hostashi_cache_cookie_ and a 32 character name) has 86
+    # characters. The default bucket of 64 bytes rejects them from site
+    # names of about 20 characters on ("could not build variables_hash").
+    variables_hash_bucket_size 128;
     # Retry-After of maintenance pages: only on their 503 answers.
     map $status $hostashi_retry_after {
         503 3600;

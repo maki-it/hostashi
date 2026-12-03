@@ -54,6 +54,9 @@ type Job struct {
 	DotEnv *DotEnvJob `json:"dotEnv,omitempty"`
 	// Clear empties Path before the install (a reinstall).
 	Clear bool `json:"clear,omitempty"`
+	// DBConfig, when set, makes the run the database configuration of a
+	// WordPress moved here; the password is the dbpass credential.
+	DBConfig *DBConfigJob `json:"dbConfig,omitempty"`
 	// Task, when set, makes the run a management task on an installed
 	// WordPress (ADR-0080); it needs no password credential.
 	Task *TaskJob `json:"task,omitempty"`
@@ -432,6 +435,15 @@ func Main(ctx context.Context, args []string, euid int, out io.Writer) error {
 
 	if j.Task != nil {
 		return (&Runner{Euid: euid, Phar: args[0], Out: out}).RunTask(ctx, *j.Task)
+	}
+
+	if j.DBConfig != nil {
+		b, err := read(CredDBPass)
+		if err != nil {
+			return err
+		}
+
+		return (&Runner{Euid: euid, Phar: args[0], Out: out}).RunDBConfig(ctx, *j.DBConfig, strings.TrimSuffix(string(b), "\n"))
 	}
 
 	if j.Clone != nil || j.DotEnv != nil {

@@ -401,6 +401,8 @@ const shots = [
   },
   { name: "python-versions", hash: "#/python", ready: "table" },
   { name: "site-proxy", hash: "#/sites/intranet/web", ready: "text=Pass requests to" },
+  { name: "site-nginx-snippets", hash: "#/sites/intranet/nginx", ready: "pre", full: true },
+  { name: "site-nginx-snippets-empty", hash: "#/sites/blog/nginx", ready: "text=/no custom snippets|keine eigenen Snippets/" },
   {
     name: "site-proxy-nginx",
     hash: "#/sites/intranet/nginx",
@@ -507,7 +509,7 @@ const shots = [
   {
     name: "system-panel",
     hash: "#/system",
-    ready: "text=Real visitor address of the panel",
+    ready: "text=Real IP of the panel",
     act: async (page) => page.getByRole("heading", { name: /^Panel certificate/ }).evaluate((h) => h.scrollIntoView({ block: "start" })),
   },
   { name: "health-panel-tls", hash: "#/health", ready: "table" },

@@ -123,6 +123,14 @@ func (s *Service) Account(ctx context.Context, id int64) (store.Account, error) 
 // email is optional: the address the invitation is emailed to, which
 // becomes the account's address once the link is accepted (ADR-0044).
 func (s *Service) CreateAccount(ctx context.Context, actor store.User, username, role, email, ip string) (store.Account, NewInvitation, error) {
+	return s.CreateAccountWithGrants(ctx, actor, username, role, email, nil, ip)
+}
+
+// CreateAccountWithGrants is CreateAccount that also grants sites to a new
+// user or agency, in one step: an unknown site stores nothing and returns
+// an error that matches store.ErrNotFound, and sites for an admin or
+// manager return store.ErrNotGrantee.
+func (s *Service) CreateAccountWithGrants(ctx context.Context, actor store.User, username, role, email string, sites []string, ip string) (store.Account, NewInvitation, error) {
 	if err := ValidateUsername(username); err != nil {
 		return store.Account{}, NewInvitation{}, err
 	}
@@ -148,14 +156,28 @@ func (s *Service) CreateAccount(ctx context.Context, actor store.User, username,
 	inv.Email = email
 	out.Email = email
 
-	a, err := s.st.CreateAccount(ctx, username, role, inv)
+	a, err := s.st.CreateAccountWithGrants(ctx, username, role, inv, sites, s.now())
 	if err != nil {
+		if errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrNotGrantee) {
+			// An unknown site, not an unknown account.
+			return store.Account{}, NewInvitation{}, err
+		}
+
 		return store.Account{}, NewInvitation{}, accountErr(err)
 	}
 
 	detail := map[string]string{"role": role, "id": idString(a.ID), "ip": ip}
 	if email != "" {
 		detail["email"] = email
+	}
+
+	if len(sites) > 0 {
+		granted, err := s.st.SiteGrants(ctx, a.ID)
+		if err != nil {
+			return store.Account{}, NewInvitation{}, fmt.Errorf("auth: %w", err)
+		}
+
+		detail["sites"] = strings.Join(granted, " ")
 	}
 
 	_ = s.st.Audit(ctx, &actor.ID, "user.create", username, detail)

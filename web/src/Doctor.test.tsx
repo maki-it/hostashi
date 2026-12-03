@@ -141,7 +141,7 @@ describe("Doctor", () => {
 
     expect(await screen.findByText("1 check failed, 1 warning.")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: /Panel certificate/ })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Real visitor address of the panel" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Real IP of the panel" })).toBeNull();
     expect(calls.map((c) => c.path)).toEqual(["/api/v1/doctor?lang=en"]);
   });
 

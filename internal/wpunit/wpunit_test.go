@@ -516,6 +516,70 @@ func TestStartCloneRefusesInvalid(t *testing.T) {
 	}
 }
 
+func dbConfigRequest() agentapi.WPDBConfigRequest {
+	return agentapi.WPDBConfigRequest{
+		Site: "blog", PHP: "8.4", Database: "blog_wp", User: "blog_wp",
+		Backup: "wp-config-20261203T121500Z.php", Password: "db-secret-123456",
+	}
+}
+
+// The database configuration of a moved WordPress needs its wp-config.php;
+// the status reads DB_USER and DB_HOST from it, and the password only goes
+// into the dbpass credential.
+func TestStartDBConfig(t *testing.T) {
+	e := newEnv(t)
+
+	if _, err := e.m.StartDBConfig(t.Context(), dbConfigRequest()); !errors.Is(err, ErrNoConfig) || len(e.ctl.started) != 0 {
+		t.Fatalf("without wp-config.php: %v", err)
+	}
+
+	cfg := "<?php\ndefine( 'DB_NAME', 'oldsite_wp' );\ndefine( 'DB_USER', 'oldsite_wp' );\ndefine( 'DB_PASSWORD', 'old-secret' );\ndefine( 'DB_HOST', '127.0.0.1:3306' );\n"
+	if err := os.WriteFile(filepath.Join(e.home, "htdocs", "wp-config.php"), []byte(cfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	cur, err := e.m.Status(t.Context(), agentapi.WPStatusRequest{Site: "blog"})
+	if err != nil || !cur.Config || cur.Database != "oldsite_wp" || cur.DBUser != "oldsite_wp" || cur.DBHost != "127.0.0.1:3306" {
+		t.Fatalf("status %+v %v", cur, err)
+	}
+
+	for name, f := range map[string]func(*agentapi.WPDBConfigRequest){
+		"short password": func(r *agentapi.WPDBConfigRequest) { r.Password = "short" },
+		"bad backup":     func(r *agentapi.WPDBConfigRequest) { r.Backup = "../wp-config.php" },
+		"bad user":       func(r *agentapi.WPDBConfigRequest) { r.User = "a'b" },
+		"unknown site":   func(r *agentapi.WPDBConfigRequest) { r.Site = "other" },
+	} {
+		r := dbConfigRequest()
+		f(&r)
+
+		if _, err := e.m.StartDBConfig(t.Context(), r); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+
+	st, err := e.m.StartDBConfig(t.Context(), dbConfigRequest())
+	if err != nil || st.State != agentapi.DeployRunning || len(e.ctl.started) != 1 {
+		t.Fatalf("%+v %v", st, err)
+	}
+
+	dir := filepath.Join(e.base, "creds", "blog")
+	raw, _ := os.ReadFile(filepath.Join(dir, wpcli.CredJob))
+
+	var j wpcli.Job
+	if err := json.Unmarshal(raw, &j); err != nil || j.DBConfig == nil || j.DBConfig.Path != e.home+"/htdocs" || j.DBConfig.Backup != "wp-config-20261203T121500Z.php" ||
+		strings.Contains(string(raw), "secret") {
+		t.Fatalf("job %s %v", raw, err)
+	}
+
+	if pw, _ := os.ReadFile(filepath.Join(dir, wpcli.CredDBPass)); string(pw) != "db-secret-123456" {
+		t.Fatalf("dbpass %s", pw)
+	}
+
+	if _, err := e.m.StartDBConfig(t.Context(), dbConfigRequest()); !errors.Is(err, ErrBusy) {
+		t.Fatalf("second start: %v", err)
+	}
+}
+
 func TestStartDotEnv(t *testing.T) {
 	e := newEnv(t)
 

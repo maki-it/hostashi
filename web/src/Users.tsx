@@ -4,6 +4,7 @@ import { ArrowLeft, GearSix, Plus } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { formatHash } from "./routes";
+import { SitePicker } from "./SitePicker";
 import { listSites } from "./sites";
 import { Badge, Button, Card, Field, IconLink, Notice, PageHead, RelTime, RowActions, Table, type Column, type Sort } from "./ui";
 import {
@@ -157,6 +158,7 @@ export function Users({ me, query = new URLSearchParams(), onQuery = () => undef
         <PageHead title={t("users.invite.title")} description={t("users.invite.description")} actions={listLink} />
         <Card>
           <CreateForm
+            sites={sites}
             onCancel={() => set({ new: "" })}
             onCreated={(u, inv) => {
               showLink(u, inv);
@@ -411,10 +413,18 @@ function RoleSelect({ value, onChange }: { value: Role; onChange: (r: Role) => v
   );
 }
 
-function CreateForm({ onCreated, onCancel }: { onCreated: (username: string, inv: Invitation) => void; onCancel: () => void }) {
+type CreateFormProps = {
+  /** Every site, sorted, to pick the new account's sites from. */
+  sites: string[];
+  onCreated: (username: string, inv: Invitation) => void;
+  onCancel: () => void;
+};
+
+function CreateForm({ sites, onCreated, onCancel }: CreateFormProps) {
   const [username, setUsername] = useState("");
   const [role, setRole] = useState<Role>("user");
   const [email, setEmail] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const { t } = useTranslation();
@@ -424,7 +434,7 @@ function CreateForm({ onCreated, onCancel }: { onCreated: (username: string, inv
     setBusy(true);
     setError("");
     try {
-      const r = await createUser(username.trim(), role, email.trim());
+      const r = await createUser(username.trim(), role, email.trim(), picked);
       onCreated(r.user.username, r.invitation);
     } catch (err) {
       setError(usersMessage(err));
@@ -461,6 +471,20 @@ function CreateForm({ onCreated, onCancel }: { onCreated: (username: string, inv
           />
         </Field>
       </div>
+      {isGrantee(role) ? (
+        <SitePicker
+          sites={sites}
+          value={picked}
+          onChange={setPicked}
+          legend={t("users.invite.sites")}
+          hint={role === "agency" ? t("users.invite.sitesHint") + " " + t("users.invite.sitesAgencyHint") : t("users.invite.sitesHint")}
+        />
+      ) : (
+        <div className="ui-field">
+          <span className="ui-field-label">{t("users.invite.sites")}</span>
+          <p className="ui-hint ui-flush">{t("users.invite.reachesAll", { role: roleName(role), count: sites.length })}</p>
+        </div>
+      )}
       {error && <Notice tone="err" title={error} />}
       <div className="ui-row">
         <Button type="submit" variant="primary" disabled={busy || username.trim() === ""}>
@@ -612,8 +636,6 @@ function AccountView({ account: a, policy, self, sites, back, onChange, onLink, 
     );
   }
 
-  const toggle = (site: string, on: boolean) => setGrantsState((g) => (on ? [...(g ?? []), site] : (g ?? []).filter((s) => s !== site)));
-
   return (
     <>
       {head}
@@ -662,16 +684,7 @@ function AccountView({ account: a, policy, self, sites, back, onChange, onLink, 
                 });
               }}
             >
-              <fieldset className="ui-fieldset ui-stack-tight">
-                <legend>{t("users.account.sitesLegend", { name: a.username })}</legend>
-                {sites.length === 0 && <p className="ui-hint ui-flush">{t("users.account.noSites")}</p>}
-                {sites.map((s) => (
-                  <label key={s} className="ui-check">
-                    <input type="checkbox" checked={grants.includes(s)} onChange={(e) => toggle(s, e.target.checked)} />
-                    {s}
-                  </label>
-                ))}
-              </fieldset>
+              <SitePicker sites={sites} value={grants} onChange={setGrantsState} legend={t("users.account.sitesLegend", { name: a.username })} />
               <div className="ui-row">
                 <Button type="submit" variant="primary" disabled={busy}>
                   {t("users.account.saveSites")}

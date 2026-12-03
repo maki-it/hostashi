@@ -32,6 +32,25 @@ const tailChoices = [100, 200, 500, 1000];
 // marked by identity, not text, so a log line with the same words stays a line.
 const rotatedMark = "\u0000rotated";
 
+// The browser remembers whether long lines wrap; wrapping is the default.
+const wrapKey = "hostashi.logs.wrap";
+
+function readWrap(): boolean {
+  try {
+    return localStorage.getItem(wrapKey) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+function storeWrap(on: boolean) {
+  try {
+    localStorage.setItem(wrapKey, on ? "1" : "0");
+  } catch {
+    // The setting is a convenience; without storage it lasts until reload.
+  }
+}
+
 type Props = {
   site: Site;
   /** Admins change the retention (ADR-0053). */
@@ -51,6 +70,7 @@ export function SiteLogs({ site, admin }: Props) {
   const view = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const [autoScroll, setAutoScroll] = useState(true);
+  const [wrap, setWrap] = useState(readWrap);
   const gen = useRef(0);
 
   const load = useCallback(async () => {
@@ -181,7 +201,7 @@ export function SiteLogs({ site, admin }: Props) {
           </div>
           {info && <p className="ui-hint">{info.hint}</p>}
           {error && <Notice tone="err" title={error} />}
-          <div ref={view} className="ui-log" role="log" aria-label={t("logs.viewLabel", { kind: info?.label ?? "", site: site.name })} tabIndex={0} onScroll={onScroll}>
+          <div ref={view} className={wrap ? "ui-log" : "ui-log nowrap"} role="log" aria-label={t("logs.viewLabel", { kind: info?.label ?? "", site: site.name })} tabIndex={0} onScroll={onScroll}>
             {lines === null && <p aria-busy="true">{t("logs.loading")}</p>}
             {lines !== null && shown.length === 0 && !error && <p className="ui-hint">{lines.length === 0 ? t("logs.empty") : t("logs.noMatch")}</p>}
             {shown.map((l, i) => (
@@ -191,17 +211,30 @@ export function SiteLogs({ site, admin }: Props) {
             ))}
           </div>
           <div className="ui-row ui-log-foot">
-            <label className="ui-check">
-              <input
-                type="checkbox"
-                checked={autoScroll}
-                onChange={(e) => {
-                  stick.current = e.target.checked;
-                  setAutoScroll(e.target.checked);
-                }}
-              />
-              {t("logs.autoScroll")}
-            </label>
+            <div className="ui-row">
+              <label className="ui-check">
+                <input
+                  type="checkbox"
+                  checked={autoScroll}
+                  onChange={(e) => {
+                    stick.current = e.target.checked;
+                    setAutoScroll(e.target.checked);
+                  }}
+                />
+                {t("logs.autoScroll")}
+              </label>
+              <label className="ui-check">
+                <input
+                  type="checkbox"
+                  checked={wrap}
+                  onChange={(e) => {
+                    storeWrap(e.target.checked);
+                    setWrap(e.target.checked);
+                  }}
+                />
+                {t("logs.wrap")}
+              </label>
+            </div>
             <p className="ui-hint ui-flush">
               {follow ? t("logs.every", { seconds: followInterval / 1000 }) : t("logs.pausedHint")}{" "}
               {lines !== null && t("logs.shown", { shown: formatCount(shown.length), total: formatCount(lines.length) })}

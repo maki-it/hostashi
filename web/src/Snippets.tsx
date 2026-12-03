@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type FormEvent, useState } from "react";
+import { ListPlus, TextIndent } from "@phosphor-icons/react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { formatNginx } from "./nginxFormat";
 import { siteType, type Site } from "./sites";
-import { Button, Card, Field, Notice } from "./ui";
+import { Button, Card, CodeBlock, Field, IconButton, Notice } from "./ui";
 import {
   getSnippets,
   setSnippets,
@@ -24,15 +26,18 @@ export function ownTarget(site: Site): string {
 // proxyExample is a WebSocket path with a long timeout to the own target.
 export const proxyExample = (target: string) => `location /ws/ {\n    proxy_pass ${target};\n    proxy_read_timeout 1h;\n}\n`;
 
-// SnippetSettings edits the custom nginx snippets of a site. They load only
-// when opened: most sites never need them. Reverse proxy sites have no files
-// but can pass a path to their own target (ADR-0086).
+// SnippetSettings shows the custom nginx snippets of a site and edits them.
+// They load with the tab, so anyone who may read the site sees them without
+// opening the editor. Reverse proxy sites have no files but can pass a path to
+// their own target (ADR-0086).
 export function SnippetSettings({ site }: { site: Site }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [saved, setSaved] = useState({ server: "", root: "" });
   const [server, setServer] = useState("");
   const [root, setRoot] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
   const [problems, setProblems] = useState<SnippetProblems | null>(null);
@@ -41,19 +46,28 @@ export function SnippetSettings({ site }: { site: Site }) {
   const passes = proxy || type === "node" || type === "app" || type === "python";
   const target = proxy ? ownTarget(site) : "";
 
-  async function load() {
-    setBusy(true);
+  useEffect(() => {
+    let live = true;
+    getSnippets(site.name)
+      .then((s) => {
+        if (!live) return;
+        setSaved({ server: s.server, root: s.root });
+        setLoaded(true);
+      })
+      .catch((err: unknown) => live && setError(snippetMessage(err)))
+      .finally(() => live && setBusy(false));
+    return () => {
+      live = false;
+    };
+  }, [site.name]);
+
+  function edit() {
+    setServer(saved.server);
+    setRoot(saved.root);
+    setProblems(null);
+    setDone("");
     setError("");
-    try {
-      const s = await getSnippets(site.name);
-      setServer(s.server);
-      setRoot(s.root);
-      setOpen(true);
-    } catch (err) {
-      setError(snippetMessage(err));
-    } finally {
-      setBusy(false);
-    }
+    setOpen(true);
   }
 
   async function save(e: FormEvent) {
@@ -72,6 +86,7 @@ export function SnippetSettings({ site }: { site: Site }) {
       const s = await setSnippets(site.name, { server, root });
       setServer(s.server);
       setRoot(s.root);
+      setSaved({ server: s.server, root: s.root });
       setDone(s.server === "" && s.root === "" ? t("siteApp.snippets.none") : t("siteApp.snippets.saved"));
     } catch (err) {
       setProblems(snippetProblems(err));
@@ -86,11 +101,23 @@ export function SnippetSettings({ site }: { site: Site }) {
       <div className="ui-stack">
         <p className="ui-flush">{t(proxy ? "siteApp.snippets.introProxy" : "siteApp.snippets.intro")}</p>
         {!open ? (
-          <div className="ui-row">
-            <Button disabled={busy} onClick={() => void load()}>
-              {t("siteApp.snippets.edit")}
-            </Button>
-          </div>
+          loaded && (
+            <>
+              {saved.server === "" && saved.root === "" ? (
+                <p className="ui-hint">{t("siteApp.snippets.empty")}</p>
+              ) : (
+                <>
+                  <SnippetView label={t("siteApp.snippets.server")} value={saved.server} />
+                  <SnippetView label={t("siteApp.snippets.root")} value={saved.root} />
+                </>
+              )}
+              <div className="ui-row">
+                <Button disabled={busy} onClick={edit}>
+                  {t("siteApp.snippets.edit")}
+                </Button>
+              </div>
+            </>
+          )
         ) : (
           <form className="ui-stack" onSubmit={(e) => void save(e)} noValidate>
             {target && (
@@ -98,14 +125,19 @@ export function SnippetSettings({ site }: { site: Site }) {
                 <p className="ui-flush">
                   {t("siteApp.snippets.ownTarget")} <code className="ui-mono">{target}</code>
                 </p>
-                <pre className="ui-code" aria-label={t("siteApp.snippets.exampleLabel")}>
+                <CodeBlock
+                  label={t("siteApp.snippets.exampleLabel")}
+                  actions={
+                    <IconButton
+                      label={t("siteApp.snippets.insertExample")}
+                      icon={<ListPlus size={18} aria-hidden="true" />}
+                      disabled={busy}
+                      onClick={() => setServer((v) => (v === "" || v.endsWith("\n") ? v : v + "\n") + proxyExample(target))}
+                    />
+                  }
+                >
                   {proxyExample(target)}
-                </pre>
-                <div className="ui-row">
-                  <Button disabled={busy} onClick={() => setServer((v) => (v === "" || v.endsWith("\n") ? v : v + "\n") + proxyExample(target))}>
-                    {t("siteApp.snippets.insertExample")}
-                  </Button>
-                </div>
+                </CodeBlock>
               </div>
             )}
             <SnippetField label={t("siteApp.snippets.server")} hint={t("siteApp.snippets.serverHint")} value={server} onChange={setServer} problems={problems?.server} />
@@ -133,6 +165,23 @@ export function SnippetSettings({ site }: { site: Site }) {
   );
 }
 
+// SnippetView shows one saved snippet read-only, or that the slot is empty.
+function SnippetView({ label, value }: { label: string; value: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className="ui-field">
+      <h3 className="ui-flush ui-field-label">{label}</h3>
+      {value === "" ? (
+        <p className="ui-hint">{t("siteApp.snippets.slotEmpty")}</p>
+      ) : (
+        <pre className="ui-code ui-code-scroll" aria-label={label}>
+          {value}
+        </pre>
+      )}
+    </div>
+  );
+}
+
 export function SnippetField({
   label,
   hint,
@@ -147,17 +196,47 @@ export function SnippetField({
   problems?: SnippetProblem[] | undefined;
 }) {
   const { t } = useTranslation();
+  const [unformatted, setUnformatted] = useState(false);
   const lines = problems && problems.length > 0 ? problems.map((p) => t("siteApp.snippets.line", { line: p.line, msg: p.msg })).join(" ") : undefined;
+
+  function format() {
+    const out = formatNginx(value);
+    setUnformatted(out === null);
+    if (out !== null && out !== value) onChange(out);
+  }
+
   return (
-    <Field label={label} hint={hint} {...(lines ? { error: lines } : {})}>
-      <textarea
-        className="ui-input ui-textarea ui-mono"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        rows={Math.min(16, Math.max(4, value.split("\n").length + 1))}
-        autoComplete="off"
-        spellCheck={false}
-      />
-    </Field>
+    <div className="ui-stack-tight">
+      <Field
+        label={label}
+        hint={hint}
+        {...(lines ? { error: lines } : {})}
+        actions={
+          <IconButton
+            label={t("siteApp.snippets.formatLabel", { field: label })}
+            icon={<TextIndent size={18} aria-hidden="true" />}
+            disabled={value.trim() === ""}
+            onClick={format}
+          />
+        }
+      >
+        <textarea
+          className="ui-input ui-textarea ui-mono"
+          value={value}
+          onChange={(e) => {
+            setUnformatted(false);
+            onChange(e.target.value);
+          }}
+          rows={Math.min(16, Math.max(4, value.split("\n").length + 1))}
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </Field>
+      {unformatted && (
+        <p className="ui-hint ui-flush" role="status">
+          {t("siteApp.snippets.formatFailed")}
+        </p>
+      )}
+    </div>
   );
 }

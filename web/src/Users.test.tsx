@@ -68,6 +68,73 @@ describe("Users", () => {
     expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({ username: "mona", role: "manager" });
   });
 
+  it("picks the sites of a new user while inviting, with a search when there are many", async () => {
+    const user = userEvent.setup();
+    const names = ["alpha", "beta", "delta", "epsilon", "eta", "gamma", "iota", "kappa", "theta", "zeta"];
+    const calls = mockFetch({
+      "GET /api/v1/users": { body: { users: [kim] } },
+      "GET /api/v1/sites": { body: { sites: names.map((name) => ({ name, domains: [name + ".example"] })) } },
+      "GET /api/v1/users/policy": { body: { requireSecondFactor: false } },
+      "POST /api/v1/users": {
+        status: 201,
+        body: {
+          user: { ...uma, username: "nora", invited: true, sites: ["beta", "zeta"] },
+          invitation: { token: "T".repeat(43), expiresAt: "2026-11-21T12:00:00Z" },
+        },
+      },
+    });
+    render(<Harness initial="new=1" />);
+    await user.type(await screen.findByLabelText("Username"), "nora");
+    const search = await screen.findByLabelText("Find a site");
+    expect(screen.getByText("0 of 10 picked")).toBeInTheDocument();
+
+    await user.type(search, "ZE");
+    expect(screen.getByLabelText("zeta")).toBeInTheDocument();
+    expect(screen.queryByLabelText("alpha")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Pick the 1 match" }));
+    await user.click(screen.getByRole("button", { name: "Clear the search" }));
+    await user.click(screen.getByLabelText("beta"));
+    await user.click(screen.getByLabelText("alpha"));
+    expect(screen.getByText("3 of 10 picked")).toBeInTheDocument();
+    // A pick comes off again from its chip.
+    await user.click(within(screen.getByRole("list", { name: "Picked sites" })).getByRole("button", { name: "Remove alpha" }));
+    expect(screen.getByLabelText("alpha")).not.toBeChecked();
+
+    await user.type(search, "nothing");
+    expect(screen.getByText("No site matches “nothing”.")).toBeInTheDocument();
+    await user.clear(search);
+
+    await user.click(screen.getByRole("button", { name: "Create invitation" }));
+    expect(await screen.findByLabelText("Invitation link")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ username: "nora", role: "user", sites: ["beta", "zeta"] });
+  });
+
+  it("sends no sites for a manager, who reaches every site", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch({
+      "GET /api/v1/users": { body: { users: [kim] } },
+      "GET /api/v1/sites": { body: { sites: [{ name: "alpha", domains: [] }, { name: "beta", domains: [] }] } },
+      "GET /api/v1/users/policy": { body: { requireSecondFactor: false } },
+      "POST /api/v1/users": {
+        status: 201,
+        body: { user: { ...uma, username: "max", role: "manager", invited: true }, invitation: { token: "T".repeat(43), expiresAt: "2026-11-21T12:00:00Z" } },
+      },
+    });
+    render(<Harness initial="new=1" />);
+    await user.type(await screen.findByLabelText("Username"), "max");
+    // Two sites: a plain list without a search.
+    await user.click(await screen.findByLabelText("alpha"));
+    expect(screen.queryByLabelText("Find a site")).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Role"), "agency");
+    expect(screen.getByText(/count towards the agency's maximum/)).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Role"), "manager");
+    expect(screen.queryByLabelText("alpha")).not.toBeInTheDocument();
+    expect(screen.getByText("The role Manager reaches every site, 2 sites today.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Create invitation" }));
+    expect(await screen.findByLabelText("Invitation link")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ username: "max", role: "manager" });
+  });
+
   it("shows which sites each account reaches and filters by site", async () => {
     const user = userEvent.setup();
     const site = (name: string) => ({ name, domains: [name + ".example"] });

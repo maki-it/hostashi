@@ -19,6 +19,10 @@ on:
       # The API reference pages are generated from it.
       - "api/openapi.json"
       - ".github/workflows/website.yml"
+  # Monthly, so the Expires date in security.txt (set at build time, 180
+  # days ahead) never comes close to passing.
+  schedule:
+    - cron: "23 4 1 * *"
   workflow_dispatch:
 
 permissions: {}
@@ -49,11 +53,13 @@ jobs:
       - name: Build
         working-directory: website
         run: '"$RUNNER_TEMP/venv/bin/zensical" build --strict'
+      - name: Add Expires to security.txt and check it (RFC 9116)
+        run: python3 website/tools/security_txt.py website/site/.well-known/security.txt
       - name: Check the output
         working-directory: website
         run: |
           set -euo pipefail
-          [ -f site/index.html ] && [ -f site/docs/Install/index.html ] && [ -f site/robots.txt ] && [ -f site/sitemap.xml ] || { echo "::error::pages missing in the build"; exit 1; }
+          [ -f site/index.html ] && [ -f site/docs/Install/index.html ] && [ -f site/robots.txt ] && [ -f site/sitemap.xml ] && [ -f site/.well-known/security.txt ] || { echo "::error::pages missing in the build"; exit 1; }
           if [ -n "$(find site -type l -print -quit)" ]; then echo "::error::links in the build"; exit 1; fi
           if grep -rlE 'fonts\.(googleapis|gstatic)\.com' site >/dev/null; then echo "::error::the build loads Google Fonts"; exit 1; fi
       - name: Push to the website branch

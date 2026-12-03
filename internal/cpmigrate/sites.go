@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/cloudpanel/plan"
@@ -107,6 +108,10 @@ type Importer interface {
 	List(ctx context.Context, site string) ([]agentapi.CloudPanelImport, error)
 	// Activate makes the site's imported files its web root.
 	Activate(ctx context.Context, site string) (agentapi.CloudPanelActivated, error)
+	// Leftovers lists what imports left in the site's home.
+	Leftovers(ctx context.Context, site string) ([]agentapi.CloudPanelLeftover, error)
+	// RemoveLeftovers removes some of them.
+	RemoveLeftovers(ctx context.Context, site string, paths []string) ([]string, error)
 }
 
 // Connect gives the service the site service and the agent. Without them
@@ -427,6 +432,47 @@ func (s *Service) Activate(ctx context.Context, actor int64, site string) (agent
 	s.audit(ctx, actor, "cloudpanel.import.activate", site, map[string]string{"previous": r.Previous})
 
 	return r, nil
+}
+
+// Leftovers lists what imports left in a site's home.
+func (s *Service) Leftovers(ctx context.Context, site string) ([]agentapi.CloudPanelLeftover, error) {
+	if s.importer == nil {
+		return nil, ErrNoImporter
+	}
+
+	if err := (agentapi.CloudPanelLeftoversRequest{Site: site}).Validate(); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrBadRequest, err)
+	}
+
+	return s.importer.Leftovers(ctx, site)
+}
+
+// RemoveLeftovers removes leftovers of an import from a site's home;
+// confirm must be the site's name. The removed paths are audited, also
+// when a later one fails.
+func (s *Service) RemoveLeftovers(ctx context.Context, actor int64, site string, paths []string, confirm string) ([]string, error) {
+	if s.importer == nil {
+		return nil, ErrNoImporter
+	}
+
+	if err := (agentapi.CloudPanelLeftoversRemoveRequest{Site: site, Paths: paths}).Validate(); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrBadRequest, err)
+	}
+
+	if confirm != site {
+		return nil, fmt.Errorf("%w: confirm with the site's name", ErrBadRequest)
+	}
+
+	removed, err := s.importer.RemoveLeftovers(ctx, site, paths)
+	if len(removed) > 0 {
+		s.audit(ctx, actor, "cloudpanel.import.cleanup", site, map[string]string{"removed": strings.Join(removed, ", ")})
+	}
+
+	if err != nil {
+		return removed, err
+	}
+
+	return removed, nil
 }
 
 // ReportSite returns the scanned site of a report by its name, for the

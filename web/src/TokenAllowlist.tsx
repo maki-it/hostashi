@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Plus } from "@phosphor-icons/react";
+import { MapPinPlus } from "@phosphor-icons/react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { parseList } from "./firewall";
 import { getTokenAllowlist, setTokenAllowlist, tokenMessage } from "./tokens";
-import { Button, Card, Field, Notice } from "./ui";
+import { Button, Card, Field, IconButton, Notice } from "./ui";
 
 // TokenAllowlistCard limits where API tokens may be used from (ADR-0018).
 // It is not part of the firewall: it applies at once, has no rollback and
@@ -63,7 +63,14 @@ export function TokenAllowlistCard({ clientIp }: { clientIp?: string | undefined
         <form className="ui-stack" onSubmit={(e) => void save(e)}>
           <p className="ui-hint ui-flush">{t("tokens.allowlist.intro")}</p>
           <div className="ui-narrow">
-            <Field label={t("tokens.allowlist.label")}>
+            <Field
+              label={t("tokens.allowlist.label")}
+              {...(clientIp && {
+                actions: (
+                  <IconButton label={t("tokens.allowlist.addMine")} icon={<MapPinPlus size={18} aria-hidden="true" />} onClick={() => add(clientIp)} />
+                ),
+              })}
+            >
               <textarea
                 className="ui-input ui-textarea ui-mono"
                 value={text}
@@ -77,13 +84,6 @@ export function TokenAllowlistCard({ clientIp }: { clientIp?: string | undefined
               />
             </Field>
           </div>
-          {clientIp && (
-            <div className="ui-row">
-              <Button icon={<Plus size={16} aria-hidden="true" />} onClick={() => add(clientIp)}>
-                {t("tokens.allowlist.addMine")}
-              </Button>
-            </div>
-          )}
           {error && <Notice tone="err" title={error} />}
           {done && !changed && (
             <Notice tone="ok" title={saved?.length ? t("tokens.allowlist.savedList") : t("tokens.allowlist.savedEmpty")} />

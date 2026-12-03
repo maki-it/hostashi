@@ -296,3 +296,10 @@ func removeAll(parent int, name string, depth int) error {
 
 	return nil
 }
+
+// RemoveTree removes name below the directory parent and everything in
+// it, without following symlinks and without leaving the file system of
+// parent. A plain file or symlink named name is removed itself.
+func RemoveTree(parent int, name string) error {
+	return removeAll(parent, name, 0)
+}

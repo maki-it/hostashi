@@ -1,12 +1,12 @@
 {
   "site": {
-    "title": "Besucheradresse",
+    "title": "Echte IP",
     "intro": "Hinter einem CDN oder Load Balancer scheint jede Anfrage vom Proxy zu kommen. Ist dies an, nimmt nginx die Adresse des Besuchers aus einem Header, aber nur bei Anfragen, die wirklich von den hier genannten Proxys kommen. Logs, PHP, die App und die Ausnahmeliste der Wartungsseite sehen dann den Besucher.",
     "behind": "Diese Site steht hinter einem Proxy oder CDN",
     "direct": "Besucher erreichen den Server weiterhin direkt, am Proxy vorbei. Lass die Ports 80 und 443 nur vom Proxy durch, wenn die Site anders nicht erreichbar sein soll."
   },
   "panel": {
-    "title": "Besucheradresse des Panels",
+    "title": "Echte IP des Panels",
     "intro": "Nur für eine Panel-Adresse hinter einem CDN oder Load Balancer. nginx nimmt dann die Adresse des Besuchers aus einem Header, aber nur bei Anfragen von den hier genannten Proxys. Audit-Log, Anmeldelimit und die Panel-Allowlist sehen dann den Besucher statt des Proxys.",
     "behind": "Das Panel steht hinter einem Proxy oder CDN",
     "direct": "Besucher erreichen das Panel weiterhin direkt, am Proxy vorbei. Die Panel-Allowlist auf der Seite Firewall prüft danach ebenfalls die Adresse des Besuchers, trag dort also die Besucher ein, nicht den Proxy."

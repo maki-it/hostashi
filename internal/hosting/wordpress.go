@@ -29,6 +29,7 @@ var ErrNoWordPress = errors.New("hosting: the WordPress install is not available
 type WordPressAgent interface {
 	WPInstallStart(ctx context.Context, req agentapi.WPInstallRequest) (agentapi.WPInstallStatus, error)
 	WPInstallStatus(ctx context.Context, req agentapi.WPStatusRequest) (agentapi.WPInstallStatus, error)
+	WPDBConfigStart(ctx context.Context, req agentapi.WPDBConfigRequest) (agentapi.WPInstallStatus, error)
 }
 
 // WPInstallStart calls site.wordpress.install.

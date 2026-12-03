@@ -1,7 +1,7 @@
 {
   "settings": {
     "title": "Access protection",
-    "intro": "nginx checks these rules before the site sees a request, for every file and page. Let's Encrypt still reaches the site, so certificates keep renewing. Behind a CDN such as Cloudflare, switch on the <a>real visitor address</a> under Operations first, or the rules see the CDN instead of the visitor.",
+    "intro": "nginx checks these rules before the site sees a request, for every file and page. Let's Encrypt still reaches the site, so certificates keep renewing. Behind a CDN such as Cloudflare, switch on <a>Real IP</a> under Operations first, or the rules see the CDN instead of the visitor.",
     "ipRule": "IP rule",
     "everybody": "Everybody may visit",
     "allow": "Only these addresses may visit",
@@ -62,8 +62,7 @@
     "text": "Hostashi stores only a hash and cannot show it again. If it is lost, set a new one.",
     "site": "Site",
     "copy": "Copy password",
-    "saved": "I have saved it",
-    "copyFailed": "Copying is not possible here. Select the password and copy it by hand."
+    "saved": "I have saved it"
   },
   "problems": {
     "noAddress": "Enter at least one address for the IP rule.",

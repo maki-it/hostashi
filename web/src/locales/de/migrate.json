@@ -1,8 +1,7 @@
 {
   "title": "CloudPanel-Import",
   "description": "Sites von einem CloudPanel-Server hierher umziehen: alten Server verbinden, seinen Scan-Bericht hochladen, dann die Sites anlegen und kopieren.",
-  "copy": "Kopieren",
-  "copyFailed": "Kopieren geht hier nicht. Markiere den Text und kopiere ihn von Hand.",
+  "copy": "{{what}} kopieren",
   "notInstalled": " (nicht installiert)",
   "types": {
     "static": "Statisch",
@@ -140,7 +139,9 @@
     "pythonStopped": "Die App bleibt gestoppt. Installier nach dem letzten Abgleich ihre Pakete per SSH in ~/.venv und setz ihren Startbefehl im Tab „Web“ der Site.",
     "filesTitle": "Dateien und Datenbanken",
     "dnsTitle": "DNS-Umstellung",
-    "space": "Speicher des Homes"
+    "space": "Speicher des Homes",
+    "leftoversTitle": "Aufräumen",
+    "wpconfigTitle": "WordPress-Datenbank"
   },
   "create": {
     "confirmChecked": "Bestätige, dass du die Punkte oben geprüft hast.",
@@ -196,6 +197,8 @@
     "choose": "Auswählen …",
     "removeRow": "Zeile {{row}} entfernen",
     "addDatabase": "Datenbank hinzufügen",
+    "foundIn_one": "Aus der Konfiguration der alten Site gelesen:",
+    "foundIn_other": "Aus den Konfigurationsdateien der alten Site gelesen:",
     "noneChosen": "Keine Datenbanken: Es werden nur die Dateien kopiert.",
     "loadingDatabases": "Lade die Datenbanken der Site …",
     "create": "Neu anlegen",
@@ -308,5 +311,46 @@
       "usage_other": "{{done}} von {{total}} Site-Benutzern"
     },
     "home": "Gerade: <code>/home/{{user}}</code>, bisher {{files}} Dateien, {{size}}"
+  },
+  "wpconfig": {
+    "loading": "wp-config.php wird gelesen …",
+    "notFound": "Keine wp-config.php in {{path}}. Verwende zuerst die importierten Dateien als Web-Root oder trag die Datenbank von Hand in die Datei ein.",
+    "intro": "WordPress liest noch die Datenbank des alten Servers aus <code>{{path}}</code>. Hostashi schreibt die Datenbank hier hinein, mit einem neuen Passwort für ihren Benutzer.",
+    "now": "wp-config.php jetzt",
+    "nowDatabase": "DB_NAME",
+    "nowUser": "DB_USER",
+    "nowHost": "DB_HOST",
+    "database": "Datenbank hier",
+    "user": "Datenbank-Benutzer",
+    "noDatabase": "{{site}} hat hier noch keine Datenbank. Importiere zuerst die Datenbanken.",
+    "passwordHint": "Hostashi gibt <code>{{user}}</code> ein neues Passwort und schreibt es nur in die wp-config.php. Alles andere, das sich als dieser Benutzer anmeldet, braucht dann auch das neue Passwort.",
+    "submit": "In wp-config.php schreiben",
+    "again": "Erneut mit neuem Passwort schreiben",
+    "writing": "Wird geschrieben …",
+    "done": "wp-config.php verwendet jetzt {{database}} als {{user}} auf localhost.",
+    "backup": "Die vorherige Datei bleibt als <code>{{backup}}</code> erhalten, außerhalb des Web-Roots.",
+    "running": "wp-config.php wird als Site-Benutzer geschrieben …",
+    "failed": "wp-config.php konnte nicht geändert werden."
+  },
+  "leftovers": {
+    "loading": "Reste werden gesucht …",
+    "none": "Der Import hat im Home dieser Site nichts zurückgelassen.",
+    "intro": "Der Import hat das hier im Home der Site zurückgelassen. Aufgeführt ist nur, was Hostashi beim Import angelegt hat; das Web-Root und andere Dateien der Site werden nie angefasst.",
+    "list": "Reste vom Import von {{site}}",
+    "kindImport": "Importierte Dateien, nicht in Verwendung",
+    "kindDumps": "Datenbank-Dumps vom alten Server",
+    "kindWebroot": "Web-Root vor dem Import",
+    "kindWPConfig": "wp-config.php, bevor Hostashi sie geändert hat",
+    "size_one": "{{files}} Datei, {{size}}",
+    "size_other": "{{files}} Dateien, {{size}}",
+    "button": "Ausgewählte Reste entfernen ({{size}})",
+    "confirmLabel": "Reste von {{site}} entfernen",
+    "warn_one": "{{count}} Eintrag ({{size}}) wird endgültig gelöscht. Backups der Site behalten ältere Kopien.",
+    "warn_other": "{{count}} Einträge ({{size}}) werden endgültig gelöscht. Backups der Site behalten ältere Kopien.",
+    "confirm_one": "{{count}} Eintrag löschen",
+    "confirm_other": "{{count}} Einträge löschen",
+    "removing": "Wird gelöscht …",
+    "removed_one": "{{count}} Rest entfernt.",
+    "removed_other": "{{count}} Reste entfernt."
   }
 }

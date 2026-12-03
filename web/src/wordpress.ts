@@ -16,6 +16,11 @@ export type WordPressStatus = {
   installed?: boolean;
   empty?: boolean;
   database?: string;
+  // config: the document root has a wp-config.php; dbUser and dbHost are
+  // DB_USER and DB_HOST from it. The password is never read.
+  config?: boolean;
+  dbUser?: string;
+  dbHost?: string;
   // The real cron of an installed WordPress (ADR-0080): enabled is
   // DISABLE_WP_CRON in wp-config.php; jobId is the cron job of the panel
   // that follows it.
@@ -104,6 +109,16 @@ export function reinstallWordPress(
     ...input,
     confirm,
   });
+}
+
+// WordPressDatabase is a started change of wp-config.php's database;
+// backup is the copy of the previous file, relative to the site's home.
+export type WordPressDatabase = { state: WordPressState; database: string; user: string; host: string; backup: string };
+
+// setWordPressDatabase writes a database of the site and a new password of
+// its user into the site's wp-config.php; the run is read like an install.
+export function setWordPressDatabase(site: string, database: string, user: string): Promise<WordPressDatabase> {
+  return request<WordPressDatabase>("POST", path(site) + "/database", { database, user });
 }
 
 export function wordPressMessage(err: unknown): string {

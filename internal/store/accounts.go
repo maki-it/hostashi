@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -119,6 +120,29 @@ type Invitation struct {
 // CreateAccount adds an account without a password and its invitation, in
 // one transaction. A taken username returns ErrUserExists.
 func (s *Store) CreateAccount(ctx context.Context, username, role string, inv Invitation) (Account, error) {
+	return s.CreateAccountWithGrants(ctx, username, role, inv, nil, time.Time{})
+}
+
+// CreateAccountWithGrants is CreateAccount that also grants the named
+// sites to the new account, in the same transaction: either the account
+// exists with all of them or nothing is stored. Sites are only for the
+// roles user and agency (ErrNotGrantee otherwise); an unknown site
+// returns ErrNotFound. Like SetSiteGrants, an admin's grants are not
+// limited by an agency's max_sites; they count only when the agency
+// creates a site itself (ADR-0088).
+func (s *Store) CreateAccountWithGrants(ctx context.Context, username, role string, inv Invitation, sites []string, now time.Time) (Account, error) {
+	want := slices.Clone(sites)
+	slices.Sort(want)
+	want = slices.Compact(want)
+
+	if len(want) > 0 && role != "user" && role != "agency" {
+		return Account{}, ErrNotGrantee
+	}
+
+	if len(want) > MaxGrantsPerUser {
+		return Account{}, fmt.Errorf("store: at most %d site grants per user", MaxGrantsPerUser)
+	}
+
 	tx, err := s.w.BeginTx(ctx, nil)
 	if err != nil {
 		return Account{}, fmt.Errorf("store: %w", err)
@@ -142,6 +166,24 @@ func (s *Store) CreateAccount(ctx context.Context, username, role string, inv In
 
 	if err := putInvitation(ctx, tx, id, inv); err != nil {
 		return Account{}, err
+	}
+
+	for _, name := range want {
+		var site int64
+
+		err := tx.QueryRowContext(ctx, `SELECT id FROM sites WHERE name = ?`, name).Scan(&site)
+		if errors.Is(err, sql.ErrNoRows) {
+			return Account{}, fmt.Errorf("%w: site %q", ErrNotFound, name)
+		}
+
+		if err != nil {
+			return Account{}, fmt.Errorf("store: %w", err)
+		}
+
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO site_grants (user_id, site_id, created_at) VALUES (?, ?, ?)`, id, site, now.Unix()); err != nil {
+			return Account{}, fmt.Errorf("store: %w", err)
+		}
 	}
 
 	if err := tx.Commit(); err != nil {

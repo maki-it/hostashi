@@ -53,3 +53,24 @@ func TestCloudPanelDBSQL(t *testing.T) {
 		}
 	}
 }
+
+func TestLeftoverKind(t *testing.T) {
+	for p, want := range map[string]string{
+		CloudPanelImportDir:                               LeftoverImport,
+		CloudPanelImportDBDir:                             LeftoverDumps,
+		"htdocs-before-import-20261122-165530":            LeftoverWebRoot,
+		".hostashi/import/wp-config-20261122T175800Z.php": LeftoverWPConfig,
+		"htdocs":                                 "",
+		"htdocs-before-import-x":                 "",
+		"htdocs-before-import-20261122-165530/a": "",
+		"../cloudpanel-import":                   "",
+		".hostashi/import/../wp-config-20261122T175800Z.php": "",
+		".hostashi/import/wp-config.php":                     "",
+		"cloudpanel-import-db/x.sql":                         "",
+		"":                                                   "",
+	} {
+		if got := LeftoverKind(p); got != want {
+			t.Errorf("%q: %q, want %q", p, got, want)
+		}
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path"
 	"slices"
 	"strings"
 
@@ -109,6 +110,10 @@ func checkSite(s *scan.Site) error {
 		return err
 	}
 
+	if err := checkDatabases(s); err != nil {
+		return err
+	}
+
 	if s.Pool != nil {
 		if s.Pool.User != s.User {
 			return fmt.Errorf("pool runs as %q, not as the site user", s.Pool.User)
@@ -116,6 +121,30 @@ func checkSite(s *scan.Site) error {
 
 		if s.Pool.Version != "" && !validVersion(s.Pool.Version) {
 			return fmt.Errorf("php version %q", s.Pool.Version)
+		}
+	}
+
+	return nil
+}
+
+// checkDatabases checks the databases the site's configuration names: the
+// names go to mariadb-dump, the sources are only shown.
+func checkDatabases(s *scan.Site) error {
+	if len(s.Databases) > scan.MaxAppDatabases {
+		return errors.New("too many databases")
+	}
+
+	for _, d := range s.Databases {
+		if err := agentapi.ValidateForeignDBName(d.Name); err != nil {
+			return err
+		}
+
+		if !slices.Contains(scan.AppDatabaseApps, d.App) {
+			return fmt.Errorf("database %s: unknown application %q", d.Name, d.App)
+		}
+
+		if len(d.Source) > 1024 || !strings.HasPrefix(d.Source, "/home/"+s.User+"/") || path.Clean(d.Source) != d.Source {
+			return fmt.Errorf("database %s: source is not a file of the site", d.Name)
 		}
 	}
 

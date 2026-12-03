@@ -47,6 +47,25 @@ func (f *fakeImporter) Get(_ context.Context, id string) (agentapi.CloudPanelImp
 	return agentapi.CloudPanelImport{ID: id}, nil
 }
 
+func (f *fakeImporter) Leftovers(_ context.Context, _ string) ([]agentapi.CloudPanelLeftover, error) {
+	return []agentapi.CloudPanelLeftover{{Path: agentapi.CloudPanelImportDBDir, Kind: agentapi.LeftoverDumps, Bytes: 10, Files: 1}}, nil
+}
+
+// RemoveLeftovers removes all but "cloudpanel-import", which fails.
+func (f *fakeImporter) RemoveLeftovers(_ context.Context, _ string, paths []string) ([]string, error) {
+	var out []string
+
+	for _, p := range paths {
+		if p == agentapi.CloudPanelImportDir {
+			return out, &agentrpc.Error{Code: agentrpc.CodeConflict, Message: "an import is in progress"}
+		}
+
+		out = append(out, p)
+	}
+
+	return out, nil
+}
+
 func sitesReport(t *testing.T) []byte {
 	t.Helper()
 
@@ -208,6 +227,28 @@ func TestCreateSiteAndImport(t *testing.T) {
 
 	if _, err := svc.Activate(t.Context(), 1, "../x"); !errors.Is(err, cpmigrate.ErrBadRequest) {
 		t.Fatalf("activate bad site: %v", err)
+	}
+
+	if l, err := svc.Leftovers(t.Context(), "alpha"); err != nil || len(l) != 1 {
+		t.Fatalf("leftovers: %v %v", l, err)
+	}
+
+	if _, err := svc.Leftovers(t.Context(), "../x"); !errors.Is(err, cpmigrate.ErrBadRequest) {
+		t.Fatalf("leftovers bad site: %v", err)
+	}
+
+	if _, err := svc.RemoveLeftovers(t.Context(), 1, "alpha", []string{agentapi.CloudPanelImportDBDir}, "beta"); !errors.Is(err, cpmigrate.ErrBadRequest) {
+		t.Fatalf("remove with the wrong name: %v", err)
+	}
+
+	if _, err := svc.RemoveLeftovers(t.Context(), 1, "alpha", []string{"htdocs"}, "alpha"); !errors.Is(err, cpmigrate.ErrBadRequest) {
+		t.Fatalf("remove the web root: %v", err)
+	}
+
+	// A failure after the first path still reports and audits what went.
+	if r, err := svc.RemoveLeftovers(t.Context(), 1, "alpha", []string{agentapi.CloudPanelImportDBDir, agentapi.CloudPanelImportDir}, "alpha"); err == nil ||
+		len(r) != 1 || r[0] != agentapi.CloudPanelImportDBDir {
+		t.Fatalf("remove: %v %v", r, err)
 	}
 
 	if _, err := svc.Import(t.Context(), "nope"); !errors.Is(err, cpmigrate.ErrNotFound) {

@@ -137,6 +137,10 @@ type userCreateRequest struct {
 	Role     string `json:"role"`
 	// Email is optional: the invitation goes there (ADR-0044).
 	Email string `json:"email"`
+	// Sites are granted to a new user or agency in the same step; an
+	// unknown site creates nothing. Admins and managers reach every site
+	// and take none.
+	Sites []string `json:"sites"`
 }
 
 type userUpdateRequest struct {
@@ -197,7 +201,7 @@ func registerUsers(mux *routeMux, a authn, m *mailer) {
 	})
 
 	mux.Op("POST /api/v1/users", openapi.Operation{
-		ID: "createUser", Tag: "users", Summary: "Invite a new account", In: userCreateRequest{}, Out: accountCreatedJSON{}, Status: http.StatusCreated,
+		ID: "createUser", Tag: "users", Summary: "Invite a new account, for a user or agency with the sites it may reach", In: userCreateRequest{}, Out: accountCreatedJSON{}, Status: http.StatusCreated,
 	}, func(w http.ResponseWriter, r *http.Request) {
 		u, ok := a.sessionAllow(w, r, authz.UsersWrite)
 		if !ok {
@@ -215,7 +219,13 @@ func registerUsers(mux *routeMux, a authn, m *mailer) {
 			return
 		}
 
-		acc, inv, err := a.svc.CreateAccount(r.Context(), u, in.Username, in.Role, in.Email, clientIP(r))
+		if len(in.Sites) > store.MaxGrantsPerUser {
+			writeError(w, http.StatusUnprocessableEntity, "invalid_argument", "too many sites")
+
+			return
+		}
+
+		acc, inv, err := a.svc.CreateAccountWithGrants(r.Context(), u, in.Username, in.Role, in.Email, in.Sites, clientIP(r))
 		if err != nil {
 			usersFail(a, w, err, "create user")
 
@@ -228,8 +238,17 @@ func registerUsers(mux *routeMux, a authn, m *mailer) {
 			_ = a.svc.ForgetInvitationEmail(r.Context(), acc.ID)
 		}
 
+		created := toAccountJSON(acc)
+		if len(in.Sites) > 0 {
+			if created.Sites, err = a.svc.SiteGrants(r.Context(), acc.ID); err != nil {
+				usersFail(a, w, err, "read grants")
+
+				return
+			}
+		}
+
 		writeJSON(w, http.StatusCreated, accountCreatedJSON{
-			User:       toAccountJSON(acc),
+			User:       created,
 			Invitation: invitationJSON{Token: inv.Secret, ExpiresAt: inv.Expires, EmailedTo: emailedTo(emailed, inv)},
 		})
 	})

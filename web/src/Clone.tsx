@@ -9,7 +9,7 @@ import { cloneMessage, cloneSite, cloneSuggestion, configuredProfiles, getClone,
 import { getSiteProfile } from "./profiles";
 import { formatHash } from "./routes";
 import { domainProblem, hasAccount, listPools, siteMessage, siteNameProblem, siteType, type Pool, type Site } from "./sites";
-import { Badge, Button, Card, Field, Notice } from "./ui";
+import { Badge, Button, Card, CopyButton, Field, Notice } from "./ui";
 
 /** canClone: only sites with a Linux account can be copied (ADR-0070). */
 export const canClone = (site: Site) => site.state === "active" && hasAccount(site) && !["redirect", "proxy"].includes(siteType(site));
@@ -153,22 +153,12 @@ export function CloneCard({ site, onClose }: { site: Site; onClose?: () => void 
 // once: Hostashi keeps only its hash.
 function CloneStarted({ started, onClose }: { started: CloneStart; onClose: () => void }) {
   const { t } = useTranslation();
-  const [copied, setCopied] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const link = formatHash({ page: "sites", site: { name: started.site.name } });
 
   useEffect(() => {
     heading.current?.focus();
   }, []);
-
-  async function copy(password: string) {
-    try {
-      await navigator.clipboard.writeText(password);
-      setCopied(t("sites.clone.copied"));
-    } catch {
-      setCopied(t("sites.clone.copyFailed"));
-    }
-  }
 
   if (!started.access) {
     return (
@@ -196,16 +186,14 @@ function CloneStarted({ started, onClose }: { started: CloneStart; onClose: () =
           <code>{started.access.user}</code>
         </dd>
       </dl>
-      <Field label={t("sites.clone.password")}>
+      <Field label={t("sites.clone.password")} actions={<CopyButton icon text={started.access.password} label={t("sites.clone.copyPassword")} />}>
         <input readOnly value={started.access.password} onFocus={(e) => e.currentTarget.select()} autoComplete="off" spellCheck={false} className="ui-input ui-mono" />
       </Field>
       <div className="ui-row">
-        <Button onClick={() => void copy(started.access?.password ?? "")}>{t("sites.clone.copyPassword")}</Button>
         <Button variant="primary" onClick={onClose}>
           {t("sites.clone.saved")}
         </Button>
       </div>
-      {copied && <Notice tone="ok" title={copied} />}
     </section>
   );
 }

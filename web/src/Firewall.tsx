@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Plus, Trash } from "@phosphor-icons/react";
+import { MapPinPlus, Plus, Trash } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { ApiError } from "./api";
@@ -319,17 +319,22 @@ function Editor({ fw, reload, flash, setFlash }: EditorProps) {
           <p className="ui-hint ui-flush">{t("server.firewall.allow.hint")}</p>
           <div className="ui-allow">
             <div className="ui-stack-tight">
-              <Field label={t("server.firewall.allow.ssh")}>
+              <Field
+                label={t("server.firewall.allow.ssh")}
+                actions={
+                  <IconButton label={t("server.firewall.allow.addSSH")} icon={<MapPinPlus size={18} aria-hidden="true" />} onClick={() => addMine(ssh, setSSH)} />
+                }
+              >
                 <textarea className="ui-input ui-textarea ui-mono" value={ssh} onChange={(e) => setSSH(e.target.value)} rows={3} spellCheck={false} />
               </Field>
-              <div className="ui-row">
-                <Button icon={<Plus size={16} aria-hidden="true" />} onClick={() => addMine(ssh, setSSH)}>
-                  {t("server.firewall.allow.addSSH")}
-                </Button>
-              </div>
             </div>
             <div className="ui-stack-tight">
-              <Field label={t("server.firewall.allow.panel")}>
+              <Field
+                label={t("server.firewall.allow.panel")}
+                actions={
+                  <IconButton label={t("server.firewall.allow.addPanel")} icon={<MapPinPlus size={18} aria-hidden="true" />} onClick={() => addMine(panel, setPanel)} />
+                }
+              >
                 <textarea
                   className="ui-input ui-textarea ui-mono"
                   value={panel}
@@ -338,11 +343,6 @@ function Editor({ fw, reload, flash, setFlash }: EditorProps) {
                   spellCheck={false}
                 />
               </Field>
-              <div className="ui-row">
-                <Button icon={<Plus size={16} aria-hidden="true" />} onClick={() => addMine(panel, setPanel)}>
-                  {t("server.firewall.allow.addPanel")}
-                </Button>
-              </div>
             </div>
           </div>
         </div>

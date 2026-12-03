@@ -55,7 +55,7 @@ Let's Encrypt still reaches `/.well-known/acme-challenge/`, so certificates keep
 
 ## Behind a CDN
 
-Behind a CDN such as Cloudflare, every request comes from the CDN's addresses. Switch on [Real visitor address](Real-visitor-address.md) first, or the IP rule and the addresses without a password see the CDN instead of the visitor.
+Behind a CDN such as Cloudflare, every request comes from the CDN's addresses. Switch on [Real IP](Real-visitor-address.md) first, or the IP rule and the addresses without a password see the CDN instead of the visitor.
 
 ## Site types
 
