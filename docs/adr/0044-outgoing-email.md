@@ -1,6 +1,6 @@
 # ADR-0044 Outgoing email through an SMTP relay
 
-**Status:** Accepted (Kim, 2026-11-21); Addendum 1 Proposed (2026-12-03). **Date drafted:** 2026-11-21. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0008 (backups), ADR-0010 (v1 scope, no mail server), ADR-0018 (API, scopes), ADR-0022 (metrics and logs), ADR-0033 (hardening), ADR-0035 (users and roles, invitation links), ADR-0036 (PHP end of life), ADR-0039 (certificate expiry warnings), ADR-0041 (credential sealed with the server key), [`03-features.md`](../03-features.md) row "Notifications: email (SMTP), webhook, Telegram/Slack" (P1).
+**Status:** Accepted (Kim, 2026-11-21); Addendum 1 Accepted (Kim, 2026-12-03). **Date drafted:** 2026-11-21. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0008 (backups), ADR-0010 (v1 scope, no mail server), ADR-0018 (API, scopes), ADR-0022 (metrics and logs), ADR-0033 (hardening), ADR-0035 (users and roles, invitation links), ADR-0036 (PHP end of life), ADR-0039 (certificate expiry warnings), ADR-0041 (credential sealed with the server key), [`03-features.md`](../03-features.md) row "Notifications: email (SMTP), webhook, Telegram/Slack" (P1).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
@@ -81,11 +81,11 @@ The license check (MIT on the allowlist) and the REUSE workflow accept B without
 
 ## Addendum 1: an HTML part next to the plain text (2026-12-03)
 
-**Status:** Proposed. **Decides:** Kim.
+**Status:** Accepted (Kim, 2026-12-03). **Decides:** Kim.
 
 Kim asked for nicer emails (2026-12-03). This changes the line "Not in v1: HTML emails" above.
 
-**Decision (proposed).**
+**Decision.**
 
 - Every email from a template is `multipart/alternative`: the plain text first, as today, then an HTML part. Clients that show only text, or that the user set to text, see the same email as before.
 - The HTML part is rendered from the plain text at send time (`internal/mail/html.go`, `html.tmpl`), so there is one source of wording and both parts always say the same thing. The renderer knows four rules: the footer starts at the signature separator (dash, dash, space), an empty line starts a paragraph, a paragraph that is only an `http`/`https` link becomes a button (its label comes from the template, for example "Choose your password"), and a paragraph `Label: link` becomes a button labeled `Label`. Below each button the link is written out in full, so the reader sees where it goes and can copy it.
