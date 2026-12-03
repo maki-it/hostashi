@@ -6,6 +6,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { ApiError } from "./api";
 import i18n from "./i18n";
 import { Cutover } from "./Cutover";
+import { Leftovers, WPConfigForm } from "./ImportFinish";
 import { SnippetField } from "./Snippets";
 import { setSnippets, sizeProblem, snippetDraft, snippetMessage, snippetProblems, type DraftItem, type SnippetDraft, type SnippetProblems } from "./snippets";
 import {
@@ -1015,9 +1016,19 @@ function PlanSiteView({ report, site, php, ready, back, onChange }: SiteViewProp
           <SnippetDraftForm report={report} site={site} />
         </Card>
       )}
+      {created && site.profile === "wordpress" && (
+        <Card title={t("migrate.site.wpconfigTitle")}>
+          <WPConfigForm site={site.name} />
+        </Card>
+      )}
       {created && (
         <Card title={t("migrate.site.dnsTitle")}>
           <Cutover site={site.name} />
+        </Card>
+      )}
+      {created && !site.proxy && (
+        <Card title={t("migrate.site.leftoversTitle")}>
+          <Leftovers site={site.name} />
         </Card>
       )}
     </>

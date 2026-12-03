@@ -3064,3 +3064,12 @@ html:has(.ui-files) {
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
+/* CloudPanel import: leftovers in the site's home, one checkbox each */
+.mig-leftovers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.mig-leftovers .ui-check {
+  align-items: flex-start;
+}
