@@ -29,7 +29,10 @@ TimeoutStartSec=15min
 # No core dumps: they would hold the passwords (ADR-0033).
 LimitCORE=0
 StandardOutput=journal
-StandardError=inherit
+# The run's output goes to the site's log (the drop-in), which the panel
+# shows; the runner repeats its final error on stderr, so a failure also
+# says why in the journal.
+StandardError=journal
 SyslogIdentifier=hostashi-wp-%i
 KillMode=control-group
 # Not 0027: the files belong to the site's own group, so nginx

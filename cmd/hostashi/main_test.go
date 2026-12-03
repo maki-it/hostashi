@@ -142,3 +142,33 @@ func TestPrintServices(t *testing.T) {
 		}
 	}
 }
+
+// A failed wp-run writes its error to the run's log (stdout) and to
+// stderr, which the WordPress units send to the journal.
+func TestRunWPRunErrorInLogAndJournal(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		euid int
+		args []string
+		want string
+	}{
+		{"as root", 0, []string{"wp-run", "/opt/hostashi/wp-cli/x/wp-cli.phar"}, "must not run as root"},
+		{"no credentials", 1000, []string{"wp-run", "/opt/hostashi/wp-cli/x/wp-cli.phar"}, "no credentials"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("CREDENTIALS_DIRECTORY", "")
+
+			var out, errOut bytes.Buffer
+
+			if code := run(context.Background(), tc.args, tc.euid, &out, &errOut); code != 1 {
+				t.Fatalf("exit %d, want 1", code)
+			}
+
+			for name, b := range map[string]*bytes.Buffer{"stdout": &out, "stderr": &errOut} {
+				if s := b.String(); !strings.HasPrefix(s, "hostashi wp-run: ") || !strings.Contains(s, tc.want) || strings.Count(s, "\n") != 1 {
+					t.Errorf("%s = %q, want one line with %q", name, s, tc.want)
+				}
+			}
+		})
+	}
+}

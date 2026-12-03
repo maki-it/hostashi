@@ -528,6 +528,11 @@ func run(ctx context.Context, args []string, euid int, stdout, stderr io.Writer)
 	case "wp-run":
 		// Runs in hostashi-wp@<site> as the site user (ADR-0069).
 		err = wpcli.Main(ctx, args, euid, stdout)
+		if err != nil && !errors.Is(err, context.Canceled) {
+			// stdout is the run's log the panel reads; the same line
+			// goes to stderr below, which the units send to the journal.
+			fmt.Fprintf(stdout, "hostashi %s: %v\n", cmd, err)
+		}
 	case "pagecache-purge":
 		if fs.Parse(args) != nil || fs.NArg() != 1 {
 			fmt.Fprint(stderr, usage)
