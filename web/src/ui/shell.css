@@ -350,6 +350,7 @@ a.app-user-name[aria-current="page"] {
 }
 .app-docs {
   display: inline-flex;
+  margin-left: auto;
   align-items: center;
   gap: 6px;
   font-family: var(--font-body);
