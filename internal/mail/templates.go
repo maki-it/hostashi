@@ -11,7 +11,8 @@ import (
 )
 
 // Templates of ADR-0044: plain text with fixed wording, only short escaped
-// values from the panel. Each returns a Message and its envelope. Every
+// values from the panel, and an HTML part rendered from that text
+// (Addendum 1, html.go). Each returns a Message and its envelope. Every
 // email exists in English and German (ADR-0071); the recipient's language
 // picks one.
 
@@ -144,6 +145,7 @@ func withFooter(l Lang, body, panel string) string {
 func ConfirmEmail(l Lang, to, username, link, panel string, expires time.Time) (Message, Envelope) {
 	host := clean(panel, 253)
 	subject := "Confirm your email address for Hostashi"
+	action := "Confirm email address"
 	body := greet(l, username) +
 		"please confirm that this is your email address for the Hostashi panel at " + host + ":\n\n" +
 		link + "\n\n" +
@@ -152,6 +154,7 @@ func ConfirmEmail(l Lang, to, username, link, panel string, expires time.Time) (
 
 	if l == German {
 		subject = "Bestätige deine E-Mail-Adresse für Hostashi"
+		action = "E-Mail-Adresse bestätigen"
 		body = greet(l, username) +
 			"bitte bestätige, dass dies deine E-Mail-Adresse für das Hostashi-Panel auf " + host + " ist:\n\n" +
 			link + "\n\n" +
@@ -159,7 +162,7 @@ func ConfirmEmail(l Lang, to, username, link, panel string, expires time.Time) (
 			"Wenn du das nicht angefordert hast, ignoriere diese E-Mail. Die Adresse wird dann nicht verwendet.\n"
 	}
 
-	return Message{To: to, Subject: subject, Body: withFooter(l, body, panel)},
+	return Message{To: to, Subject: subject, Body: withFooter(l, body, panel), Lang: l, Action: action},
 		Envelope{Template: "email-confirm", Category: Account}
 }
 
@@ -181,7 +184,7 @@ func EmailChanged(l Lang, to, username, newAddress, panel string, at time.Time) 
 			"melde dich an, prüf dein Konto und sag einem Admin Bescheid.\n"
 	}
 
-	return Message{To: to, Subject: subject, Body: withFooter(l, body, panel)},
+	return Message{To: to, Subject: subject, Body: withFooter(l, body, panel), Lang: l},
 		Envelope{Template: "email-changed", Category: Account}
 }
 
@@ -192,6 +195,7 @@ var germanRoles = map[string]string{"admin": "Admin", "manager": "Manager", "age
 func Invitation(l Lang, to, invitedBy, username, role, link, panel string, expires time.Time) (Message, Envelope) {
 	host := clean(panel, 253)
 	subject := "You are invited to Hostashi"
+	action := "Choose your password"
 	body := wordsOf(l).helloAll + "\n\n" +
 		clean(invitedBy, 64) + " invited you to the Hostashi panel at " + host + ".\n" +
 		"Your user name: " + clean(username, 64) + " (role " + clean(role, 16) + ")\n\n" +
@@ -206,6 +210,7 @@ func Invitation(l Lang, to, invitedBy, username, role, link, panel string, expir
 		}
 
 		subject = "Du bist zu Hostashi eingeladen"
+		action = "Passwort wählen"
 		body = wordsOf(l).helloAll + "\n\n" +
 			clean(invitedBy, 64) + " hat dich zum Hostashi-Panel auf " + host + " eingeladen.\n" +
 			"Dein Benutzername: " + clean(username, 64) + " (Rolle " + clean(role, 16) + ")\n\n" +
@@ -215,7 +220,7 @@ func Invitation(l Lang, to, invitedBy, username, role, link, panel string, expir
 			"Wenn du diese Einladung nicht erwartet hast, ignoriere diese E-Mail.\n"
 	}
 
-	return Message{To: to, Subject: subject, Body: withFooter(l, body, panel)},
+	return Message{To: to, Subject: subject, Body: withFooter(l, body, panel), Lang: l, Action: action},
 		Envelope{Template: "invitation", Category: Account}
 }
 
@@ -223,6 +228,7 @@ func Invitation(l Lang, to, invitedBy, username, role, link, panel string, expir
 func ResetLink(l Lang, to, resetBy, username, link, panel string, expires time.Time) (Message, Envelope) {
 	host := clean(panel, 253)
 	subject := "Your Hostashi account was reset"
+	action := "Choose a new password"
 	body := greet(l, username) +
 		clean(resetBy, 64) + " reset your Hostashi account at " + host + ".\n" +
 		"Your password, second factors and sessions were removed. Choose a new password here:\n\n" +
@@ -232,6 +238,7 @@ func ResetLink(l Lang, to, resetBy, username, link, panel string, expires time.T
 
 	if l == German {
 		subject = "Dein Hostashi-Konto wurde zurückgesetzt"
+		action = "Neues Passwort wählen"
 		body = greet(l, username) +
 			clean(resetBy, 64) + " hat dein Hostashi-Konto auf " + host + " zurückgesetzt.\n" +
 			"Dein Passwort, deine zweiten Faktoren und deine Sitzungen wurden entfernt. Wähle hier ein neues Passwort:\n\n" +
@@ -240,7 +247,7 @@ func ResetLink(l Lang, to, resetBy, username, link, panel string, expires time.T
 			"Wenn du das nicht angefordert hast, sag einem Admin Bescheid.\n"
 	}
 
-	return Message{To: to, Subject: subject, Body: withFooter(l, body, panel)},
+	return Message{To: to, Subject: subject, Body: withFooter(l, body, panel), Lang: l, Action: action},
 		Envelope{Template: "account-reset", Category: Account}
 }
 
@@ -306,7 +313,7 @@ func AccountSecurity(l Lang, to, username, kind, name, ip, panel string, at time
 		body += "\nWenn du das warst, ist nichts zu tun. Wenn nicht, melde dich an, prüf dein Konto und sag einem Admin Bescheid.\n"
 	}
 
-	return Message{To: to, Subject: subject, Body: withFooter(l, body, panel)},
+	return Message{To: to, Subject: subject, Body: withFooter(l, body, panel), Lang: l},
 		Envelope{Template: kind, Category: Account}, true
 }
 
@@ -371,6 +378,6 @@ func OperationsMail(l Lang, to, username, category string, ev OpsEvent, link, pa
 	f = strings.Replace(f, "%s", clean(category, 32), 1)
 	b.WriteString(f)
 
-	return Message{To: to, Subject: clean(text.Subject, 120), Body: b.String()},
+	return Message{To: to, Subject: clean(text.Subject, 120), Body: b.String(), Lang: l},
 		Envelope{Template: ev.Template, Category: Operations}
 }

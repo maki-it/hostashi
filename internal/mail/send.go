@@ -25,12 +25,16 @@ const (
 	maxBodyLen    = 64 << 10
 )
 
-// Message is one plain-text email. Templates build it; no caller sets a
-// header of its own.
+// Message is one email. Templates build it; no caller sets a header of its
+// own. Body is the plain text; with a Lang the email also gets an HTML part
+// rendered from it (ADR-0044 Addendum 1). Action labels the button of a
+// link that stands alone.
 type Message struct {
 	To      string
 	Subject string
 	Body    string
+	Lang    Lang
+	Action  string
 }
 
 func (m Message) check() error {
@@ -133,6 +137,15 @@ func build(c Config, m Message) (*gomail.Msg, error) {
 	msg.SetDate()
 	msg.SetMessageID()
 	msg.SetBodyString(gomail.TypeTextPlain, m.Body)
+
+	html, err := renderHTML(m)
+	if err != nil {
+		return nil, fmt.Errorf("mail: html: %w", err)
+	}
+
+	if html != "" {
+		msg.AddAlternativeString(gomail.TypeTextHTML, html)
+	}
 
 	return msg, nil
 }
