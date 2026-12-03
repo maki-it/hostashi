@@ -169,6 +169,7 @@ func TestEnvDB(t *testing.T) {
 		{"PostgreSQL", "DATABASE_URL=postgresql://a:b@localhost/x\n", "", nil},
 		{"interpolated", "DATABASE_URL=mysql://a:b@localhost/${DB_NAME}\n", "", []appDB{{}}},
 		{"no database", "APP_ENV=prod\n", "", nil},
+		{"Laravel interpolated", "", "DB_DATABASE=0$", []appDB{{}}},
 	}
 
 	for _, c := range cases {

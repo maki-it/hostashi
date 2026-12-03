@@ -1,3 +1,0 @@
-go test fuzz v1
-string("AAAAAAAa0AA=0\n")
-string("DB_DATABASE=0$")
