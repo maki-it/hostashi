@@ -32,7 +32,7 @@ func (o *statsOps) register(s *agentrpc.Server) {
 	agentrpc.Handle(s, agentapi.SitesStats, func(ctx context.Context, _ agentrpc.Caller, _ agentapi.SitesStatsRequest) (agentapi.SitesStatsResponse, error) {
 		return o.usage(ctx), nil
 	})
-	agentrpc.Handle(s, agentapi.SiteMemory, func(ctx context.Context, _ agentrpc.Caller, req agentapi.SiteMemoryRequest) (agentapi.SiteMemoryResponse, error) {
+	agentrpc.Handle(s, agentapi.SiteMemory, func(_ context.Context, _ agentrpc.Caller, req agentapi.SiteMemoryRequest) (agentapi.SiteMemoryResponse, error) {
 		return o.memory(req.Site)
 	})
 }

@@ -5,6 +5,7 @@ package sitestats
 import (
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -22,7 +23,7 @@ func memStat(anon, file, shmem, active, inactive uint64) string {
 func fakeProc(t *testing.T, root string, pid int, comm, cmdline string, rssKB, pssKB, privCleanKB, privDirtyKB, startTicks int) {
 	t.Helper()
 
-	writeFiles(t, filepath.Join(root, fmt.Sprint(pid)), map[string]string{
+	writeFiles(t, filepath.Join(root, strconv.Itoa(pid)), map[string]string{
 		"comm":    comm + "\n",
 		"cmdline": cmdline + "\x00",
 		"smaps_rollup": fmt.Sprintf("55d0e0000000-7ffd00000000 ---p 00000000 00:00 0 [rollup]\nRss: %d kB\nPss: %d kB\nPss_Anon: 1 kB\nShared_Clean: 9 kB\nPrivate_Clean: %d kB\nPrivate_Dirty: %d kB\nSwap: 0 kB\n",
@@ -41,12 +42,12 @@ func TestReadSiteMemory(t *testing.T) {
 	writeFiles(t, slice, map[string]string{"memory.current": "1\n", "memory.stat": memStat(0, 0, 0, 0, 0)})
 	writeFiles(t, filepath.Join(slice, "hostashi-php-8.4@shop.service"), map[string]string{
 		// 200 MiB: 100 anon, 90 file (30 shmem, 40 active, 20 inactive), 10 kernel.
-		"memory.current": fmt.Sprint(200 * mib),
+		"memory.current": strconv.Itoa(200 * mib),
 		"memory.stat":    memStat(100*mib, 90*mib, 30*mib, 40*mib, 20*mib),
 		"cgroup.procs":   "10\n11\n12\n",
 	})
 	writeFiles(t, filepath.Join(slice, "hostashi-valkey@shop.service"), map[string]string{
-		"memory.current": fmt.Sprint(10 * mib),
+		"memory.current": strconv.Itoa(10 * mib),
 		"memory.stat":    memStat(8*mib, 1*mib, 0, 1*mib, 0),
 		"cgroup.procs":   "20\n",
 	})
@@ -55,7 +56,7 @@ func TestReadSiteMemory(t *testing.T) {
 	writeFiles(t, filepath.Join(slice, "hostashi-node@shop.service"), map[string]string{"cgroup.procs": "30\n"})
 
 	user := filepath.Join(tmp, "cg", "user-1003.slice")
-	writeFiles(t, user, map[string]string{"memory.current": fmt.Sprint(4 * mib), "memory.stat": memStat(2*mib, 1*mib, 1*mib, 0, 0)})
+	writeFiles(t, user, map[string]string{"memory.current": strconv.Itoa(4 * mib), "memory.stat": memStat(2*mib, 1*mib, 1*mib, 0, 0)})
 	writeFiles(t, filepath.Join(user, "session-7.scope"), map[string]string{"cgroup.procs": "40\n"})
 
 	writeFiles(t, proc, map[string]string{"stat": "cpu 1 2 3\nbtime 1764000000\n"})

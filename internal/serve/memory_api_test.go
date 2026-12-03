@@ -58,7 +58,7 @@ func TestSiteMemoryAPI(t *testing.T) {
 		t.Fatalf("memory: %d %s", rec.Code, rec.Body)
 	}
 
-	if got.Site != "alpha" || got.Limit != 1<<30 || got.InUse != 46<<20 || got.MemoryParts.Processes != 30<<20 || len(got.Units) != 1 || len(got.ProcessList) != 1 {
+	if got.Site != "alpha" || got.Limit != 1<<30 || got.InUse != 46<<20 || got.Processes != 30<<20 || len(got.Units) != 1 || len(got.ProcessList) != 1 {
 		t.Fatalf("memory body %s", rec.Body)
 	}
 
