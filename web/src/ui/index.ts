@@ -8,7 +8,7 @@ export { Button, IconButton, IconLink, RowActions, type ButtonVariant } from "./
 export { Card } from "./Card";
 export { LineChart, Meter, Progress, type Series } from "./Chart";
 export { CopyButton, CopyValue, copyText } from "./Copy";
-export { Field } from "./Field";
+export { CodeBlock, Field } from "./Field";
 export { JobCard, useJobCard, type JobState } from "./JobCard";
 export { Menu, type MenuItem } from "./Menu";
 export { Notice, type NoticeTone } from "./Notice";

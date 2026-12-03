@@ -29,7 +29,7 @@
       "services": "Dienste",
       "limits": "Limits",
       "logs": "Logs",
-      "realip": "Besucheradresse",
+      "realip": "Echte IP",
       "nginx": "nginx"
     }
   },
@@ -544,8 +544,6 @@
     "starting": "Wird gestartet …",
     "createStaging": "Staging-Kopie anlegen",
     "create": "Kopie anlegen",
-    "copied": "Kopiert.",
-    "copyFailed": "Kopieren ist hier nicht möglich. Markiere das Passwort und kopiere es von Hand.",
     "beingMade": "Die Kopie {{site}} wird angelegt.",
     "follow": "<a>{{site}} öffnen</a>, um die Kopie zu verfolgen.",
     "saveTitle": "Speichere jetzt das Passwort der Kopie",

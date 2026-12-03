@@ -44,7 +44,6 @@
     "sslMode": "SSL mode",
     "password": "Password",
     "copy": "Copy password",
-    "copyFailed": "Copying is not possible here. Select the password and copy it by hand.",
     "saved": "I have saved it"
   },
   "create": {

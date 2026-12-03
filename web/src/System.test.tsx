@@ -145,7 +145,7 @@ describe("System", () => {
     expect(screen.getByText(/cloud-init is installed/)).toBeInTheDocument();
   });
 
-  it("holds the panel's certificate and real visitor address", async () => {
+  it("holds the panel's certificate and real IP", async () => {
     mockFetch({
       "GET /api/v1/system": { body: info },
       "GET /api/v1/system/timezones": { body: zones },
@@ -162,7 +162,7 @@ describe("System", () => {
     render(<System />);
 
     expect(await screen.findByRole("region", { name: "Panel certificate (panel.example.com)" })).toBeInTheDocument();
-    expect(await screen.findByRole("region", { name: "Real visitor address of the panel" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Real IP of the panel" })).toBeInTheDocument();
   });
 
   it("saves a valid hostname only", async () => {

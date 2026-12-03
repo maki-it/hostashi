@@ -36,7 +36,7 @@ type RebootState = { phase: "idle" } | { phase: "going-down" | "starting" } | { 
  * System shows the server's hostname, time zone, clock and uptime, lets an
  * admin change the first two and reboot the server after typing its
  * hostname (ADR-0060). The panel's certificate (ADR-0039) and its real
- * visitor address (ADR-0059) are settings too and live here; Health only
+ * real IP (ADR-0059) are settings too and live here; Health only
  * warns about the certificate.
  */
 export function System({ wait = waitForPanel }: { wait?: typeof waitForPanel }) {

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { ListPlus, TextIndent } from "@phosphor-icons/react";
 import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatNginx } from "./nginxFormat";
 import { siteType, type Site } from "./sites";
-import { Button, Card, Field, Notice } from "./ui";
+import { Button, Card, CodeBlock, Field, IconButton, Notice } from "./ui";
 import {
   getSnippets,
   setSnippets,
@@ -124,14 +125,19 @@ export function SnippetSettings({ site }: { site: Site }) {
                 <p className="ui-flush">
                   {t("siteApp.snippets.ownTarget")} <code className="ui-mono">{target}</code>
                 </p>
-                <pre className="ui-code" aria-label={t("siteApp.snippets.exampleLabel")}>
+                <CodeBlock
+                  label={t("siteApp.snippets.exampleLabel")}
+                  actions={
+                    <IconButton
+                      label={t("siteApp.snippets.insertExample")}
+                      icon={<ListPlus size={18} aria-hidden="true" />}
+                      disabled={busy}
+                      onClick={() => setServer((v) => (v === "" || v.endsWith("\n") ? v : v + "\n") + proxyExample(target))}
+                    />
+                  }
+                >
                   {proxyExample(target)}
-                </pre>
-                <div className="ui-row">
-                  <Button disabled={busy} onClick={() => setServer((v) => (v === "" || v.endsWith("\n") ? v : v + "\n") + proxyExample(target))}>
-                    {t("siteApp.snippets.insertExample")}
-                  </Button>
-                </div>
+                </CodeBlock>
               </div>
             )}
             <SnippetField label={t("siteApp.snippets.server")} hint={t("siteApp.snippets.serverHint")} value={server} onChange={setServer} problems={problems?.server} />
@@ -200,8 +206,20 @@ export function SnippetField({
   }
 
   return (
-    <div className="ui-stack">
-      <Field label={label} hint={hint} {...(lines ? { error: lines } : {})}>
+    <div className="ui-stack-tight">
+      <Field
+        label={label}
+        hint={hint}
+        {...(lines ? { error: lines } : {})}
+        actions={
+          <IconButton
+            label={t("siteApp.snippets.formatLabel", { field: label })}
+            icon={<TextIndent size={18} aria-hidden="true" />}
+            disabled={value.trim() === ""}
+            onClick={format}
+          />
+        }
+      >
         <textarea
           className="ui-input ui-textarea ui-mono"
           value={value}
@@ -214,16 +232,11 @@ export function SnippetField({
           spellCheck={false}
         />
       </Field>
-      <div className="ui-row">
-        <Button small disabled={value.trim() === ""} onClick={format} aria-label={t("siteApp.snippets.formatLabel", { field: label })}>
-          {t("siteApp.snippets.format")}
-        </Button>
-        {unformatted && (
-          <p className="ui-hint" role="status">
-            {t("siteApp.snippets.formatFailed")}
-          </p>
-        )}
-      </div>
+      {unformatted && (
+        <p className="ui-hint ui-flush" role="status">
+          {t("siteApp.snippets.formatFailed")}
+        </p>
+      )}
     </div>
   );
 }

@@ -55,8 +55,6 @@
     "dns": "DNS: Richte zuerst jeden neuen Namen auf diesen Server.",
     "appAddress": "Adressen, die die App gespeichert hat, etwa die WordPress-Adresse. Für WordPress, nach einem Backup:",
     "copy": "Befehl kopieren",
-    "copied": "Befehl kopiert.",
-    "copyFailed": "Kopieren geht hier nicht. Markiere den Text und kopiere ihn von Hand.",
     "appConfig": "Werte mit der alten Adresse in der Umgebung oder den Konfigurationsdateien der App, etwa APP_URL.",
     "submit": "Zu {{domain}} wechseln",
     "submitEmpty": "Zur neuen Domain wechseln",

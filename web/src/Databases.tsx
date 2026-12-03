@@ -44,7 +44,7 @@ import { getDBTool, type DBToolStatus } from "./dbtool";
 import { formatBytes } from "./limits";
 import { remove as removeFiles, uploadFile } from "./files";
 import { formatHash } from "./routes";
-import { Button, Card, Field, IconButton, IconLink, Notice, PageHead, RelTime, RowActions, Table, type Column, type Sort } from "./ui";
+import { Button, Card, CopyButton, Field, IconButton, IconLink, Notice, PageHead, RelTime, RowActions, Table, type Column, type Sort } from "./ui";
 
 type QueryProps = {
   /** The role of the logged-in user: admins manage the database servers. */
@@ -345,24 +345,13 @@ export function Databases({ role = "user", query, onQuery }: QueryProps) {
 // again; closing the notice drops it from memory.
 function PasswordNotice({ creds, server, onClose }: { creds: Credentials; server: DBServer | undefined; onClose: () => void }) {
   const { t: tr } = useTranslation();
-  const [copied, setCopied] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
 
   // Bring the notice into view: the action that caused it may be far down.
   useEffect(() => {
-    setCopied("");
     heading.current?.scrollIntoView?.({ block: "start" });
     heading.current?.focus();
   }, [creds]);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(creds.password);
-      setCopied(tr("common.status.copied"));
-    } catch {
-      setCopied(tr("databases.secret.copyFailed"));
-    }
-  }
 
   return (
     <section className="ui-card ui-card-body ui-stack ui-attention" aria-labelledby="db-secret">
@@ -394,7 +383,7 @@ function PasswordNotice({ creds, server, onClose }: { creds: Credentials; server
           </>
         )}
       </dl>
-      <Field label={tr("databases.secret.password")}>
+      <Field label={tr("databases.secret.password")} actions={<CopyButton icon text={creds.password} label={tr("databases.secret.copy")} />}>
         <input
           readOnly
           value={creds.password}
@@ -405,12 +394,10 @@ function PasswordNotice({ creds, server, onClose }: { creds: Credentials; server
         />
       </Field>
       <div className="ui-row">
-        <Button onClick={() => void copy()}>{tr("databases.secret.copy")}</Button>
         <Button variant="primary" onClick={onClose}>
           {tr("databases.secret.saved")}
         </Button>
       </div>
-      {copied && <Notice tone="ok" title={copied} />}
     </section>
   );
 }
