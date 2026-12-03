@@ -233,6 +233,12 @@ type WPInstallStatus struct {
 	// Database is DB_NAME from wp-config.php when it is a plain database
 	// name (ValidateDBName), else empty.
 	Database string `json:"database,omitempty"`
+	// Config: the document root has a regular wp-config.php.
+	Config bool `json:"config,omitempty"`
+	// DBUser and DBHost are DB_USER and DB_HOST from wp-config.php when
+	// they are plain values, else empty. The password is never read.
+	DBUser string `json:"dbUser,omitempty"`
+	DBHost string `json:"dbHost,omitempty"`
 	// CronOff: wp-config.php sets DISABLE_WP_CRON to true, so the site
 	// needs a real cron (ADR-0080 part 3).
 	CronOff bool `json:"cronOff,omitempty"`

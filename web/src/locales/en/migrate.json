@@ -140,7 +140,8 @@
     "filesTitle": "Files and databases",
     "dnsTitle": "DNS switch",
     "space": "Space of the home",
-    "leftoversTitle": "Clean up"
+    "leftoversTitle": "Clean up",
+    "wpconfigTitle": "WordPress database"
   },
   "create": {
     "confirmChecked": "Confirm that you checked the points above.",
@@ -308,6 +309,26 @@
       "usage_other": "{{done}} of {{total}} site users"
     },
     "home": "Now: <code>/home/{{user}}</code>, {{files}} files, {{size}} so far"
+  },
+  "wpconfig": {
+    "loading": "Reading wp-config.php…",
+    "notFound": "No wp-config.php in {{path}}. Use the imported files as web root first, or set the database in the file by hand.",
+    "intro": "WordPress still reads the old server's database from <code>{{path}}</code>. Hostashi writes the database here into it, with a new password for its user.",
+    "now": "wp-config.php now",
+    "nowDatabase": "DB_NAME",
+    "nowUser": "DB_USER",
+    "nowHost": "DB_HOST",
+    "database": "Database here",
+    "user": "Database user",
+    "noDatabase": "{{site}} has no database here yet. Import the databases first.",
+    "passwordHint": "Hostashi gives <code>{{user}}</code> a new password and writes it only into wp-config.php. Anything else that logs in as this user needs the new password too.",
+    "submit": "Write to wp-config.php",
+    "again": "Write again with a new password",
+    "writing": "Writing…",
+    "done": "wp-config.php now uses {{database}} as {{user}} on localhost.",
+    "backup": "The previous file is kept as <code>{{backup}}</code>, outside the web root.",
+    "running": "Writing wp-config.php as the site user…",
+    "failed": "wp-config.php could not be changed."
   },
   "leftovers": {
     "loading": "Looking for leftovers…",
