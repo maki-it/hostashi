@@ -42,7 +42,7 @@ import {
   type Webhook,
 } from "./git";
 import type { Site } from "./sites";
-import { Badge, Button, Card, Field, Notice, RelTime } from "./ui";
+import { Badge, Button, Card, CopyButton, Field, Notice, RelTime } from "./ui";
 
 type Props = {
   site: Site;
@@ -538,7 +538,6 @@ function KeysCard({ site, git, onChange }: { site: Site; git: GitSetting; onChan
   const [scanned, setScanned] = useState<HostKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState("");
   const [replacing, setReplacing] = useState(false);
   const host = hostOf(git.url);
   const published = publishedFingerprints.find((p) => p.host === host);
@@ -555,30 +554,19 @@ function KeysCard({ site, git, onChange }: { site: Site; git: GitSetting; onChan
     }
   }
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(git.publicKey);
-      setCopied(t("git.keys.copied"));
-    } catch {
-      setCopied(t("git.keys.copyFailed"));
-    }
-  }
-
   return (
     <Card title={t("git.keys.title")}>
       <div className="ui-stack">
-        <Field label={t("git.keys.deployKey")} hint={t("git.keys.deployKeyHint")}>
+        <Field label={t("git.keys.deployKey")} hint={t("git.keys.deployKeyHint")} actions={<CopyButton text={git.publicKey} label={t("git.keys.copy")} />}>
           <input readOnly value={git.publicKey} onFocus={(e) => e.currentTarget.select()} className="ui-input ui-mono" spellCheck={false} />
         </Field>
-        <div className="ui-row">
-          <Button onClick={() => void copy()}>{t("git.keys.copy")}</Button>
-          {!replacing && (
+        {!replacing && (
+          <div className="ui-row">
             <Button disabled={busy} onClick={() => setReplacing(true)}>
               {t("git.keys.replace")}
             </Button>
-          )}
-          {copied && <span className="ui-hint">{copied}</span>}
-        </div>
+          </div>
+        )}
         {replacing && (
           <div className="ui-row" role="alertdialog" aria-label={t("git.keys.replaceLabel")}>
             <span>{t("git.keys.replaceText")}</span>
@@ -661,7 +649,6 @@ function WebhookCard({ site, git, onChange }: { site: Site; git: GitSetting; onC
   const [shown, setShown] = useState<Webhook | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState("");
   const address = (path: string) => window.location.origin + path;
 
   async function act(f: () => Promise<unknown>) {
@@ -677,15 +664,6 @@ function WebhookCard({ site, git, onChange }: { site: Site; git: GitSetting; onC
     }
   }
 
-  async function copy(done: string, text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(done);
-    } catch {
-      setCopied(t("git.webhook.copyFailed"));
-    }
-  }
-
   return (
     <Card title={t("git.webhook.title")}>
       <div className="ui-stack">
@@ -696,24 +674,21 @@ function WebhookCard({ site, git, onChange }: { site: Site; git: GitSetting; onC
           <section className="ui-card ui-card-body ui-stack ui-attention" aria-label={t("git.webhook.secretLabel")}>
             <strong>{t("git.webhook.enterNow")}</strong>
             <p className="ui-flush">{t("git.webhook.once")}</p>
-            <Field label={t("git.webhook.url")}>
+            <Field label={t("git.webhook.url")} actions={<CopyButton text={address(shown.path)} label={t("git.webhook.copyAddress")} />}>
               <input readOnly value={address(shown.path)} onFocus={(e) => e.currentTarget.select()} className="ui-input ui-mono" spellCheck={false} />
             </Field>
-            <Field label={t("git.webhook.secret")}>
+            <Field label={t("git.webhook.secret")} actions={<CopyButton text={shown.secret} label={t("git.webhook.copySecret")} />}>
               <input readOnly value={shown.secret} onFocus={(e) => e.currentTarget.select()} className="ui-input ui-mono" spellCheck={false} />
             </Field>
             <div className="ui-row">
-              <Button onClick={() => void copy(t("git.webhook.addressCopied"), address(shown.path))}>{t("git.webhook.copyAddress")}</Button>
-              <Button onClick={() => void copy(t("git.webhook.secretCopied"), shown.secret)}>{t("git.webhook.copySecret")}</Button>
               <Button variant="primary" onClick={() => setShown(null)}>
                 {t("git.webhook.saved")}
               </Button>
-              {copied && <span className="ui-hint">{copied}</span>}
             </div>
           </section>
         ) : git.webhook ? (
           <>
-            <Field label={t("git.webhook.url")}>
+            <Field label={t("git.webhook.url")} actions={<CopyButton text={address(git.webhookPath)} label={t("git.webhook.copyAddress")} />}>
               <input readOnly value={address(git.webhookPath)} onFocus={(e) => e.currentTarget.select()} className="ui-input ui-mono" spellCheck={false} />
             </Field>
             <div className="ui-row">

@@ -1144,13 +1144,18 @@ function MaintenanceSettings({ site, onChange }: { site: Site; onChange: () => P
           <fieldset className="ui-fieldset ui-stack">
             <legend className="ui-sr-only">{t("sites.maintenance.legend", { site: site.name })}</legend>
             <PageSelect label={t("sites.maintenance.page")} value={page} choices={choices} onChange={setPage} />
-            <Field label={t("sites.maintenance.allowed")} hint={t("sites.maintenance.allowedHint")}>
+            <Field
+              label={t("sites.maintenance.allowed")}
+              hint={t("sites.maintenance.allowedHint")}
+              actions={
+                <Button small disabled={busy} onClick={() => void addMine()}>
+                  {t("sites.maintenance.addMine")}
+                </Button>
+              }
+            >
               <textarea className="ui-input ui-textarea" value={allow} onChange={(e) => setAllow(e.target.value)} rows={3} autoComplete="off" spellCheck={false} />
             </Field>
             <div className="ui-row">
-              <Button disabled={busy} onClick={() => void addMine()}>
-                {t("sites.maintenance.addMine")}
-              </Button>
               <Button variant="primary" type="submit" disabled={busy}>
                 {t("sites.maintenance.save")}
               </Button>

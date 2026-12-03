@@ -1,8 +1,7 @@
 {
   "title": "CloudPanel-Import",
   "description": "Sites von einem CloudPanel-Server hierher umziehen: alten Server verbinden, seinen Scan-Bericht hochladen, dann die Sites anlegen und kopieren.",
-  "copy": "Kopieren",
-  "copyFailed": "Kopieren geht hier nicht. Markiere den Text und kopiere ihn von Hand.",
+  "copy": "{{what}} kopieren",
   "notInstalled": " (nicht installiert)",
   "types": {
     "static": "Statisch",

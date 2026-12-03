@@ -20,7 +20,7 @@ import {
 import type { Site } from "./sites";
 import { formatHash } from "./routes";
 import { Key, Trash } from "@phosphor-icons/react";
-import { Button, Card, Field, IconButton, Notice, RelTime, RowActions, Table, UnsavedNote, type Column } from "./ui";
+import { Button, Card, CopyButton, Field, IconButton, Notice, RelTime, RowActions, Table, UnsavedNote, type Column } from "./ui";
 
 // Examples in the fields, the same in every language.
 const ipExample = "203.0.113.7\n2001:db8::/48";
@@ -340,23 +340,12 @@ function UsersCard({
 // again; closing the notice drops it from memory.
 function PasswordNotice({ site, secret, onClose }: { site: Site; secret: { user: string; password: string }; onClose: () => void }) {
   const { t } = useTranslation();
-  const [copied, setCopied] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    setCopied("");
     heading.current?.scrollIntoView?.({ block: "start" });
     heading.current?.focus();
   }, [secret]);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(secret.password);
-      setCopied(t("common.status.copied"));
-    } catch {
-      setCopied(t("siteAccess.secret.copyFailed"));
-    }
-  }
 
   return (
     <section className="ui-card ui-card-body ui-stack ui-attention" aria-labelledby="access-secret">
@@ -374,7 +363,7 @@ function PasswordNotice({ site, secret, onClose }: { site: Site; secret: { user:
           <code>{secret.user}</code>
         </dd>
       </dl>
-      <Field label={t("siteAccess.settings.password")}>
+      <Field label={t("siteAccess.settings.password")} actions={<CopyButton text={secret.password} label={t("siteAccess.secret.copy")} />}>
         <input
           readOnly
           value={secret.password}
@@ -385,12 +374,10 @@ function PasswordNotice({ site, secret, onClose }: { site: Site; secret: { user:
         />
       </Field>
       <div className="ui-row">
-        <Button onClick={() => void copy()}>{t("siteAccess.secret.copy")}</Button>
         <Button variant="primary" onClick={onClose}>
           {t("siteAccess.secret.saved")}
         </Button>
       </div>
-      {copied && <Notice tone="ok" title={copied} />}
     </section>
   );
 }

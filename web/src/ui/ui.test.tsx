@@ -5,7 +5,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { Badge, Button, Card, Field, IconButton, Menu, Notice, nextSort, relativeTime, RelTime, sortRows, Switch, Table, tabPanelProps, Tabs, UnsavedNote } from ".";
+import { Badge, Button, Card, CodeBlock, CopyButton, Field, IconButton, Menu, Notice, nextSort, relativeTime, RelTime, sortRows, Switch, Table, tabPanelProps, Tabs, UnsavedNote } from ".";
 import type { Column, Sort } from ".";
 
 describe("Button", () => {
@@ -92,6 +92,62 @@ describe("Field", () => {
     );
     expect(screen.getByLabelText("Name")).toHaveAttribute("id", "site-name");
     expect(screen.getByLabelText("Name")).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("puts its actions on the label's line, before the control", () => {
+    render(
+      <Field label="Token" hint="Shown once." actions={<CopyButton text="hs_secret" label="Copy the token" />}>
+        <input className="ui-input" readOnly value="hs_secret" />
+      </Field>,
+    );
+    const input = screen.getByLabelText("Token");
+    const button = screen.getByRole("button", { name: "Copy the token" });
+    expect(button.closest(".ui-field-head")).toContainElement(screen.getByText("Token"));
+    // Keyboard order: the action comes before the field it works on.
+    expect(button.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(input).toHaveAccessibleDescription("Shown once.");
+  });
+
+  it("has no head row without actions", () => {
+    const { container } = render(
+      <Field label="Name">
+        <input />
+      </Field>,
+    );
+    expect(container.querySelector(".ui-field-head")).toBeNull();
+  });
+});
+
+describe("CodeBlock", () => {
+  it("names the block and shows its actions above it", () => {
+    render(
+      <CodeBlock label="Public key" actions={<CopyButton text="ssh-ed25519 AAAA" label="Copy the public key" />}>
+        ssh-ed25519 AAAA
+      </CodeBlock>,
+    );
+    const block = screen.getByLabelText("Public key");
+    expect(block.tagName).toBe("PRE");
+    expect(block).toHaveTextContent("ssh-ed25519 AAAA");
+    expect(screen.getByRole("button", { name: "Copy the public key" }).closest(".ui-field-head")).not.toBeNull();
+  });
+
+  it("shows a visible heading when given one", () => {
+    render(
+      <CodeBlock label="SQL" heading="Run this on the old server">
+        SELECT 1;
+      </CodeBlock>,
+    );
+    expect(screen.getByText("Run this on the old server")).toHaveClass("ui-field-label");
+  });
+});
+
+describe("CopyButton", () => {
+  it("copies and tells screen readers", async () => {
+    const user = userEvent.setup();
+    render(<CopyButton text="hello" label="Copy greeting" />);
+    await user.click(screen.getByRole("button", { name: "Copy greeting" }));
+    expect(await navigator.clipboard.readText()).toBe("hello");
+    expect(screen.getByRole("status")).toHaveTextContent("Copied");
   });
 });
 

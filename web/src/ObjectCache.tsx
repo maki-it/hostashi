@@ -215,6 +215,7 @@ export function ObjectCacheSettings({ site, canSize }: Props) {
             <Field
               label={t("siteApp.objectCache.socket")}
               hint={t("siteApp.objectCache.socketHint")}
+              actions={<CopyButton text={c.socket} label={t("siteApp.objectCache.copySocket")} />}
             >
               <input
                 className="ui-input ui-mono"
@@ -223,22 +224,11 @@ export function ObjectCacheSettings({ site, canSize }: Props) {
                 onFocus={(e) => e.target.select()}
               />
             </Field>
-            <div className="ui-row">
-              <CopyButton
-                text={c.socket}
-                label={t("siteApp.objectCache.copySocket")}
-              />
-              {!wp && (
-                <CopyButton
-                  text={wpConfig(c.socket)}
-                  label={t("siteApp.objectCache.copyWP")}
-                />
-              )}
-            </div>
             {!wp && (
               <Field
                 label={t("siteApp.objectCache.wpLabel")}
                 hint={t("siteApp.objectCache.wpHint")}
+                actions={<CopyButton text={wpConfig(c.socket)} label={t("siteApp.objectCache.copyWP")} />}
               >
                 <textarea
                   className="ui-input ui-textarea ui-mono"

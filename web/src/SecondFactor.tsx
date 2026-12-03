@@ -4,8 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "./api";
 import { message, totpConfirm, totpEnroll } from "./auth";
-import { Copy } from "@phosphor-icons/react";
-import { Button, Card, Field, Notice, QRCode } from "./ui";
+import { Button, Card, CodeBlock, CopyButton, Field, Notice, QRCode } from "./ui";
 
 type Props = { onDone: () => void };
 
@@ -59,16 +58,6 @@ export function TotpEnrolment({
   const [codes, setCodes] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState("");
-
-  async function copyKey(secret: string) {
-    try {
-      await navigator.clipboard.writeText(secret);
-      setCopied(t("common.status.copied"));
-    } catch {
-      setCopied(t("auth.totp.copyFailed"));
-    }
-  }
 
   async function start() {
     setBusy(true);
@@ -128,21 +117,13 @@ export function TotpEnrolment({
           <QRCode value={enrolment.uri} label={t("auth.totp.qr")} />
           <div className="ui-stack-tight">
             <p className="ui-flush">{t("auth.totp.cannotScan")}</p>
-            <pre className="ui-code" aria-label={t("auth.totp.key")}>
+            <CodeBlock label={t("auth.totp.key")} actions={<CopyButton text={enrolment.secret} label={t("auth.totp.copyKey")} />}>
               {groupKey(enrolment.secret)}
-            </pre>
+            </CodeBlock>
             <div className="ui-row">
-              <Button icon={<Copy size={16} aria-hidden="true" />} onClick={() => void copyKey(enrolment.secret)}>
-                {t("auth.totp.copyKey")}
-              </Button>
               <a className="ui-btn" href={enrolment.uri}>
                 {t("auth.totp.openApp")}
               </a>
-              {copied && (
-                <span role="status" className="ui-hint">
-                  {copied}
-                </span>
-              )}
             </div>
           </div>
           <Field label={t("auth.totp.code")}>

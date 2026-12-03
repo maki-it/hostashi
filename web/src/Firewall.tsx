@@ -319,17 +319,26 @@ function Editor({ fw, reload, flash, setFlash }: EditorProps) {
           <p className="ui-hint ui-flush">{t("server.firewall.allow.hint")}</p>
           <div className="ui-allow">
             <div className="ui-stack-tight">
-              <Field label={t("server.firewall.allow.ssh")}>
+              <Field
+                label={t("server.firewall.allow.ssh")}
+                actions={
+                  <Button small icon={<Plus size={14} aria-hidden="true" />} aria-label={t("server.firewall.allow.addSSH")} onClick={() => addMine(ssh, setSSH)}>
+                    {t("server.firewall.allow.addMine")}
+                  </Button>
+                }
+              >
                 <textarea className="ui-input ui-textarea ui-mono" value={ssh} onChange={(e) => setSSH(e.target.value)} rows={3} spellCheck={false} />
               </Field>
-              <div className="ui-row">
-                <Button icon={<Plus size={16} aria-hidden="true" />} onClick={() => addMine(ssh, setSSH)}>
-                  {t("server.firewall.allow.addSSH")}
-                </Button>
-              </div>
             </div>
             <div className="ui-stack-tight">
-              <Field label={t("server.firewall.allow.panel")}>
+              <Field
+                label={t("server.firewall.allow.panel")}
+                actions={
+                  <Button small icon={<Plus size={14} aria-hidden="true" />} aria-label={t("server.firewall.allow.addPanel")} onClick={() => addMine(panel, setPanel)}>
+                    {t("server.firewall.allow.addMine")}
+                  </Button>
+                }
+              >
                 <textarea
                   className="ui-input ui-textarea ui-mono"
                   value={panel}
@@ -338,11 +347,6 @@ function Editor({ fw, reload, flash, setFlash }: EditorProps) {
                   spellCheck={false}
                 />
               </Field>
-              <div className="ui-row">
-                <Button icon={<Plus size={16} aria-hidden="true" />} onClick={() => addMine(panel, setPanel)}>
-                  {t("server.firewall.allow.addPanel")}
-                </Button>
-              </div>
             </div>
           </div>
         </div>

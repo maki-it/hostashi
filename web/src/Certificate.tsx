@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ArrowClockwise, Copy, DownloadSimple, FileText, Trash, UploadSimple } from "@phosphor-icons/react";
+import { ArrowClockwise, DownloadSimple, FileText, Trash, UploadSimple } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import {
@@ -24,7 +24,7 @@ import {
 } from "./certs";
 import { formatHash } from "./routes";
 import { siteMessage } from "./sites";
-import { Badge, Button, Card, CopyValue, Field, IconButton, Notice } from "./ui";
+import { Badge, Button, Card, CopyButton, CopyValue, Field, IconButton, Notice } from "./ui";
 
 type Props = {
   /** The API path of the certificate routes, from certs.ts. */
@@ -356,12 +356,6 @@ type CSRPanelProps = { name: string; csr: string; busy: boolean; onCreate: () =>
 
 function CSRPanel({ name, csr, busy, onCreate, onUpload }: CSRPanelProps) {
   const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
-
-  async function copy() {
-    await navigator.clipboard.writeText(csr);
-    setCopied(true);
-  }
 
   function download() {
     const a = document.createElement("a");
@@ -386,16 +380,21 @@ function CSRPanel({ name, csr, busy, onCreate, onUpload }: CSRPanelProps) {
 
   return (
     <div className="ui-stack">
-      <Field label={t("certificate.csr.label")} hint={t("certificate.csr.hint")}>
+      <Field
+        label={t("certificate.csr.label")}
+        hint={t("certificate.csr.hint")}
+        actions={
+          <>
+            <CopyButton text={csr} label={t("certificate.csr.copy")} />
+            <Button small icon={<DownloadSimple size={14} aria-hidden="true" />} onClick={download}>
+              {t("certificate.csr.download")}
+            </Button>
+          </>
+        }
+      >
         <textarea className="ui-input ui-textarea ui-mono" rows={6} value={csr} readOnly />
       </Field>
       <div className="ui-row">
-        <Button icon={<Copy />} onClick={() => void copy()}>
-          {copied ? t("certificate.csr.copied") : t("certificate.csr.copy")}
-        </Button>
-        <Button icon={<DownloadSimple />} onClick={download}>
-          {t("certificate.csr.download")}
-        </Button>
         <Button variant="primary" onClick={onUpload}>
           {t("certificate.csr.uploadCert")}
         </Button>

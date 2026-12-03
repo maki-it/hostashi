@@ -22,7 +22,7 @@ import {
   wildcardKind,
   type Site,
 } from "./sites";
-import { Button, Card, Field, Notice, RelTime } from "./ui";
+import { Button, Card, CodeBlock, CopyButton, Field, Notice, RelTime } from "./ui";
 import { getWordPress } from "./wordpress";
 
 type Props = { site: Site; onChange: () => Promise<void> };
@@ -283,7 +283,6 @@ export function ChangePrimaryCard({ site, onClose, onSaved }: { site: Site; onCl
   const [redirectOld, setRedirectOld] = useState(siteType(site) !== "redirect");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState("");
   // A PHP site with WordPress gets its addresses rewritten (ADR-0080),
   // on by default.
   const [wordPress, setWordPress] = useState(false);
@@ -324,15 +323,6 @@ export function ChangePrimaryCard({ site, onClose, onSaved }: { site: Site; onCl
       setError(siteMessage(err));
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(wp);
-      setCopied(t("siteDomains.change.copied"));
-    } catch {
-      setCopied(t("siteDomains.change.copyFailed"));
     }
   }
 
@@ -416,11 +406,9 @@ export function ChangePrimaryCard({ site, onClose, onSaved }: { site: Site; onCl
           </ul>
           {!(wordPress && rewrite) && (
             <>
-              <pre className="ui-code">{wp}</pre>
-              <div className="ui-row">
-                <Button onClick={() => void copy()}>{t("siteDomains.change.copy")}</Button>
-                {copied && <span className="ui-hint">{copied}</span>}
-              </div>
+              <CodeBlock label={t("siteDomains.change.appAddress")} actions={<CopyButton text={wp} label={t("siteDomains.change.copy")} />}>
+                {wp}
+              </CodeBlock>
             </>
           )}
           <ul className="ui-flush">

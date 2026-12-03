@@ -15,8 +15,8 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 /**
- * CopyButton copies a value and says "Copied" for a moment. Where the
- * browser refuses, it asks to copy by hand.
+ * CopyButton copies a value and says "Copied" for a moment, also to screen
+ * readers. Where the browser refuses, it asks to copy by hand.
  */
 export function CopyButton({ text, label }: { text: string; label: string }) {
   const { t } = useTranslation();
@@ -32,7 +32,16 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
         {state === "copied" ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
         {state === "copied" ? t("ui.copy.copied") : t("ui.copy.copy")}
       </button>
-      {state === "failed" && <span className="ui-hint">{t("ui.copy.byHand")}</span>}
+      {state === "copied" && (
+        <span role="status" className="ui-sr-only">
+          {t("ui.copy.copied")}
+        </span>
+      )}
+      {state === "failed" && (
+        <span role="status" className="ui-hint">
+          {t("ui.copy.byHand")}
+        </span>
+      )}
     </span>
   );
 }

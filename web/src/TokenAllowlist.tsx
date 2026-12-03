@@ -63,7 +63,16 @@ export function TokenAllowlistCard({ clientIp }: { clientIp?: string | undefined
         <form className="ui-stack" onSubmit={(e) => void save(e)}>
           <p className="ui-hint ui-flush">{t("tokens.allowlist.intro")}</p>
           <div className="ui-narrow">
-            <Field label={t("tokens.allowlist.label")}>
+            <Field
+              label={t("tokens.allowlist.label")}
+              {...(clientIp && {
+                actions: (
+                  <Button small icon={<Plus size={14} aria-hidden="true" />} onClick={() => add(clientIp)}>
+                    {t("tokens.allowlist.addMine")}
+                  </Button>
+                ),
+              })}
+            >
               <textarea
                 className="ui-input ui-textarea ui-mono"
                 value={text}
@@ -77,13 +86,6 @@ export function TokenAllowlistCard({ clientIp }: { clientIp?: string | undefined
               />
             </Field>
           </div>
-          {clientIp && (
-            <div className="ui-row">
-              <Button icon={<Plus size={16} aria-hidden="true" />} onClick={() => add(clientIp)}>
-                {t("tokens.allowlist.addMine")}
-              </Button>
-            </div>
-          )}
           {error && <Notice tone="err" title={error} />}
           {done && !changed && (
             <Notice tone="ok" title={saved?.length ? t("tokens.allowlist.savedList") : t("tokens.allowlist.savedEmpty")} />

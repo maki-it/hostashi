@@ -67,7 +67,6 @@
     "label": "Zertifikatsanforderung",
     "hint": "Wartet auf ihr Zertifikat. Ein neuer CSR ersetzt den Schlüssel.",
     "copy": "Kopieren",
-    "copied": "Kopiert",
     "download": "Herunterladen",
     "uploadCert": "Zertifikat dazu hochladen"
   },

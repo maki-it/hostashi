@@ -44,7 +44,6 @@
     "sslMode": "SSL-Modus",
     "password": "Passwort",
     "copy": "Passwort kopieren",
-    "copyFailed": "Kopieren geht hier nicht. Markiere das Passwort und kopiere es von Hand.",
     "saved": "Ich habe es gespeichert"
   },
   "create": {

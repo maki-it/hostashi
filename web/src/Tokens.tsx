@@ -6,7 +6,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { formatHash } from "./routes";
 import { GrantFields, grantReady, useGrant } from "./TokenGrant";
 import { createToken, listTokens, revokeToken, tokenMessage, tokenState, type APIToken, type CreatedToken, type TokenState } from "./tokens";
-import { Badge, Button, Card, Field, IconButton, Notice, RelTime, RowActions, Table, type Column, type Tone } from "./ui";
+import { Badge, Button, Card, CopyButton, Field, IconButton, Notice, RelTime, RowActions, Table, type Column, type Tone } from "./ui";
 
 // The label of a state is tokens.states.<state>.
 const tones: Record<TokenState, Tone> = { active: "ok", expires_soon: "warn", expired: "off", revoked: "off" };
@@ -266,7 +266,6 @@ function NewToken({ onCancel, onCreated }: { onCancel: () => void; onCreated: (t
 // cannot show it again; closing the notice drops it from memory.
 function SecretNotice({ token, onClose }: { token: CreatedToken; onClose: () => void }) {
   const { t } = useTranslation();
-  const [copied, setCopied] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const highRisk = token.warnings.filter((w) => w.startsWith("high_risk_scope: ")).map((w) => w.slice("high_risk_scope: ".length));
 
@@ -275,22 +274,13 @@ function SecretNotice({ token, onClose }: { token: CreatedToken; onClose: () => 
     heading.current?.focus();
   }, [token]);
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(token.token);
-      setCopied(t("common.status.copied"));
-    } catch {
-      setCopied(t("tokens.secret.copyFailed"));
-    }
-  }
-
   return (
     <section className="ui-card ui-card-body ui-stack ui-attention" aria-labelledby="token-secret">
       <h2 id="token-secret" ref={heading} tabIndex={-1}>
         {t("tokens.secret.title")}
       </h2>
       <p className="ui-flush">{t("tokens.secret.text", { name: token.name })}</p>
-      <Field label={t("tokens.secret.token")}>
+      <Field label={t("tokens.secret.token")} actions={<CopyButton text={token.token} label={t("tokens.secret.copy")} />}>
         <input
           readOnly
           value={token.token}
@@ -301,12 +291,10 @@ function SecretNotice({ token, onClose }: { token: CreatedToken; onClose: () => 
         />
       </Field>
       <div className="ui-row">
-        <Button onClick={() => void copy()}>{t("tokens.secret.copy")}</Button>
         <Button variant="primary" onClick={onClose}>
           {t("tokens.secret.saved")}
         </Button>
       </div>
-      {copied && <Notice tone="ok" title={copied} />}
       {token.neverExpires && <Notice tone="warn" title={t("tokens.secret.neverExpires")} />}
       {highRisk.length > 0 && (
         <Notice tone="warn" title={t("tokens.secret.highRisk")}>

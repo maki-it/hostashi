@@ -83,7 +83,7 @@ describe("Databases", () => {
 
     await user.click(within(notice).getByRole("button", { name: "Copy password" }));
     expect(await navigator.clipboard.readText()).toBe(pw);
-    expect(within(notice).getByRole("status")).toHaveTextContent("Copied.");
+    expect(within(notice).getByRole("status")).toHaveTextContent("Copied");
 
     await user.click(within(notice).getByRole("button", { name: "I have saved it" }));
     expect(screen.queryByRole("region", { name: "Save this password now" })).not.toBeInTheDocument();

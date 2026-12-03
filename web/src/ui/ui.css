@@ -327,7 +327,33 @@ dd > .ui-badge {
   margin-bottom: 6px;
   padding: 0;
 }
+/* Label and the field's own actions on one line; the actions wrap below
+   the label on narrow screens and stay at the right. */
+.ui-field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+.ui-field-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+.ui-field-actions .ui-btn {
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+.ui-field-actions .ui-hint {
+  margin: 0;
+}
 .ui-field > label,
+.ui-field-head > label,
 .ui-field-label,
 .ui-fieldset > legend {
   font-family: var(--field-label-font);
