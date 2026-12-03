@@ -5,7 +5,9 @@
 // descriptions plus findings that say what could not be adopted cleanly
 // (ADR-0017). It runs on the old server, or on a read-only copy of its disk,
 // and never writes. Site-owned files are only checked for existence and mode,
-// except the crontab, which is read as data after an owner check.
+// except the crontab, authorized_keys and the application configuration
+// (wp-config.php, TYPO3 settings, .env), which are read as data after an
+// owner check; of the configuration only database names are kept.
 package scan
 
 import "time"
@@ -124,6 +126,9 @@ type Site struct {
 	// (wp-content/object-cache.php); the import turns on the site's own
 	// cache (ADR-0045).
 	ObjectCache bool `json:"object_cache,omitempty"`
+	// Databases are the databases the site's application names in its
+	// configuration, so the import can offer them (names only).
+	Databases []AppDatabase `json:"databases,omitempty"`
 	// Usage is what the site user's home occupies; nil if not measured.
 	Usage    *Usage    `json:"usage,omitempty"`
 	Sources  []string  `json:"sources"`

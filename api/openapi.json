@@ -6528,6 +6528,22 @@
         ],
         "type": "object"
       },
+      "PlanDatabase": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "source"
+        ],
+        "type": "object"
+      },
       "PlanSite": {
         "additionalProperties": false,
         "properties": {
@@ -6542,6 +6558,15 @@
           },
           "customSnippets": {
             "type": "integer"
+          },
+          "databases": {
+            "items": {
+              "$ref": "#/components/schemas/PlanDatabase"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "docRoot": {
             "type": "string"
@@ -6648,6 +6673,7 @@
           "cronImport",
           "cronJobs",
           "customSnippets",
+          "databases",
           "docRoot",
           "domains",
           "exists",

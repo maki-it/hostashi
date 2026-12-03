@@ -197,6 +197,8 @@
     "choose": "Auswählen …",
     "removeRow": "Zeile {{row}} entfernen",
     "addDatabase": "Datenbank hinzufügen",
+    "foundIn_one": "Aus der Konfiguration der alten Site gelesen:",
+    "foundIn_other": "Aus den Konfigurationsdateien der alten Site gelesen:",
     "noneChosen": "Keine Datenbanken: Es werden nur die Dateien kopiert.",
     "loadingDatabases": "Lade die Datenbanken der Site …",
     "create": "Neu anlegen",
