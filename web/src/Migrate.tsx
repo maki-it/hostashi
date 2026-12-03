@@ -54,6 +54,11 @@ import {
   getReport,
   getSource,
   listImports,
+  listAllImports,
+  newestImports,
+  importActive,
+  siteImport,
+  type SiteImport,
   hostProblem,
   listReports,
   migrationMessage,
@@ -959,36 +964,182 @@ const tlsLabel = (tls: PlanSite["tls"]): string =>
     ? i18n.t(`migrate.tls.${tls}`)
     : tls;
 
-type Status = { word: string; tone: Tone; rank: number; value: string };
+type Status = {
+  word: string;
+  tone: Tone;
+  rank: number;
+  value: string;
+  /** A short line under the badge: the progress or why it failed. */
+  detail?: string | undefined;
+};
 
-function statusOf(s: PlanSite): Status {
-  if (existsHere(s))
+// statusOf says where a site of the plan stands. A created site shows its
+// import instead of "Created" once one started: what runs now, or how it
+// ended. Failed ones sort first after those to review, then the ready ones.
+function statusOf(s: PlanSite, imp: SiteImport = { kind: "none" }): Status {
+  const t = i18n.t.bind(i18n);
+  if (existsHere(s)) {
+    const running = (word: string, detail?: string): Status => ({
+      word,
+      tone: "warn",
+      rank: 3,
+      value: "importing",
+      detail,
+    });
+    switch (imp.kind) {
+      case "queued":
+        return running(t("migrate.status.queued"));
+      case "databases":
+        return running(t("migrate.status.dumping"));
+      case "files":
+        return running(
+          t("migrate.status.copying"),
+          t("migrate.import.copiedValue", {
+            count: imp.files,
+            files: formatCount(imp.files),
+            size: formatBytes(imp.bytes),
+          }),
+        );
+      case "loadWait":
+        return running(t("migrate.status.loadWait"));
+      case "loading":
+        // The database goes under the badge, which cuts long words.
+        return running(
+          t("migrate.status.loading"),
+          imp.size > 0
+            ? t("migrate.status.dbDetail", {
+                name: imp.database,
+                detail: t("migrate.loads.progress", {
+                  percent: Math.min(
+                    100,
+                    Math.floor((imp.read * 100) / imp.size),
+                  ),
+                  read: formatBytes(imp.read),
+                  size: formatBytes(imp.size),
+                }),
+              })
+            : imp.database,
+        );
+      case "failed":
+        return {
+          word: t("migrate.status.failed"),
+          tone: "err",
+          rank: 1,
+          value: "failed",
+          detail: imp.error,
+        };
+      case "loadFailed":
+        return {
+          word: t("migrate.status.loadFailed"),
+          tone: "err",
+          rank: 1,
+          value: "failed",
+          detail: imp.error
+            ? t("migrate.status.dbDetail", {
+                name: imp.database,
+                detail: imp.error,
+              })
+            : imp.database,
+        };
+      case "imported":
+        return {
+          word: t("migrate.status.imported"),
+          tone: "ok",
+          rank: 5,
+          value: "imported",
+        };
+    }
     return {
-      word: i18n.t("migrate.status.created"),
+      word: t("migrate.status.created"),
       tone: "ok",
-      rank: 2,
+      rank: 4,
       value: "created",
     };
+  }
   if (s.action === "import")
     return {
-      word: i18n.t("migrate.status.ready"),
+      word: t("migrate.status.ready"),
       tone: "ok",
-      rank: 1,
+      rank: 2,
       value: "import",
     };
   if (s.action === "review")
     return {
-      word: i18n.t("migrate.status.review"),
+      word: t("migrate.status.review"),
       tone: "warn",
       rank: 0,
       value: "review",
     };
   return {
-    word: i18n.t("migrate.status.skipped"),
+    word: t("migrate.status.skipped"),
     tone: "off",
-    rank: 3,
+    rank: 6,
     value: "skip",
   };
+}
+
+// useSiteImports follows the imports of the plan's created sites: the
+// newest import of each, and the loads of its dumps once it is done. It
+// reads them again every few seconds while one runs, and now and then
+// otherwise, so an import started elsewhere shows up too. Loads that all
+// finished are not read again. Without the import list, the sites only
+// show "Created".
+function useSiteImports(
+  sites: PlanSite[] | undefined,
+): Map<string, SiteImport> {
+  const [states, setStates] = useState<Map<string, SiteImport>>(new Map());
+  const settled = useRef(new Map<string, DumpLoad[]>());
+  const names = useMemo(
+    () => (sites ?? []).filter(existsHere).map((s) => s.name),
+    [sites],
+  );
+
+  const load = useCallback(async () => {
+    if (names.length === 0) return;
+    let jobs: Map<string, ImportJob>;
+    try {
+      jobs = newestImports(await listAllImports());
+    } catch {
+      return;
+    }
+    const next = new Map<string, SiteImport>();
+    await Promise.all(
+      names.map(async (name) => {
+        const job = jobs.get(name);
+        let loads: DumpLoad[] | undefined;
+        if (job?.state === "done" && job.dumps?.length) {
+          loads = settled.current.get(job.id);
+          if (!loads) {
+            try {
+              loads = await listLoads(job.id);
+              if (
+                loads.length > 0 &&
+                loads.every((l) => l.job?.state === "done")
+              )
+                settled.current.set(job.id, loads);
+            } catch {
+              loads = undefined;
+            }
+          }
+        }
+        next.set(name, siteImport(job, loads));
+      }),
+    );
+    setStates(next);
+  }, [names]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const active = [...states.values()].some(importActive);
+  useEffect(() => {
+    if (names.length === 0) return;
+    const t = setInterval(() => void load(), active ? 3000 : 15000);
+    return () => clearInterval(t);
+  }, [active, load, names.length]);
+
+  return states;
 }
 
 const sentence = (m: string) => m.charAt(0).toUpperCase() + m.slice(1) + ".";
@@ -1016,6 +1167,8 @@ function PlanView({ report, ready, query, onQuery }: PlanProps) {
       setError(migrationMessage(err));
     }
   }, [report]);
+
+  const imports = useSiteImports(rep?.plan?.sites);
 
   useEffect(() => {
     void load();
@@ -1074,6 +1227,7 @@ function PlanView({ report, ready, query, onQuery }: PlanProps) {
       <PlanSiteView
         report={report}
         site={site}
+        status={statusOf(site, imports.get(site.name))}
         php={php}
         ready={ready}
         back={planLink}
@@ -1137,16 +1291,23 @@ function PlanView({ report, ready, query, onQuery }: PlanProps) {
     {
       key: "status",
       header: t("migrate.plan.status"),
-      sortValue: (p) => statusOf(p).rank,
+      sortValue: (p) => statusOf(p, imports.get(p.name)).rank,
       cell: (p) => {
-        const st = statusOf(p);
+        const st = statusOf(p, imports.get(p.name));
         return (
           <div className="ui-stack-tight">
             <span className="ui-row">
               <Badge tone={st.tone}>{st.word}</Badge>
             </span>
-            {p.reasons.length > 0 && st.value !== "created" && (
-              <p className="ui-hint ui-flush">{sentence(p.reasons[0]!.msg)}</p>
+            {st.detail ? (
+              <p className="ui-hint ui-flush ui-break">{st.detail}</p>
+            ) : (
+              p.reasons.length > 0 &&
+              !existsHere(p) && (
+                <p className="ui-hint ui-flush">
+                  {sentence(p.reasons[0]!.msg)}
+                </p>
+              )
             )}
           </div>
         );
@@ -1161,7 +1322,7 @@ function PlanView({ report, ready, query, onQuery }: PlanProps) {
       (!q ||
         siteKey(p).toLowerCase().includes(q) ||
         p.domains.some((d) => d.includes(q))) &&
-      (!status || statusOf(p).value === status),
+      (!status || statusOf(p, imports.get(p.name)).value === status),
   );
   const sortKey = query.get("sort");
   const sort: Sort = sortKey
@@ -1221,7 +1382,10 @@ function PlanView({ report, ready, query, onQuery }: PlanProps) {
             <option value="">{t("migrate.plan.allSites")}</option>
             <option value="review">{t("migrate.status.review")}</option>
             <option value="import">{t("migrate.status.ready")}</option>
+            <option value="importing">{t("migrate.status.importing")}</option>
+            <option value="failed">{t("migrate.status.failedFilter")}</option>
             <option value="created">{t("migrate.status.created")}</option>
+            <option value="imported">{t("migrate.status.imported")}</option>
             <option value="skip">{t("migrate.status.skipped")}</option>
           </select>
         </div>
@@ -1270,6 +1434,7 @@ type SiteViewProps = {
   ready: boolean;
   back: ReactNode;
   onChange: () => Promise<void>;
+  status: Status;
 };
 
 function PlanSiteView({
@@ -1279,9 +1444,9 @@ function PlanSiteView({
   ready,
   back,
   onChange,
+  status: st,
 }: SiteViewProps) {
   const created = existsHere(site);
-  const st = statusOf(site);
   const title = site.name || site.source;
   const { t } = useTranslation();
 
