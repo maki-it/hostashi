@@ -391,6 +391,10 @@ dd > .ui-badge {
   flex-direction: column;
   gap: var(--space-3);
 }
+/* A small number, as wide as the port next to the address */
+.mig-parallel {
+  width: 7rem;
+}
 .mig-dbs-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;

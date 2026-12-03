@@ -117,3 +117,45 @@ The job dumps before it drops to the site user: it listens on a Unix socket in a
 ### Open questions
 
 1. ~~Does Kim want the panel to scan by itself (A) or keep the upload only (B)?~~ Decided by Kim (2026-11-29): A [V: Kim, decision card in the thread].
+
+## Addendum 2: several imports at the same time
+
+**Status:** Accepted (Kim, 2026-12-03). **Date drafted:** 2026-12-03. **Decides:** Kim.
+
+### Context
+
+- Only one import ran on the whole server: the job held one lock file, and the agent refused a second start with "an import is in progress" until it was done [V: `internal/cpimport`, before this addendum]. Kim moves about 22 sites from web2 and asked for imports in parallel (2026-12-03) [V: Kim, thread].
+- Each import opens its own SSH connection to the old server, dumps its databases through its own tunnel socket in its own private `/tmp`, and writes only into its own site's home [V: `cpimport.run`, `PrivateTmp=yes` in `hostashi-import@.service`]. Nothing in a job is shared with the job of another site except the read-only key and the records directory.
+- The web root swap and the clean-up of a site take the same lock as the job, so they never run while that site's files are copied [V: `Activate`, `RemoveLeftovers`].
+- The panel loads the dumps of each finished import by itself; two loads only conflict on the same database [V: `cpmigrate` loads, `mariadb.ErrBusy`].
+- Load: each import reads the old disk and the old MariaDB (`mariadb-dump`) and writes the new disk. OpenSSH's defaults (`MaxStartups 10:30:100`, `MaxSessions 10`) leave room for a few connections at once [U]. The job already runs with `Nice=10` and best-effort I/O priority 7 [V: unit].
+
+### Options
+
+| Option | Pro | Contra |
+|--------|-----|--------|
+| **A. A lock per site plus a fixed number of slots; a further import waits in line** | Imports of different sites run side by side; a site never has two; the person can start all sites and leave; start order is kept | Waiting jobs are idle processes (one per waiting site) |
+| B. Same, but refuse a start when all slots are taken | No waiting processes | The person has to come back and start each site again |
+| C. Remove the limit | Simplest | 22 imports at once overload both servers and the old server's sshd |
+
+**Recommendation: A**, with 2 at the same time by default and 1 to 4 to choose.
+
+### Proposal
+
+1. **Locks.** The job takes `site-<site>.lock` in the records directory first, then one of `slot-0.lock` to `slot-<n-1>.lock`, all with `flock` as before. The swap of the web root and the clean-up take only the site's lock, so they wait only for an import of the same site.
+2. **Number.** The source gets `parallel` (1 to 4, empty is 2). It is stored with the address; changing it keeps the trusted host key and the dump user. A waiting job reads it again on every look, so a change applies to imports that already wait.
+3. **Waiting in line.** A job that finds no free slot stays `queued` with phase `waiting` and records `ahead`, the number of imports of other sites queued before it that still wait. It takes a slot only when none is ahead, so imports start in the order they were started. A queued import counts as waiting while its job holds the site's lock, or for one minute after it was started; a record whose job never came is stale and does not hold up the line.
+4. **Time limit.** A job waits at most 12 hours and then records the import as failed with the reason. The unit's `TimeoutStartSec` goes from 24 h to 36 h, so the copy keeps its day.
+5. **A site at a time.** A second start for the same site is refused (`409`) while its import runs, waits or is about to start.
+6. **UI.** The **Old server** card gets **Imports at the same time**. The plan and the import show **Waiting in line** and how many imports start before it.
+
+### Consequences
+
+- No migration, no new agent operation, no new `os/exec` exception. The source and the import record each get one optional field (`parallel`, `ahead`), described in the OpenAPI document.
+- More load on both servers while several sites copy; the person lowers the number if the old server or its sites suffer [A]. Measured numbers do not exist yet [E: two imports roughly halve the wall time of a migration of many small sites].
+- A job that waits is an idle process of the `hostashi` binary, a few MB each [E]; 20 waiting sites cost well under 1 GB.
+- A record the old job left as `running` without its lock (the job was killed) no longer blocks a new import of that site.
+
+### Open questions
+
+1. ~~Is 2 by default and at most 4 right for Kim's servers?~~ Accepted by Kim (2026-12-03) [V: Kim, thread].

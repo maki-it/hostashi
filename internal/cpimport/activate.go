@@ -5,7 +5,6 @@ package cpimport
 import (
 	"errors"
 	"fmt"
-	"path/filepath"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -23,7 +22,7 @@ const previousPrefix = sites.WebRootName + "-before-import-"
 // Activate makes <home>/cloudpanel-import the site's web root. The two
 // directories are exchanged in one rename, so the site never has no web
 // root; the previous one is kept as htdocs-before-import-<time>. It is
-// refused while an import runs. A later import copies into a new
+// refused while an import of the site runs or waits. A later import copies into a new
 // cloudpanel-import from scratch.
 func (a *Agent) Activate(site string) (agentapi.CloudPanelActivated, error) {
 	if err := (agentapi.CloudPanelActivateRequest{Site: site}).Validate(); err != nil {
@@ -42,9 +41,9 @@ func (a *Agent) Activate(site string) (agentapi.CloudPanelActivated, error) {
 		return agentapi.CloudPanelActivated{}, err
 	}
 
-	// The job holds the lock while it writes; taking it keeps a new one
-	// from starting until the swap is done.
-	unlock, err := lock(filepath.Join(a.Dir, lockFile))
+	// The site's job holds its lock while it waits and writes; taking it
+	// keeps a new one from starting until the swap is done.
+	unlock, err := lock(siteLockPath(a.Dir, site))
 	if err != nil {
 		return agentapi.CloudPanelActivated{}, err
 	}
@@ -56,7 +55,7 @@ func (a *Agent) Activate(site string) (agentapi.CloudPanelActivated, error) {
 	}
 
 	for _, r := range all {
-		if r.State == agentapi.ImportQueued && time.Since(r.Created) < time.Minute {
+		if r.Site == site && r.State == agentapi.ImportQueued && time.Since(r.Created) < startGrace {
 			return agentapi.CloudPanelActivated{}, ErrBusy
 		}
 	}

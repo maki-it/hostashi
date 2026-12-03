@@ -121,7 +121,7 @@ describe("Migrate", () => {
     expect(calls).toContainEqual({
       method: "PUT",
       path: `${base}/source`,
-      body: { host: "203.0.113.7", port: 22 },
+      body: { host: "203.0.113.7", port: 22, parallel: 2 },
     });
 
     const hk = within(
@@ -137,6 +137,41 @@ describe("Migrate", () => {
       body: { key: "ssh-ed25519 KEY" },
     });
     expect(screen.getByText(/The connection is ready/)).toBeInTheDocument();
+  });
+
+  it("sets how many imports run at the same time", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch({
+      [`GET ${base}/source`]: {
+        body: {
+          ...readySource,
+          source: { host: "203.0.113.7", port: 22, parallel: 3 },
+        },
+      },
+      [`PUT ${base}/source`]: {
+        body: {
+          ...readySource,
+          source: { host: "203.0.113.7", port: 22, parallel: 4 },
+        },
+      },
+      [`GET ${base}/reports`]: { body: { reports: [] } },
+    });
+    render(<Migrate />);
+    const card = within(
+      await screen.findByRole("region", { name: "Old server" }),
+    );
+    const select = card.getByRole("combobox", {
+      name: /^Imports at the same time/,
+    });
+    expect(select).toHaveValue("3");
+    await user.selectOptions(select, "4");
+    await user.click(card.getByRole("button", { name: "Save" }));
+    expect(await card.findByText("Saved.")).toBeInTheDocument();
+    expect(calls).toContainEqual({
+      method: "PUT",
+      path: `${base}/source`,
+      body: { host: "203.0.113.7", port: 22, parallel: 4 },
+    });
   });
 
   it("shows the SQL for the dump user once", async () => {
@@ -957,6 +992,22 @@ describe("Migrate", () => {
               deleted: 0,
               skipped: 0,
             },
+            {
+              id: "i2",
+              site: "blog",
+              remoteUser: "blog",
+              docRoot: "/home/blog/htdocs/blog.example",
+              dir: "cloudpanel-import",
+              state: "queued",
+              phase: "waiting",
+              ahead: 2,
+              created: "2026-12-03T10:00:00Z",
+              files: 0,
+              bytes: 0,
+              unchanged: 0,
+              deleted: 0,
+              skipped: 0,
+            },
           ],
         },
       },
@@ -964,12 +1015,15 @@ describe("Migrate", () => {
     render(<Harness initial="report=r1" />);
     const table = within(await screen.findByRole("table", { name: "Plan" }));
     expect(await table.findByText("Waiting to import")).toBeInTheDocument();
+    // A job that waits for a free slot says how many start before it.
+    expect(table.getByText("Waiting in line")).toBeInTheDocument();
+    expect(table.getByText("2 imports before it")).toBeInTheDocument();
     await user.selectOptions(
       screen.getByRole("combobox", { name: "Status" }),
       "importing",
     );
     expect(table.getByRole("link", { name: "shop" })).toBeInTheDocument();
-    expect(table.queryByRole("link", { name: "blog" })).not.toBeInTheDocument();
+    expect(table.getByRole("link", { name: "blog" })).toBeInTheDocument();
   });
 
   it("reads the dump loads again until they are done", async () => {

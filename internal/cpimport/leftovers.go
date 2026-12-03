@@ -48,7 +48,7 @@ func (a *Agent) Leftovers(site string) ([]agentapi.CloudPanelLeftover, error) {
 }
 
 // RemoveLeftovers removes the named leftovers of the site. It is refused
-// while an import of any site runs, so an import never loses its target.
+// while an import of the site runs or waits, so it never loses its target.
 func (a *Agent) RemoveLeftovers(site string, paths []string) ([]string, error) {
 	if err := (agentapi.CloudPanelLeftoversRemoveRequest{Site: site, Paths: paths}).Validate(); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
@@ -66,7 +66,7 @@ func (a *Agent) RemoveLeftovers(site string, paths []string) ([]string, error) {
 		return nil, err
 	}
 
-	unlock, err := lock(a.lockPath())
+	unlock, err := lock(siteLockPath(a.Dir, site))
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +78,7 @@ func (a *Agent) RemoveLeftovers(site string, paths []string) ([]string, error) {
 	}
 
 	for _, r := range all {
-		if r.State == agentapi.ImportQueued && time.Since(r.Created) < time.Minute {
+		if r.Site == site && r.State == agentapi.ImportQueued && time.Since(r.Created) < startGrace {
 			return nil, ErrBusy
 		}
 	}
@@ -101,8 +101,6 @@ func (a *Agent) RemoveLeftovers(site string, paths []string) ([]string, error) {
 
 	return removed, nil
 }
-
-func (a *Agent) lockPath() string { return a.Dir + "/" + lockFile }
 
 // openHome opens the site's home without symlinks; it must be the site
 // user's directory.

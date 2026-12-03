@@ -69,6 +69,8 @@ import {
   targetName,
   scanSourceHostKey,
   setSource,
+  defaultParallel,
+  maxParallel,
   startImport,
   trustSourceHostKey,
   uploadReport,
@@ -246,6 +248,9 @@ function SourceCard({
 }) {
   const [host, setHost] = useState(info.source?.host ?? "");
   const [port, setPort] = useState(String(info.source?.port ?? 22));
+  const [parallel, setParallel] = useState(
+    info.source?.parallel || defaultParallel,
+  );
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -264,7 +269,7 @@ function SourceCard({
     setBusy(true);
     setError("");
     try {
-      onChange(await setSource(h, Number(port)));
+      onChange(await setSource(h, Number(port), parallel));
       setSaved(true);
     } catch (err) {
       setError(migrationMessage(err));
@@ -280,6 +285,7 @@ function SourceCard({
       const i = await deleteSource();
       setHost("");
       setPort("22");
+      setParallel(defaultParallel);
       setConfirmRemove(false);
       onChange(i);
     } catch (err) {
@@ -331,6 +337,22 @@ function SourceCard({
               />
             </Field>
           </div>
+          <Field
+            label={t("migrate.source.parallel")}
+            hint={t("migrate.source.parallelHint")}
+          >
+            <select
+              className="ui-select mig-parallel"
+              value={parallel}
+              onChange={(e) => setParallel(Number(e.target.value))}
+            >
+              {Array.from({ length: maxParallel }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </Field>
           {error && <Notice tone="err" title={error} />}
           {saved && <Notice tone="ok" title={t("migrate.source.saved")} />}
           <div className="ui-row">
@@ -989,6 +1011,13 @@ function statusOf(s: PlanSite, imp: SiteImport = { kind: "none" }): Status {
     switch (imp.kind) {
       case "queued":
         return running(t("migrate.status.queued"));
+      case "waiting":
+        return running(
+          t("migrate.status.waiting"),
+          imp.ahead > 0
+            ? t("migrate.status.ahead", { count: imp.ahead })
+            : undefined,
+        );
       case "databases":
         return running(t("migrate.status.dumping"));
       case "files":
@@ -2225,16 +2254,19 @@ function ImportStatus({ id }: { id: string }) {
       <p aria-busy="true">{t("migrate.import.loading")}</p>
     );
 
+  const waiting = job.state === "queued" && job.phase === "waiting";
   const state =
     {
-      queued: t("migrate.import.queued"),
+      queued: waiting
+        ? t("migrate.import.waiting")
+        : t("migrate.import.queued"),
       running: t("migrate.import.running"),
       done: t("migrate.import.done"),
       failed: t("migrate.import.failed"),
     }[job.state] ?? job.state;
   // While it runs, the job says what it copies and its counts so far.
   const phase =
-    job.state === "running" && job.phase
+    job.state === "running" && job.phase && job.phase !== "waiting"
       ? {
           databases: t("migrate.import.phaseDatabases"),
           files: t("migrate.import.phaseFiles"),
@@ -2253,6 +2285,13 @@ function ImportStatus({ id }: { id: string }) {
             {job.finished && <RelTime iso={job.finished} />}
             {job.state === "running" && (
               <span className="ui-hint">{t("migrate.import.live")}</span>
+            )}
+            {waiting && (
+              <span className="ui-hint">
+                {job.ahead
+                  ? t("migrate.import.ahead", { count: job.ahead })
+                  : t("migrate.import.next")}
+              </span>
             )}
           </span>
         </dd>

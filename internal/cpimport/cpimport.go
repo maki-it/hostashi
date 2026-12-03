@@ -47,7 +47,7 @@ var (
 	ErrInvalid  = errors.New("cpimport: invalid request")
 	ErrNotReady = errors.New("cpimport: the old server is not set up")
 	ErrNoSite   = errors.New("cpimport: no such site on this server")
-	ErrBusy     = errors.New("cpimport: an import is in progress")
+	ErrBusy     = errors.New("cpimport: an import of this site is in progress")
 	ErrNotFound = errors.New("cpimport: no such import")
 	// ErrNoDBUser: databases were asked for before the dump user's
 	// password was generated.
@@ -59,7 +59,6 @@ var (
 const (
 	// UnitDir is where the per-import drop-ins go.
 	UnitDir     = "/etc/systemd/system"
-	lockFile    = "import.lock"
 	keepImports = 50
 	maxRecord   = 64 << 10
 )
@@ -98,8 +97,10 @@ func (a *Agent) dropIn(id string) string {
 	return filepath.Join(a.unitDir(), "hostashi-import@"+id+".service.d", "home.conf")
 }
 
-// Start records an import and starts its job. Only one import runs at a
-// time: they share the one SSH key and the old server's disk.
+// Start records an import and starts its job. Imports of different sites
+// run side by side, up to the source's number of parallel imports; the
+// job of a further one waits for a free slot (ADR-0026 Addendum 2). A site
+// has one import at a time.
 func (a *Agent) Start(ctx context.Context, req agentapi.CloudPanelImportRequest) (Import, error) {
 	if err := req.Validate(); err != nil {
 		return Import{}, fmt.Errorf("%w: %w", ErrInvalid, err)
@@ -135,16 +136,8 @@ func (a *Agent) Start(ctx context.Context, req agentapi.CloudPanelImportRequest)
 		return Import{}, err
 	}
 
-	if held(filepath.Join(a.Dir, lockFile)) {
+	if siteBusy(a.Dir, req.Site, all, time.Now()) {
 		return Import{}, ErrBusy
-	}
-
-	for _, r := range all {
-		// A queued import whose job never took the lock is stale after a
-		// minute; anything newer still counts as starting.
-		if r.State == agentapi.ImportRunning || (r.State == agentapi.ImportQueued && time.Since(r.Created) < time.Minute) {
-			return Import{}, ErrBusy
-		}
 	}
 
 	a.prune(all)
@@ -287,39 +280,23 @@ func ensureDir(dir string) error {
 }
 
 // imports reads every record, newest first.
-func (a *Agent) imports() ([]Import, error) {
-	entries, err := os.ReadDir(a.Dir)
-	if err != nil {
-		return nil, fmt.Errorf("cpimport: %w", err)
-	}
+func (a *Agent) imports() ([]Import, error) { return readImports(a.Dir) }
 
-	var out []Import
-
-	for _, e := range entries {
-		m := importFileRe.FindStringSubmatch(e.Name())
-		if m == nil {
-			continue
-		}
-
-		r, err := readRecord(a.Dir, m[1], owner())
-		if err != nil {
-			// A record the job could not finish writing; it no longer
-			// counts as running.
-			continue
-		}
-
-		out = append(out, r)
-	}
-
+func sortNewest(out []Import) {
 	sort.Slice(out, func(i, j int) bool { return out[i].Created.After(out[j].Created) })
-
-	return out, nil
 }
 
 // prune removes the drop-ins of earlier imports and the records beyond
-// keepImports. Errors only leave files behind.
+// keepImports, but not those of imports that run or wait. Errors only
+// leave files behind.
 func (a *Agent) prune(all []Import) {
+	now := time.Now()
+
 	for i, r := range all {
+		if active(a.Dir, r, now) {
+			continue
+		}
+
 		_ = os.RemoveAll(filepath.Dir(a.dropIn(r.ID)))
 
 		if i >= keepImports-1 {

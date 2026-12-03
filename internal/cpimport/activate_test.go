@@ -84,10 +84,10 @@ func TestActivateRefused(t *testing.T) {
 		t.Fatalf("unknown site: %v", err)
 	}
 
-	// A running job holds the lock.
+	// A running or waiting job holds the site's lock.
 	must(t, ensureDir(a.Dir))
 
-	unlock, err := lock(filepath.Join(a.Dir, lockFile))
+	unlock, err := lock(siteLockPath(a.Dir, "blog"))
 	must(t, err)
 
 	if _, err := a.Activate("blog"); !errors.Is(err, ErrBusy) {
@@ -95,6 +95,12 @@ func TestActivateRefused(t *testing.T) {
 	}
 
 	unlock()
+
+	// The import of another site does not hold this one up.
+	unlock, err = lock(siteLockPath(a.Dir, "shop"))
+	must(t, err)
+
+	defer unlock()
 
 	// A symlink in place of the import is not followed.
 	imp := filepath.Join(home, agentapi.CloudPanelImportDir)

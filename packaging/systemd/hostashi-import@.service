@@ -31,7 +31,8 @@ Type=oneshot
 ExecStart=/usr/bin/hostashi cloudpanel -state-dir /var/lib/hostashi-agent import-run %i
 # 3: the job failed and wrote why to its record, which the panel shows.
 SuccessExitStatus=3
-TimeoutStartSec=24h
+# Up to MaxWait (12 h) for a free slot, then up to a day for the copy.
+TimeoutStartSec=36h
 ReadWritePaths=-/var/lib/hostashi-agent/cloudpanel/imports
 UMask=0077
 

@@ -308,6 +308,13 @@ describe("siteImport", () => {
 
   it("follows the steps of a running import", () => {
     expect(siteImport(job({ state: "queued" }))).toEqual({ kind: "queued" });
+    expect(
+      siteImport(job({ state: "queued", phase: "waiting", ahead: 3 })),
+    ).toEqual({ kind: "waiting", ahead: 3 });
+    expect(siteImport(job({ state: "queued", phase: "waiting" }))).toEqual({
+      kind: "waiting",
+      ahead: 0,
+    });
     expect(siteImport(job({ state: "running", phase: "databases" }))).toEqual({
       kind: "databases",
     });

@@ -98,6 +98,17 @@ func TestLifecycle(t *testing.T) {
 		t.Fatalf("pinned key refused: %v", err)
 	}
 
+	// The number of parallel imports is not another server: the host key
+	// stays trusted.
+	if info.Source.ParallelImports() != agentapi.DefaultParallelImports {
+		t.Fatalf("default parallel: %+v", info.Source)
+	}
+
+	info, err = s.Set(agentapi.CloudPanelSource{Host: "203.0.113.7", Port: 2222, Parallel: 4})
+	if err != nil || !info.Ready || info.Source.ParallelImports() != 4 {
+		t.Fatalf("parallel: %+v %v", info, err)
+	}
+
 	other, _ := hostKey(t)
 	if err := cfg.HostKeyCallback("x", nil, other); err == nil {
 		t.Fatal("other host key accepted")
@@ -145,6 +156,8 @@ func TestRefuses(t *testing.T) {
 		{Host: "old example", Port: 22},
 		{Host: "-oProxyCommand=x", Port: 22},
 		{Host: "::ffff:1.2.3.4", Port: 22},
+		{Host: "old.example.com", Port: 22, Parallel: -1},
+		{Host: "old.example.com", Port: 22, Parallel: agentapi.MaxParallelImports + 1},
 	} {
 		if _, err := s.Set(src); !errors.Is(err, agentapi.ErrSourceInvalid) {
 			t.Errorf("%+v: %v", src, err)
