@@ -395,8 +395,13 @@ func (f *fakeRepo) save(tags []string, what string) (resticctl.Summary, error) {
 	return resticctl.Summary{SnapshotID: strings.Repeat("a", 64), DataAdded: 10, TotalFiles: 2, TotalBytes: 30}, nil
 }
 
-func (f *fakeRepo) Backup(_ context.Context, tags []string, paths ...string) (resticctl.Summary, error) {
-	return f.save(tags, "backup "+strings.Join(paths, "+"))
+func (f *fakeRepo) Backup(_ context.Context, tags, excludes []string, paths ...string) (resticctl.Summary, error) {
+	what := "backup " + strings.Join(paths, "+")
+	if len(excludes) > 0 {
+		what += " -" + strings.Join(excludes, "-")
+	}
+
+	return f.save(tags, what)
 }
 
 func (f *fakeRepo) BackupDatabase(_ context.Context, tags []string, db string) (resticctl.Summary, error) {
@@ -496,8 +501,8 @@ func TestRunAllGood(t *testing.T) {
 
 	want := []string{
 		"unlock",
-		"backup /home/blog site:blog,kind:files",
-		"backup /home/shop site:shop,kind:files",
+		"backup /home/blog -/home/blog/.sessions site:blog,kind:files",
+		"backup /home/shop -/home/shop/.sessions site:shop,kind:files",
 		"dump shop site:shop,kind:db,db:shop",
 		// /var/lib/hostashi/backup does not exist yet: left out.
 		"backup /etc/hostashi/hostashi.env+/var/lib/hostashi-agent kind:panel",

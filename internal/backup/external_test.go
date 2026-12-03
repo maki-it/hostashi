@@ -108,7 +108,7 @@ func TestRunWithExternalDatabases(t *testing.T) {
 
 	want := []string{
 		"unlock",
-		"backup /home/shop site:shop,kind:files",
+		"backup /home/shop -/home/shop/.sessions site:shop,kind:files",
 		"dump shop site:shop,kind:db,db:shop",
 		"remote-dump db1.example.net shop_down site:shop,kind:db,db:shop_down",
 		"remote-dump db1.example.net shop_z site:shop,kind:db,db:shop_z",

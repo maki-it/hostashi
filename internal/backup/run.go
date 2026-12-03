@@ -15,6 +15,7 @@ import (
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/dbserver"
+	"github.com/maki-it/hostashi/internal/php"
 	"github.com/maki-it/hostashi/internal/resticctl"
 )
 
@@ -31,6 +32,8 @@ type Item struct {
 	Site     string   // files and db
 	Database string   // db
 	Paths    []string // files and panel
+	// Excludes are paths below Paths that the snapshot leaves out (files).
+	Excludes []string
 
 	// Remote is the server of a database on an external server
 	// (ADR-0041); nil for the local server.
@@ -88,7 +91,10 @@ func Plan(sites []Site, panelPaths []string) []Item {
 	var items []Item
 
 	for _, s := range sorted {
-		items = append(items, Item{Kind: KindFiles, Site: s.Name, Paths: []string{s.Home}})
+		// PHP's sessions are only good for minutes and hold visitors'
+		// logins and data: a backup would keep them for months and a
+		// restore could make old logins valid again (ADR-0085).
+		items = append(items, Item{Kind: KindFiles, Site: s.Name, Paths: []string{s.Home}, Excludes: []string{s.Home + "/" + php.SessionDirName}})
 
 		dbs := append([]string{}, s.Databases...)
 		sort.Strings(dbs)
@@ -117,7 +123,7 @@ type Repo interface {
 	Init(ctx context.Context) error
 	Unlock(ctx context.Context) error
 	Snapshots(ctx context.Context, tags []string) ([]resticctl.Snapshot, error)
-	Backup(ctx context.Context, tags []string, paths ...string) (resticctl.Summary, error)
+	Backup(ctx context.Context, tags, excludes []string, paths ...string) (resticctl.Summary, error)
 	BackupDatabase(ctx context.Context, tags []string, database string) (resticctl.Summary, error)
 	BackupRemoteDatabase(ctx context.Context, tags []string, database string, cfg dbserver.Config) (resticctl.Summary, error)
 	Forget(ctx context.Context, k resticctl.Keep) error
@@ -435,7 +441,7 @@ func (r *Runner) item(ctx context.Context, it Item, lstat func(string) (os.FileI
 		// 0.19.0), so a missing or replaced home is caught here. A symlink
 		// would be stored as a link and hide that the site is gone.
 		if err = checkDir(it.Paths[0], lstat); err == nil {
-			sum, err = r.Repo.Backup(ctx, it.Tags(), it.Paths...)
+			sum, err = r.Repo.Backup(ctx, it.Tags(), it.Excludes, it.Paths...)
 		}
 	case KindDB:
 		err = agentapi.ValidateDBName(it.Database)
@@ -465,7 +471,7 @@ func (r *Runner) item(ctx context.Context, it Item, lstat func(string) (os.FileI
 		if len(present) == 0 {
 			err = errors.New("no panel state found")
 		} else {
-			sum, err = r.Repo.Backup(ctx, it.Tags(), present...)
+			sum, err = r.Repo.Backup(ctx, it.Tags(), nil, present...)
 		}
 	default:
 		err = fmt.Errorf("unknown kind %q", it.Kind)
