@@ -55,7 +55,7 @@ export type Report = {
 };
 
 export type SourceInfo = {
-  source: { host: string; port: number } | null;
+  source: { host: string; port: number; parallel?: number } | null;
   publicKey?: string;
   authorizedKeysLine?: string;
   hostKey: string;
@@ -73,7 +73,9 @@ export type ImportJob = {
   docRoot: string;
   dir: string;
   state: "queued" | "running" | "done" | "failed";
-  phase?: "databases" | "files";
+  phase?: "databases" | "files" | "waiting";
+  // ahead: imports of other sites that start before this waiting one.
+  ahead?: number;
   created: string;
   started?: string;
   finished?: string;
@@ -288,8 +290,13 @@ export function cutoverMessage(err: unknown): string {
 }
 
 export const getSource = () => request<SourceInfo>("GET", source);
-export const setSource = (host: string, port: number) =>
-  request<SourceInfo>("PUT", source, { host, port });
+export const setSource = (host: string, port: number, parallel: number) =>
+  request<SourceInfo>("PUT", source, { host, port, parallel });
+
+// Imports that copy at the same time (ADR-0026 Addendum 2); the agent
+// takes the default for a source saved without a number.
+export const defaultParallel = 2;
+export const maxParallel = 4;
 export const deleteSource = () => request<SourceInfo>("DELETE", source);
 export const scanSourceHostKey = () =>
   request<{ key: string; fingerprint: string }>(
@@ -506,6 +513,7 @@ export const listAllImports = async () =>
 export type SiteImport =
   | { kind: "none" }
   | { kind: "queued" }
+  | { kind: "waiting"; ahead: number }
   | { kind: "databases" }
   | { kind: "files"; files: number; bytes: number }
   | { kind: "loadWait" }
@@ -521,7 +529,9 @@ export function siteImport(job?: ImportJob, loads?: DumpLoad[]): SiteImport {
   if (!job) return { kind: "none" };
   switch (job.state) {
     case "queued":
-      return { kind: "queued" };
+      return job.phase === "waiting"
+        ? { kind: "waiting", ahead: job.ahead ?? 0 }
+        : { kind: "queued" };
     case "running":
       return job.phase === "files"
         ? { kind: "files", files: job.files, bytes: job.bytes }
@@ -555,7 +565,9 @@ export function siteImport(job?: ImportJob, loads?: DumpLoad[]): SiteImport {
 
 // importActive tells whether the state still changes on its own.
 export const importActive = (s: SiteImport) =>
-  ["queued", "databases", "files", "loadWait", "loading"].includes(s.kind);
+  ["queued", "waiting", "databases", "files", "loadWait", "loading"].includes(
+    s.kind,
+  );
 
 // newestImports keeps the newest import of each site of a newest first list.
 export function newestImports(list: ImportJob[]): Map<string, ImportJob> {

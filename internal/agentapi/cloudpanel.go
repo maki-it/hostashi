@@ -24,6 +24,31 @@ var ErrSourceInvalid = errors.New("invalid migration source")
 type CloudPanelSource struct {
 	Host string `json:"host"` // DNS name or IP address of the old server
 	Port int    `json:"port"`
+	// Parallel is how many imports copy at the same time, from 1 to
+	// MaxParallelImports; 0 is DefaultParallelImports. Further imports
+	// wait for a free slot (ADR-0026 Addendum 2).
+	Parallel int `json:"parallel,omitempty"`
+}
+
+// Imports at the same time (ADR-0026 Addendum 2).
+const (
+	DefaultParallelImports = 2
+	MaxParallelImports     = 4
+)
+
+// ParallelImports is Parallel with the default applied.
+func (s CloudPanelSource) ParallelImports() int {
+	if s.Parallel == 0 {
+		return DefaultParallelImports
+	}
+
+	return s.Parallel
+}
+
+// SameServer reports whether o is the same host and port; the number of
+// parallel imports does not change the server.
+func (s CloudPanelSource) SameServer(o CloudPanelSource) bool {
+	return s.Host == o.Host && s.Port == o.Port
 }
 
 // Validate accepts a lower-case DNS name or an IP address, and a port.
@@ -32,6 +57,10 @@ type CloudPanelSource struct {
 func (s CloudPanelSource) Validate() error {
 	if s.Port < 1 || s.Port > 65535 {
 		return fmt.Errorf("%w: port", ErrSourceInvalid)
+	}
+
+	if s.Parallel < 0 || s.Parallel > MaxParallelImports {
+		return fmt.Errorf("%w: parallel must be between 1 and %d", ErrSourceInvalid, MaxParallelImports)
 	}
 
 	if ip := net.ParseIP(s.Host); ip != nil {
@@ -253,7 +282,11 @@ type CloudPanelImport struct {
 	State      string `json:"state"`
 	// Phase is what a running import does: "databases" while it dumps
 	// them, "files" while it copies; the counts below grow during "files".
-	Phase     string    `json:"phase,omitempty"`
+	// A queued import is "waiting" while its job waits for a free slot.
+	Phase string `json:"phase,omitempty"`
+	// Ahead is how many imports of other sites start before this one,
+	// while it is waiting.
+	Ahead     int       `json:"ahead,omitempty"`
 	Created   time.Time `json:"created"`
 	Started   time.Time `json:"started,omitzero"`
 	Finished  time.Time `json:"finished,omitzero"`
@@ -275,6 +308,8 @@ type CloudPanelImport struct {
 const (
 	ImportPhaseDatabases = "databases"
 	ImportPhaseFiles     = "files"
+	// ImportPhaseWaiting: queued, the job waits for a free slot.
+	ImportPhaseWaiting = "waiting"
 )
 
 // CloudPanelImportGetRequest asks for one import.

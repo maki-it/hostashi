@@ -35,6 +35,24 @@ type RunConfig struct {
 	Limits transfer.Limits
 	// Export runs mariadb-dump; nil is mariadbctl.Export.
 	Export ExportFunc
+	// WaitPoll and MaxWait bound the wait for a free slot; zero takes
+	// DefaultWaitPoll and MaxWait.
+	WaitPoll, MaxWait time.Duration
+}
+
+// parallel is the source's number of imports at the same time, the
+// default if it cannot be read.
+func parallel(src *cpsource.Source) int {
+	if src == nil {
+		return agentapi.DefaultParallelImports
+	}
+
+	info, err := src.Get()
+	if err != nil || info.Source == nil {
+		return agentapi.DefaultParallelImports
+	}
+
+	return info.Source.ParallelImports()
 }
 
 func (c RunConfig) export() ExportFunc {
@@ -68,20 +86,57 @@ func RunOnce(ctx context.Context, cfg RunConfig, id string) error {
 		return err
 	}
 
-	unlock, err := lock(filepath.Join(cfg.Dir, lockFile))
+	r, err := readRecord(cfg.Dir, id, 0)
 	if err != nil {
 		return err
 	}
-	defer unlock()
 
-	r, err := readRecord(cfg.Dir, id, 0)
+	if agentapi.ValidateSiteUser(r.Site) != nil {
+		return fmt.Errorf("%w: import %s names no valid site", ErrInvalid, id)
+	}
+
+	// The site's lock first: it shows that this job waits, and keeps the
+	// site's web root swap and clean-up away until it is done.
+	unlockSite, err := lock(siteLockPath(cfg.Dir, r.Site))
 	if err != nil {
+		return err
+	}
+	defer unlockSite()
+
+	if r, err = readRecord(cfg.Dir, id, 0); err != nil {
 		return err
 	}
 
 	if r.State != agentapi.ImportQueued {
 		return fmt.Errorf("cpimport: import %s is %s, not queued", id, r.State)
 	}
+
+	release, err := waitSlot(ctx, slotWait{
+		Dir:   cfg.Dir,
+		Limit: func() int { return parallel(cfg.Source) },
+		Report: func(n int) {
+			w := r
+			w.Phase, w.Ahead = agentapi.ImportPhaseWaiting, n
+
+			if err := writeRecord(cfg.Dir, w); err != nil {
+				cfg.Log.WarnContext(ctx, "import waiting", "id", id, "err", err)
+			}
+		},
+		Poll: cfg.WaitPoll, MaxWait: cfg.MaxWait,
+		Read: func() ([]Import, error) { return readImports(cfg.Dir) },
+	}, r)
+	if err != nil {
+		// Waiting ends only here; the record says why, not "queued".
+		r.Finished, r.State, r.Error = time.Now().UTC(), agentapi.ImportFailed, err.Error()
+		cfg.Log.ErrorContext(ctx, "import failed", "id", id, "site", r.Site, "err", err)
+
+		if werr := writeRecord(cfg.Dir, r); werr != nil {
+			return fmt.Errorf("write import record: %w", werr)
+		}
+
+		return ErrFailed
+	}
+	defer release()
 
 	r.State, r.Started = agentapi.ImportRunning, time.Now().UTC()
 	if err := writeRecord(cfg.Dir, r); err != nil {

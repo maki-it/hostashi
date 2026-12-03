@@ -137,7 +137,7 @@ func TestStart(t *testing.T) {
 		t.Fatalf("get %+v", got)
 	}
 
-	// A fresh queued import blocks the next one.
+	// A fresh queued import blocks the next one of the same site.
 	if _, err := a.Start(context.Background(), req); !errors.Is(err, ErrBusy) {
 		t.Fatalf("second start: %v", err)
 	}
@@ -154,12 +154,62 @@ func TestStart(t *testing.T) {
 		t.Fatalf("old drop-in kept: %v", err)
 	}
 
-	// A running import blocks too, however old.
+	// A job that holds the site's lock, running or waiting, blocks too,
+	// however old.
 	r2.State, r2.Created = agentapi.ImportRunning, time.Now().Add(-time.Hour)
 	must(t, writeRecord(a.Dir, r2))
 
+	unlock, err := lock(siteLockPath(a.Dir, "blog"))
+	must(t, err)
+
 	if _, err := a.Start(context.Background(), req); !errors.Is(err, ErrBusy) {
 		t.Fatalf("start while running: %v", err)
+	}
+
+	unlock()
+}
+
+// Imports of different sites start side by side; the drop-ins of those
+// that run or wait stay.
+func TestStartParallel(t *testing.T) {
+	a, u := newAgent(t, true)
+	writeRegistry(t, a.StateDir, "blog", "shop", "news")
+
+	r1, err := a.Start(context.Background(), req)
+	must(t, err)
+
+	shop := req
+	shop.Site, shop.RemoteUser, shop.DocRoot = "shop", "oldshop", "/home/oldshop/htdocs/shop.example.com"
+
+	r2, err := a.Start(context.Background(), shop)
+	must(t, err)
+
+	// r1's job runs; r2's waits with the site's lock, past the grace.
+	r1.State, r1.Created = agentapi.ImportRunning, time.Now().Add(-time.Hour)
+	must(t, writeRecord(a.Dir, r1))
+
+	r2.Created = time.Now().Add(-time.Hour)
+	must(t, writeRecord(a.Dir, r2))
+
+	unlock, err := lock(siteLockPath(a.Dir, "shop"))
+	must(t, err)
+
+	defer unlock()
+
+	news := req
+	news.Site, news.RemoteUser, news.DocRoot = "news", "oldnews", "/home/oldnews/htdocs/news.example.com"
+
+	r3, err := a.Start(context.Background(), news)
+	must(t, err)
+
+	for _, r := range []Import{r1, r2, r3} {
+		if _, err := os.Stat(a.dropIn(r.ID)); err != nil {
+			t.Fatalf("drop-in of %s: %v", r.Site, err)
+		}
+	}
+
+	if len(u.calls) != 6 {
+		t.Fatalf("units: %v", u.calls)
 	}
 }
 

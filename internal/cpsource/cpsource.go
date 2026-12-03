@@ -83,9 +83,10 @@ func (s *Source) Get() (agentapi.CloudPanelSourceInfo, error) {
 	return s.info()
 }
 
-// Set stores host and port. The SSH key is created on first use and never
+// Set stores host, port and the number of parallel imports. The SSH key is created on first use and never
 // replaced, so the line on the old server stays valid. Another host or port
-// drops the pinned host key, another host also the dump user's password.
+// drops the pinned host key, another host also the dump user's password;
+// another number of parallel imports keeps both.
 func (s *Source) Set(src agentapi.CloudPanelSource) (agentapi.CloudPanelSourceInfo, error) {
 	if err := src.Validate(); err != nil {
 		return agentapi.CloudPanelSourceInfo{}, err
@@ -111,7 +112,7 @@ func (s *Source) Set(src agentapi.CloudPanelSource) (agentapi.CloudPanelSourceIn
 		return agentapi.CloudPanelSourceInfo{}, err
 	}
 
-	if old != nil && *old != src {
+	if old != nil && !old.SameServer(src) {
 		if err := s.remove(KnownHostsFile); err != nil {
 			return agentapi.CloudPanelSourceInfo{}, err
 		}

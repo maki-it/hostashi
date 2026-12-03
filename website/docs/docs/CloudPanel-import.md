@@ -15,7 +15,7 @@ Open **Administration → CloudPanel import**. The page walks through these step
 
 ## 1. Connect the old server
 
-1. Under **Old server**, enter its address and SSH port. Prefer the IP address: DNS names move during the migration.
+1. Under **Old server**, enter its address and SSH port. Prefer the IP address: DNS names move during the migration. **Imports at the same time** sets how many sites copy at once, 1 to 4 (2 by default). More is faster but puts more load on both servers.
 2. The panel shows an **`authorized_keys` line**. Add it to root's `~/.ssh/authorized_keys` on the old server. The key is locked: it can only read files over SFTP and reach the old server's database port, nothing else.
 3. Under **Host key of the old server**, run the **fingerprint command** on the old server and compare. Confirm the matching key. Nothing is copied before that.
 
@@ -45,7 +45,7 @@ The report lists every site and what can be taken over. **Show plan** shows what
 
 ## 4. Move each site
 
-Do this site by site.
+Do this site by site. You can start the imports of several sites one after the other: as many as set under **Imports at the same time** copy at once, the others show **Waiting in line** with the number of imports before them and start in the order you started them. A site has one import at a time.
 
 1. **Create the site.** The site gets the old domains, its PHP version and settings, cron jobs and SSH keys (as SFTP only; switch a key to Shell afterwards if needed). It has no certificate yet; HTTPS follows after the DNS switch. If the old site sent `www.example.com` to `example.com` (or the other way round), the new site gets the same [www redirect](Domains-and-HTTPS.md#redirect-to-or-from-www); other redirect hosts become [redirect domains](Domains-and-HTTPS.md#change-the-domains-of-a-site) of the site. A site the scan found WordPress in gets the WordPress [application profile](Application-profiles.md): `xmlrpc.php` is blocked, PHP never runs in `wp-content/uploads` and `wp-login.php` is rate limited. If the site needs `xmlrpc.php`, for example for Jetpack, allow it on the site's **Security › Hardening** tab.
 2. **Files and databases.** Start the import. The old files land in `cloudpanel-import` in the site's home, and the web root stays as it is. Below, choose the databases to copy, one row each: on the left the name on the old server, on the right the database of the site here. Rows start with the databases the scan read from the old site's configuration (`wp-config.php`, TYPO3's `settings.php` or `LocalConfiguration.php` with `additional.php`, or `DATABASE_URL`/`DB_DATABASE` in `.env`), under their name on the old server, each going into the site's database of the same or the derived name. Only names are read, never passwords, and only databases on the old server's own MariaDB count. Without any found, rows start with the site's databases under the same name; change the old name where it differs (old names may contain capitals and `-`). A site without databases, such as a static one, starts without a row, and an empty row is left out. For a database the site does not have yet, choose **Create new**: it is named after the old one (`shop-live` becomes `shop_live`) and created with a user of the same name when the import starts. The panel shows that user's password once; put it into the site's configuration (for WordPress, step 5 does that). The dumps are loaded into the databases shortly after.

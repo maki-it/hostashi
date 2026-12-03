@@ -1637,6 +1637,9 @@
       "CloudPanelImport": {
         "additionalProperties": false,
         "properties": {
+          "ahead": {
+            "type": "integer"
+          },
           "bytes": {
             "type": "integer"
           },
@@ -1983,6 +1986,9 @@
           "host": {
             "type": "string"
           },
+          "parallel": {
+            "type": "integer"
+          },
           "port": {
             "type": "integer"
           }
@@ -2034,6 +2040,9 @@
         "properties": {
           "host": {
             "type": "string"
+          },
+          "parallel": {
+            "type": "integer"
           },
           "port": {
             "type": "integer"
