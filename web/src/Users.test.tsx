@@ -19,8 +19,12 @@ const kim = {
   requireSecondFactor: false,
   invited: false,
   invitationExpiresAt: null,
+  email: "kim@example.com",
+  unconfirmedEmail: "",
+  lastLoginAt: "2026-11-20T12:00:00Z",
 };
-const uma = { ...kim, id: 2, username: "uma", role: "user", totpEnabled: false };
+const uma = { ...kim, id: 2, username: "uma", role: "user", totpEnabled: false, email: "" };
+const trial = { ...uma, id: 3, username: "trial", invited: true, email: "", unconfirmedEmail: "", lastLoginAt: null };
 const err = (status: number, code: string, message = code) => ({ status, body: { error: { code, message } } });
 
 // Harness keeps the address query in state, as the app does.
@@ -365,6 +369,64 @@ describe("Users", () => {
     expect(screen.getByText(/Required for every account/)).toBeInTheDocument();
   });
 
+  it("shows the address and last login and invites an expired invitation again", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch({
+      "GET /api/v1/users": { body: { users: [kim, uma, trial] } },
+      "GET /api/v1/sites": { body: { sites: [] } },
+      "GET /api/v1/users/policy": { body: { requireSecondFactor: false } },
+      "GET /api/v1/users/3/grants": { body: { sites: [] } },
+      "POST /api/v1/users/3/invitation": (b) =>
+        (b as { email: string }).email === "x"
+          ? err(422, "invalid_argument", "auth: enter a single address like name@example.com")
+          : { body: { invitation: { token: "N".repeat(43), expiresAt: "2026-12-05T12:00:00Z", emailedTo: "trial@example.com" } } },
+    });
+    const { unmount } = render(<Harness />);
+    const table = await screen.findByRole("table", { name: "Users" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(within(rows[0]!).getByText("kim@example.com")).toBeInTheDocument();
+    expect(within(rows[2]!).getByText("Never")).toBeInTheDocument();
+    expect(within(rows[1]!).queryByRole("link", { name: /again/ })).not.toBeInTheDocument();
+    const again = within(rows[2]!).getByRole("link", { name: "Invite trial again" });
+    expect(again).toHaveAttribute("href", "#/users?user=trial");
+
+    unmount();
+    render(<Harness initial="user=trial" />);
+    const card = await screen.findByRole("form", { name: "Invitation" });
+    expect(within(card).getByText(/expired before it was accepted/)).toBeInTheDocument();
+    await user.type(within(card).getByLabelText("Email (optional)"), "x");
+    await user.click(within(card).getByRole("button", { name: "Send new invitation" }));
+    expect(await within(card).findByRole("alert")).toHaveTextContent(/single address/);
+
+    await user.clear(within(card).getByLabelText("Email (optional)"));
+    await user.type(within(card).getByLabelText("Email (optional)"), "trial@example.com");
+    await user.click(within(card).getByRole("button", { name: "Send new invitation" }));
+    expect(await screen.findByText("The link was emailed to trial@example.com.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Invitation link")).toHaveValue(window.location.origin + "/#/invite/" + "N".repeat(43));
+    expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({ email: "trial@example.com" });
+  });
+
+  it("makes a new link without an address, keeping the invitation's address in the field", async () => {
+    const user = userEvent.setup();
+    const open = { ...trial, invitationExpiresAt: "2026-12-04T12:00:00Z", unconfirmedEmail: "trial@example.com" };
+    const calls = mockFetch({
+      "GET /api/v1/users": { body: { users: [kim, open] } },
+      "GET /api/v1/sites": { body: { sites: [] } },
+      "GET /api/v1/users/policy": { body: { requireSecondFactor: false } },
+      "GET /api/v1/users/3/grants": { body: { sites: [] } },
+      "POST /api/v1/users/3/invitation": { body: { invitation: { token: "M".repeat(43), expiresAt: "2026-12-05T12:00:00Z" } } },
+    });
+    render(<Harness initial="user=trial" />);
+    const card = await screen.findByRole("form", { name: "Invitation" });
+    expect(screen.getByText("(unconfirmed)")).toBeInTheDocument();
+    const field = within(card).getByLabelText("Email (optional)");
+    expect(field).toHaveValue("trial@example.com");
+    await user.clear(field);
+    await user.click(within(card).getByRole("button", { name: "Make new invitation link" }));
+    expect(await screen.findByLabelText("Invitation link")).toHaveValue(window.location.origin + "/#/invite/" + "M".repeat(43));
+    expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({ email: "" });
+  });
+
   it("speaks German, including the second-factor rule", async () => {
     setLanguage("de");
     const user = userEvent.setup();
@@ -378,6 +440,7 @@ describe("Users", () => {
     const table = screen.getByRole("table", { name: "Benutzer" });
     expect(within(table).getByText("Kein zweiter Faktor")).toBeInTheDocument();
     expect(within(table).getByRole("link", { name: "uma verwalten" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: /Letzter Login/ })).toBeInTheDocument();
     await user.click(screen.getByLabelText("Zweiten Faktor für jedes Konto verlangen"));
     const dialog = screen.getByRole("alertdialog", { name: "1 Konto hat noch keinen zweiten Faktor" });
     expect(within(dialog).getByText("uma").tagName).toBe("STRONG");

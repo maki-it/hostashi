@@ -102,10 +102,12 @@ export const sites = [
 
 
 const accounts = [
-  { id: 1, username: "kim", role: "admin", disabled: false, totpEnabled: true, passkeys: 2, requireSecondFactor: true, invited: false, invitationExpiresAt: null },
-  { id: 2, username: "alex", role: "manager", disabled: false, totpEnabled: true, passkeys: 0, requireSecondFactor: true, invited: false, invitationExpiresAt: null },
-  { id: 3, username: "shop-team", role: "user", disabled: false, totpEnabled: false, passkeys: 1, requireSecondFactor: false, invited: false, invitationExpiresAt: null, sites: ["shop", "staging"] },
-  { id: 4, username: "sam", role: "user", disabled: false, totpEnabled: false, passkeys: 0, requireSecondFactor: false, invited: true, invitationExpiresAt: "2026-11-23T18:00:00Z" },
+  { id: 1, username: "kim", role: "admin", disabled: false, totpEnabled: true, passkeys: 2, requireSecondFactor: true, invited: false, invitationExpiresAt: null, email: "kim@example.com", unconfirmedEmail: "", lastLoginAt: "2026-11-22T17:40:00Z" },
+  { id: 2, username: "alex", role: "manager", disabled: false, totpEnabled: true, passkeys: 0, requireSecondFactor: true, invited: false, invitationExpiresAt: null, email: "alex@example.com", unconfirmedEmail: "", lastLoginAt: day(2) },
+  { id: 3, username: "shop-team", role: "user", disabled: false, totpEnabled: false, passkeys: 1, requireSecondFactor: false, invited: false, invitationExpiresAt: null, email: "", unconfirmedEmail: "", lastLoginAt: day(9), sites: ["shop", "staging"] },
+  { id: 4, username: "sam", role: "user", disabled: false, totpEnabled: false, passkeys: 0, requireSecondFactor: false, invited: true, invitationExpiresAt: "2026-11-23T18:00:00Z", email: "", unconfirmedEmail: "sam@example.com", lastLoginAt: null },
+  // An invitation that expired before it was accepted.
+  { id: 6, username: "trial-team", role: "user", disabled: false, totpEnabled: false, passkeys: 0, requireSecondFactor: false, invited: true, invitationExpiresAt: null, email: "", unconfirmedEmail: "", lastLoginAt: null, sites: ["blog"] },
   // An agency with its customers' sites (ADR-0088).
   {
     id: 5,
@@ -118,6 +120,9 @@ const accounts = [
     maxSites: 8,
     invited: false,
     invitationExpiresAt: null,
+    email: "hello@pixelwerk.example",
+    unconfirmedEmail: "",
+    lastLoginAt: day(1),
     sites: ["api", "app", "blog", "docs", "news"],
   },
 ];
@@ -762,6 +767,7 @@ const routes = [
   ["GET", /^\/account\/notifications$/, () => ({ mail_enabled: true, email: "kim@example.com", categories: [{ id: "backups", enabled: true }, { id: "certificates", enabled: true }, { id: "services", enabled: true }] })],
   ["GET", /^\/users$/, () => ({ users: accounts })],
   ["GET", /^\/users\/policy$/, () => ({ requireSecondFactor: false })],
+  ["POST", /^\/users\/(\d+)\/invitation$/, () => ({ invitation: { token: "wQ3p8Zr5Kx2Vn7Lm4Tb9Hc6Yf1Jd0Sa3Ue8Gi5Oq2", expiresAt: "2026-11-23T18:00:00Z", emailedTo: "trial@example.com" } })],
   ["GET", /^\/users\/(\d+)\/grants$/, (m) => ({ sites: accounts.find((a) => a.id === Number(m[1]))?.sites ?? [] })],
   ["GET", /^\/databases$/, () => ({ databases })],
   ["GET", /^\/sites\/([^/]+)\/databases$/, (m) => ({ databases: databases.filter((d) => d.site === m[1]) })],

@@ -122,10 +122,25 @@ func (s *Store) userBy(ctx context.Context, where string, arg any) (User, error)
 
 // CreateSession stores a session by the SHA-256 of its token.
 func (s *Store) CreateSession(ctx context.Context, userID int64, tokenHash []byte, now, expires time.Time) error {
-	_, err := s.w.ExecContext(ctx,
-		`INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)`,
-		tokenHash, userID, now.Unix(), expires.Unix())
+	tx, err := s.w.BeginTx(ctx, nil)
 	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)`,
+		tokenHash, userID, now.Unix(), expires.Unix()); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	// A new session is a login: the account list shows when it was.
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET last_login_at = ? WHERE id = ?`, now.Unix(), userID); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("store: %w", err)
 	}
 

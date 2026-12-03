@@ -31,6 +31,9 @@ var (
 	ErrSelf = errors.New("auth: you cannot do this to your own account")
 	// ErrInvitationInvalid is returned for an unknown, used or expired link.
 	ErrInvitationInvalid = errors.New("auth: the invitation link is invalid or expired")
+	// ErrNotInvited is returned when an invitation is renewed for an
+	// account that already has a password; reset it instead.
+	ErrNotInvited = errors.New("auth: the account has already accepted its invitation; reset it instead")
 	// ErrUserNotFound is returned for an unknown account id.
 	ErrUserNotFound = errors.New("auth: no such user")
 )
@@ -277,6 +280,58 @@ func (s *Service) ResetAccount(ctx context.Context, actor store.User, id int64, 
 	}
 
 	_ = s.st.Audit(ctx, &actor.ID, "user.reset", a.Username, map[string]string{"id": idString(id), "ip": ip})
+
+	return out, nil
+}
+
+// RenewInvitation makes a new invitation link for an account that has not
+// set a password yet, for example after the first one expired. The old
+// link stops working. email is optional: without it the link goes to the
+// address of a still open invitation, if there is one, and is otherwise
+// only shown. The caller has checked that actor may manage users.
+func (s *Service) RenewInvitation(ctx context.Context, actor store.User, id int64, email, ip string) (NewInvitation, error) {
+	if id == actor.ID {
+		return NewInvitation{}, ErrSelf
+	}
+
+	if email != "" {
+		addr, err := mail.ParseAddress(strings.TrimSpace(email))
+		if err != nil {
+			return NewInvitation{}, ErrEmailInvalid
+		}
+
+		email = strings.ToLower(addr)
+	}
+
+	a, err := s.st.AccountByID(ctx, id)
+	if err != nil {
+		return NewInvitation{}, accountErr(err)
+	}
+
+	inv, out, err := s.newInvitation()
+	if err != nil {
+		return NewInvitation{}, err
+	}
+
+	inv.Email = email
+
+	stored, err := s.st.RenewInvitation(ctx, id, inv)
+	if err != nil {
+		if errors.Is(err, store.ErrNotInvited) {
+			return NewInvitation{}, ErrNotInvited
+		}
+
+		return NewInvitation{}, accountErr(err)
+	}
+
+	out.Email = stored.Email
+
+	detail := map[string]string{"id": idString(id), "ip": ip}
+	if out.Email != "" {
+		detail["email"] = out.Email
+	}
+
+	_ = s.st.Audit(ctx, &actor.ID, "user.invite_again", a.Username, detail)
 
 	return out, nil
 }
