@@ -176,18 +176,25 @@ func TestPHP(t *testing.T) {
 		"/proc/11/maps":   old,
 		"/proc/12/cgroup": "0::/system.slice/hostashi-php-8.3@wiki.service\n",
 		"/proc/12/maps":   tmp,
+		// A worker of shop with an NSS module an update replaced: the
+		// master (10) is current, the site still counts.
+		"/proc/14/cgroup": "0::/hostashi.slice/hostashi-site-shop.slice/hostashi-php-8.4@shop.service\n",
+		"/proc/14/maps":   fresh + "7f40-7f50 r-xp 00000000 08:01 99 /usr/lib/x86_64-linux-gnu/libnss_sss.so.2 (deleted)\n",
 		"/proc/13/cgroup": "0::/system.slice/nginx.service\n",
 		"/proc/13/maps":   old,
 		"/proc/self/maps": old,
 	})
 
 	c := Hardening{Root: root}.PHP()
-	if c.Status != agentapi.DoctorWarn || !strings.Contains(c.Summary, "PHP of blog ") || !strings.Contains(c.Hint, "hostashi-php-8.4@blog.service") {
+	if c.Status != agentapi.DoctorWarn || !strings.Contains(c.Summary, "PHP of blog, shop ") ||
+		!strings.HasSuffix(c.Hint, "systemctl restart hostashi-php-8.4@blog.service hostashi-php-8.4@shop.service") {
 		t.Errorf("stale PHP: %+v", c)
 	}
 
-	if err := os.WriteFile(filepath.Join(root, "proc/11/maps"), []byte(fresh), 0o600); err != nil {
-		t.Fatal(err)
+	for _, p := range []string{"proc/11/maps", "proc/14/maps"} {
+		if err := os.WriteFile(filepath.Join(root, p), []byte(fresh), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	if c := (Hardening{Root: root}).PHP(); c.Status != agentapi.DoctorOK {
