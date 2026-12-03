@@ -493,6 +493,13 @@ describe("Roles", () => {
     expect(await screen.findByRole("heading", { name: "Overview", level: 1 })).toBeInTheDocument();
     window.location.hash = "";
   });
+
+  it("links the documentation for every role but shows the version only to admins", async () => {
+    mockFetch({ ...noSetup, "GET /api/v1/auth/me": { body: { username: "uma", role: "user" } }, "GET /api/v1/sites": { body: { sites: [] } } });
+    render(<App />);
+    expect(await screen.findByRole("link", { name: "Documentation" })).toHaveAttribute("href", "https://hostashi.com/docs/");
+    expect(screen.queryByRole("link", { name: /^v\d/ })).not.toBeInTheDocument();
+  });
 });
 
 describe("Shell", () => {
@@ -513,10 +520,14 @@ describe("Shell", () => {
     render(<App />);
     const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(screen.getByRole("link", { name: "Hostashi, overview" })).toHaveAttribute("href", "#/");
-    const version = await screen.findByRole("link", { name: "Hostashi v0.4.0" });
+    const version = await screen.findByRole("link", { name: "v0.4.0" });
     expect(version).toHaveAttribute("href", "https://github.com/maki-it/hostashi/releases/tag/v0.4.0");
     expect(version).toHaveAttribute("target", "_blank");
     expect(version).toHaveAttribute("rel", "noopener noreferrer");
+    const docs = screen.getByRole("link", { name: "Documentation" });
+    expect(docs).toHaveAttribute("href", "https://hostashi.com/docs/");
+    expect(docs).toHaveAttribute("target", "_blank");
+    expect(docs).toHaveAttribute("rel", "noopener noreferrer");
     expect(await within(nav).findByRole("link", { name: "Health, 2 problems" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Services, 1 problem" })).toBeInTheDocument();
     expect(within(nav).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Hosting", "Server", "Administration"]);
