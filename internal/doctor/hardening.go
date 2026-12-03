@@ -242,8 +242,10 @@ func (h Hardening) Reboot() Check {
 var phpUnitRe = regexp.MustCompile(`/(hostashi-php-[0-9]\.[0-9]@([a-z][a-z0-9_-]{1,31})\.service)$`)
 
 // PHP reports the sites whose PHP master or workers still run a binary or
-// library that an update replaced (ADR-0033). The update hook restarts
-// them, so this shows only when the hook failed.
+// library that an update replaced (ADR-0033). The update hook
+// (packaging/apt/php-restart) looks at the same processes and restarts
+// them, so this shows only when the hook failed. The hint names every
+// stale unit, so one command restarts them all.
 func (h Hardening) PHP() Check {
 	const id = "system.php"
 
@@ -280,7 +282,12 @@ func (h Hardening) PHP() Check {
 
 	slices.Sort(sites)
 
-	return warnT(id, "php.stale", "php.stale.hint", P{"sites": strings.Join(sites, ", "), "unit": stale[sites[0]]})
+	units := make([]string, len(sites))
+	for i, s := range sites {
+		units[i] = stale[s]
+	}
+
+	return warnT(id, "php.stale", "php.stale.hint", P{"sites": strings.Join(sites, ", "), "units": strings.Join(units, " ")})
 }
 
 // phpUnit returns the per-site PHP unit a process belongs to, from its

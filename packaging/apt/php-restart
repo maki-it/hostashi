@@ -1,22 +1,48 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Restarts the PHP-FPM master of every Hostashi site (ADR-0019) that still
+# Restarts the PHP-FPM pool of every Hostashi site (ADR-0019) that still
 # runs a binary or library under /usr which a package update replaced
 # (ADR-0033). apt runs it after every dpkg run through
 # /etc/apt/apt.conf.d/80hostashi-php-restart. dpkg replaces a file by
-# renaming the new one over it, so the running master keeps the old inode,
-# which /proc/<pid>/maps shows as "(deleted)". The restart is queued
-# (--no-block), so apt does not wait for it. It never fails.
+# renaming the new one over it, so a running process keeps the old inode,
+# which /proc/<pid>/maps shows as "(deleted)".
+#
+# Every process of the unit counts, not only the master: a worker loads
+# some libraries only when the site's code first needs them (NSS modules
+# for a user or host lookup, gconv modules for iconv), so after an update
+# of such a library the workers run old code while the master is current.
+# hostashi doctor (system.php) looks at the same processes.
+#
+# The restart is queued (--no-block), so apt does not wait for it. It
+# never fails. HOSTASHI_PHP_RESTART_ROOT prefixes /run, /sys and /proc for
+# the tests.
 set -u
-[ -d /run/systemd/system ] || exit 0
+root=${HOSTASHI_PHP_RESTART_ROOT:-}
+[ -d "$root/run/systemd/system" ] || exit 0
+
+# stale PID: the process maps a deleted file under /usr.
+stale() {
+  grep -E ' /usr/[^ ]+ \(deleted\)$' "$root/proc/$1/maps" >/dev/null 2>&1
+}
+
+# pids UNIT: the master and every process in the unit's cgroup (v2).
+pids() {
+  systemctl show -p MainPID --value "$1" 2>/dev/null
+  cg=$(systemctl show -p ControlGroup --value "$1" 2>/dev/null) || return 0
+  [ -n "$cg" ] && [ -d "$root/sys/fs/cgroup$cg" ] || return 0
+  find "$root/sys/fs/cgroup$cg" -name cgroup.procs -type f -exec cat {} + 2>/dev/null
+}
+
 systemctl list-units --type=service --state=running --plain --no-legend 'hostashi-php-*@*.service' 2>/dev/null |
   while read -r unit _; do
-    pid=$(systemctl show -p MainPID --value "$unit" 2>/dev/null) || continue
-    [ -n "$pid" ] && [ "$pid" != 0 ] || continue
-    if grep -Eq ' /usr/[^ ]+ \(deleted\)$' "/proc/$pid/maps" 2>/dev/null; then
-      echo "hostashi: restarting $unit, its PHP was updated"
-      systemctl restart --no-block "$unit" || true
-    fi
+    for pid in $(pids "$unit"); do
+      case $pid in '' | 0 | *[!0-9]*) continue;; esac
+      if stale "$pid"; then
+        echo "hostashi: restarting $unit, its PHP was updated"
+        systemctl restart --no-block "$unit" || true
+        break
+      fi
+    done
   done
 exit 0

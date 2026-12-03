@@ -123,7 +123,7 @@ var texts = map[string]text{
 	// system.php
 	"php.current":    {"every site's PHP runs the installed version", "PHP läuft bei jeder Site in der installierten Version"},
 	"php.stale":      {"PHP of {{sites}} still runs a replaced binary after an update", "PHP von {{sites}} läuft nach einem Update noch mit einer ersetzten Datei"},
-	"php.stale.hint": {"It misses the update's fixes. Restart it: systemctl restart {{unit}}.", "Ihm fehlen die Korrekturen des Updates. Starte es neu: systemctl restart {{unit}}."},
+	"php.stale.hint": {"It misses the update's fixes. Restart it: systemctl restart {{units}}", "Ihm fehlen die Korrekturen des Updates. Starte es neu: systemctl restart {{units}}"},
 
 	// system.ssh
 	"ssh.root":      {"root may log in over SSH with a password", "root darf sich per SSH mit Passwort anmelden"},
