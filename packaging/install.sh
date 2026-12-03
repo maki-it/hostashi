@@ -280,7 +280,7 @@ preflight() {
 
 # ------------------------------------------------------------- steps
 # chk_<step> returns 0 if the step is satisfied and prints why not otherwise.
-STEPS="account dirs key binary completion config ssh harden sysctl system nginx php phpversions pgclient malwarescan node python valkey mariadb dbtool backup units service oldbinary fail2ban firewall updates runtimes quota"
+STEPS="account dirs key binary completion config ssh harden sysctl system locales nginx php phpversions pgclient malwarescan node python valkey mariadb dbtool backup units service oldbinary fail2ban firewall updates runtimes quota"
 
 chk_account() {
   getent passwd hostashi >/dev/null || { echo "user hostashi missing"; return 1; }
@@ -542,6 +542,49 @@ chk_system() {
   for p in "${SYSTEM_PKGS[@]}"; do pkg_installed "$p" || { echo "$p not installed"; return 1; }; done
 }
 do_system() { apt_install "${SYSTEM_PKGS[@]}"; }
+
+# The locales of the panel's languages (ADR-0071), so that site code can
+# use them too: TYPO3 and PHP's setlocale() warn or fall back to C when
+# de_DE.UTF-8 is missing, and container images and minimal installs ship
+# none. Debian 13 and Ubuntu 26.04 both generate what /etc/locale.gen
+# lists; --keep-existing leaves the locales already there in place.
+# Other locales an admin enables stay untouched.
+LOCALE_PKGS=(locales)
+LOCALE_GEN=/etc/locale.gen
+SYSTEM_LOCALES=(en_US.UTF-8 de_DE.UTF-8)
+
+# locale_listed NAME: locale.gen has "NAME UTF-8" without a comment.
+locale_listed() { grep -qxF "$1 UTF-8" "$LOCALE_GEN" 2>/dev/null; }
+# locale_present NAME: locale -a knows it, spelled en_US.utf8 there.
+locale_present() {
+  local have n=${1%.UTF-8}.utf8
+  have=$(locale -a 2>/dev/null) || return 1
+  grep -qxF "$n" <<<"$have"
+}
+
+chk_locales() {
+  local l
+  pkg_installed locales || { echo "locales not installed"; return 1; }
+  for l in "${SYSTEM_LOCALES[@]}"; do
+    locale_listed "$l" || { echo "$l not enabled in $LOCALE_GEN"; return 1; }
+    locale_present "$l" || { echo "$l not generated"; return 1; }
+  done
+}
+do_locales() {
+  local l re
+  apt_install "${LOCALE_PKGS[@]}" || return 1
+  [ -f "$LOCALE_GEN" ] || { log "$LOCALE_GEN is missing (reinstall the locales package)"; return 1; }
+  for l in "${SYSTEM_LOCALES[@]}"; do
+    locale_listed "$l" && continue
+    re=${l//./\\.}
+    if grep -qE "^#[[:space:]]*$re UTF-8$" "$LOCALE_GEN"; then
+      sed -i -E "s/^#[[:space:]]*($re UTF-8)$/\\1/" "$LOCALE_GEN" || return 1
+    else
+      printf '%s UTF-8\n' "$l" >>"$LOCALE_GEN" || return 1
+    fi
+  done
+  locale-gen --keep-existing >>"$LOG" 2>&1
+}
 
 # nginx and its brotli modules from the distribution (ADR-0020). The agent
 # renders the whole config; the package's default site is never used.

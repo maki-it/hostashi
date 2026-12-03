@@ -358,6 +358,26 @@ expect_mode /root/.config/hostashi/credentials.json "600 root:root"
 # runtimes and app sites. Both end with the account recovery.
 if [ "$PART" != runtimes ]; then
 
+step "the locales of the panel's languages are there for sites"
+have=$(x locale -a)
+for l in en_US.utf8 de_DE.utf8; do
+  grep -qxF "$l" <<<"$have" || fail "locale $l not generated: $have"
+done
+got=$(x php -r 'echo setlocale(LC_ALL, "de_DE.UTF-8") ?: "false";')
+[ "$got" = de_DE.UTF-8 ] || fail "PHP setlocale de_DE.UTF-8: $got"
+# A locale an admin switched off again comes back with the next run, and
+# the others in locale.gen stay as they are.
+x sed -i 's/^de_DE.UTF-8 UTF-8$/# de_DE.UTF-8 UTF-8/' /etc/locale.gen
+x sed -i 's/^# *fr_FR.UTF-8 UTF-8$/fr_FR.UTF-8 UTF-8/' /etc/locale.gen
+x locale-gen >/dev/null
+out=$(x /opt/hostashi/install.sh plan --binary /opt/hostashi/hostashi --no-firewall --panel-domain panel.example.com 2>&1) || true
+grep -qE '^  \[change\]  locales: de_DE.UTF-8 not enabled' <<<"$out" || fail "plan does not see the missing locale: $out"
+x /opt/hostashi/install.sh apply --yes --binary /opt/hostashi/hostashi --no-firewall --panel-domain panel.example.com >/dev/null 2>&1 || fail "apply after switching de_DE off"
+have=$(x locale -a)
+for l in de_DE.utf8 fr_FR.utf8; do
+  grep -qxF "$l" <<<"$have" || fail "locale $l missing after the run: $have"
+done
+
 step "services and restarts (ADR-0052)"
 svc=$(x /usr/bin/hostashi service list)
 echo "$svc"

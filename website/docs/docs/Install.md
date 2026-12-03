@@ -69,6 +69,8 @@ At the end it prints a **one-time setup token**, valid for 24 hours. Keep it for
 
 Running it again is safe: the installer only changes what is not set up yet, and says `Nothing to do.` when everything is in place. If a step fails, fix the cause and run the same command again. Later updates come with `sudo apt upgrade`; see [Updates with the package](#updates-with-the-package).
 
+The installer also generates the locales `en_US.UTF-8` and `de_DE.UTF-8` (the panel's languages), so site code such as TYPO3 or PHP's `setlocale()` finds them. It enables them in `/etc/locale.gen` and leaves other locales there as they are; to add one, uncomment it in that file and run `sudo locale-gen`.
+
 ### Without the apt repository
 
 To install a binary you built yourself (see [CONTRIBUTING.md](https://github.com/maki-it/hostashi/blob/main/CONTRIBUTING.md)), copy it to the server together with the repository's `packaging/` folder and run the installer directly. `plan` shows what would change, `apply --yes` does it:
