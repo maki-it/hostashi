@@ -198,6 +198,9 @@
           "disabled": {
             "type": "boolean"
           },
+          "email": {
+            "type": "string"
+          },
           "id": {
             "type": "integer"
           },
@@ -210,6 +213,13 @@
           },
           "invited": {
             "type": "boolean"
+          },
+          "lastLoginAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "maxSites": {
             "type": "integer"
@@ -235,20 +245,26 @@
           "totpEnabled": {
             "type": "boolean"
           },
+          "unconfirmedEmail": {
+            "type": "string"
+          },
           "username": {
             "type": "string"
           }
         },
         "required": [
           "disabled",
+          "email",
           "id",
           "invitationExpiresAt",
           "invited",
+          "lastLoginAt",
           "maxSites",
           "passkeys",
           "requireSecondFactor",
           "role",
           "totpEnabled",
+          "unconfirmedEmail",
           "username"
         ],
         "type": "object"
@@ -4468,6 +4484,15 @@
         "required": [
           "username"
         ],
+        "type": "object"
+      },
+      "InvitationRenewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "InvitationResult": {
@@ -30044,6 +30069,64 @@
           }
         ],
         "summary": "Set the sites a user account may reach; an empty list removes all",
+        "tags": [
+          "users"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "users:write"
+      }
+    },
+    "/api/v1/users/{id}/invitation": {
+      "post": {
+        "operationId": "renewUserInvitation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationRenewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Make a new invitation link for an account that has not accepted its invitation",
         "tags": [
           "users"
         ],

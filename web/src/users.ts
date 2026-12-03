@@ -32,6 +32,12 @@ export type Account = {
   maxSites: number;
   invited: boolean;
   invitationExpiresAt: string | null;
+  /** The confirmed address, empty if there is none. */
+  email: string;
+  /** An address that waits for confirmation: a new one of the account, or the one its open invitation went to. */
+  unconfirmedEmail: string;
+  /** When the account last logged in; null for never. */
+  lastLoginAt: string | null;
   /** The sites granted to a user or agency, sorted; only the list carries them, and never for admins and managers. */
   sites?: string[];
 };
@@ -63,6 +69,10 @@ export const updateUser = (id: number, change: { role?: Role; disabled?: boolean
   request<Account>("PUT", userPath(id), change);
 
 export const deleteUser = (id: number) => request<void>("DELETE", userPath(id));
+
+/** renewInvitation makes a new invitation link for an account that has no password yet; the old link stops working. */
+export const renewInvitation = async (id: number, email: string) =>
+  (await request<{ invitation: Invitation }>("POST", userPath(id) + "/invitation", { email })).invitation;
 
 export const resetUser = async (id: number) => (await request<{ invitation: Invitation }>("POST", userPath(id) + "/reset")).invitation;
 

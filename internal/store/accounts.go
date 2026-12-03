@@ -17,6 +17,9 @@ var (
 	ErrUserExists = errors.New("store: username is taken")
 	// ErrLastAdmin is returned when a change would leave no enabled admin.
 	ErrLastAdmin = errors.New("store: the last enabled admin cannot be demoted, disabled or deleted")
+	// ErrNotInvited is returned for an invitation of an account that
+	// already has a password.
+	ErrNotInvited = errors.New("store: the account has already accepted its invitation")
 )
 
 // Account is a panel account as an admin sees it: no secrets.
@@ -35,22 +38,31 @@ type Account struct {
 	// Invited is true while the account has no password yet or was reset.
 	Invited   bool
 	InviteEnd *time.Time // expiry of the open invitation, if any
+	// Email is the confirmed address; Unconfirmed is an address that
+	// waits for confirmation, or the one an open invitation went to.
+	Email       string
+	Unconfirmed string
+	// LastLogin is when the account last started a session; nil for never.
+	LastLogin *time.Time
 }
 
 const accountSelect = `
 SELECT u.id, u.username, u.role, u.disabled, u.totp_enabled, u.require_second_factor, u.max_sites,
        (SELECT count(*) FROM passkeys p WHERE p.user_id = u.id),
-       u.password_hash = '', i.expires_at
+       u.password_hash = '', i.expires_at, u.email,
+       coalesce((SELECT c.address FROM email_confirmations c WHERE c.user_id = u.id), i.email, ''),
+       u.last_login_at
   FROM users u LEFT JOIN invitations i ON i.user_id = u.id`
 
 func scanAccount(sc interface{ Scan(...any) error }) (Account, error) {
 	var (
 		a                         Account
 		disabled, totp, req, invd int
-		end                       sql.NullInt64
+		end, last                 sql.NullInt64
 	)
 
-	if err := sc.Scan(&a.ID, &a.Username, &a.Role, &disabled, &totp, &req, &a.MaxSites, &a.Passkeys, &invd, &end); err != nil {
+	if err := sc.Scan(&a.ID, &a.Username, &a.Role, &disabled, &totp, &req, &a.MaxSites, &a.Passkeys, &invd, &end,
+		&a.Email, &a.Unconfirmed, &last); err != nil {
 		return Account{}, err
 	}
 
@@ -61,6 +73,11 @@ func scanAccount(sc interface{ Scan(...any) error }) (Account, error) {
 		t := time.Unix(end.Int64, 0).UTC()
 		a.InviteEnd = &t
 		a.Invited = true
+	}
+
+	if last.Valid {
+		t := time.Unix(last.Int64, 0).UTC()
+		a.LastLogin = &t
 	}
 
 	return a, nil
@@ -409,6 +426,53 @@ func (s *Store) ResetAccount(ctx context.Context, id int64, inv Invitation) erro
 	}
 
 	return nil
+}
+
+// RenewInvitation replaces the invitation of an account that has not set
+// a password yet, so an expired or lost link can be sent again: the old
+// link stops working. An empty inv.Email keeps the address of a still
+// open invitation. It returns ErrNotFound for an unknown account and
+// ErrNotInvited for one that has a password; such an account needs a
+// reset instead.
+func (s *Store) RenewInvitation(ctx context.Context, id int64, inv Invitation) (Invitation, error) {
+	tx, err := s.w.BeginTx(ctx, nil)
+	if err != nil {
+		return Invitation{}, fmt.Errorf("store: %w", err)
+	}
+
+	defer func() { _ = tx.Rollback() }()
+
+	var invited int
+
+	err = tx.QueryRowContext(ctx, `SELECT password_hash = '' FROM users WHERE id = ?`, id).Scan(&invited)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Invitation{}, ErrNotFound
+	}
+
+	if err != nil {
+		return Invitation{}, fmt.Errorf("store: %w", err)
+	}
+
+	if invited == 0 {
+		return Invitation{}, ErrNotInvited
+	}
+
+	if inv.Email == "" {
+		err := tx.QueryRowContext(ctx, `SELECT email FROM invitations WHERE user_id = ?`, id).Scan(&inv.Email)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return Invitation{}, fmt.Errorf("store: %w", err)
+		}
+	}
+
+	if err := putInvitation(ctx, tx, id, inv); err != nil {
+		return Invitation{}, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return Invitation{}, fmt.Errorf("store: %w", err)
+	}
+
+	return inv, nil
 }
 
 // InvitedUser returns the account of an open, unexpired invitation, or

@@ -247,7 +247,9 @@ func TestAgencyMigrationKeepsGrants(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := s.CreateSession(ctx, admin.ID, make32(1), time.Now(), time.Now().Add(time.Hour)); err != nil {
+	// The old schema has no last_login_at, so the session is inserted directly.
+	if err := s.RawExec(ctx, `INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)`,
+		make32(1), admin.ID, time.Now().Unix(), time.Now().Add(time.Hour).Unix()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -368,7 +370,9 @@ func TestRoleMigrationKeepsAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := s.CreateSession(ctx, u.ID, make32(1), time.Now(), time.Now().Add(time.Hour)); err != nil {
+	// The old schema has no last_login_at, so the session is inserted directly.
+	if err := s.RawExec(ctx, `INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)`,
+		make32(1), u.ID, time.Now().Unix(), time.Now().Add(time.Hour).Unix()); err != nil {
 		t.Fatal(err)
 	}
 

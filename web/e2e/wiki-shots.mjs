@@ -565,6 +565,18 @@ const shots = [
   { name: "users-site-filter", hash: "#/users?site=shop", ready: "table" },
   { name: "user-agency", hash: "#/users?user=pixelwerk", ready: "text=/Maximum|Höchstzahl/", full: true },
   { name: "user-manager", hash: "#/users?user=alex", ready: "text=/every site|jede Site/" },
+  // An invitation that expired is sent again from the account's page.
+  { name: "user-invite-again", hash: "#/users?user=trial-team", ready: "form[aria-label]" },
+  {
+    name: "user-invite-again-sent",
+    hash: "#/users?user=trial-team",
+    ready: "form[aria-label]",
+    act: async (page) => {
+      await page.getByRole("textbox", { name: /Email|E-Mail/ }).fill("trial@example.com");
+      await page.getByRole("button", { name: /Send new invitation|Neue Einladung senden/ }).click();
+      await page.getByRole("textbox", { name: /Invitation link|Einladungslink/ }).waitFor();
+    },
+  },
   { name: "databases", hash: "#/databases", ready: "table" },
   { name: "backups", hash: "#/backups", ready: "text=Snapshots" },
   { name: "backups-deleted", hash: "#/backups?deleted=oldshop", ready: "text=Restore into" },

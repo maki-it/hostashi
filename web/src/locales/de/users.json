@@ -42,7 +42,13 @@
     "filter": "Benutzer filtern",
     "filterPlaceholder": "Nach Name filtern",
     "allRoles": "Alle Rollen",
-    "empty": "Kein Konto passt zum Filter."
+    "empty": "Kein Konto passt zum Filter.",
+    "lastLogin": "Letzter Login",
+    "never": "Nie",
+    "unconfirmed": "(unbestätigt)",
+    "noEmail": "Keine Adresse",
+    "inviteAgain": "Erneut einladen",
+    "inviteAgainUser": "{{name}} erneut einladen"
   },
   "invite": {
     "button": "Jemanden einladen",
@@ -83,6 +89,14 @@
   },
   "account": {
     "title": "Benutzer {{name}}",
+    "details": "Details",
+    "email": "E-Mail",
+    "invitation": "Einladung",
+    "invitationOpen": "{{name}} hat die Einladung noch nicht angenommen. Der Link läuft <time/> ab. Ein neuer Link ersetzt ihn.",
+    "invitationExpired": "Die Einladung für {{name}} ist abgelaufen, bevor sie angenommen wurde. Erzeuge einen neuen Link; er gilt 24 Stunden.",
+    "invitationEmailHint": "Der neue Link wird dorthin geschickt. Leer lassen, um den Link nur anzuzeigen. Braucht eingerichtete E-Mail.",
+    "inviteAgainEmail": "Neue Einladung senden",
+    "inviteAgainLink": "Neuen Einladungslink erzeugen",
     "self": "Das ist dein eigenes Konto.",
     "selfText": "Passwort und zweiten Faktor änderst du unter „Dein Konto“. Deine Rolle ändert ein anderer Admin.",
     "role": "Rolle",
@@ -131,6 +145,7 @@
     "last_admin": "Das ist der letzte aktive Admin. Mach zuerst ein anderes Konto zum Admin.",
     "not_grantee": "Admins und Manager erreichen jede Site; nur Agenturen und Benutzer bekommen Site-Freigaben.",
     "invitation_invalid": "Dieser Einladungslink ist ungültig, benutzt oder abgelaufen. Bitte einen Admin um einen neuen.",
+    "not_invited": "Dieses Konto hat seine Einladung schon angenommen. Setze stattdessen sein Passwort zurück.",
     "not_found": "Dieses Konto gibt es nicht mehr. Lade die Seite neu.",
     "second_factor_required": "Richte zuerst für dein eigenes Konto einen zweiten Faktor ein („Dein Konto“).",
     "forbidden": "Nur Admins können Konten verwalten.",

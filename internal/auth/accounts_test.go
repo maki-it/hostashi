@@ -239,3 +239,64 @@ func anna0(t *testing.T, e *env, id int64) store.User {
 
 	return u
 }
+
+func TestRenewInvitation(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	kim := e.admin(t)
+
+	a, inv, err := e.svc.CreateAccount(ctx, kim, "anna", "user", "anna@example.com", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := e.svc.RenewInvitation(ctx, kim, kim.ID, "", ""); !errors.Is(err, ErrSelf) {
+		t.Fatalf("own account: %v", err)
+	}
+
+	if _, err := e.svc.RenewInvitation(ctx, kim, a.ID, "not an address", ""); !errors.Is(err, ErrEmailInvalid) {
+		t.Fatalf("bad address: %v", err)
+	}
+
+	if _, err := e.svc.RenewInvitation(ctx, kim, 999, "", ""); !errors.Is(err, ErrUserNotFound) {
+		t.Fatalf("unknown account: %v", err)
+	}
+
+	// Past the first link's end, a new one works and the old one does not.
+	e.clk.t = e.clk.t.Add(InvitationTTL + time.Minute)
+
+	inv2, err := e.svc.RenewInvitation(ctx, kim, a.ID, "", "10.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if inv2.Email != "anna@example.com" || !inv2.Expires.Equal(e.clk.now().Add(InvitationTTL)) {
+		t.Fatalf("renewed %+v", inv2)
+	}
+
+	if _, err := e.svc.InvitedUsername(ctx, inv.Secret, ""); !errors.Is(err, ErrInvitationInvalid) {
+		t.Fatalf("old link: %v", err)
+	}
+
+	inv3, err := e.svc.RenewInvitation(ctx, kim, a.ID, "New@Example.com", "")
+	if err != nil || inv3.Email != "new@example.com" {
+		t.Fatalf("new address %+v %v", inv3, err)
+	}
+
+	if _, err := e.svc.InvitedUsername(ctx, inv2.Secret, ""); !errors.Is(err, ErrInvitationInvalid) {
+		t.Fatalf("second link: %v", err)
+	}
+
+	if _, _, err := e.svc.AcceptInvitation(ctx, inv3.Secret, testPassword, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := e.svc.Account(ctx, a.ID)
+	if err != nil || got.LastLogin == nil || !got.LastLogin.Equal(e.clk.now().Truncate(time.Second)) || got.Email != "new@example.com" {
+		t.Fatalf("after accept %+v %v", got, err)
+	}
+
+	if _, err := e.svc.RenewInvitation(ctx, kim, a.ID, "", ""); !errors.Is(err, ErrNotInvited) {
+		t.Fatalf("accepted account: %v", err)
+	}
+}

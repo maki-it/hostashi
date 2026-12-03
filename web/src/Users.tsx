@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ArrowLeft, GearSix, Plus } from "@phosphor-icons/react";
+import { ArrowLeft, GearSix, PaperPlaneTilt, Plus } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { formatHash } from "./routes";
@@ -16,6 +16,7 @@ import {
   isGrantee,
   inviteLink,
   listUsers,
+  renewInvitation,
   resetUser,
   reachesAll,
   roleHint,
@@ -60,6 +61,26 @@ function StatusBadges({ a }: { a: Account }) {
       )}
     </span>
   );
+}
+
+// EmailLine names an account's address; one that waits for confirmation,
+// such as the address an invitation went to, says so.
+function EmailLine({ a }: { a: Account }) {
+  const { t } = useTranslation();
+  if (a.email) return <span>{a.email}</span>;
+  if (a.unconfirmedEmail) {
+    return (
+      <span>
+        {a.unconfirmedEmail} <span className="ui-hint">{t("users.list.unconfirmed")}</span>
+      </span>
+    );
+  }
+  return <span className="ui-hint">{t("users.list.noEmail")}</span>;
+}
+
+function LastLogin({ a }: { a: Account }) {
+  const { t } = useTranslation();
+  return a.lastLoginAt ? <RelTime iso={a.lastLoginAt} /> : <span className="ui-hint">{t("users.list.never")}</span>;
 }
 
 // SiteAccess says in the list which sites an account reaches: every site
@@ -207,10 +228,17 @@ export function Users({ me, query = new URLSearchParams(), onQuery = () => undef
       header: t("users.list.user"),
       sortValue: (a) => a.username,
       cell: (a) => (
-        <span className="ui-row ui-nowrap">
-          {a.username === me ? <strong>{a.username}</strong> : <a href={usersHash({ user: a.username })}>{a.username}</a>}
-          {a.username === me && <Badge tone="off">{t("users.list.you")}</Badge>}
-        </span>
+        <div className="ui-cell-main">
+          <span className="ui-row ui-nowrap">
+            {a.username === me ? <strong>{a.username}</strong> : <a href={usersHash({ user: a.username })}>{a.username}</a>}
+            {a.username === me && <Badge tone="off">{t("users.list.you")}</Badge>}
+          </span>
+          {(a.email || a.unconfirmedEmail) && (
+            <p className="ui-hint ui-flush">
+              <EmailLine a={a} />
+            </p>
+          )}
+        </div>
       ),
     },
     {
@@ -241,12 +269,25 @@ export function Users({ me, query = new URLSearchParams(), onQuery = () => undef
       ),
     },
     {
+      key: "lastLogin",
+      header: t("users.list.lastLogin"),
+      sortValue: (a) => (a.lastLoginAt ? Date.parse(a.lastLoginAt) : 0),
+      cell: (a) => <LastLogin a={a} />,
+    },
+    {
       key: "actions",
       header: t("users.list.actions"),
       srHeader: true,
       cell: (a) =>
         a.username === me ? null : (
           <RowActions>
+            {a.invited && !a.invitationExpiresAt && (
+              <IconLink
+                label={t("users.list.inviteAgainUser", { name: a.username })}
+                icon={<PaperPlaneTilt size={16} />}
+                href={usersHash({ user: a.username })}
+              />
+            )}
             <IconLink label={t("users.list.manageUser", { name: a.username })} text={t("users.list.manage")} icon={<GearSix size={16} />} href={usersHash({ user: a.username })} />
           </RowActions>
         ),
@@ -534,6 +575,62 @@ function LinkCard({ username, invitation, onClose }: { username: string; invitat
   );
 }
 
+// InvitationCard makes a new invitation link for an account that has not
+// set a password yet, for example after the first link expired. The old
+// link stops working; the new one can go to an address again.
+function InvitationCard({ account: a, onLink }: { account: Account; onLink: (username: string, inv: Invitation) => void }) {
+  const { t } = useTranslation();
+  const [email, setEmail] = useState(a.email ? "" : a.unconfirmedEmail);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      onLink(a.username, await renewInvitation(a.id, email.trim()));
+    } catch (err) {
+      setError(usersMessage(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card title={t("users.account.invitation")}>
+      <form className="ui-stack" onSubmit={(e) => void submit(e)} noValidate aria-label={t("users.account.invitation")}>
+        <p className="ui-flush">
+          {a.invitationExpiresAt ? (
+            <Trans i18nKey="users.account.invitationOpen" values={{ name: a.username }} components={{ time: <RelTime iso={a.invitationExpiresAt} /> }} />
+          ) : (
+            t("users.account.invitationExpired", { name: a.username })
+          )}
+        </p>
+        <div className="ui-narrow">
+          <Field label={t("users.invite.email")} hint={t("users.account.invitationEmailHint")}>
+            <input
+              className="ui-input"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="off"
+              maxLength={254}
+              spellCheck={false}
+            />
+          </Field>
+        </div>
+        {error && <Notice tone="err" title={error} />}
+        <div className="ui-row">
+          <Button type="submit" variant="primary" disabled={busy}>
+            <PaperPlaneTilt size={16} aria-hidden="true" />
+            {email.trim() ? t("users.account.inviteAgainEmail") : t("users.account.inviteAgainLink")}
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
 type ViewProps = {
   account: Account;
   policy: UserPolicy;
@@ -641,6 +738,21 @@ function AccountView({ account: a, policy, self, sites, back, onChange, onLink, 
       {head}
       {error && <Notice tone="err" title={error} />}
       {done && <Notice tone="ok" title={done} />}
+
+      <Card title={t("users.account.details")}>
+        <dl className="ui-facts">
+          <dt>{t("users.account.email")}</dt>
+          <dd>
+            <EmailLine a={a} />
+          </dd>
+          <dt>{t("users.list.lastLogin")}</dt>
+          <dd>
+            <LastLogin a={a} />
+          </dd>
+        </dl>
+      </Card>
+
+      {a.invited && <InvitationCard account={a} onLink={onLink} />}
 
       <Card title={t("users.account.role")}>
         <form

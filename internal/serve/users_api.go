@@ -29,6 +29,13 @@ type accountJSON struct {
 	MaxSites  int        `json:"maxSites"`
 	Invited   bool       `json:"invited"`
 	InviteEnd *time.Time `json:"invitationExpiresAt"`
+	// Email is the confirmed address, empty if there is none.
+	Email string `json:"email"`
+	// UnconfirmedEmail waits for confirmation: a new address of the
+	// account, or the one its open invitation went to.
+	UnconfirmedEmail string `json:"unconfirmedEmail"`
+	// LastLoginAt is when the account last logged in; null for never.
+	LastLoginAt *time.Time `json:"lastLoginAt"`
 	// Sites are the sites granted to a user or agency, sorted; only the
 	// account list fills them in. Admins and managers reach every site and
 	// never carry the field.
@@ -39,6 +46,7 @@ func toAccountJSON(a store.Account) accountJSON {
 	return accountJSON{
 		ID: a.ID, Username: a.Username, Role: a.Role, Disabled: a.Disabled, TOTPEnabled: a.TOTPEnabled,
 		Passkeys: a.Passkeys, RequireSecondFactor: a.RequireSecondFactor, MaxSites: a.MaxSites, Invited: a.Invited, InviteEnd: a.InviteEnd,
+		Email: a.Email, UnconfirmedEmail: a.Unconfirmed, LastLoginAt: a.LastLogin,
 	}
 }
 
@@ -78,6 +86,8 @@ func usersFail(a authn, w http.ResponseWriter, err error, what string) {
 		writeError(w, http.StatusUnprocessableEntity, "invalid_argument", "unknown site")
 	case errors.Is(err, auth.ErrInvalidRole), errors.Is(err, auth.ErrEmailInvalid), errors.Is(err, auth.ErrInvalidMaxSites):
 		writeError(w, http.StatusUnprocessableEntity, "invalid_argument", err.Error())
+	case errors.Is(err, auth.ErrNotInvited):
+		writeError(w, http.StatusConflict, "not_invited", "the account has already accepted its invitation; reset it instead")
 	case errors.Is(err, auth.ErrInvitationInvalid):
 		writeError(w, http.StatusNotFound, "invitation_invalid", "the invitation link is invalid or expired")
 	default:
@@ -153,6 +163,15 @@ type userUpdateRequest struct {
 
 type grantsRequest struct {
 	Sites []string `json:"sites"`
+}
+
+// invitationRenewRequest makes a new invitation link for an account that
+// has not set a password yet.
+type invitationRenewRequest struct {
+	// Email is optional: the new link goes there (ADR-0044). Without it,
+	// the address of a still open invitation is used, if any, and the
+	// link is otherwise only shown.
+	Email string `json:"email"`
 }
 
 type invitationTokenRequest struct {
@@ -412,6 +431,53 @@ func registerUsers(mux *routeMux, a authn, m *mailer) {
 		}
 
 		emailed := m.invitation(r.Context(), u.ID, acc.ID, u.Username, acc.Username, acc.Role, true, inv)
+
+		writeJSON(w, http.StatusOK, invitationResultJSON{Invitation: invitationJSON{Token: inv.Secret, ExpiresAt: inv.Expires, EmailedTo: emailedTo(emailed, inv)}})
+	})
+
+	mux.Op("POST /api/v1/users/{id}/invitation", openapi.Operation{
+		ID: "renewUserInvitation", Tag: "users", Summary: "Make a new invitation link for an account that has not accepted its invitation", In: invitationRenewRequest{}, Out: invitationResultJSON{},
+	}, func(w http.ResponseWriter, r *http.Request) {
+		u, ok := a.sessionAllow(w, r, authz.UsersWrite)
+		if !ok {
+			return
+		}
+
+		id, ok := pathID(w, r)
+		if !ok {
+			return
+		}
+
+		var in invitationRenewRequest
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+
+		if in.Email != "" && !m.ready(r.Context()) {
+			writeError(w, http.StatusConflict, "mail_not_configured", "email is not set up; leave the address empty and pass the link on yourself")
+
+			return
+		}
+
+		inv, err := a.svc.RenewInvitation(r.Context(), u, id, in.Email, clientIP(r))
+		if err != nil {
+			usersFail(a, w, err, "renew invitation")
+
+			return
+		}
+
+		acc, err := a.svc.Account(r.Context(), id)
+		if err != nil {
+			usersFail(a, w, err, "read user")
+
+			return
+		}
+
+		emailed := m.invitation(r.Context(), u.ID, acc.ID, u.Username, acc.Username, acc.Role, false, inv)
+		if inv.Email != "" && !emailed {
+			// Not sent: accepting the shown link must not confirm the address.
+			_ = a.svc.ForgetInvitationEmail(r.Context(), acc.ID)
+		}
 
 		writeJSON(w, http.StatusOK, invitationResultJSON{Invitation: invitationJSON{Token: inv.Secret, ExpiresAt: inv.Expires, EmailedTo: emailedTo(emailed, inv)}})
 	})

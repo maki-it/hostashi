@@ -42,7 +42,13 @@
     "filter": "Filter users",
     "filterPlaceholder": "Filter by name",
     "allRoles": "All roles",
-    "empty": "No account matches the filter."
+    "empty": "No account matches the filter.",
+    "lastLogin": "Last login",
+    "never": "Never",
+    "unconfirmed": "(unconfirmed)",
+    "noEmail": "No address",
+    "inviteAgain": "Invite again",
+    "inviteAgainUser": "Invite {{name}} again"
   },
   "invite": {
     "button": "Invite someone",
@@ -83,6 +89,14 @@
   },
   "account": {
     "title": "User {{name}}",
+    "details": "Details",
+    "email": "Email",
+    "invitation": "Invitation",
+    "invitationOpen": "{{name}} has not accepted the invitation yet. The link expires <time/>. A new link replaces it.",
+    "invitationExpired": "The invitation for {{name}} expired before it was accepted. Make a new link; it works for 24 hours.",
+    "invitationEmailHint": "The new link is sent there. Leave it empty to only show the link. Needs email set up.",
+    "inviteAgainEmail": "Send new invitation",
+    "inviteAgainLink": "Make new invitation link",
     "self": "This is your own account.",
     "selfText": "Change your password and second factor under Settings. Another admin changes your role.",
     "role": "Role",
@@ -131,6 +145,7 @@
     "last_admin": "This is the last enabled admin. Make another account admin first.",
     "not_grantee": "Admins and managers reach every site; only agencies and users get site grants.",
     "invitation_invalid": "This invitation link is invalid, used or expired. Ask an admin for a new one.",
+    "not_invited": "This account has already accepted its invitation. Reset its password instead.",
     "not_found": "This account does not exist any more. Reload the page.",
     "second_factor_required": "Set up a second factor for your own account first (Settings).",
     "forbidden": "Only admins can manage accounts.",
