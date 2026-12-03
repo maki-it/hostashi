@@ -75,6 +75,7 @@
       "cron": "Cron job",
       "files": "File manager",
       "deploy": "Git deploy",
+      "ended": "Left by ended processes",
       "other": "Other"
     },
     "roles": {
@@ -87,6 +88,7 @@
     "truncated_one": "Only the {{count}} largest process is listed.",
     "truncated_other": "Only the {{count}} largest processes are listed.",
     "pid": "PID {{pid}}",
-    "live": "updates every 5 s"
+    "live": "updates every 5 s",
+    "endedHint": "File cache and shared memory that ended processes left behind, such as cron jobs, deploys, an import or a stopped PHP pool. The kernel frees it first when memory runs short."
   }
 }
