@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { CaretDown, CaretRight, List, MagnifyingGlass, Moon, SignOut, Sun, X } from "@phosphor-icons/react";
+import { BookOpen, CaretDown, CaretRight, List, MagnifyingGlass, Moon, SignOut, Sun, X } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { logout, type User } from "./auth";
@@ -107,6 +107,9 @@ export function pageTitle(route: Route, host: string): string {
   parts.push(host || "Hostashi");
   return parts.join(" · ");
 }
+
+// The user documentation is not versioned: one site for every release.
+export const DOCS_URL = "https://hostashi.com/docs/";
 
 /**
  * The frame around every page once a user is logged in (ADR-0037): a
@@ -334,13 +337,18 @@ export function Shell({ user, route, onLogout, onScheme, children }: ShellProps)
               {error}
             </p>
           )}
-          {isAdmin && version && (
-            <p className="app-version">
+          {/* Everyone gets the docs; only admins see the running version. */}
+          <p className="app-version">
+            <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="app-docs">
+              <BookOpen size={14} aria-hidden="true" />
+              {t("shell.docs")}
+            </a>
+            {isAdmin && version && (
               <a href={releaseUrl(version)} target="_blank" rel="noopener noreferrer" title={t("shell.releaseNotes")}>
                 Hostashi {versionLabel(version)}
               </a>
-            </p>
-          )}
+            )}
+          </p>
         </div>
       </aside>
       <div className="app-main">

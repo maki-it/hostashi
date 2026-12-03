@@ -36,6 +36,7 @@
   "logout": "Log out",
   "logoutFailed": "Logout failed. Try again.",
   "schemeFailed": "The colour scheme could not be saved. It applies until you reload.",
+  "docs": "Documentation",
   "releaseNotes": "Release notes",
   "schemeButton": "Colour scheme: {{current}} (next: {{next}})",
   "scheme": {
