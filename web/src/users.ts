@@ -50,8 +50,14 @@ const userPath = (id: number) => "/users/" + String(id);
 
 export const listUsers = async () => (await request<{ users: Account[] }>("GET", "/users")).users;
 
-export const createUser = (username: string, role: Role, email = "") =>
-  request<{ user: Account; invitation: Invitation }>("POST", "/users", email === "" ? { username, role } : { username, role, email });
+/** createUser invites a new account; sites are granted in the same step and only go along for users and agencies. */
+export const createUser = (username: string, role: Role, email = "", sites: string[] = []) =>
+  request<{ user: Account; invitation: Invitation }>("POST", "/users", {
+    username,
+    role,
+    ...(email !== "" && { email }),
+    ...(isGrantee(role) && sites.length > 0 && { sites }),
+  });
 
 export const updateUser = (id: number, change: { role?: Role; disabled?: boolean; requireSecondFactor?: boolean; maxSites?: number }) =>
   request<Account>("PUT", userPath(id), change);

@@ -502,3 +502,77 @@ func TestAgencyOverHTTP(t *testing.T) {
 		}
 	}
 }
+
+// TestCreateUserWithSites grants sites in the same request that creates
+// the account; a bad site or a role that reaches every site creates
+// nothing.
+func TestCreateUserWithSites(t *testing.T) {
+	e := newAPIWithAgent(t, &stubAgent{})
+	c := e.adminCookie(t)
+
+	for _, name := range []string{"alpha", "beta"} {
+		if rec := e.do(t, reqOpts{
+			method: "POST", path: "/api/v1/sites", cookie: c,
+			body: `{"name":"` + name + `","domains":["` + name + `.example"]}`,
+		}); rec.Code != http.StatusCreated && rec.Code != http.StatusAccepted {
+			t.Fatalf("create site %s: %d %s", name, rec.Code, rec.Body)
+		}
+	}
+
+	rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/users", cookie: c, body: `{"username":"anna","role":"user","sites":["beta","alpha"]}`})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+
+	var out createdUser
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(out.User.Sites, []string{"alpha", "beta"}) || out.Invitation.Token == "" {
+		t.Fatalf("created %+v", out)
+	}
+
+	rec = e.do(t, reqOpts{method: "GET", path: userPath(out.User.ID, "/grants"), cookie: c})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `["alpha","beta"]`) {
+		t.Fatalf("grants: %d %s", rec.Code, rec.Body)
+	}
+
+	entries, _, err := e.st.AuditEntries(t.Context(), store.AuditFilter{Action: "user.create"}, 0, 5)
+	if err != nil || len(entries) != 1 || !strings.Contains(string(entries[0].Detail), `"sites":"alpha beta"`) {
+		t.Errorf("audit: %+v, %v", entries, err)
+	}
+
+	many := make([]string, store.MaxGrantsPerUser+1)
+	for i := range many {
+		many[i] = "s" + strconv.Itoa(i)
+	}
+
+	tooMany, _ := json.Marshal(map[string]any{"username": "zoe", "role": "user", "sites": many})
+
+	for _, c2 := range []struct {
+		body, code string
+	}{
+		{`{"username":"bob","role":"agency","sites":["alpha","missing"]}`, "invalid_argument"},
+		{`{"username":"bob","role":"manager","sites":["alpha"]}`, "not_grantee"},
+		{`{"username":"bob","role":"admin","sites":["alpha"]}`, "not_grantee"},
+		{`{"username":"anna","role":"user","sites":["alpha"]}`, "user_exists"},
+		{string(tooMany), "invalid_argument"},
+	} {
+		rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/users", cookie: c, body: c2.body})
+		if errCode(t, rec) != c2.code {
+			t.Errorf("%.60s: %d %s", c2.body, rec.Code, rec.Body)
+		}
+	}
+
+	// None of the failed requests left an account behind.
+	rec = e.do(t, reqOpts{method: "GET", path: "/api/v1/users", cookie: c})
+	if strings.Contains(rec.Body.String(), `"bob"`) || strings.Contains(rec.Body.String(), `"zoe"`) {
+		t.Fatalf("left behind: %s", rec.Body)
+	}
+
+	// A manager without sites is still fine, and an empty list too.
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/users", cookie: c, body: `{"username":"max","role":"manager","sites":[]}`}); rec.Code != http.StatusCreated {
+		t.Fatalf("manager: %d %s", rec.Code, rec.Body)
+	}
+}

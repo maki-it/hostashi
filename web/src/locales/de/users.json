@@ -53,7 +53,12 @@
     "email": "E-Mail (optional)",
     "emailHint": "Der Link wird dorthin geschickt, und die Adresse gehört dem Konto, sobald der Link benutzt ist. Setzt eingerichtete E-Mail voraus.",
     "creating": "Wird angelegt…",
-    "submit": "Einladung anlegen"
+    "submit": "Einladung anlegen",
+    "sites": "Sites",
+    "sitesHint": "Die Sites, an denen das neue Konto arbeiten darf. Du kannst sie später auf der Seite des Kontos ändern.",
+    "sitesAgencyHint": "Freigegebene Sites zählen zur Höchstzahl eigener Sites der Agentur. Sie beginnt bei 0 und wird auf der Seite des Kontos eingestellt.",
+    "reachesAll_one": "Die Rolle {{role}} hat Zugriff auf jede Site, derzeit {{count}} Site.",
+    "reachesAll_other": "Die Rolle {{role}} hat Zugriff auf jede Site, derzeit {{count}} Sites."
   },
   "link": {
     "title": "Einladung für {{name}}",
@@ -130,5 +135,19 @@
     "second_factor_required": "Richte zuerst für dein eigenes Konto einen zweiten Faktor ein („Dein Konto“).",
     "forbidden": "Nur Admins können Konten verwalten.",
     "mail_not_configured": "E-Mail ist nicht eingerichtet (Verwaltung, E-Mail). Lass die Adresse leer und gib den Link selbst weiter."
+  },
+  "picker": {
+    "noSites": "Es gibt noch keine Sites.",
+    "search": "Site suchen",
+    "searchPlaceholder": "Name der Site",
+    "clear": "Suche leeren",
+    "picked": "{{n}} von {{total}} ausgewählt",
+    "all": "Alle auswählen",
+    "allShown_one": "Den {{count}} Treffer auswählen",
+    "allShown_other": "Alle {{count}} Treffer auswählen",
+    "none": "Keine auswählen",
+    "pickedList": "Ausgewählte Sites",
+    "remove": "{{site}} entfernen",
+    "noMatch": "Keine Site passt zu „{{query}}“."
   }
 }
