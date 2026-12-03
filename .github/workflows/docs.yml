@@ -105,6 +105,9 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes --no-deps -r website/requirements.txt
       - name: Generate the API reference from api/openapi.json
         run: python3 website/tools/api_reference.py
+      # Also fails 30 days before "Expires": the weekly run warns in time.
+      - name: Check security.txt (RFC 9116)
+        run: python3 website/tools/check_security_txt.py
       - name: Build
         working-directory: website
         run: '"$RUNNER_TEMP/venv/bin/zensical" build --strict'
@@ -112,7 +115,7 @@ jobs:
         working-directory: website
         run: |
           set -euo pipefail
-          [ -f site/index.html ] && [ -f site/docs/Install/index.html ] || { echo "::error::pages missing in the build"; exit 1; }
+          [ -f site/index.html ] && [ -f site/docs/Install/index.html ] && [ -f site/.well-known/security.txt ] || { echo "::error::pages missing in the build"; exit 1; }
           if [ -n "$(find site -type l -print -quit)" ]; then echo "::error::links in the build"; exit 1; fi
           if grep -rlE 'fonts\.(googleapis|gstatic)\.com' site >/dev/null; then echo "::error::the build loads Google Fonts"; exit 1; fi
           du -sh site

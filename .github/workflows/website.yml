@@ -53,7 +53,7 @@ jobs:
         working-directory: website
         run: |
           set -euo pipefail
-          [ -f site/index.html ] && [ -f site/docs/Install/index.html ] && [ -f site/robots.txt ] && [ -f site/sitemap.xml ] || { echo "::error::pages missing in the build"; exit 1; }
+          [ -f site/index.html ] && [ -f site/docs/Install/index.html ] && [ -f site/robots.txt ] && [ -f site/sitemap.xml ] && [ -f site/.well-known/security.txt ] || { echo "::error::pages missing in the build"; exit 1; }
           if [ -n "$(find site -type l -print -quit)" ]; then echo "::error::links in the build"; exit 1; fi
           if grep -rlE 'fonts\.(googleapis|gstatic)\.com' site >/dev/null; then echo "::error::the build loads Google Fonts"; exit 1; fi
       - name: Push to the website branch

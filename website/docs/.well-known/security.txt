@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# security.txt (RFC 9116) for hostashi.com. The full policy is SECURITY.md.
+# Renew "Expires" before it passes, at most one year ahead:
+# website/tools/check_security_txt.py fails 30 days before the date, in the
+# Docs workflow on pull requests and in its weekly run.
+
+Contact: https://github.com/maki-it/hostashi/security/advisories/new
+Contact: mailto:kontakt@maki-it.de
+Expires: 2027-11-30T23:00:00Z
+Preferred-Languages: en, de
+Canonical: https://hostashi.com/.well-known/security.txt
+Policy: https://github.com/maki-it/hostashi/blob/main/SECURITY.md
