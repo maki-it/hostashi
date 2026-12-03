@@ -197,6 +197,8 @@
     "choose": "Choose…",
     "removeRow": "Remove row {{row}}",
     "addDatabase": "Add database",
+    "foundIn_one": "Found in the old site's configuration:",
+    "foundIn_other": "Found in the old site's configuration files:",
     "noneChosen": "No databases: only the files are copied.",
     "loadingDatabases": "Loading the site's databases…",
     "create": "Create new",

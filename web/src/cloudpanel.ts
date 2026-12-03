@@ -30,6 +30,8 @@ export type PlanSite = {
   profile?: string; // application profile the new site gets, missing for the default (ADR-0069)
   homeBytes?: number; // what the old home uses, missing if not measured
   homeInodes?: number; // files and directories in the old home, missing if not measured
+  // Databases the old site's configuration names (wp-config.php, TYPO3, .env).
+  databases?: PlanDatabase[];
   action: PlanAction;
   reasons: PlanReason[];
   // The plan skips the site only because it is here already: it was created
@@ -38,12 +40,19 @@ export type PlanSite = {
   source: string;
 };
 
+export type PlanDatabase = { name: string; source: string };
+
 export type Plan = {
   sites: PlanSite[];
   summary: { sites: number; import: number; review: number; skip: number };
 };
 
-export type Report = { id: string; sites: number; createdAt: string; plan?: Plan };
+export type Report = {
+  id: string;
+  sites: number;
+  createdAt: string;
+  plan?: Plan;
+};
 
 export type SourceInfo = {
   source: { host: string; port: number } | null;
@@ -81,14 +90,18 @@ export type ImportJob = {
 
 const reports = "/migrations/cloudpanel/reports";
 const reportPath = (id: string) => reports + "/" + encodeURIComponent(id);
-const sitePath = (id: string, name: string) => reportPath(id) + "/sites/" + encodeURIComponent(name);
+const sitePath = (id: string, name: string) =>
+  reportPath(id) + "/sites/" + encodeURIComponent(name);
 const source = "/migrations/cloudpanel/source";
 
 // The report is sent as the file's own JSON text: the panel checks it.
-export const uploadReport = (text: string) => request<Report>("POST", reports, new RawJSON(text));
-export const listReports = async () => (await request<{ reports: Report[] }>("GET", reports)).reports;
+export const uploadReport = (text: string) =>
+  request<Report>("POST", reports, new RawJSON(text));
+export const listReports = async () =>
+  (await request<{ reports: Report[] }>("GET", reports)).reports;
 export const getReport = (id: string) => request<Report>("GET", reportPath(id));
-export const deleteReport = (id: string) => request<void>("DELETE", reportPath(id));
+export const deleteReport = (id: string) =>
+  request<void>("DELETE", reportPath(id));
 
 // A scan of the old server that the panel runs itself over the locked
 // SSH key (ADR-0026 Addendum 1). Once done, collectScan stores its report
@@ -119,10 +132,14 @@ export type ScanProgress = {
 };
 
 const scans = "/migrations/cloudpanel/scans";
-export const startScan = (skipUsage: boolean) => request<ScanJob>("POST", scans, skipUsage ? { skipUsage } : {});
-export const listScans = () => request<{ scans: ScanJob[] }>("GET", scans).then((r) => r.scans);
-export const getScan = (id: string) => request<ScanJob>("GET", scans + "/" + encodeURIComponent(id));
-export const collectScan = (id: string) => request<Report>("POST", scans + "/" + encodeURIComponent(id) + "/report");
+export const startScan = (skipUsage: boolean) =>
+  request<ScanJob>("POST", scans, skipUsage ? { skipUsage } : {});
+export const listScans = () =>
+  request<{ scans: ScanJob[] }>("GET", scans).then((r) => r.scans);
+export const getScan = (id: string) =>
+  request<ScanJob>("GET", scans + "/" + encodeURIComponent(id));
+export const collectScan = (id: string) =>
+  request<Report>("POST", scans + "/" + encodeURIComponent(id) + "/report");
 
 // The agent removes a report nobody collected after a day.
 const reportKeptMs = 24 * 60 * 60 * 1000;
@@ -130,15 +147,33 @@ const reportKeptMs = 24 * 60 * 60 * 1000;
 // resumableScan picks the scan the import page should show again after a
 // reload: the newest one, if it is still waiting or running, or finished
 // with a report the panel has not stored yet.
-export function resumableScan(all: ScanJob[], now = Date.now()): ScanJob | null {
+export function resumableScan(
+  all: ScanJob[],
+  now = Date.now(),
+): ScanJob | null {
   const s = all[0];
   if (!s) return null;
   if (s.state === "queued" || s.state === "running") return s;
-  if (s.state === "done" && !s.collected && s.finished && now - Date.parse(s.finished) < reportKeptMs) return s;
+  if (
+    s.state === "done" &&
+    !s.collected &&
+    s.finished &&
+    now - Date.parse(s.finished) < reportKeptMs
+  )
+    return s;
   return null;
 }
 
-export const createFromPlan = (id: string, name: string, reviewed: boolean, php: string, pageCache?: boolean, pool = "", node = "", python = "") =>
+export const createFromPlan = (
+  id: string,
+  name: string,
+  reviewed: boolean,
+  php: string,
+  pageCache?: boolean,
+  pool = "",
+  node = "",
+  python = "",
+) =>
   request<PlanSite>("POST", sitePath(id, name), {
     reviewed,
     ...(php ? { php } : {}),
@@ -151,23 +186,48 @@ export const startImport = (id: string, name: string, databases: DBMap[]) =>
   request<ImportJob>("POST", sitePath(id, name) + "/import", { databases });
 // listImports returns a site's imports, newest first, without skippedPaths.
 export const listImports = async (site: string) =>
-  (await request<{ imports: ImportJob[] }>("GET", "/migrations/cloudpanel/imports?site=" + encodeURIComponent(site))).imports;
+  (
+    await request<{ imports: ImportJob[] }>(
+      "GET",
+      "/migrations/cloudpanel/imports?site=" + encodeURIComponent(site),
+    )
+  ).imports;
 // activateImport makes the imported files the site's web root; the old
 // web root is kept under the returned name.
 export const activateImport = (site: string) =>
-  request<{ site: string; previous: string }>("POST", "/migrations/cloudpanel/sites/" + encodeURIComponent(site) + "/activate");
+  request<{ site: string; previous: string }>(
+    "POST",
+    "/migrations/cloudpanel/sites/" + encodeURIComponent(site) + "/activate",
+  );
 // DumpLoad is the load of one copied dump into its database (ADR-0025).
 export type DumpLoad = {
   database: string;
   path: string;
   // size and read: the dump file and how much of it the load has read.
-  job?: { id: string; state: "running" | "done" | "failed"; error?: string; started: string; finished?: string; size?: number; read?: number };
+  job?: {
+    id: string;
+    state: "running" | "done" | "failed";
+    error?: string;
+    started: string;
+    finished?: string;
+    size?: number;
+    read?: number;
+  };
   error?: string; // why the load could not start
 };
-const importPath = (id: string) => "/migrations/cloudpanel/imports/" + encodeURIComponent(id);
-export const listLoads = async (id: string) => (await request<{ loads: DumpLoad[] }>("GET", importPath(id) + "/loads")).loads;
-export const startLoads = async (id: string) => (await request<{ loads: DumpLoad[] }>("POST", importPath(id) + "/load")).loads;
-export const getImport = (id: string) => request<ImportJob>("GET", "/migrations/cloudpanel/imports/" + encodeURIComponent(id));
+const importPath = (id: string) =>
+  "/migrations/cloudpanel/imports/" + encodeURIComponent(id);
+export const listLoads = async (id: string) =>
+  (await request<{ loads: DumpLoad[] }>("GET", importPath(id) + "/loads"))
+    .loads;
+export const startLoads = async (id: string) =>
+  (await request<{ loads: DumpLoad[] }>("POST", importPath(id) + "/load"))
+    .loads;
+export const getImport = (id: string) =>
+  request<ImportJob>(
+    "GET",
+    "/migrations/cloudpanel/imports/" + encodeURIComponent(id),
+  );
 
 // DNS cut-over of an imported site (ADR-0031): the person points the
 // domains at this server; the panel checks them every minute and turns
@@ -191,7 +251,8 @@ export type Cutover = {
   answers: DomainAnswer[];
   error?: string;
 };
-const cutoverPath = (site: string) => "/migrations/cloudpanel/sites/" + encodeURIComponent(site) + "/cutover";
+const cutoverPath = (site: string) =>
+  "/migrations/cloudpanel/sites/" + encodeURIComponent(site) + "/cutover";
 // getCutover returns null when the site has no cut-over yet.
 export async function getCutover(site: string): Promise<Cutover | null> {
   try {
@@ -201,8 +262,10 @@ export async function getCutover(site: string): Promise<Cutover | null> {
     throw err;
   }
 }
-export const startCutover = (site: string) => request<Cutover>("POST", cutoverPath(site));
-export const cancelCutover = (site: string) => request<Cutover>("DELETE", cutoverPath(site));
+export const startCutover = (site: string) =>
+  request<Cutover>("POST", cutoverPath(site));
+export const cancelCutover = (site: string) =>
+  request<Cutover>("DELETE", cutoverPath(site));
 
 // ttlLabel writes a TTL in seconds the short way: 300 is "5 min".
 export function ttlLabel(s: number): string {
@@ -215,46 +278,68 @@ export function ttlLabel(s: number): string {
 
 // cutoverMessage explains the errors of the cut-over routes.
 export function cutoverMessage(err: unknown): string {
-  if (err instanceof ApiError && ["cutover_running", "site_state", "not_found"].includes(err.code)) {
+  if (
+    err instanceof ApiError &&
+    ["cutover_running", "site_state", "not_found"].includes(err.code)
+  ) {
     return areaErrorText("migrate.cutoverErrors", err);
   }
   return migrationMessage(err);
 }
 
 export const getSource = () => request<SourceInfo>("GET", source);
-export const setSource = (host: string, port: number) => request<SourceInfo>("PUT", source, { host, port });
+export const setSource = (host: string, port: number) =>
+  request<SourceInfo>("PUT", source, { host, port });
 export const deleteSource = () => request<SourceInfo>("DELETE", source);
-export const scanSourceHostKey = () => request<{ key: string; fingerprint: string }>("POST", source + "/hostkey/scan");
-export const trustSourceHostKey = (key: string) => request<SourceInfo>("PUT", source + "/hostkey", { key });
-export const newDBPassword = () => request<DBCredentials>("POST", source + "/database");
+export const scanSourceHostKey = () =>
+  request<{ key: string; fingerprint: string }>(
+    "POST",
+    source + "/hostkey/scan",
+  );
+export const trustSourceHostKey = (key: string) =>
+  request<SourceInfo>("PUT", source + "/hostkey", { key });
+export const newDBPassword = () =>
+  request<DBCredentials>("POST", source + "/database");
 
 // A site the plan skips only because it exists here was created from the
 // plan (or by hand): the import copies the old files into it. The server
 // decides, since only it knows which reasons skip a site and which only
 // ask for a review.
-export const existsHere = (s: PlanSite) => s.action === "skip" && s.exists === true;
+export const existsHere = (s: PlanSite) =>
+  s.action === "skip" && s.exists === true;
 
-const hostRe = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
-const ipv4Re = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+const hostRe =
+  /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
+const ipv4Re =
+  /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
 
 // hostProblem mirrors CloudPanelSource.Validate loosely; the agent decides.
 export function hostProblem(host: string, port: string): string {
   if (host === "") return i18n.t("migrate.source.noAddress");
-  if (!ipv4Re.test(host) && !host.includes(":") && !hostRe.test(host)) return i18n.t("migrate.source.badHost");
-  if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) return i18n.t("migrate.source.badPort");
+  if (!ipv4Re.test(host) && !host.includes(":") && !hostRe.test(host))
+    return i18n.t("migrate.source.badHost");
+  if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535)
+    return i18n.t("migrate.source.badPort");
   return "";
 }
 
 // A database on the old server was named by CloudPanel, not by Hostashi:
 // upper case and "-" occur there. Mirrors agentapi.ValidateForeignDBName.
 const oldDBNameRe = /^[A-Za-z0-9_$][A-Za-z0-9_$-]{0,63}$/;
-const serverSchemas = ["mysql", "information_schema", "performance_schema", "sys", "test"];
+const serverSchemas = [
+  "mysql",
+  "information_schema",
+  "performance_schema",
+  "sys",
+  "test",
+];
 
 // oldDBProblem checks the name of a database on the old server.
 export function oldDBProblem(name: string): string {
   if (name === "") return i18n.t("migrate.dbMap.enterOld");
   if (!oldDBNameRe.test(name)) return i18n.t("migrate.dbMap.oldChars");
-  if (serverSchemas.includes(name.toLowerCase())) return i18n.t("migrate.dbMap.reserved");
+  if (serverSchemas.includes(name.toLowerCase()))
+    return i18n.t("migrate.dbMap.reserved");
   return "";
 }
 
@@ -268,34 +353,76 @@ export type DBRow = { key: number; from: string; to: string; create: boolean };
 // case, anything but letters, digits and _ becomes _, and a name that does
 // not start with a letter gets "db_" in front.
 export function newDBName(old: string): string {
-  let n = old.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+  let n = old
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, "_");
   if (!/^[a-z]/.test(n)) n = "db_" + n;
   return n.slice(0, 64);
 }
 
 // targetName is the database here a row loads into.
-export const targetName = (r: DBRow) => (r.create ? (r.from.trim() === "" ? "" : newDBName(r.from)) : r.to);
+export const targetName = (r: DBRow) =>
+  r.create ? (r.from.trim() === "" ? "" : newDBName(r.from)) : r.to;
+
+// initialDBRows fills the import form. A database the old site's
+// configuration names goes into the database here of the same name, into
+// the only one here when exactly one of each is left, or into a new one.
+// Without any found, each database here gets a row under its own name;
+// without either, there is no row: only the files are copied.
+export function initialDBRows(
+  found: string[],
+  here: string[],
+  key: () => number,
+): DBRow[] {
+  if (found.length === 0)
+    return here.map((n) => ({ key: key(), from: n, to: n, create: false }));
+  const used = new Set<string>();
+  const target = found.map((f) => {
+    const t = here.find((n) => !used.has(n) && (n === f || n === newDBName(f)));
+    if (t) used.add(t);
+    return t;
+  });
+  const freeHere = here.filter((n) => !used.has(n));
+  const open = target.filter((t) => t === undefined).length;
+  return found.map((f, i) => {
+    let to = target[i];
+    if (to === undefined && open === 1 && freeHere.length === 1)
+      to = freeHere[0];
+    return to === undefined
+      ? { key: key(), from: f, to: "", create: true }
+      : { key: key(), from: f, to, create: false };
+  });
+}
 
 // checkDBRows turns the rows into the request and the databases to create
 // first. The first problem names its row. here lists the site's databases:
-// a new one must not clash with them.
-export function checkDBRows(rows: DBRow[], here: string[] = []): { maps: DBMap[]; create: string[]; problem: string } {
+// a new one must not clash with them. A row without an old name is left
+// out: it is an empty line, not a database.
+export function checkDBRows(
+  rows: DBRow[],
+  here: string[] = [],
+): { maps: DBMap[]; create: string[]; problem: string } {
   const fail = (problem: string) => ({ maps: [], create: [], problem });
   if (rows.length > 50) return fail(i18n.t("migrate.dbMap.tooMany"));
   const seen = new Set<string>();
   const maps: DBMap[] = [];
   const create: string[] = [];
   for (const [i, r] of rows.entries()) {
-    const at = (problem: string) => fail(i18n.t("migrate.dbMap.row", { row: i + 1, problem }));
+    const at = (problem: string) =>
+      fail(i18n.t("migrate.dbMap.row", { row: i + 1, problem }));
     const from = r.from.trim();
+    if (from === "") continue;
     const p = oldDBProblem(from);
     if (p) return at(p);
     const to = targetName(r);
     if (to === "") return at(i18n.t("migrate.dbMap.chooseHere"));
     if (r.create) {
-      if (here.includes(to)) return at(i18n.t("migrate.dbMap.exists", { name: to }));
+      if (here.includes(to))
+        return at(i18n.t("migrate.dbMap.exists", { name: to }));
       const np = nameProblem("database", to);
-      if (np) return at(i18n.t("migrate.dbMap.newName", { name: to, problem: np }));
+      if (np)
+        return at(i18n.t("migrate.dbMap.newName", { name: to, problem: np }));
     }
     if (seen.has(to)) return at(i18n.t("migrate.dbMap.twice", { name: to }));
     seen.add(to);
@@ -306,20 +433,26 @@ export function checkDBRows(rows: DBRow[], here: string[] = []): { maps: DBMap[]
 }
 
 // cronLabel says what happens to the old site's cron jobs.
-export function cronLabel(s: Pick<PlanSite, "cronJobs" | "cronImport">): string {
+export function cronLabel(
+  s: Pick<PlanSite, "cronJobs" | "cronImport">,
+): string {
   const n = s.cronImport ?? 0;
   const rest = s.cronJobs - n;
   const parts: string[] = [];
   if (n > 0) parts.push(i18n.t("migrate.site.cronCreated", { count: n }));
   if (rest > 0) parts.push(i18n.t("migrate.site.cronByHand", { count: rest }));
-  return i18n.t("migrate.site.cronSummary", { total: s.cronJobs, parts: parts.join(", ") });
+  return i18n.t("migrate.site.cronSummary", {
+    total: s.cronJobs,
+    parts: parts.join(", "),
+  });
 }
 
 /** migrationMessage explains an error of the import routes in the current language. */
 export function migrationMessage(err: unknown): string {
   if (err instanceof ApiError) {
     // These codes carry the server's detail, which stays English (ADR-0071).
-    if (err.code === "invalid_report" || err.code === "skipped") return i18n.t(`migrate.errors.${err.code}`, { message: err.message });
+    if (err.code === "invalid_report" || err.code === "skipped")
+      return i18n.t(`migrate.errors.${err.code}`, { message: err.message });
     return areaErrorText("migrate.errors", err);
   }
   return apiErrorText(err);
@@ -328,11 +461,33 @@ export function migrationMessage(err: unknown): string {
 // Finishing an import: remove what the import left in the site's home.
 
 export type LeftoverKind = "import" | "dumps" | "webroot" | "wpconfig";
-export type Leftover = { path: string; kind: LeftoverKind; bytes: number; files: number; modified: string };
+export type Leftover = {
+  path: string;
+  kind: LeftoverKind;
+  bytes: number;
+  files: number;
+  modified: string;
+};
 
-const finishPath = (site: string) => "/migrations/cloudpanel/sites/" + encodeURIComponent(site);
+const finishPath = (site: string) =>
+  "/migrations/cloudpanel/sites/" + encodeURIComponent(site);
 
 export const listLeftovers = async (site: string) =>
-  (await request<{ leftovers: Leftover[] }>("GET", finishPath(site) + "/leftovers")).leftovers;
-export const removeLeftovers = async (site: string, paths: string[], confirm: string) =>
-  (await request<{ removed: string[] }>("POST", finishPath(site) + "/leftovers/remove", { paths, confirm })).removed;
+  (
+    await request<{ leftovers: Leftover[] }>(
+      "GET",
+      finishPath(site) + "/leftovers",
+    )
+  ).leftovers;
+export const removeLeftovers = async (
+  site: string,
+  paths: string[],
+  confirm: string,
+) =>
+  (
+    await request<{ removed: string[] }>(
+      "POST",
+      finishPath(site) + "/leftovers/remove",
+      { paths, confirm },
+    )
+  ).removed;
