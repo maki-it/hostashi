@@ -136,6 +136,7 @@ func (r Reader) disks(mounts []Mount) []agentapi.HostDisk {
 	// Without /proc/diskstats the disks are still measured, only without
 	// I/O.
 	var devs map[[2]uint32]agentapi.HostDiskIO
+
 	if len(mounts) > 0 {
 		if b, err := r.read("/proc/diskstats"); err == nil {
 			devs = ParseDiskstats(b)
@@ -363,7 +364,7 @@ func ParseDiskstats(b []byte) map[[2]uint32]agentapi.HostDiskIO {
 			continue
 		}
 
-		out[[2]uint32{uint32(v[0]), uint32(v[1])}] = agentapi.HostDiskIO{
+		out[[2]uint32{uint32(v[0]), uint32(v[1])}] = agentapi.HostDiskIO{ //nolint:gosec // both checked to fit above
 			ReadBytes: v[2] * sectorSize, WriteBytes: v[3] * sectorSize, BusyMs: v[4],
 		}
 	}
