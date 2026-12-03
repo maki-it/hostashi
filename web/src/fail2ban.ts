@@ -59,3 +59,46 @@ export const jailLabels: Record<string, string> = {
 export const jailLabel = (name: string) => (name in jailLabels ? i18n.t(`server.blocked.jails.${name as "sshd"}`) : name);
 
 export const fail2banMessage = (err: unknown): string => areaErrorText("server.blocked.errors", err);
+
+// The never-block list (ADR-0078 addendum 2): addresses and ranges that no
+// jail blocks, such as the office, a VPN or the monitoring server.
+export type NeverBlockEntry = { address: string; note?: string };
+
+export type NeverBlock = {
+  entries: NeverBlockEntry[];
+  // yourAddress is this browser's address as the panel sees it.
+  yourAddress?: string;
+  maxEntries: number;
+  maxNote: number;
+  minBits4: number;
+  minBits6: number;
+  // unblocked are the addresses a save lifted the ban of.
+  unblocked?: string[];
+};
+
+export const getNeverBlock = () => request<NeverBlock>("GET", "/firewall/never-block");
+
+export const setNeverBlock = (entries: NeverBlockEntry[]) => request<NeverBlock>("PUT", "/firewall/never-block", { entries });
+
+// Ranges wider than these are allowed but exempt many addresses, so the
+// form warns: a /24 is an office network, a /48 an IPv6 site.
+export const wideBits4 = 24;
+export const wideBits6 = 48;
+
+/**
+ * neverBlockWidth reads the prefix length of an entry: "v4" or "v6" with
+ * its bits, or null for text that is not an address. It only tells the
+ * form what to warn about; the server checks every entry.
+ */
+export function neverBlockWidth(s: string): { family: "v4" | "v6"; bits: number } | null {
+  const m = /^([^/\s]+)(?:\/(\d{1,3}))?$/.exec(s.trim());
+  if (!m) return null;
+  const addr = m[1] ?? "";
+  const v4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(addr);
+  const v6 = !v4 && addr.includes(":") && /^[0-9a-fA-F:.]+$/.test(addr);
+  if (!v4 && !v6) return null;
+  const max = v4 ? 32 : 128;
+  const bits = m[2] === undefined ? max : Number(m[2]);
+  if (bits > max) return null;
+  return { family: v4 ? "v4" : "v6", bits };
+}

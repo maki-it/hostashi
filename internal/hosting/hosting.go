@@ -1109,6 +1109,10 @@ func (s *Service) applyWeb(ctx context.Context) error {
 		return err
 	}
 
+	if req.NeverBan, err = s.neverBanAddresses(ctx); err != nil {
+		return err
+	}
+
 	res, err := s.ag.WebApply(ctx, req)
 	if s.onApply != nil {
 		s.onApply(err == nil, res.Generation)

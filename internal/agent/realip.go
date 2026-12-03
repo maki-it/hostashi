@@ -51,9 +51,10 @@ func (h *siteOps) checkRealIP(what string, r *agentapi.WebRealIP) (agentapi.WebR
 }
 
 // syncProxyIgnore writes fail2ban's never-ban list from the trusted
-// proxies of the live sites and the panel. The web change is already live, so a failure
-// is only logged; the next web.apply tries again.
-func (h *siteOps) syncProxyIgnore(ctx context.Context, d web.Desired) {
+// proxies of the live sites and the panel and the admin's never-block list
+// (ADR-0078 addendum 2, checked with the request). The web change is
+// already live, so a failure is only logged; the next web.apply tries again.
+func (h *siteOps) syncProxyIgnore(ctx context.Context, d web.Desired, neverBan []string) {
 	if h.f2b == nil {
 		return
 	}
@@ -67,9 +68,17 @@ func (h *siteOps) syncProxyIgnore(ctx context.Context, d web.Desired) {
 		ps = append(ps, d.Panel.RealIP.Prefixes()...)
 	}
 
-	if changed, err := h.f2b.Sync(ctx, ps); err != nil {
-		h.log.ErrorContext(ctx, "fail2ban never-ban list of trusted proxies", "err", err)
+	never, err := agentapi.NeverBanPrefixes(neverBan)
+	if err != nil {
+		// web.apply validated the request; this cannot happen.
+		h.log.ErrorContext(ctx, "fail2ban never-block list", "err", err)
+
+		return
+	}
+
+	if changed, err := h.f2b.Sync(ctx, ps, never); err != nil {
+		h.log.ErrorContext(ctx, "fail2ban never-ban list", "err", err)
 	} else if changed {
-		h.log.InfoContext(ctx, "fail2ban never-ban list of trusted proxies updated", "prefixes", len(ps))
+		h.log.InfoContext(ctx, "fail2ban never-ban list updated", "proxies", len(ps), "neverBlock", len(never))
 	}
 }

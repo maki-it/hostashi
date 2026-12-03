@@ -649,6 +649,21 @@ const shots = [
     },
   },
   {
+    name: "firewall-never-block",
+    hash: "#/firewall?tab=blocked",
+    ready: "text=/Never block|Nie sperren/",
+    act: async (page) => {
+      // A new entry with a range that is wide but allowed shows the hint.
+      await page.getByRole("button", { name: /^(Add entry|Eintrag hinzufügen)$/ }).click();
+      const rows = page.locator(".ui-neverblock-row");
+      await rows.last().locator("input").first().fill("10.20.0.0/16");
+      await page.getByRole("heading", { name: /^(Never block|Nie sperren)$/ }).evaluate((h) => {
+        h.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -96);
+      });
+    },
+  },
+  {
     name: "firewall-api-tokens",
     hash: "#/firewall",
     ready: "text=Allowed addresses",

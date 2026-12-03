@@ -5229,6 +5229,94 @@
         ],
         "type": "object"
       },
+      "NeverBan": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/NeverBanEntry"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "maxEntries": {
+            "type": "integer"
+          },
+          "maxNote": {
+            "type": "integer"
+          },
+          "minBits4": {
+            "type": "integer"
+          },
+          "minBits6": {
+            "type": "integer"
+          },
+          "unblocked": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "yourAddress": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries",
+          "maxEntries",
+          "maxNote",
+          "minBits4",
+          "minBits6"
+        ],
+        "type": "object"
+      },
+      "NeverBanEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "type": "object"
+      },
+      "NeverBanEntryInput": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "NeverBanInInput": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/NeverBanEntryInput"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Node": {
         "additionalProperties": false,
         "properties": {
@@ -15100,6 +15188,100 @@
           }
         ],
         "summary": "Keep the rules applied last",
+        "tags": [
+          "firewall"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "firewall:write"
+      }
+    },
+    "/api/v1/firewall/never-block": {
+      "get": {
+        "operationId": "getFirewallNeverBlock",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NeverBan"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "firewall:read"
+            ]
+          }
+        ],
+        "summary": "Addresses and ranges that no fail2ban jail blocks",
+        "tags": [
+          "firewall"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "firewall:read"
+      },
+      "put": {
+        "operationId": "setFirewallNeverBlock",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NeverBanInInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NeverBan"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "firewall:write"
+            ]
+          }
+        ],
+        "summary": "Replace the addresses and ranges that no fail2ban jail blocks",
         "tags": [
           "firewall"
         ],

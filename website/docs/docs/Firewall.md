@@ -52,6 +52,14 @@ The tab **Blocked addresses** on the Firewall page shows each blocked address, w
 
 On the command line, `hostashi firewall bans` lists the blocked addresses (`-jail JAIL` and `-address TEXT` filter like the page) and `hostashi firewall unban ADDRESS` unblocks one. If fail2ban does not run, the card says so and **Health** shows a warning.
 
+### Never block your own addresses
+
+Under **Never block**, below the list, add the addresses and ranges that fail2ban should never block, such as your office (`203.0.113.7`), a VPN (`2001:db8:4d2::/48`) or the monitoring server, each with a short note. **My address** adds the address the panel sees for your browser. **Save** applies the list at once to every kind of protection, SSH included, and unblocks addresses on the list that were blocked.
+
+Add only addresses you trust: from them, passwords can be tried without limit. Ranges wider than `/16` (IPv4) or `/32` (IPv6) are refused, and the form warns about anything wider than `/24` or `/48`. Loopback is never blocked anyway. The server's own addresses do not need an entry either.
+
+![The never-block list on the Firewall page](images/firewall-never-block.png)
+
 ## Without the Hostashi firewall
 
 A server installed with `--no-firewall` has no Hostashi firewall; the page says so. Use this only behind a provider firewall. To add more ports at install time instead, use `--firewall-allow PORT/PROTO`.

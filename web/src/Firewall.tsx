@@ -18,6 +18,7 @@ import {
 } from "./firewall";
 import { Button, Card, Field, IconButton, Notice, PageHead, RelTime, tabPanelProps, Tabs, UnsavedNote } from "./ui";
 import { BlockedAddressesCard } from "./BlockedAddresses";
+import { NeverBlockCard } from "./NeverBlock";
 import { TokenAllowlistCard } from "./TokenAllowlist";
 
 type RuleDraft = { proto: "tcp" | "udp"; ports: string; sources: string; note: string };
@@ -75,6 +76,7 @@ type FirewallProps = { query: URLSearchParams; onQuery: (q: URLSearchParams) => 
 export function Firewall({ query, onQuery }: FirewallProps) {
   const { t } = useTranslation();
   const tab: FirewallTab = query.get("tab") === "blocked" ? "blocked" : "rules";
+  const [bansRefresh, setBansRefresh] = useState(0);
   const firewallTabs = [
     { id: "rules", label: t("server.firewall.tabs.rules") },
     { id: "blocked", label: t("server.firewall.tabs.blocked") },
@@ -97,7 +99,12 @@ export function Firewall({ query, onQuery }: FirewallProps) {
         <div className="ui-stack" hidden={tab !== "rules"}>
           <FirewallRules />
         </div>
-        {tab === "blocked" && <BlockedAddressesCard query={query} onQuery={onQuery} />}
+        {tab === "blocked" && (
+          <>
+            <BlockedAddressesCard query={query} onQuery={onQuery} refresh={bansRefresh} />
+            <NeverBlockCard onUnblocked={() => setBansRefresh((n) => n + 1)} />
+          </>
+        )}
       </div>
     </>
   );

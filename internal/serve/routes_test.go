@@ -381,6 +381,8 @@ var routeAccess = map[string]authz.Action{
 	"POST /api/v1/firewall/confirm":             "firewall:write",
 	"GET /api/v1/firewall/bans":                 "firewall:read",
 	"DELETE /api/v1/firewall/bans/{address}":    "firewall:write",
+	"GET /api/v1/firewall/never-block":          "firewall:read",
+	"PUT /api/v1/firewall/never-block":          "firewall:write",
 	"GET /api/v1/doctor":                        "doctor:read",
 	"GET /api/v1/pools":                         "pools:read",
 	"POST /api/v1/pools/{name}/rename":          "pools:write",

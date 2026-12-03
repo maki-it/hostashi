@@ -68,7 +68,7 @@ func TestSyncProxyIgnore(t *testing.T) {
 		{User: "plain"},
 	}}
 
-	h.syncProxyIgnore(t.Context(), d)
+	h.syncProxyIgnore(t.Context(), d, nil)
 
 	b, err := os.ReadFile(path)
 	if err != nil || reloads != 1 {
@@ -81,13 +81,13 @@ func TestSyncProxyIgnore(t *testing.T) {
 		}
 	}
 
-	h.syncProxyIgnore(t.Context(), web.Desired{Sites: []web.Site{{User: "plain"}}})
+	h.syncProxyIgnore(t.Context(), web.Desired{Sites: []web.Site{{User: "plain"}}}, nil)
 
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) || reloads != 2 {
 		t.Errorf("file after the last proxy site: %v, %d reloads", err, reloads)
 	}
 
-	(&siteOps{}).syncProxyIgnore(t.Context(), d) // no fail2ban: nothing to do
+	(&siteOps{}).syncProxyIgnore(t.Context(), d, nil) // no fail2ban: nothing to do
 }
 
 // The panel's own setting gets the same own-address check as a site's and
@@ -108,7 +108,7 @@ func TestRealIPPanel(t *testing.T) {
 	h.log = slog.New(slog.DiscardHandler)
 	h.f2b = &f2bproxies.File{Path: path, Reload: func(context.Context) error { return nil }}
 
-	h.syncProxyIgnore(t.Context(), web.Desired{Panel: &web.Panel{Domain: "cp.example.com", RealIP: agentapi.WebRealIP{Ranges: []string{"198.51.100.0/24"}}}})
+	h.syncProxyIgnore(t.Context(), web.Desired{Panel: &web.Panel{Domain: "cp.example.com", RealIP: agentapi.WebRealIP{Ranges: []string{"198.51.100.0/24"}}}}, nil)
 
 	if b, err := os.ReadFile(path); err != nil || !strings.Contains(string(b), "198.51.100.0/24") {
 		t.Errorf("never-ban list without the panel's proxy: %v\n%s", err, b)

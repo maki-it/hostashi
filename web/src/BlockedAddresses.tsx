@@ -31,7 +31,9 @@ export function filterOf(query: URLSearchParams): BanFilter {
   };
 }
 
-type Props = { query: URLSearchParams; onQuery: (q: URLSearchParams) => void };
+// refresh reads the list again when it changes, for example after the
+// never-block list unblocked addresses.
+type Props = { query: URLSearchParams; onQuery: (q: URLSearchParams) => void; refresh?: number };
 
 // BlockedAddressesCard shows what fail2ban blocks (ADR-0078): the Hostashi
 // jails with their counters, and every blocked address once, with all jails
@@ -40,7 +42,7 @@ type Props = { query: URLSearchParams; onQuery: (q: URLSearchParams) => void };
 // Unblocking lifts the address in every jail at once, so a ban of the
 // repeat-offender jail does not stay behind. Thresholds are not set here;
 // they stay in fail2ban's files (ADR-0021).
-export function BlockedAddressesCard({ query, onQuery }: Props) {
+export function BlockedAddressesCard({ query, onQuery, refresh = 0 }: Props) {
   const { t } = useTranslation();
   const filter = filterOf(query);
   const key = JSON.stringify(filter);
@@ -91,7 +93,7 @@ export function BlockedAddressesCard({ query, onQuery }: Props) {
     return () => {
       live = false;
     };
-  }, [key, reload]);
+  }, [key, reload, refresh]);
 
   async function doUnban(b: BlockedAddress) {
     setBusy(true);

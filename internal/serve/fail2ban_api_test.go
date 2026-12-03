@@ -5,8 +5,10 @@ package serve
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -174,5 +176,85 @@ func TestFail2banAPI(t *testing.T) {
 	rec = e.do(t, reqOpts{method: "GET", path: "/api/v1/firewall/bans", cookie: c})
 	if rec.Code != http.StatusConflict || errCode(t, rec) != "fail2ban_unavailable" {
 		t.Errorf("fail2ban down: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// The never-block list (ADR-0078 addendum 2): admins only, validated,
+// sent with web.apply, restored when that fails, and addresses newly on
+// the list are unblocked.
+func TestNeverBlockAPI(t *testing.T) {
+	ag := &stubAgent{}
+	e := newAPIWithAgent(t, ag)
+	c := e.adminCookie(t)
+	e.fail2ban.bans = map[string][]agentapi.Fail2banBan{
+		"hostashi-panel": {{Address: "198.51.100.7", Since: 1_800_000_000}, {Address: "198.51.100.77", Since: 1_800_000_001}},
+		"recidive":       {{Address: "203.0.113.9", Since: 1_800_000_100}, {Address: "192.0.2.1", Since: 1_800_000_200}},
+	}
+
+	const path = "/api/v1/firewall/never-block"
+
+	if rec := e.do(t, reqOpts{method: "GET", path: path}); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous: %d", rec.Code)
+	}
+
+	rec := e.do(t, reqOpts{method: "GET", path: path, cookie: c})
+
+	var got neverBanJSON
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil || len(got.Entries) != 0 || got.MaxEntries != agentapi.MaxNeverBan || got.MinBits4 != 16 {
+		t.Fatalf("get: %d %s", rec.Code, rec.Body)
+	}
+
+	rec = e.do(t, reqOpts{method: "PUT", path: path, cookie: c, body: `{"entries":[{"address":" 198.51.100.7/32 ","note":" Office "},{"address":"203.0.113.77/24"},{"address":"2001:db8:1::/48","note":"VPN"}]}`})
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil {
+		t.Fatalf("set: %d %s", rec.Code, rec.Body)
+	}
+
+	want := []agentapi.NeverBanEntry{{Address: "198.51.100.7", Note: "Office"}, {Address: "203.0.113.0/24"}, {Address: "2001:db8:1::/48", Note: "VPN"}}
+	if !slices.Equal(got.Entries, want) {
+		t.Errorf("entries: %+v", got.Entries)
+	}
+
+	// 198.51.100.77 contains the text 198.51.100.7 but is not on the list.
+	if !slices.Equal(got.Unblocked, []string{"198.51.100.7", "203.0.113.9"}) {
+		t.Errorf("unblocked: %v", got.Unblocked)
+	}
+
+	if !slices.Equal(ag.web.NeverBan, []string{"198.51.100.7", "203.0.113.0/24", "2001:db8:1::/48"}) {
+		t.Errorf("web.apply: %v", ag.web.NeverBan)
+	}
+
+	for _, body := range []string{
+		`{"entries":[{"address":"0.0.0.0/0"}]}`,
+		`{"entries":[{"address":"10.0.0.0/8"}]}`,
+		`{"entries":[{"address":"2001:db8::/20"}]}`,
+		`{"entries":[{"address":"127.0.0.1"}]}`,
+		`{"entries":[{"address":"example.com"}]}`,
+		`{"entries":[{"address":"198.51.100.7"},{"address":"198.51.100.7/32"}]}`,
+		`{"entries":[{"address":"198.51.100.7","note":"a\nb"}]}`,
+	} {
+		if rec := e.do(t, reqOpts{method: "PUT", path: path, cookie: c, body: body}); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "never_block_rejected") {
+			t.Errorf("%s: %d %s", body, rec.Code, rec.Body)
+		}
+	}
+
+	ag.webErr = errors.New("nginx refused")
+
+	if rec := e.do(t, reqOpts{method: "PUT", path: path, cookie: c, body: `{"entries":[]}`}); rec.Code < 400 {
+		t.Fatalf("failed apply: %d", rec.Code)
+	}
+
+	ag.webErr = nil
+
+	if rec := e.do(t, reqOpts{method: "GET", path: path, cookie: c}); !strings.Contains(rec.Body.String(), `"2001:db8:1::/48"`) {
+		t.Fatalf("not restored: %s", rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "PUT", path: path, cookie: c, body: `{"entries":[]}`}); rec.Code != http.StatusOK || len(ag.web.NeverBan) != 0 {
+		t.Fatalf("empty: %d %v", rec.Code, ag.web.NeverBan)
+	}
+
+	mona, _ := matrixLogin(t, e, c, "mona", "manager")
+	if rec := e.do(t, reqOpts{method: "PUT", path: path, cookie: mona, body: `{"entries":[]}`}); rec.Code != http.StatusForbidden {
+		t.Errorf("manager: %d", rec.Code)
 	}
 }

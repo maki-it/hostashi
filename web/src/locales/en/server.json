@@ -482,6 +482,28 @@
       "agent_unavailable": "fail2ban could not be reached. Try again."
     }
   },
+  "neverBlock": {
+    "title": "Never block",
+    "intro": "No fail2ban jail ever blocks these addresses and ranges, not even for SSH. Add only addresses you trust, such as your office, a VPN or the monitoring server. Anyone using such an address can try passwords without limit.",
+    "none": "No address is on the list. Only the server itself is never blocked.",
+    "add": "Add entry",
+    "addMine": "My address",
+    "addMineLabel": "Add my address {{ip}}",
+    "row": "Entry {{n}}",
+    "address": "IP address or range",
+    "addressPlaceholder": "203.0.113.7 or 203.0.113.0/24",
+    "note": "Note",
+    "notePlaceholder": "For example: Office",
+    "remove": "Remove",
+    "removeLabel": "Remove entry {{n}}",
+    "notAddress": "Enter an IPv4 or IPv6 address or a range such as 203.0.113.0/24.",
+    "tooWide": "This range is too wide. Use at least /{{bits}}.",
+    "wide": "A wide range: nobody in it is ever blocked. Use the narrowest range that fits.",
+    "saved": "The list is saved and fail2ban uses it now.",
+    "unblocked_one": "{{list}} was blocked and is unblocked now.",
+    "unblocked_other": "{{count}} blocked addresses are unblocked now: {{list}}.",
+    "rejected": "The list was not saved: {{detail}}"
+  },
   "runtimes": {
     "title": "Runtimes",
     "version": "Version",
