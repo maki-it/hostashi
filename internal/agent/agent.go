@@ -915,7 +915,7 @@ func (h *siteOps) webApply(ctx context.Context, _ agentrpc.Caller, req agentapi.
 	}
 
 	h.pruneParkCerts(ctx, d)
-	h.syncProxyIgnore(ctx, d)
+	h.syncProxyIgnore(ctx, d, req.NeverBan)
 
 	return agentapi.WebApplyResponse{Generation: res.Generation, Changed: res.Changed}, nil
 }

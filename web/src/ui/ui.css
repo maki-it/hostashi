@@ -3239,3 +3239,20 @@ html:has(.ui-files) {
   align-self: start;
   justify-self: start;
 }
+/* Top-aligned, so a hint under the address does not push its row apart;
+   the button skips a field label and centres on the input. */
+.ui-neverblock-row {
+  grid-template-columns: minmax(12rem, 18rem) minmax(10rem, 1fr) auto;
+  align-items: start;
+}
+.ui-neverblock-row > .ui-btn {
+  margin-top: calc(var(--field-label-size) * 1.5 + 10px);
+}
+@media (max-width: 760px) {
+  .ui-neverblock-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ui-neverblock-row > .ui-btn {
+    margin-top: 0;
+  }
+}

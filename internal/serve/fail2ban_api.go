@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -235,4 +236,175 @@ func registerFail2ban(mux *routeMux, a authn, f2b Fail2ban, st Settings, log *sl
 
 		writeJSON(w, http.StatusOK, fail2banUnbanJSON{Address: addr, Jails: resp.Jails})
 	}))
+}
+
+// neverBanJSON is fail2ban's never-block list (ADR-0078 addendum 2) and
+// what the form needs.
+type neverBanJSON struct {
+	Entries []agentapi.NeverBanEntry `json:"entries"`
+	// YourAddress is the caller's address as the panel sees it, for the
+	// "add my address" button; empty when it cannot go on the list.
+	YourAddress string `json:"yourAddress,omitempty"`
+	MaxEntries  int    `json:"maxEntries"`
+	MaxNote     int    `json:"maxNote"`
+	// MinBits4 and MinBits6 are the widest ranges the list takes.
+	MinBits4 int `json:"minBits4"`
+	MinBits6 int `json:"minBits6"`
+	// Unblocked are the addresses a PUT lifted the ban of, because they
+	// are on the list now; only in the answer of a PUT.
+	Unblocked []string `json:"unblocked,omitempty"`
+}
+
+type neverBanInJSON struct {
+	Entries []agentapi.NeverBanEntry `json:"entries"`
+}
+
+func toNeverBanJSON(r *http.Request, list []agentapi.NeverBanEntry) neverBanJSON {
+	out := neverBanJSON{
+		Entries: list, MaxEntries: agentapi.MaxNeverBan, MaxNote: agentapi.MaxNeverBanNote,
+		MinBits4: agentapi.MinNeverBanBits4, MinBits6: agentapi.MinNeverBanBits6,
+	}
+
+	if ip := clientIP(r); ip != "" {
+		if _, err := agentapi.CheckNeverBan(ip); err == nil {
+			out.YourAddress = agentapi.CanonicalNeverBan(ip)
+		}
+	}
+
+	return out
+}
+
+// neverBanSvc is the part of hosting.Service the list needs.
+type neverBanSvc interface {
+	NeverBan(ctx context.Context) ([]agentapi.NeverBanEntry, error)
+	SetNeverBan(ctx context.Context, actor int64, list []agentapi.NeverBanEntry) ([]agentapi.NeverBanEntry, error)
+}
+
+// registerNeverBan adds GET and PUT /api/v1/firewall/never-block. The list
+// goes to the agent with web.apply, which writes it into fail2ban's
+// ignoreip; f2b, when set, lifts the bans of addresses newly on the list.
+func registerNeverBan(mux *routeMux, a authn, svc neverBanSvc, f2b Fail2ban, st Settings, log *slog.Logger) {
+	mux.Op("GET /api/v1/firewall/never-block", openapi.Operation{
+		ID: "getFirewallNeverBlock", Tag: "firewall", Summary: "Addresses and ranges that no fail2ban jail blocks",
+		Out: neverBanJSON{},
+	}, a.allow("firewall:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+		list, err := svc.NeverBan(r.Context())
+		if err != nil {
+			log.ErrorContext(r.Context(), "read the never-block list", "err", err)
+			writeError(w, http.StatusInternalServerError, "internal", "internal error")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, toNeverBanJSON(r, list))
+	}))
+
+	mux.Op("PUT /api/v1/firewall/never-block", openapi.Operation{
+		ID: "setFirewallNeverBlock", Tag: "firewall", Summary: "Replace the addresses and ranges that no fail2ban jail blocks",
+		In: neverBanInJSON{}, Out: neverBanJSON{},
+	}, a.allow("firewall:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		var in neverBanInJSON
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
+		defer cancel()
+
+		old, err := svc.NeverBan(ctx)
+		if err != nil {
+			siteFail(log, w, err, "read the never-block list")
+
+			return
+		}
+
+		list, err := svc.SetNeverBan(ctx, p.User.ID, in.Entries)
+
+		switch {
+		case err == nil:
+		case errors.Is(err, agentapi.ErrNeverBanRejected):
+			writeError(w, http.StatusUnprocessableEntity, "never_block_rejected", err.Error())
+
+			return
+		default:
+			siteFail(log, w, err, "set the never-block list")
+
+			return
+		}
+
+		out := toNeverBanJSON(r, list)
+		if f2b != nil {
+			out.Unblocked = unbanNewEntries(ctx, f2b, st, p.User.ID, clientIP(r), old, list, log)
+		}
+
+		writeJSON(w, http.StatusOK, out)
+	}))
+}
+
+// neverBanUnbanMax bounds the addresses one save unblocks per new range.
+const neverBanUnbanMax = agentapi.Fail2banPageMax
+
+// unbanNewEntries lifts the bans of addresses that are newly on the list:
+// fail2ban keeps a ban that started before the address was ignored. A
+// failure is only logged; the list itself is saved.
+func unbanNewEntries(ctx context.Context, f2b Fail2ban, st Settings, actor int64, ip string, old, list []agentapi.NeverBanEntry, log *slog.Logger) []string {
+	had := make(map[string]bool, len(old))
+	for _, e := range old {
+		had[e.Address] = true
+	}
+
+	unblocked := []string{}
+
+	for _, e := range list {
+		if had[e.Address] {
+			continue
+		}
+
+		st0, err := f2b.Status(ctx, agentapi.Fail2banStatusRequest{Address: e.Address, Limit: neverBanUnbanMax})
+		if err != nil {
+			log.WarnContext(ctx, "never-block list: read bans", "range", e.Address, "err", err)
+
+			continue
+		}
+
+		for _, b := range st0.Blocked {
+			if !inNeverBan(b.Address, e.Address) {
+				continue // the filter also matches parts of an address
+			}
+
+			resp, err := f2b.Unban(ctx, b.Address)
+			if err != nil {
+				log.WarnContext(ctx, "never-block list: unblock", "address", b.Address, "err", err)
+
+				continue
+			}
+
+			if len(resp.Jails) == 0 {
+				continue
+			}
+
+			unblocked = append(unblocked, b.Address)
+
+			if err := st.Audit(ctx, &actor, "firewall.unban", "", map[string]string{
+				"address": b.Address, "jails": strings.Join(resp.Jails, ","), "ip": ip, "reason": "never-block list",
+			}); err != nil {
+				log.ErrorContext(ctx, "audit log", "action", "firewall.unban", "err", err)
+			}
+		}
+	}
+
+	return unblocked
+}
+
+// inNeverBan reports whether address lies in entry, an address or range
+// of the list.
+func inNeverBan(address, entry string) bool {
+	a, err := netip.ParseAddr(address)
+	if err != nil {
+		return false
+	}
+
+	p, err := agentapi.ParsePrefix(entry)
+
+	return err == nil && p.Contains(a.Unmap())
 }

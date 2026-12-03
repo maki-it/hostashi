@@ -326,6 +326,10 @@ func handler(cfg Config, deps Deps) (http.Handler, *routeMux) {
 
 		if deps.Fail2ban != nil && deps.Settings != nil {
 			registerFail2ban(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Fail2ban, deps.Settings, log)
+
+			if deps.Sites != nil {
+				registerNeverBan(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, deps.Fail2ban, deps.Settings, log)
+			}
 		}
 
 		if deps.PHP != nil && deps.Settings != nil {

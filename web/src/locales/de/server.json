@@ -482,6 +482,28 @@
       "agent_unavailable": "fail2ban war nicht erreichbar. Versuch es noch einmal."
     }
   },
+  "neverBlock": {
+    "title": "Nie sperren",
+    "intro": "Diese Adressen und Bereiche sperrt keine fail2ban-Regel, auch nicht für SSH. Trag nur Adressen ein, denen du vertraust, etwa dein Büro, ein VPN oder den Monitoring-Server. Wer eine solche Adresse nutzt, kann Passwörter ohne Grenze ausprobieren.",
+    "none": "Die Liste ist leer. Nur der Server selbst wird nie gesperrt.",
+    "add": "Eintrag hinzufügen",
+    "addMine": "Meine Adresse",
+    "addMineLabel": "Meine Adresse {{ip}} hinzufügen",
+    "row": "Eintrag {{n}}",
+    "address": "IP-Adresse oder Bereich",
+    "addressPlaceholder": "203.0.113.7 oder 203.0.113.0/24",
+    "note": "Notiz",
+    "notePlaceholder": "Zum Beispiel: Büro",
+    "remove": "Entfernen",
+    "removeLabel": "Eintrag {{n}} entfernen",
+    "notAddress": "Gib eine IPv4- oder IPv6-Adresse oder einen Bereich wie 203.0.113.0/24 ein.",
+    "tooWide": "Dieser Bereich ist zu groß. Nutze mindestens /{{bits}}.",
+    "wide": "Ein großer Bereich: Niemand darin wird je gesperrt. Nutze den kleinsten Bereich, der passt.",
+    "saved": "Die Liste ist gespeichert und fail2ban nutzt sie jetzt.",
+    "unblocked_one": "{{list}} war gesperrt und ist jetzt entsperrt.",
+    "unblocked_other": "{{count}} gesperrte Adressen sind jetzt entsperrt: {{list}}.",
+    "rejected": "Die Liste wurde nicht gespeichert: {{detail}}"
+  },
   "runtimes": {
     "title": "Runtimes",
     "version": "Version",

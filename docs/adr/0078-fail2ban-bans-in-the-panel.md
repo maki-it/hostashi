@@ -85,3 +85,33 @@ In v1 (Kim, 2026-11-26).
 - The Firewall page has the tabs **Firewall** (rules and API token allowlist) and **Blocked addresses** (`?tab=blocked`, also the link target of the Health check). The rules stay mounted on the other tab, so a change waiting for confirmation is not lost.
 
 No new `os/exec` shape, no migration.
+
+## Addendum 2: never-block list (Kim's request, 2026-12-03)
+
+**Status:** Proposed. **Date drafted:** 2026-12-03. **Decides:** Kim.
+
+**Context.** Kim declined a separate jail for scanners (ADR-0089) and asked instead for a server-wide list of addresses and ranges that no jail ever blocks, for example the office, a VPN or the monitoring server. Today an admin can only unblock after the fact (this ADR) or edit fail2ban's files over SSH (ADR-0021). fail2ban already has the setting for it, `ignoreip`, and Hostashi already writes one for the trusted proxies of the sites (ADR-0059): the file `/etc/fail2ban/jail.d/hostashi-proxies.local`, which replaces the installer's `ignoreip` in `[DEFAULT]` for every jail [V: `internal/f2bproxies`]. No jail of the installer sets its own `ignoreip` [V: `packaging/fail2ban/hostashi.conf`], so the value applies to all four.
+
+**Options.**
+
+| Option | Pro | Contra |
+|---|---|---|
+| **A. Store the list in the panel's settings, send it with `web.apply`, write it into the existing `ignoreip` file next to the proxies** | No new agent operation, file, migration or `os/exec` exception; one place where `ignoreip` is written; same path as the panel's own trusted proxies (ADR-0059) | A change of the list runs a whole `web.apply` (nginx is only reloaded when its files change) |
+| B. A new agent operation with its own state file in the agent | Saving does not touch nginx | A second writer of the same `ignoreip` line, which must also know the proxies after a restart; more code |
+| C. `ignoreip = file:/…` with a list file fail2ban reads itself | fail2ban would pick up changes without a reload [U] | Not in the man page of fail2ban 1.1 [V: `jail.conf(5)`, Debian 13]; not boring |
+
+**Decision (recommended): A.**
+
+- **What an entry is.** An IPv4 or IPv6 address or a CIDR range, with an optional note of at most 100 characters on one line. The note stays in the panel; only the addresses reach the agent and the file. At most 100 entries.
+- **What is refused,** in the panel and again in the agent (`agentapi.CheckNeverBan`): text that is not an address or range, zones and IPv4-mapped IPv6 addresses; ranges wider than **/16 (IPv4)** or **/32 (IPv6)**, so `0.0.0.0/0`, `::/0` or a `/8` can never switch fail2ban off; loopback (always ignored already), link-local, multicast and unspecified addresses; the same range twice. Ranges wider than /24 or /48 are allowed, and the form warns that nobody in them is ever blocked. Addresses are stored in canonical form (`203.0.113.9/24` becomes `203.0.113.0/24`, `198.51.100.7/32` becomes `198.51.100.7`).
+- **Where.** A card **Never block** on the Firewall page, tab **Blocked addresses**, under the list, for admins (`firewall:read` / `firewall:write`). It has **My address** (the address the panel sees for this browser) and **Add entry**, and saves at once without rollback: the list can only lift blocks, never lock anyone out.
+- **Bans already in place.** fail2ban keeps a ban that started before the address was ignored [A]. Saving therefore unblocks, in every jail, the blocked addresses that fall into a new entry (at most 100 per entry), writes each unblock into the audit log as `firewall.unban` with the reason, and the card names them.
+- **Agent.** `web.apply` gets `neverBan []string`, checked in `WebApplyRequest.Validate`. The agent writes the proxies and the list sorted and deduplicated into the existing file and reloads fail2ban only when the file changed; an empty set removes the file. A failed reload is logged, as for the proxies.
+- **API.** `GET` and `PUT /api/v1/firewall/never-block`, described in OpenAPI; the body is `{entries: [{address, note}]}`, an invalid entry answers 422 `never_block_rejected`. Every change goes into the audit log as `firewall.never_block` with the old and new list.
+
+**Consequences.**
+
+- No migration (settings key `fail2ban.neverban`), no new agent operation, no new `os/exec` exception.
+- An address on the list can try passwords without limit on SSH, the panel and password-protected sites. The panel's own login limit (ADR-0021: 10 attempts in 15 minutes) and two-factor login still apply to it; SSH has only fail2ban. The card says so in its first line.
+- A dynamic home address changes; the old one stays on the list until removed. The note helps to find it.
+- Behind Cloudflare the never-block list does not help a visitor of a site, because fail2ban sees Cloudflare's addresses, which are ignored already (ADR-0059).

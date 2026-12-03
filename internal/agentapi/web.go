@@ -410,6 +410,9 @@ type WebApplyRequest struct {
 	Panel *WebPanel `json:"panel,omitempty"`
 	// Parked are domains without a site that show a parking page.
 	Parked []WebParked `json:"parked,omitempty"`
+	// NeverBan is the server-wide never-block list of fail2ban
+	// (ADR-0078 addendum 2): addresses and ranges, see CheckNeverBan.
+	NeverBan []string `json:"neverBan,omitempty"`
 }
 
 // MaxParked bounds the parked domains of a server.
@@ -648,6 +651,10 @@ func (r WebApplyRequest) Validate() error {
 		}
 
 		domains[r.Panel.Domain] = true
+	}
+
+	if err := ValidateNeverBan(r.NeverBan); err != nil {
+		return err
 	}
 
 	if len(r.Parked) > MaxParked {

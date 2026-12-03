@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Package f2bproxies keeps the trusted proxies of the sites (ADR-0059) out
-// of fail2ban's bans. fail2ban bans the TCP peer on all ports for the
-// panel and recidive jails, so a ban of a proxy edge would block every
-// visitor who comes through it. The file is a jail.d ".local" file, which
+// Package f2bproxies keeps the trusted proxies of the sites (ADR-0059) and
+// the admin's never-block list (ADR-0078 addendum 2) out of fail2ban's
+// bans. fail2ban bans the TCP peer on all ports for the panel and recidive
+// jails, so a ban of a proxy edge would block every visitor who comes
+// through it. The file is a jail.d ".local" file, which
 // fail2ban reads after every jail.d ".conf" file, so its ignoreip replaces
 // the one of the installer's hostashi.conf.
 package f2bproxies
@@ -26,12 +27,13 @@ const DefaultPath = "/etc/fail2ban/jail.d/hostashi-proxies.local"
 // hostashi.conf); the file repeats it, because it replaces that value.
 const BaseIgnore = "127.0.0.0/8 ::1"
 
-// Render returns the file for prefixes, or nil when there are none. The
-// prefixes come from agentapi.WebRealIP.Prefixes, so each is a parsed
-// value; they are sorted and deduplicated so the file only changes when
-// the set does.
-func Render(prefixes []netip.Prefix) []byte {
-	ps := slices.Clone(prefixes)
+// Render returns the file for the trusted proxies and the never-block
+// list, or nil when both are empty. The prefixes come from
+// agentapi.WebRealIP.Prefixes and agentapi.NeverBanPrefixes, so each is a
+// parsed value; they are sorted and deduplicated so the file only changes
+// when the set does.
+func Render(proxies, neverBan []netip.Prefix) []byte {
+	ps := slices.Concat(proxies, neverBan)
 	for i, p := range ps {
 		ps[i] = p.Masked()
 	}
@@ -51,9 +53,10 @@ func Render(prefixes []netip.Prefix) []byte {
 
 	var b bytes.Buffer
 
-	b.WriteString("# Managed by Hostashi (ADR-0059); web.apply rewrites this file.\n")
-	b.WriteString("# Trusted proxies of the sites are never banned: they carry the\n")
-	b.WriteString("# traffic of many visitors.\n\n[DEFAULT]\nignoreip = " + BaseIgnore)
+	b.WriteString("# Managed by Hostashi (ADR-0059, ADR-0078); web.apply rewrites this file.\n")
+	b.WriteString("# Trusted proxies of the sites are never banned, because they carry the\n")
+	b.WriteString("# traffic of many visitors, and neither are the addresses on the panel's\n")
+	b.WriteString("# never-block list (Firewall > Blocked addresses).\n\n[DEFAULT]\nignoreip = " + BaseIgnore)
 
 	for _, p := range ps {
 		if !p.IsValid() {
@@ -75,11 +78,11 @@ type File struct {
 	Reload func(ctx context.Context) error
 }
 
-// Sync writes the file for prefixes (or removes it when there are none)
-// and reloads fail2ban when the content changed. It reports whether it
-// changed anything.
-func (f *File) Sync(ctx context.Context, prefixes []netip.Prefix) (bool, error) {
-	want := Render(prefixes)
+// Sync writes the file for the trusted proxies and the never-block list
+// (or removes it when both are empty) and reloads fail2ban when the
+// content changed. It reports whether it changed anything.
+func (f *File) Sync(ctx context.Context, proxies, neverBan []netip.Prefix) (bool, error) {
+	want := Render(proxies, neverBan)
 
 	have, err := os.ReadFile(f.Path)
 	switch {

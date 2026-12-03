@@ -162,6 +162,20 @@ const firewall = {
 // fail2ban's jails (ADR-0078): a customer locked out of a staging copy,
 // and an address the repeat-offender jail blocks without end.
 const inHours = (h) => new Date(Date.parse("2026-11-22T18:00:00Z") + h * 3_600_000).toISOString();
+// The never-block list (ADR-0078 addendum 2).
+const neverBlock = {
+  entries: [
+    { address: "198.51.100.7", note: "Office" },
+    { address: "2001:db8:4d2::/48", note: "VPN" },
+    { address: "203.0.113.0/24", note: "Monitoring" },
+  ],
+  yourAddress: "192.0.2.44",
+  maxEntries: 100,
+  maxNote: 100,
+  minBits4: 16,
+  minBits6: 32,
+};
+
 const fail2ban = {
   jails: [
     { name: "sshd", running: true, currentlyFailed: 2, totalFailed: 318, currentlyBanned: 1, totalBanned: 41 },
@@ -744,6 +758,7 @@ const routes = [
   ["GET", /^\/backups\/test$/, () => ({ running: false, started: day(0), finished: day(0), repository: "s3:https://fsn1.your-objectstorage.com/maki-backups/web1", result: "ready" })],
   ["GET", /^\/firewall$/, () => firewall],
   ["GET", /^\/firewall\/bans$/, () => fail2ban],
+  ["GET", /^\/firewall\/never-block$/, () => neverBlock],
   ["GET", /^\/dbtool$/, () => ({ available: true, minutes: [30, 120] })],
   ["GET", /^\/malware-scan$/, () => ({ state: "on", version: "1.4.6+dfsg-1", signatures: at(0, 13, 12), error: "", realtime: "off", realtimeActive: false, memTotal: 8 * 1024 ** 3 })],
   ["GET", /^\/sites\/[^/]+\/malware-scan$/, () => siteScan],

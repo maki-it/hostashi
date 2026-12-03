@@ -22,11 +22,11 @@ func pfx(ss ...string) []netip.Prefix {
 }
 
 func TestRender(t *testing.T) {
-	if Render(nil) != nil {
+	if Render(nil, nil) != nil {
 		t.Error("a file without proxies")
 	}
 
-	got := string(Render(pfx("2400:cb00::/32", "173.245.48.0/20", "10.0.0.2/32", "173.245.48.0/20", "10.0.0.7/24")))
+	got := string(Render(pfx("2400:cb00::/32", "173.245.48.0/20", "10.0.0.2/32", "173.245.48.0/20", "10.0.0.7/24"), nil))
 	want := "[DEFAULT]\nignoreip = 127.0.0.0/8 ::1\n           10.0.0.0/24\n           10.0.0.2/32\n           173.245.48.0/20\n           2400:cb00::/32\n"
 
 	if !strings.HasSuffix(got, want) || !strings.HasPrefix(got, "# Managed by Hostashi") {
@@ -34,8 +34,23 @@ func TestRender(t *testing.T) {
 	}
 
 	// The order of the input does not change the file.
-	if string(Render(pfx("10.0.0.2/32", "2400:cb00::/32", "173.245.48.0/20", "10.0.0.0/24"))) != got {
+	if string(Render(pfx("10.0.0.2/32", "2400:cb00::/32", "173.245.48.0/20", "10.0.0.0/24"), nil)) != got {
 		t.Error("the file depends on the order")
+	}
+}
+
+func TestRenderNeverBan(t *testing.T) {
+	// The never-block list alone writes the file; an entry that is also a
+	// trusted proxy appears once.
+	got := string(Render(pfx("173.245.48.0/20"), pfx("198.51.100.7/32", "2001:db8:1::/48", "173.245.48.0/20")))
+	want := "ignoreip = 127.0.0.0/8 ::1\n           173.245.48.0/20\n           198.51.100.7/32\n           2001:db8:1::/48\n"
+
+	if !strings.HasSuffix(got, want) || !strings.Contains(got, "never-block list") {
+		t.Errorf("file:\n%s", got)
+	}
+
+	if Render(nil, pfx("198.51.100.7/32")) == nil {
+		t.Error("never-block list alone wrote no file")
 	}
 }
 
@@ -45,11 +60,11 @@ func TestSync(t *testing.T) {
 	reloads := 0
 	f := &File{Path: path, Reload: func(context.Context) error { reloads++; return nil }}
 
-	if changed, err := f.Sync(ctx, nil); err != nil || changed || reloads != 0 {
+	if changed, err := f.Sync(ctx, nil, nil); err != nil || changed || reloads != 0 {
 		t.Fatalf("nothing to do: %v %v %d", changed, err, reloads)
 	}
 
-	if changed, err := f.Sync(ctx, pfx("173.245.48.0/20")); err != nil || !changed || reloads != 1 {
+	if changed, err := f.Sync(ctx, pfx("173.245.48.0/20"), nil); err != nil || !changed || reloads != 1 {
 		t.Fatalf("first write: %v %v %d", changed, err, reloads)
 	}
 
@@ -57,11 +72,11 @@ func TestSync(t *testing.T) {
 		t.Fatalf("file: %v %v", fi, err)
 	}
 
-	if changed, err := f.Sync(ctx, pfx("173.245.48.0/20")); err != nil || changed || reloads != 1 {
+	if changed, err := f.Sync(ctx, pfx("173.245.48.0/20"), nil); err != nil || changed || reloads != 1 {
 		t.Fatalf("same set reloaded: %v %v %d", changed, err, reloads)
 	}
 
-	if changed, err := f.Sync(ctx, nil); err != nil || !changed || reloads != 2 {
+	if changed, err := f.Sync(ctx, nil, nil); err != nil || !changed || reloads != 2 {
 		t.Fatalf("removal: %v %v %d", changed, err, reloads)
 	}
 
@@ -72,7 +87,7 @@ func TestSync(t *testing.T) {
 	// A failed reload is reported; the file is written, so the next sync
 	// does not reload again for the same set.
 	f.Reload = func(context.Context) error { return errors.New("fail2ban is not running") }
-	if changed, err := f.Sync(ctx, pfx("10.0.0.2/32")); err == nil || !changed {
+	if changed, err := f.Sync(ctx, pfx("10.0.0.2/32"), nil); err == nil || !changed {
 		t.Fatalf("reload error lost: %v %v", changed, err)
 	}
 
@@ -82,7 +97,7 @@ func TestSync(t *testing.T) {
 
 	// A file that cannot be written leaves the old one.
 	f = &File{Path: filepath.Join(t.TempDir(), "missing", "x.local")}
-	if _, err := f.Sync(ctx, pfx("10.0.0.2/32")); err == nil {
+	if _, err := f.Sync(ctx, pfx("10.0.0.2/32"), nil); err == nil {
 		t.Error("write into a missing directory succeeded")
 	}
 }
