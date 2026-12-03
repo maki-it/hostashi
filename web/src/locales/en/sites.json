@@ -29,7 +29,7 @@
       "services": "Services",
       "limits": "Limits",
       "logs": "Logs",
-      "realip": "Visitor address",
+      "realip": "Real IP",
       "nginx": "nginx"
     }
   },

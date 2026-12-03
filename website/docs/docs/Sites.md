@@ -48,7 +48,7 @@ Upload your files with SFTP ([SSH and SFTP](SSH-and-SFTP.md)) or the [file manag
 | Tab | What you do there |
 |-----|-------------------|
 | Overview | state, display name, [copy and staging](Staging-and-copies.md), [move to another pool](Moving-a-site.md), availability (enable, disable), delete |
-| Domains & HTTPS | domains, certificate, HSTS, [security headers](Security-headers.md), [real visitor address](Real-visitor-address.md) |
+| Domains & HTTPS | domains, certificate, HSTS, [security headers](Security-headers.md), [real IP](Real-visitor-address.md) |
 | Access | [IP rules and password protection](Access-protection.md) |
 | Web | web root folder, single-page app fallback, asset caching; the app, proxy or redirect settings; search engines (noindex); [changing the type](Site-types.md#change-the-type) |
 | Files | the [file manager](File-manager.md) |

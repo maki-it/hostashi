@@ -4,7 +4,7 @@ tags:
   - Security
 ---
 
-# Real visitor address
+# Real IP
 
 **For:** everyone who can change the site; own proxy addresses only admins.
 { .hs-for }
@@ -15,8 +15,8 @@ With the setting on, nginx takes the visitor's address from a header, but only f
 
 ## Switch it on
 
-1. Open the site and go to the **Operations › Visitor address** tab.
-2. Under **Real visitor address**, tick **This site is behind a proxy or CDN**.
+1. Open the site and go to the **Operations › Real IP** tab.
+2. Under **Real IP**, tick **This site is behind a proxy or CDN**.
 3. Choose the proxies to trust:
    - **Cloudflare** trusts Cloudflare's published edge ranges. The card shows how many there are and from which day the list is.
    - **Own proxies** are addresses or ranges of your own load balancer or another CDN, one per line, at most 256.
@@ -58,7 +58,7 @@ fail2ban never bans a trusted proxy, because a ban of one Cloudflare edge would 
 
 ## The panel's own address
 
-If the panel's host name is behind a proxy too, admins set the same on the [**System**](System-settings.md) page under **Real visitor address of the panel**. The panel's audit log, its login limiter and the panel allowlist then see the visitor's address.
+If the panel's host name is behind a proxy too, admins set the same on the [**System**](System-settings.md) page under **Real IP of the panel**. The panel's audit log, its login limiter and the panel allowlist then see the visitor's address.
 
 ## How the Cloudflare list stays current
 

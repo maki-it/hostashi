@@ -1,7 +1,7 @@
 {
   "settings": {
     "title": "Access protection",
-    "intro": "nginx checks these rules before the site sees a request, for every file and page. Let's Encrypt still reaches the site, so certificates keep renewing. Behind a CDN such as Cloudflare, switch on the <a>real visitor address</a> under Operations first, or the rules see the CDN instead of the visitor.",
+    "intro": "nginx checks these rules before the site sees a request, for every file and page. Let's Encrypt still reaches the site, so certificates keep renewing. Behind a CDN such as Cloudflare, switch on <a>Real IP</a> under Operations first, or the rules see the CDN instead of the visitor.",
     "ipRule": "IP rule",
     "everybody": "Everybody may visit",
     "allow": "Only these addresses may visit",
