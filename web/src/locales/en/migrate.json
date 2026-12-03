@@ -139,7 +139,8 @@
     "pythonStopped": "The app stays stopped. After the final sync, install its packages into ~/.venv over SSH and set its start command on the site's Web tab.",
     "filesTitle": "Files and databases",
     "dnsTitle": "DNS switch",
-    "space": "Space of the home"
+    "space": "Space of the home",
+    "leftoversTitle": "Clean up"
   },
   "create": {
     "confirmChecked": "Confirm that you checked the points above.",
@@ -307,5 +308,26 @@
       "usage_other": "{{done}} of {{total}} site users"
     },
     "home": "Now: <code>/home/{{user}}</code>, {{files}} files, {{size}} so far"
+  },
+  "leftovers": {
+    "loading": "Looking for leftovers…",
+    "none": "The import left nothing behind in this site's home.",
+    "intro": "The import left these in the site's home. Only what Hostashi created during the import is listed; the web root and other files of the site are never touched.",
+    "list": "Leftovers of the import of {{site}}",
+    "kindImport": "Imported files not in use",
+    "kindDumps": "Database dumps of the old server",
+    "kindWebroot": "Web root before the import",
+    "kindWPConfig": "wp-config.php before Hostashi changed it",
+    "size_one": "{{files}} file, {{size}}",
+    "size_other": "{{files}} files, {{size}}",
+    "button": "Remove chosen leftovers ({{size}})",
+    "confirmLabel": "Remove leftovers of {{site}}",
+    "warn_one": "{{count}} entry ({{size}}) is deleted for good. Backups of the site keep older copies.",
+    "warn_other": "{{count}} entries ({{size}}) are deleted for good. Backups of the site keep older copies.",
+    "confirm_one": "Delete {{count}} entry",
+    "confirm_other": "Delete {{count}} entries",
+    "removing": "Deleting…",
+    "removed_one": "{{count}} leftover removed.",
+    "removed_other": "{{count}} leftovers removed."
   }
 }

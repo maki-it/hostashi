@@ -188,6 +188,14 @@ func (s *stubImports) Activate(_ context.Context, site string) (agentapi.CloudPa
 	return agentapi.CloudPanelActivated{Site: site, Previous: "htdocs-before-import-20261119-120000"}, nil
 }
 
+func (s *stubImports) Leftovers(_ context.Context, _ string) ([]agentapi.CloudPanelLeftover, error) {
+	return []agentapi.CloudPanelLeftover{{Path: "htdocs-before-import-20261119-120000", Kind: agentapi.LeftoverWebRoot, Bytes: 4096, Files: 2}}, nil
+}
+
+func (s *stubImports) RemoveLeftovers(_ context.Context, _ string, paths []string) ([]string, error) {
+	return paths, nil
+}
+
 func (s *stubImports) Get(_ context.Context, id string) (agentapi.CloudPanelImport, error) {
 	if id != "0123456789abcdef" {
 		return agentapi.CloudPanelImport{}, &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "no such import"}
@@ -368,6 +376,35 @@ func TestCloudPanelSitesOverHTTP(t *testing.T) {
 		t.Fatalf("activate without import: %d %s", rec.Code, rec.Body)
 	}
 
+	// Leftovers: read with a read token, removed only with the site's name.
+	const leftovers = "/api/v1/migrations/cloudpanel/sites/shop/leftovers"
+
+	if rec := e.do(t, reqOpts{method: "GET", path: leftovers, header: read}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"kind":"webroot"`) {
+		t.Fatalf("leftovers: %d %s", rec.Code, rec.Body)
+	}
+
+	rm := `{"paths":["cloudpanel-import-db","htdocs-before-import-20261119-120000"],"confirm":"shop"}`
+
+	if rec := e.do(t, reqOpts{method: "POST", path: leftovers + "/remove", body: rm, header: read}); rec.Code != http.StatusForbidden {
+		t.Fatalf("remove with read token: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "POST", path: leftovers + "/remove", body: rm, cookie: c}); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `"removed":["cloudpanel-import-db","htdocs-before-import-20261119-120000"]`) {
+		t.Fatalf("remove: %d %s", rec.Code, rec.Body)
+	}
+
+	for _, body := range []string{
+		`{"paths":["cloudpanel-import-db"],"confirm":"blog"}`,
+		`{"paths":["htdocs"],"confirm":"shop"}`,
+		`{"paths":["../x"],"confirm":"shop"}`,
+		`{"paths":[],"confirm":"shop"}`,
+	} {
+		if rec := e.do(t, reqOpts{method: "POST", path: leftovers + "/remove", body: body, cookie: c}); rec.Code != http.StatusUnprocessableEntity {
+			t.Errorf("remove %s: %d %s", body, rec.Code, rec.Body)
+		}
+	}
+
 	// The dumps of a finished import load as the databases' owner
 	// (ADR-0030); a database that does not exist here is reported.
 	const load = "/api/v1/migrations/cloudpanel/imports/0123456789abcdef/load"
@@ -400,8 +437,9 @@ func TestCloudPanelSitesOverHTTP(t *testing.T) {
 		t.Fatalf("load unknown import: %d %s", rec.Code, rec.Body)
 	}
 
+	// One more for the removed leftovers.
 	var n int
-	if err := e.st.RawCount(t.Context(), `SELECT count(*) FROM audit_log WHERE action LIKE ? AND action <> 'cloudpanel.report.upload'`, "cloudpanel.%", &n); err != nil || n != 5 {
+	if err := e.st.RawCount(t.Context(), `SELECT count(*) FROM audit_log WHERE action LIKE ? AND action <> 'cloudpanel.report.upload'`, "cloudpanel.%", &n); err != nil || n != 6 {
 		t.Fatalf("audit entries: %d %v", n, err)
 	}
 }

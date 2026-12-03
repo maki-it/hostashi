@@ -139,7 +139,8 @@
     "pythonStopped": "Die App bleibt gestoppt. Installier nach dem letzten Abgleich ihre Pakete per SSH in ~/.venv und setz ihren Startbefehl im Tab „Web“ der Site.",
     "filesTitle": "Dateien und Datenbanken",
     "dnsTitle": "DNS-Umstellung",
-    "space": "Speicher des Homes"
+    "space": "Speicher des Homes",
+    "leftoversTitle": "Aufräumen"
   },
   "create": {
     "confirmChecked": "Bestätige, dass du die Punkte oben geprüft hast.",
@@ -307,5 +308,26 @@
       "usage_other": "{{done}} von {{total}} Site-Benutzern"
     },
     "home": "Gerade: <code>/home/{{user}}</code>, bisher {{files}} Dateien, {{size}}"
+  },
+  "leftovers": {
+    "loading": "Reste werden gesucht …",
+    "none": "Der Import hat im Home dieser Site nichts zurückgelassen.",
+    "intro": "Der Import hat das hier im Home der Site zurückgelassen. Aufgeführt ist nur, was Hostashi beim Import angelegt hat; das Web-Root und andere Dateien der Site werden nie angefasst.",
+    "list": "Reste vom Import von {{site}}",
+    "kindImport": "Importierte Dateien, nicht in Verwendung",
+    "kindDumps": "Datenbank-Dumps vom alten Server",
+    "kindWebroot": "Web-Root vor dem Import",
+    "kindWPConfig": "wp-config.php, bevor Hostashi sie geändert hat",
+    "size_one": "{{files}} Datei, {{size}}",
+    "size_other": "{{files}} Dateien, {{size}}",
+    "button": "Ausgewählte Reste entfernen ({{size}})",
+    "confirmLabel": "Reste von {{site}} entfernen",
+    "warn_one": "{{count}} Eintrag ({{size}}) wird endgültig gelöscht. Backups der Site behalten ältere Kopien.",
+    "warn_other": "{{count}} Einträge ({{size}}) werden endgültig gelöscht. Backups der Site behalten ältere Kopien.",
+    "confirm_one": "{{count}} Eintrag löschen",
+    "confirm_other": "{{count}} Einträge löschen",
+    "removing": "Wird gelöscht …",
+    "removed_one": "{{count}} Rest entfernt.",
+    "removed_other": "{{count}} Reste entfernt."
   }
 }

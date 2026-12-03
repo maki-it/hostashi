@@ -98,6 +98,26 @@ func registerCloudPanel(s *agentrpc.Server, src *cpsource.Source, imp *cpimport.
 		return r, mapImportError(err)
 	})
 
+	agentrpc.Handle(s, agentapi.CloudPanelLeftovers, func(_ context.Context, _ agentrpc.Caller, req agentapi.CloudPanelLeftoversRequest) (agentapi.CloudPanelLeftoverList, error) {
+		if imp == nil {
+			return agentapi.CloudPanelLeftoverList{}, errNoCloudPanel
+		}
+
+		l, err := imp.Leftovers(req.Site)
+
+		return agentapi.CloudPanelLeftoverList{Leftovers: l}, mapImportError(err)
+	})
+
+	agentrpc.Handle(s, agentapi.CloudPanelLeftoversRm, func(_ context.Context, _ agentrpc.Caller, req agentapi.CloudPanelLeftoversRemoveRequest) (agentapi.CloudPanelLeftoversRemoved, error) {
+		if imp == nil {
+			return agentapi.CloudPanelLeftoversRemoved{}, errNoCloudPanel
+		}
+
+		r, err := imp.RemoveLeftovers(req.Site, req.Paths)
+
+		return agentapi.CloudPanelLeftoversRemoved{Removed: r}, mapImportError(err)
+	})
+
 	agentrpc.Handle(s, agentapi.CloudPanelImportGet, func(_ context.Context, _ agentrpc.Caller, req agentapi.CloudPanelImportGetRequest) (agentapi.CloudPanelImport, error) {
 		if imp == nil {
 			return agentapi.CloudPanelImport{}, errNoCloudPanel

@@ -52,6 +52,7 @@ Do this site by site.
 3. **Custom nginx.** Directives from the old site are shown once for checking. Check every line, then save them; they are active right away.
 4. **Final sync.** Shortly before the DNS switch, run the import again. Then choose **Use imported files as web root**.
 5. **DNS switch.** The panel shows the records to set for every domain: point them to this server and remove all other `A` and `AAAA` records. It asks all name servers of each domain's zone directly, so a resolver's cache does not delay the check, and once every one of them points the domains here it gets the certificate and turns on HTTPS. Lower long DNS TTLs to 300 seconds a day before, so the switch is quick.
+6. **Clean up the site.** Once the site works from this server, the **Clean up** card at the end lists what the import left in the site's home: the database dumps in `cloudpanel-import-db`, the web root from before the import (`htdocs-before-import-<time>`) and imported files that were never made the web root. Only these names are listed; the web root and the site's other files never are. Imported files not in use start unticked, since they may still wait for step 4. Type the site's name to delete the ticked entries for good. The dumps hold a full copy of the old databases, so do not keep them longer than needed.
 
 ## Node.js, Python and reverse proxy sites
 
@@ -61,7 +62,7 @@ Do this site by site.
 
 ## 5. Clean up
 
-When every site is switched:
+When every site is switched and cleaned up (step 6 above):
 
 - **Forget old server** in the panel, and remove the `authorized_keys` line and the read-only database user on the old server.
 - Turn the old server off.

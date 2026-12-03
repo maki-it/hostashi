@@ -324,3 +324,15 @@ export function migrationMessage(err: unknown): string {
   }
   return apiErrorText(err);
 }
+
+// Finishing an import: remove what the import left in the site's home.
+
+export type LeftoverKind = "import" | "dumps" | "webroot" | "wpconfig";
+export type Leftover = { path: string; kind: LeftoverKind; bytes: number; files: number; modified: string };
+
+const finishPath = (site: string) => "/migrations/cloudpanel/sites/" + encodeURIComponent(site);
+
+export const listLeftovers = async (site: string) =>
+  (await request<{ leftovers: Leftover[] }>("GET", finishPath(site) + "/leftovers")).leftovers;
+export const removeLeftovers = async (site: string, paths: string[], confirm: string) =>
+  (await request<{ removed: string[] }>("POST", finishPath(site) + "/leftovers/remove", { paths, confirm })).removed;

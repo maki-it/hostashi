@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -300,7 +301,117 @@ var (
 	CloudPanelImportGet   = agentrpc.Op[CloudPanelImportGetRequest, CloudPanelImport]{Name: "cloudpanel.import.get"}
 	CloudPanelImportList  = agentrpc.Op[CloudPanelImportListRequest, CloudPanelImports]{Name: "cloudpanel.import.list"}
 	CloudPanelActivate    = agentrpc.Op[CloudPanelActivateRequest, CloudPanelActivated]{Name: "cloudpanel.import.activate"}
+	CloudPanelLeftovers   = agentrpc.Op[CloudPanelLeftoversRequest, CloudPanelLeftoverList]{Name: "cloudpanel.import.leftovers"}
+	CloudPanelLeftoversRm = agentrpc.Op[CloudPanelLeftoversRemoveRequest, CloudPanelLeftoversRemoved]{Name: "cloudpanel.import.leftovers.remove"}
 )
+
+// Kinds of what an import leaves in a site's home.
+const (
+	LeftoverImport   = "import"   // CloudPanelImportDir, not made the web root
+	LeftoverDumps    = "dumps"    // CloudPanelImportDBDir
+	LeftoverWebRoot  = "webroot"  // the web root before an activation
+	LeftoverWPConfig = "wpconfig" // wp-config.php before the panel changed it
+)
+
+// MaxLeftovers bounds a removal request.
+const MaxLeftovers = 64
+
+// CloudPanelWPConfigBackupDir holds the copies of wp-config.php the panel
+// keeps before it changes the file, relative to the site's home.
+const CloudPanelWPConfigBackupDir = ".hostashi/import"
+
+var (
+	// leftoverWebRootRe is a web root kept by an activation:
+	// htdocs-before-import-<UTC time>.
+	leftoverWebRootRe = regexp.MustCompile(`^htdocs-before-import-[0-9]{8}-[0-9]{6}$`)
+	// LeftoverWPConfigRe is a kept wp-config.php, below
+	// CloudPanelWPConfigBackupDir.
+	LeftoverWPConfigRe = regexp.MustCompile(`^wp-config-[0-9]{8}T[0-9]{6}Z\.php$`)
+)
+
+// LeftoverKind returns the kind of a path relative to a site's home, or ""
+// if the path is not one an import leaves behind. Only these paths can be
+// listed or removed; the web root and the site's own files never match.
+func LeftoverKind(path string) string {
+	switch {
+	case path == CloudPanelImportDir:
+		return LeftoverImport
+	case path == CloudPanelImportDBDir:
+		return LeftoverDumps
+	case leftoverWebRootRe.MatchString(path):
+		return LeftoverWebRoot
+	case strings.HasPrefix(path, CloudPanelWPConfigBackupDir+"/") && LeftoverWPConfigRe.MatchString(strings.TrimPrefix(path, CloudPanelWPConfigBackupDir+"/")):
+		return LeftoverWPConfig
+	}
+
+	return ""
+}
+
+// CloudPanelLeftoversRequest lists what imports left in a site's home.
+type CloudPanelLeftoversRequest struct {
+	Site string `json:"site"`
+}
+
+// Validate checks the site name.
+func (r CloudPanelLeftoversRequest) Validate() error { return ValidateSiteUser(r.Site) }
+
+// CloudPanelLeftover is one entry an import left in a site's home. Bytes
+// and Files count the whole tree; Files counts regular files only.
+type CloudPanelLeftover struct {
+	Path     string    `json:"path"` // relative to the site's home
+	Kind     string    `json:"kind"`
+	Bytes    int64     `json:"bytes"`
+	Files    int64     `json:"files"`
+	Modified time.Time `json:"modified"`
+}
+
+// CloudPanelLeftoverList holds the leftovers of a site, sorted by path.
+type CloudPanelLeftoverList struct {
+	Leftovers []CloudPanelLeftover `json:"leftovers"`
+}
+
+// CloudPanelLeftoversRemoveRequest removes leftovers of a site.
+type CloudPanelLeftoversRemoveRequest struct {
+	Site  string   `json:"site"`
+	Paths []string `json:"paths"`
+}
+
+// Validate checks the site and that every path is a leftover, once.
+func (r CloudPanelLeftoversRemoveRequest) Validate() error {
+	if err := ValidateSiteUser(r.Site); err != nil {
+		return err
+	}
+
+	if len(r.Paths) == 0 {
+		return errors.New("paths: name at least one")
+	}
+
+	if len(r.Paths) > MaxLeftovers {
+		return fmt.Errorf("paths: at most %d", MaxLeftovers)
+	}
+
+	seen := map[string]bool{}
+
+	for _, p := range r.Paths {
+		if LeftoverKind(p) == "" {
+			return fmt.Errorf("path %q: not something an import leaves behind", p)
+		}
+
+		if seen[p] {
+			return fmt.Errorf("path %q: named twice", p)
+		}
+
+		seen[p] = true
+	}
+
+	return nil
+}
+
+// CloudPanelLeftoversRemoved names the removed paths; a path that was gone
+// already counts as removed.
+type CloudPanelLeftoversRemoved struct {
+	Removed []string `json:"removed"`
+}
 
 // CloudPanelActivateRequest makes a site's imported files its web root.
 type CloudPanelActivateRequest struct {
