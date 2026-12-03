@@ -10,6 +10,10 @@
 // symlinks. The caller runs this as the site user (the import job drops its
 // root rights first), so files land owned by that user without a chown.
 //
+// Directories are walked one after another; the files of a run are fetched
+// by a few workers at once over the same SFTP session, so a tree of many
+// small files does not wait one round trip after the other.
+//
 // A run mirrors the old tree: files with the same size and modification
 // time are kept, changed files are replaced through a temporary name and a
 // rename, and local entries the old tree no longer has are removed. The
@@ -27,6 +31,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/pkg/sftp"
@@ -65,16 +70,23 @@ type Limits struct {
 	// (default 2 s) while the copy runs, from the copying goroutine.
 	Progress      func(Stats)
 	ProgressEvery time.Duration
+	// Workers is how many files are fetched at the same time (default
+	// DefaultWorkers).
+	Workers int
 }
 
 // Defaults. web2's largest site has a few hundred thousand files [E].
 const (
 	DefaultMaxEntries = 5_000_000
 	DefaultMaxDepth   = 128
-	maxName           = 255
-	maxPath           = 4096
-	maxSkippedListed  = 100
-	tmpPrefix         = ".hostashi-import-"
+	// DefaultWorkers files in flight hide most of the round trips of small
+	// files; a large file already keeps up to 64 reads in flight itself,
+	// which bounds the buffers to about 8 × 64 × 32 KiB [E].
+	DefaultWorkers   = 8
+	maxName          = 255
+	maxPath          = 4096
+	maxSkippedListed = 100
+	tmpPrefix        = ".hostashi-import-"
 )
 
 // Stats counts what one run did.
@@ -124,21 +136,62 @@ func Copy(ctx context.Context, r Remote, src string, dst int, lim Limits) (Stats
 		lim.ProgressEvery = 2 * time.Second
 	}
 
-	c := &copier{ctx: ctx, r: r, owner: owner, lim: lim, st: Stats{SkippedPaths: []string{}}, last: time.Now()}
+	if lim.Workers <= 0 {
+		lim.Workers = DefaultWorkers
+	}
+
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	c := &copier{
+		ctx: ctx, cancel: cancel, r: r, owner: owner, lim: lim,
+		sem: make(chan struct{}, lim.Workers), st: Stats{SkippedPaths: []string{}}, last: time.Now(),
+	}
 
 	err = c.dir(src, "", dst, 0)
+
+	// A worker's error stops the walk through the shared context; report
+	// that error, not the cancel it caused.
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.failed != nil {
+		err = c.failed
+	}
 
 	return c.st, err
 }
 
 type copier struct {
 	ctx     context.Context //nolint:containedctx // one run, one context
+	cancel  context.CancelFunc
 	r       Remote
 	owner   uint32
 	lim     Limits
-	entries int
-	st      Stats
-	last    time.Time // of the last progress report
+	entries int           // walk only
+	last    time.Time     // of the last progress report, walk only
+	sem     chan struct{} // one slot per file in flight
+
+	mu     sync.Mutex // guards st and failed, shared with the workers
+	st     Stats
+	failed error // the first error of a worker
+}
+
+// count changes the stats under the lock.
+func (c *copier) count(f func(*Stats)) {
+	c.mu.Lock()
+	f(&c.st)
+	c.mu.Unlock()
+}
+
+// fail keeps the first error of a worker and stops the run.
+func (c *copier) fail(err error) {
+	c.mu.Lock()
+	if c.failed == nil {
+		c.failed = err
+	}
+	c.mu.Unlock()
+	c.cancel()
 }
 
 // tick reports the counts if a report is due.
@@ -148,7 +201,11 @@ func (c *copier) tick() {
 	}
 
 	c.last = time.Now()
+
+	c.mu.Lock()
 	st := c.st
+	c.mu.Unlock()
+
 	st.SkippedPaths = nil
 	c.lim.Progress(st)
 }
@@ -158,10 +215,12 @@ func (c *copier) tick() {
 const beneath = unix.RESOLVE_BENEATH | unix.RESOLVE_NO_SYMLINKS | unix.RESOLVE_NO_MAGICLINKS
 
 func (c *copier) skip(rel, why string) {
-	c.st.Skipped++
-	if len(c.st.SkippedPaths) < maxSkippedListed {
-		c.st.SkippedPaths = append(c.st.SkippedPaths, orDot(rel)+": "+why)
-	}
+	c.count(func(st *Stats) {
+		st.Skipped++
+		if len(st.SkippedPaths) < maxSkippedListed {
+			st.SkippedPaths = append(st.SkippedPaths, orDot(rel)+": "+why)
+		}
+	})
 }
 
 // dir mirrors the remote directory rpath (rel below src) into the open
@@ -175,6 +234,12 @@ func (c *copier) dir(rpath, rel string, fd, depth int) error {
 	if err != nil {
 		return fmt.Errorf("read %s: %w", rpath, err)
 	}
+
+	// The files of this directory may still be in flight: they write into
+	// fd, which the caller closes, and prune must not see their temporary
+	// names. Wait for them on every way out.
+	var wg sync.WaitGroup
+	defer wg.Wait()
 
 	keep := make(map[string]bool, len(list))
 
@@ -207,15 +272,22 @@ func (c *copier) dir(rpath, rel string, fd, depth int) error {
 
 		c.tick()
 
-		if err := c.entry(path.Join(rpath, name), child, fd, fi, depth); err != nil {
+		if err := c.entry(path.Join(rpath, name), child, fd, fi, depth, &wg); err != nil {
 			return err
 		}
+	}
+
+	wg.Wait()
+	c.tick() // the files of this directory have landed
+
+	if err := c.ctx.Err(); err != nil {
+		return err
 	}
 
 	return c.prune(rel, fd, keep)
 }
 
-func (c *copier) entry(rpath, rel string, parent int, fi fs.FileInfo, depth int) error {
+func (c *copier) entry(rpath, rel string, parent int, fi fs.FileInfo, depth int, wg *sync.WaitGroup) error {
 	name := path.Base(rel)
 
 	if uid, ok := ownerOf(fi); !ok || uid != c.owner {
@@ -234,7 +306,7 @@ func (c *copier) entry(rpath, rel string, parent int, fi fs.FileInfo, depth int)
 		}
 		defer unix.Close(fd)
 
-		c.st.Dirs++
+		c.count(func(st *Stats) { st.Dirs++ })
 
 		if err := c.dir(rpath, rel, fd, depth+1); err != nil {
 			return err
@@ -243,7 +315,7 @@ func (c *copier) entry(rpath, rel string, parent int, fi fs.FileInfo, depth int)
 		// Set at the end, so a read-only directory can still be filled.
 		return unix.Fchmod(fd, DirMode)
 	case 0:
-		return c.file(rpath, rel, parent, fi)
+		return c.file(rpath, rel, parent, fi, wg)
 	case fs.ModeSymlink:
 		return c.link(rpath, rel, parent, fi)
 	default:
@@ -281,14 +353,16 @@ func (c *copier) mkdir(parent int, name string) (int, error) {
 	return unix.Openat2(parent, name, how)
 }
 
-func (c *copier) file(rpath, rel string, parent int, fi fs.FileInfo) error {
+// file keeps an unchanged file on the walk and hands a changed one to a
+// worker, waiting for a free slot first.
+func (c *copier) file(rpath, rel string, parent int, fi fs.FileInfo, wg *sync.WaitGroup) error {
 	name := path.Base(rel)
 	mtime := fi.ModTime()
 
 	var st unix.Stat_t
 	if err := unix.Fstatat(parent, name, &st, unix.AT_SYMLINK_NOFOLLOW); err == nil &&
 		st.Mode&unix.S_IFMT == unix.S_IFREG && st.Size == fi.Size() && st.Mtim.Sec == mtime.Unix() {
-		c.st.Unchanged++
+		c.count(func(st *Stats) { st.Unchanged++ })
 
 		// A copy of an earlier run may still carry the old server's mode.
 		// The job runs as the site user, so this reaches its own files only.
@@ -300,6 +374,35 @@ func (c *copier) file(rpath, rel string, parent int, fi fs.FileInfo) error {
 
 		return nil
 	}
+
+	select {
+	case c.sem <- struct{}{}:
+	case <-c.ctx.Done():
+		return c.ctx.Err()
+	}
+
+	wg.Add(1)
+
+	go func() {
+		defer wg.Done()
+		defer func() { <-c.sem }()
+
+		if err := c.fetch(rpath, rel, parent, fi); err != nil {
+			c.fail(err)
+		}
+	}()
+
+	return nil
+}
+
+// fetch copies one remote file into parent. It runs on a worker.
+func (c *copier) fetch(rpath, rel string, parent int, fi fs.FileInfo) error {
+	if err := c.ctx.Err(); err != nil {
+		return err
+	}
+
+	name := path.Base(rel)
+	mtime := fi.ModTime()
 
 	f, err := c.r.Open(rpath)
 	if err != nil {
@@ -334,8 +437,10 @@ func (c *copier) file(rpath, rel string, parent int, fi fs.FileInfo) error {
 		return fmt.Errorf("%s: %w", rel, err)
 	}
 
-	c.st.Files++
-	c.st.Bytes += n
+	c.count(func(st *Stats) {
+		st.Files++
+		st.Bytes += n
+	})
 
 	return nil
 }
@@ -356,7 +461,7 @@ func (c *copier) link(rpath, rel string, parent int, fi fs.FileInfo) error {
 
 	buf := make([]byte, maxPath+1)
 	if n, err := unix.Readlinkat(parent, name, buf); err == nil && string(buf[:n]) == target {
-		c.st.Unchanged++
+		c.count(func(st *Stats) { st.Unchanged++ })
 
 		return nil
 	}
@@ -379,7 +484,7 @@ func (c *copier) link(rpath, rel string, parent int, fi fs.FileInfo) error {
 		return fmt.Errorf("%s: %w", rel, err)
 	}
 
-	c.st.Links++
+	c.count(func(st *Stats) { st.Links++ })
 
 	return nil
 }
@@ -445,7 +550,7 @@ func (c *copier) prune(rel string, fd int, keep map[string]bool) error {
 			return fmt.Errorf("remove %s: %w", path.Join(rel, name), err)
 		}
 
-		c.st.Deleted++
+		c.count(func(st *Stats) { st.Deleted++ })
 	}
 
 	return nil
