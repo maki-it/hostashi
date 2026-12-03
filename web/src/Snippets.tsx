@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { ListPlus, TextIndent } from "@phosphor-icons/react";
 import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatNginx } from "./nginxFormat";
 import { siteType, type Site } from "./sites";
-import { Button, Card, CodeBlock, Field, Notice } from "./ui";
+import { Button, Card, CodeBlock, Field, IconButton, Notice } from "./ui";
 import {
   getSnippets,
   setSnippets,
@@ -127,9 +128,12 @@ export function SnippetSettings({ site }: { site: Site }) {
                 <CodeBlock
                   label={t("siteApp.snippets.exampleLabel")}
                   actions={
-                    <Button small disabled={busy} onClick={() => setServer((v) => (v === "" || v.endsWith("\n") ? v : v + "\n") + proxyExample(target))}>
-                      {t("siteApp.snippets.insertExample")}
-                    </Button>
+                    <IconButton
+                      label={t("siteApp.snippets.insertExample")}
+                      icon={<ListPlus size={18} aria-hidden="true" />}
+                      disabled={busy}
+                      onClick={() => setServer((v) => (v === "" || v.endsWith("\n") ? v : v + "\n") + proxyExample(target))}
+                    />
                   }
                 >
                   {proxyExample(target)}
@@ -208,9 +212,12 @@ export function SnippetField({
         hint={hint}
         {...(lines ? { error: lines } : {})}
         actions={
-          <Button small disabled={value.trim() === ""} onClick={format} aria-label={t("siteApp.snippets.formatLabel", { field: label })}>
-            {t("siteApp.snippets.format")}
-          </Button>
+          <IconButton
+            label={t("siteApp.snippets.formatLabel", { field: label })}
+            icon={<TextIndent size={18} aria-hidden="true" />}
+            disabled={value.trim() === ""}
+            onClick={format}
+          />
         }
       >
         <textarea

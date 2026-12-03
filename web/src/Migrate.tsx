@@ -148,7 +148,7 @@ export function Migrate({ query = new URLSearchParams(), onQuery = () => undefin
 function CopyBlock({ label, text }: { label: string; text: string }) {
   const { t } = useTranslation();
   return (
-    <CodeBlock label={label} actions={<CopyButton text={text} label={t("migrate.copy", { what: label })} />}>
+    <CodeBlock label={label} actions={<CopyButton icon text={text} label={t("migrate.copy", { what: label })} />}>
       {text}
     </CodeBlock>
   );

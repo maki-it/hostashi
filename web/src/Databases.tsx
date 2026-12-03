@@ -383,7 +383,7 @@ function PasswordNotice({ creds, server, onClose }: { creds: Credentials; server
           </>
         )}
       </dl>
-      <Field label={tr("databases.secret.password")} actions={<CopyButton text={creds.password} label={tr("databases.secret.copy")} />}>
+      <Field label={tr("databases.secret.password")} actions={<CopyButton icon text={creds.password} label={tr("databases.secret.copy")} />}>
         <input
           readOnly
           value={creds.password}

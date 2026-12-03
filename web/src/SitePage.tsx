@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ArrowSquareOut } from "@phosphor-icons/react";
+import { ArrowSquareOut, MapPinPlus } from "@phosphor-icons/react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { formatDate } from "./format";
@@ -68,7 +68,7 @@ import { SecurityHeadersCard } from "./SecurityHeaders";
 import { HardeningCard } from "./Hardening";
 import { SSHSettings } from "./SSH";
 import { PermissionsResetCard } from "./PermissionsReset";
-import { AppliesAtOnce, Badge, Button, Card, Field, Notice, Switch } from "./ui";
+import { AppliesAtOnce, Badge, Button, Card, Field, IconButton, Notice, Switch } from "./ui";
 import { groupsForSite, SiteNav, type SiteGroup } from "./SiteNav";
 import { useUnsaved } from "./Unsaved";
 import { SiteUsageCard } from "./Usage";
@@ -1148,9 +1148,7 @@ function MaintenanceSettings({ site, onChange }: { site: Site; onChange: () => P
               label={t("sites.maintenance.allowed")}
               hint={t("sites.maintenance.allowedHint")}
               actions={
-                <Button small disabled={busy} onClick={() => void addMine()}>
-                  {t("sites.maintenance.addMine")}
-                </Button>
+                <IconButton label={t("sites.maintenance.addMine")} icon={<MapPinPlus size={18} aria-hidden="true" />} disabled={busy} onClick={() => void addMine()} />
               }
             >
               <textarea className="ui-input ui-textarea" value={allow} onChange={(e) => setAllow(e.target.value)} rows={3} autoComplete="off" spellCheck={false} />

@@ -18,7 +18,7 @@ export async function copyText(text: string): Promise<boolean> {
  * CopyButton copies a value and says "Copied" for a moment, also to screen
  * readers. Where the browser refuses, it asks to copy by hand.
  */
-export function CopyButton({ text, label }: { text: string; label: string }) {
+export function CopyButton({ text, label, icon = false }: { text: string; label: string; /** Only the icon, with label as tooltip: for field actions. */ icon?: boolean }) {
   const { t } = useTranslation();
   const [state, setState] = useState<"" | "copied" | "failed">("");
   useEffect(() => {
@@ -28,9 +28,15 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
   }, [state]);
   return (
     <span className="ui-copy-btn">
-      <button type="button" className="ui-btn ui-btn-sm" aria-label={label} onClick={() => void copyText(text).then((ok) => setState(ok ? "copied" : "failed"))}>
-        {state === "copied" ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-        {state === "copied" ? t("ui.copy.copied") : t("ui.copy.copy")}
+      <button
+        type="button"
+        className={icon ? "ui-icon-btn" : "ui-btn ui-btn-sm"}
+        aria-label={label}
+        {...(icon && { "data-tip": state === "copied" ? t("ui.copy.copied") : label })}
+        onClick={() => void copyText(text).then((ok) => setState(ok ? "copied" : "failed"))}
+      >
+        {state === "copied" ? <Check size={icon ? 18 : 14} aria-hidden="true" /> : <Copy size={icon ? 18 : 14} aria-hidden="true" />}
+        {!icon && (state === "copied" ? t("ui.copy.copied") : t("ui.copy.copy"))}
       </button>
       {state === "copied" && (
         <span role="status" className="ui-sr-only">

@@ -117,7 +117,7 @@ export function TotpEnrolment({
           <QRCode value={enrolment.uri} label={t("auth.totp.qr")} />
           <div className="ui-stack-tight">
             <p className="ui-flush">{t("auth.totp.cannotScan")}</p>
-            <CodeBlock label={t("auth.totp.key")} actions={<CopyButton text={enrolment.secret} label={t("auth.totp.copyKey")} />}>
+            <CodeBlock label={t("auth.totp.key")} actions={<CopyButton icon text={enrolment.secret} label={t("auth.totp.copyKey")} />}>
               {groupKey(enrolment.secret)}
             </CodeBlock>
             <div className="ui-row">

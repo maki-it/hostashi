@@ -186,7 +186,7 @@ function CloneStarted({ started, onClose }: { started: CloneStart; onClose: () =
           <code>{started.access.user}</code>
         </dd>
       </dl>
-      <Field label={t("sites.clone.password")} actions={<CopyButton text={started.access.password} label={t("sites.clone.copyPassword")} />}>
+      <Field label={t("sites.clone.password")} actions={<CopyButton icon text={started.access.password} label={t("sites.clone.copyPassword")} />}>
         <input readOnly value={started.access.password} onFocus={(e) => e.currentTarget.select()} autoComplete="off" spellCheck={false} className="ui-input ui-mono" />
       </Field>
       <div className="ui-row">

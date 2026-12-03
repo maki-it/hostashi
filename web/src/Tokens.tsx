@@ -280,7 +280,7 @@ function SecretNotice({ token, onClose }: { token: CreatedToken; onClose: () => 
         {t("tokens.secret.title")}
       </h2>
       <p className="ui-flush">{t("tokens.secret.text", { name: token.name })}</p>
-      <Field label={t("tokens.secret.token")} actions={<CopyButton text={token.token} label={t("tokens.secret.copy")} />}>
+      <Field label={t("tokens.secret.token")} actions={<CopyButton icon text={token.token} label={t("tokens.secret.copy")} />}>
         <input
           readOnly
           value={token.token}

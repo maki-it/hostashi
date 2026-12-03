@@ -406,7 +406,7 @@ export function ChangePrimaryCard({ site, onClose, onSaved }: { site: Site; onCl
           </ul>
           {!(wordPress && rewrite) && (
             <>
-              <CodeBlock label={t("siteDomains.change.appAddress")} actions={<CopyButton text={wp} label={t("siteDomains.change.copy")} />}>
+              <CodeBlock label={t("siteDomains.change.appAddress")} actions={<CopyButton icon text={wp} label={t("siteDomains.change.copy")} />}>
                 {wp}
               </CodeBlock>
             </>

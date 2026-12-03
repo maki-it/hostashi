@@ -370,7 +370,6 @@
       "ssh": "SSH",
       "panel": "Panel",
       "addSSH": "Meine Adresse zu SSH hinzufügen",
-      "addMine": "Meine Adresse hinzufügen",
       "addPanel": "Meine Adresse zum Panel hinzufügen"
     },
     "ports": {

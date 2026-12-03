@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Plus, Trash } from "@phosphor-icons/react";
+import { MapPinPlus, Plus, Trash } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { ApiError } from "./api";
@@ -322,9 +322,7 @@ function Editor({ fw, reload, flash, setFlash }: EditorProps) {
               <Field
                 label={t("server.firewall.allow.ssh")}
                 actions={
-                  <Button small icon={<Plus size={14} aria-hidden="true" />} aria-label={t("server.firewall.allow.addSSH")} onClick={() => addMine(ssh, setSSH)}>
-                    {t("server.firewall.allow.addMine")}
-                  </Button>
+                  <IconButton label={t("server.firewall.allow.addSSH")} icon={<MapPinPlus size={18} aria-hidden="true" />} onClick={() => addMine(ssh, setSSH)} />
                 }
               >
                 <textarea className="ui-input ui-textarea ui-mono" value={ssh} onChange={(e) => setSSH(e.target.value)} rows={3} spellCheck={false} />
@@ -334,9 +332,7 @@ function Editor({ fw, reload, flash, setFlash }: EditorProps) {
               <Field
                 label={t("server.firewall.allow.panel")}
                 actions={
-                  <Button small icon={<Plus size={14} aria-hidden="true" />} aria-label={t("server.firewall.allow.addPanel")} onClick={() => addMine(panel, setPanel)}>
-                    {t("server.firewall.allow.addMine")}
-                  </Button>
+                  <IconButton label={t("server.firewall.allow.addPanel")} icon={<MapPinPlus size={18} aria-hidden="true" />} onClick={() => addMine(panel, setPanel)} />
                 }
               >
                 <textarea

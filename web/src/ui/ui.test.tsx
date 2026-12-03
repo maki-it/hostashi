@@ -94,41 +94,43 @@ describe("Field", () => {
     expect(screen.getByLabelText("Name")).not.toHaveAttribute("aria-describedby");
   });
 
-  it("puts its actions on the label's line, before the control", () => {
+  it("puts its actions inside the field, after the control", () => {
     render(
-      <Field label="Token" hint="Shown once." actions={<CopyButton text="hs_secret" label="Copy the token" />}>
+      <Field label="Token" hint="Shown once." actions={<CopyButton icon text="hs_secret" label="Copy the token" />}>
         <input className="ui-input" readOnly value="hs_secret" />
       </Field>,
     );
     const input = screen.getByLabelText("Token");
     const button = screen.getByRole("button", { name: "Copy the token" });
-    expect(button.closest(".ui-field-head")).toContainElement(screen.getByText("Token"));
-    // Keyboard order: the action comes before the field it works on.
-    expect(button.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(button.closest(".ui-field-control")).toContainElement(input);
+    expect(button).toHaveAttribute("data-tip", "Copy the token");
+    expect(button).not.toHaveTextContent("Copy");
+    // Keyboard order: the field first, then what works on it.
+    expect(input.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(input).toHaveAccessibleDescription("Shown once.");
   });
 
-  it("has no head row without actions", () => {
+  it("has no wrapper without actions", () => {
     const { container } = render(
       <Field label="Name">
         <input />
       </Field>,
     );
-    expect(container.querySelector(".ui-field-head")).toBeNull();
+    expect(container.querySelector(".ui-field-control")).toBeNull();
   });
 });
 
 describe("CodeBlock", () => {
-  it("names the block and shows its actions above it", () => {
+  it("names the block and puts its actions inside it", () => {
     render(
-      <CodeBlock label="Public key" actions={<CopyButton text="ssh-ed25519 AAAA" label="Copy the public key" />}>
+      <CodeBlock label="Public key" actions={<CopyButton icon text="ssh-ed25519 AAAA" label="Copy the public key" />}>
         ssh-ed25519 AAAA
       </CodeBlock>,
     );
     const block = screen.getByLabelText("Public key");
     expect(block.tagName).toBe("PRE");
     expect(block).toHaveTextContent("ssh-ed25519 AAAA");
-    expect(screen.getByRole("button", { name: "Copy the public key" }).closest(".ui-field-head")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Copy the public key" }).closest(".ui-field-control")).toContainElement(block);
   });
 
   it("shows a visible heading when given one", () => {
@@ -147,6 +149,15 @@ describe("CopyButton", () => {
     render(<CopyButton text="hello" label="Copy greeting" />);
     await user.click(screen.getByRole("button", { name: "Copy greeting" }));
     expect(await navigator.clipboard.readText()).toBe("hello");
+    expect(screen.getByRole("status")).toHaveTextContent("Copied");
+  });
+
+  it("shows only the icon and says Copied in its tooltip", async () => {
+    const user = userEvent.setup();
+    render(<CopyButton icon text="hello" label="Copy greeting" />);
+    const button = screen.getByRole("button", { name: "Copy greeting" });
+    await user.click(button);
+    expect(button).toHaveAttribute("data-tip", "Copied");
     expect(screen.getByRole("status")).toHaveTextContent("Copied");
   });
 });

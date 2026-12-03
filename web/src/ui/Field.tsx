@@ -13,9 +13,9 @@ type FieldProps = {
   hint?: ReactNode;
   error?: string;
   /**
-   * Small buttons that work on this field's value (copy, format, add my
-   * address). They sit on the label's line, at the right, so the space
-   * below the field stays for the form's own buttons.
+   * Icon buttons that work on this field's value (copy, format, add my
+   * address). They sit inside the field at the right, so the space below
+   * the field stays for the form's own buttons.
    */
   actions?: ReactNode;
   /** One input, select or textarea; the field wires id, hint and error to it. */
@@ -36,15 +36,15 @@ export function Field({ label, hint, error, actions, children }: FieldProps) {
   });
   return (
     <div className="ui-field">
+      <label htmlFor={id}>{label}</label>
       {actions !== undefined ? (
-        <div className="ui-field-head">
-          <label htmlFor={id}>{label}</label>
+        <div className="ui-field-control">
+          {control}
           <div className="ui-field-actions">{actions}</div>
         </div>
       ) : (
-        <label htmlFor={id}>{label}</label>
+        control
       )}
-      {control}
       {hint !== undefined && (
         <p className="ui-hint" id={hintId}>
           {hint}
@@ -62,26 +62,31 @@ export function Field({ label, hint, error, actions, children }: FieldProps) {
 type CodeBlockProps = {
   /** Accessible name of the block. */
   label: string;
-  /** A visible heading on the actions' line; without one the actions sit alone at the right. */
+  /** A visible heading above the block. */
   heading?: ReactNode;
   actions?: ReactNode;
   scroll?: boolean;
   children: ReactNode;
 };
 
-/** A command or piece of configuration to read or copy, with its actions above it at the right. */
+/** A command or piece of configuration to read or copy, with its icon actions inside it at the right. */
 export function CodeBlock({ label, heading, actions, scroll = false, children }: CodeBlockProps) {
+  const pre = (
+    <pre className={scroll ? "ui-code ui-code-scroll" : "ui-code"} aria-label={label}>
+      {children}
+    </pre>
+  );
   return (
     <div className="ui-field">
-      {(heading !== undefined || actions !== undefined) && (
-        <div className="ui-field-head">
-          {heading !== undefined && <span className="ui-field-label">{heading}</span>}
-          {actions !== undefined && <div className="ui-field-actions">{actions}</div>}
+      {heading !== undefined && <span className="ui-field-label">{heading}</span>}
+      {actions !== undefined ? (
+        <div className="ui-field-control">
+          {pre}
+          <div className="ui-field-actions">{actions}</div>
         </div>
+      ) : (
+        pre
       )}
-      <pre className={scroll ? "ui-code ui-code-scroll" : "ui-code"} aria-label={label}>
-        {children}
-      </pre>
     </div>
   );
 }

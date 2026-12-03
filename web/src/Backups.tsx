@@ -469,7 +469,7 @@ function TargetCard({ info, onSaved }: { info: BackupInfo; onSaved: (i: BackupIn
                       components={{ code: <code className="ui-confirm-phrase" /> }}
                     />
                   }
-                  {...(phrase && { actions: <CopyButton text={phrase} label={t("backups.target.moveCopy", { name: phrase })} /> })}
+                  {...(phrase && { actions: <CopyButton icon text={phrase} label={t("backups.target.moveCopy", { name: phrase })} /> })}
                 >
                   <input className="ui-input ui-mono" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
                 </Field>
@@ -490,7 +490,7 @@ function TargetCard({ info, onSaved }: { info: BackupInfo; onSaved: (i: BackupIn
               <Trans i18nKey="backups.target.addKey" components={{ code: <code /> }} />
               {savedStorageBox && <> {t("backups.target.addKeyStorageBox")}</>}
             </p>
-            <CodeBlock label={t("backups.target.publicKey")} actions={<CopyButton text={info.publicKey} label={t("backups.target.copyKey")} />}>
+            <CodeBlock label={t("backups.target.publicKey")} actions={<CopyButton icon text={info.publicKey} label={t("backups.target.copyKey")} />}>
               {info.publicKey}
             </CodeBlock>
           </div>

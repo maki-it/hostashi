@@ -363,7 +363,7 @@ function PasswordNotice({ site, secret, onClose }: { site: Site; secret: { user:
           <code>{secret.user}</code>
         </dd>
       </dl>
-      <Field label={t("siteAccess.settings.password")} actions={<CopyButton text={secret.password} label={t("siteAccess.secret.copy")} />}>
+      <Field label={t("siteAccess.settings.password")} actions={<CopyButton icon text={secret.password} label={t("siteAccess.secret.copy")} />}>
         <input
           readOnly
           value={secret.password}

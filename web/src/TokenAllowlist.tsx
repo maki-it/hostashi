@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Plus } from "@phosphor-icons/react";
+import { MapPinPlus } from "@phosphor-icons/react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { parseList } from "./firewall";
 import { getTokenAllowlist, setTokenAllowlist, tokenMessage } from "./tokens";
-import { Button, Card, Field, Notice } from "./ui";
+import { Button, Card, Field, IconButton, Notice } from "./ui";
 
 // TokenAllowlistCard limits where API tokens may be used from (ADR-0018).
 // It is not part of the firewall: it applies at once, has no rollback and
@@ -67,9 +67,7 @@ export function TokenAllowlistCard({ clientIp }: { clientIp?: string | undefined
               label={t("tokens.allowlist.label")}
               {...(clientIp && {
                 actions: (
-                  <Button small icon={<Plus size={14} aria-hidden="true" />} onClick={() => add(clientIp)}>
-                    {t("tokens.allowlist.addMine")}
-                  </Button>
+                  <IconButton label={t("tokens.allowlist.addMine")} icon={<MapPinPlus size={18} aria-hidden="true" />} onClick={() => add(clientIp)} />
                 ),
               })}
             >

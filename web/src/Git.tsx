@@ -557,7 +557,7 @@ function KeysCard({ site, git, onChange }: { site: Site; git: GitSetting; onChan
   return (
     <Card title={t("git.keys.title")}>
       <div className="ui-stack">
-        <Field label={t("git.keys.deployKey")} hint={t("git.keys.deployKeyHint")} actions={<CopyButton text={git.publicKey} label={t("git.keys.copy")} />}>
+        <Field label={t("git.keys.deployKey")} hint={t("git.keys.deployKeyHint")} actions={<CopyButton icon text={git.publicKey} label={t("git.keys.copy")} />}>
           <input readOnly value={git.publicKey} onFocus={(e) => e.currentTarget.select()} className="ui-input ui-mono" spellCheck={false} />
         </Field>
         {!replacing && (
@@ -674,10 +674,10 @@ function WebhookCard({ site, git, onChange }: { site: Site; git: GitSetting; onC
           <section className="ui-card ui-card-body ui-stack ui-attention" aria-label={t("git.webhook.secretLabel")}>
             <strong>{t("git.webhook.enterNow")}</strong>
             <p className="ui-flush">{t("git.webhook.once")}</p>
-            <Field label={t("git.webhook.url")} actions={<CopyButton text={address(shown.path)} label={t("git.webhook.copyAddress")} />}>
+            <Field label={t("git.webhook.url")} actions={<CopyButton icon text={address(shown.path)} label={t("git.webhook.copyAddress")} />}>
               <input readOnly value={address(shown.path)} onFocus={(e) => e.currentTarget.select()} className="ui-input ui-mono" spellCheck={false} />
             </Field>
-            <Field label={t("git.webhook.secret")} actions={<CopyButton text={shown.secret} label={t("git.webhook.copySecret")} />}>
+            <Field label={t("git.webhook.secret")} actions={<CopyButton icon text={shown.secret} label={t("git.webhook.copySecret")} />}>
               <input readOnly value={shown.secret} onFocus={(e) => e.currentTarget.select()} className="ui-input ui-mono" spellCheck={false} />
             </Field>
             <div className="ui-row">
@@ -688,7 +688,7 @@ function WebhookCard({ site, git, onChange }: { site: Site; git: GitSetting; onC
           </section>
         ) : git.webhook ? (
           <>
-            <Field label={t("git.webhook.url")} actions={<CopyButton text={address(git.webhookPath)} label={t("git.webhook.copyAddress")} />}>
+            <Field label={t("git.webhook.url")} actions={<CopyButton icon text={address(git.webhookPath)} label={t("git.webhook.copyAddress")} />}>
               <input readOnly value={address(git.webhookPath)} onFocus={(e) => e.currentTarget.select()} className="ui-input ui-mono" spellCheck={false} />
             </Field>
             <div className="ui-row">

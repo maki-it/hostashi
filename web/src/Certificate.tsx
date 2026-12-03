@@ -385,10 +385,8 @@ function CSRPanel({ name, csr, busy, onCreate, onUpload }: CSRPanelProps) {
         hint={t("certificate.csr.hint")}
         actions={
           <>
-            <CopyButton text={csr} label={t("certificate.csr.copy")} />
-            <Button small icon={<DownloadSimple size={14} aria-hidden="true" />} onClick={download}>
-              {t("certificate.csr.download")}
-            </Button>
+            <CopyButton icon text={csr} label={t("certificate.csr.copy")} />
+            <IconButton label={t("certificate.csr.download")} icon={<DownloadSimple size={18} aria-hidden="true" />} onClick={download} />
           </>
         }
       >
