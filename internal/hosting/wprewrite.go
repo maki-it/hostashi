@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
@@ -146,14 +147,53 @@ func (s *Service) RunWordPressRewrites(ctx context.Context) {
 	t := time.NewTicker(rewritePoll)
 	defer t.Stop()
 
-	for {
-		s.stepRewrites(ctx)
+	s.stepRewrites(ctx)
+	s.refreshPurgePlugins(ctx)
 
+	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
 		case <-s.rewriteKick:
+		}
+
+		s.stepRewrites(ctx)
+	}
+}
+
+// refreshPurgePlugins reads the WordPress state of every active PHP site
+// whose page cache has WordPress rules, once after the panel starts. A
+// must-use plugin from an older Hostashi is then replaced right after an
+// upgrade, not only when someone opens the site's WordPress tab.
+func (s *Service) refreshPurgePlugins(ctx context.Context) {
+	caches, err := s.st.AllPageCaches(ctx)
+	if err != nil {
+		s.log.ErrorContext(ctx, "refresh the WordPress plugins", "err", err)
+
+		return
+	}
+
+	all, err := s.st.Sites(ctx)
+	if err != nil {
+		s.log.ErrorContext(ctx, "refresh the WordPress plugins", "err", err)
+
+		return
+	}
+
+	for _, site := range all {
+		if ctx.Err() != nil {
+			return
+		}
+
+		pc, ok := caches[site.ID]
+		if !ok || !pc.Enabled || !slices.Contains(purgePresets, pc.Preset) ||
+			site.Type != store.SiteTypePHP || site.State != store.SiteActive {
+			continue
+		}
+
+		if _, err := s.WordPressStatus(ctx, site.Name); err != nil {
+			s.log.WarnContext(ctx, "refresh the WordPress plugins", "site", site.Name, "err", err)
 		}
 	}
 }
