@@ -262,12 +262,13 @@ func TestSiteMemoryOPcache(t *testing.T) {
 	// 128 MiB cache segment, FPM's 4 KiB scoreboard, a private mapping of
 	// /dev/zero (not shared), a library and a malformed range: only the
 	// first counts.
-	writeFiles(t, filepath.Join(proc, "10"), map[string]string{"maps": "" +
-		"55d5ccc00000-55d5d4c00000 rw-s 00000000 00:01 2049                       /dev/zero (deleted)\n" +
-		"7f317d8bf000-7f317d8c0000 rw-s 00000000 00:01 2050                       /dev/zero (deleted)\n" +
-		"7f0000000000-7f0000100000 rw-p 00000000 00:01 2050                       /dev/zero (deleted)\n" +
-		"7f1000000000-7f1000200000 r-xp 00000000 08:01 1234                       /usr/lib/php/20240924/opcache.so\n" +
-		"zz-yy rw-s 00000000 00:01 2051 /dev/zero (deleted)\n",
+	writeFiles(t, filepath.Join(proc, "10"), map[string]string{
+		"maps": "" +
+			"55d5ccc00000-55d5d4c00000 rw-s 00000000 00:01 2049                       /dev/zero (deleted)\n" +
+			"7f317d8bf000-7f317d8c0000 rw-s 00000000 00:01 2050                       /dev/zero (deleted)\n" +
+			"7f0000000000-7f0000100000 rw-p 00000000 00:01 2050                       /dev/zero (deleted)\n" +
+			"7f1000000000-7f1000200000 r-xp 00000000 08:01 1234                       /usr/lib/php/20240924/opcache.so\n" +
+			"zz-yy rw-s 00000000 00:01 2051 /dev/zero (deleted)\n",
 	})
 	// The other site's master: its segment holds more than its shared memory.
 	writeFiles(t, filepath.Join(proc, "50"), map[string]string{"maps": "7f2000000000-7f2004000000 rw-s 00000000 00:01 9 /dev/zero (deleted)\n"})
