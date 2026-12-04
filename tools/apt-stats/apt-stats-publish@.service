@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Copies the counts of apt-stats@<get-site-user>.service into the
+# hostashi.com site for the statistics page (ADR-0091 addendum 1). The
+# instance is the system user of the hostashi.com site, and the unit runs as
+# that user, so root never writes into a site's home:
+#   systemctl enable --now apt-stats-publish@<site-user>.timer
+# /etc/apt-stats/publish.env names the JSON of the get site:
+#   STATS_SOURCE=/var/lib/apt-stats/<get-site-user>.json
+# The target is the shared path stats/data of the site's Git deploy,
+# relative to the user's home.
+[Unit]
+Description=Publish the Hostashi installation counts to the site %i
+
+[Service]
+Type=oneshot
+User=%i
+WorkingDirectory=~
+EnvironmentFile=/etc/apt-stats/publish.env
+Environment=STATS_TARGET=.deploy/shared/stats/data
+ExecStart=/usr/local/sbin/apt-stats-publish.sh ${STATS_SOURCE} ${STATS_TARGET}
+UMask=0022
+PrivateNetwork=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=full
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX

@@ -72,7 +72,7 @@ jobs:
         with:
           persist-credentials: false
       - name: shellcheck
-        run: shellcheck -x tools/apt-stats/apt-stats.sh tools/apt-stats/test.sh
+        run: shellcheck -x tools/apt-stats/apt-stats.sh tools/apt-stats/apt-stats-publish.sh tools/apt-stats/test.sh
       - name: Test
         run: tools/apt-stats/test.sh
 

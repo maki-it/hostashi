@@ -7,7 +7,8 @@ How get.hostashi.com is served from a Hostashi site and how installations are co
 - `.github/workflows/pages.yml` deploys get.hostashi.com to GitHub Pages as before and force-pushes the same tree without the `hostashi_*.deb` packages to the branch `get`.
 - A static Hostashi site for `get.hostashi.com` deploys the branch `get` with Git deploy, started by a repository webhook (as hostashi.com does with `website`).
 - The site redirects the hostashi packages to the release assets, which are the same files (the Pages workflow checks this).
-- `apt-stats@<site-user>.timer` counts the previous day once a day and appends a line to `/var/lib/apt-stats/<site-user>.csv`.
+- `apt-stats@<site-user>.timer` counts the previous day once a day and appends a line to `/var/lib/apt-stats/<site-user>.csv`; it also writes the whole CSV as `/var/lib/apt-stats/<site-user>.json`.
+- `apt-stats-publish@<website-user>.timer` copies that JSON into the hostashi.com site as `stats/data/stats.json`, for the page hostashi.com/stats/ ([ADR-0091 addendum 1](../../docs/adr/0091-counting-installations-from-apt-requests.md#addendum-1-a-statistics-page-on-hostashicom-2026-12-04)). It runs as the site's user, so root never writes into a site's home.
 
 ## Setup on the server
 
@@ -39,6 +40,25 @@ How get.hostashi.com is served from a Hostashi site and how installations are co
    The first answers 200, the second 302 to the release asset.
 5. Lower the TTL of the `get` record (for example 300 s), then point it from `maki-it.github.io` to the server. Keep the custom domain in the Pages settings and the domain verified with GitHub, so nobody else can claim it while it points elsewhere.
 
+## Statistics page
+
+1. In the Git deploy settings of the hostashi.com site, add the shared path `stats/data` and deploy once. The page then lives in a release, its data in `.deploy/shared/stats/data`, which every deploy keeps.
+2. Install the publisher as root, with the system user of the get site in `STATS_SOURCE` and the one of the hostashi.com site as the instance:
+
+   ```sh
+   install -m 0755 tools/apt-stats/apt-stats-publish.sh /usr/local/sbin/apt-stats-publish.sh
+   install -m 0644 tools/apt-stats/apt-stats-publish@.service tools/apt-stats/apt-stats-publish@.timer /etc/systemd/system/
+   install -d -m 0755 /etc/apt-stats
+   echo 'STATS_SOURCE=/var/lib/apt-stats/<get-site-user>.json' >/etc/apt-stats/publish.env
+   systemctl daemon-reload
+   systemctl enable --now apt-stats-publish@<website-user>.timer
+   ```
+
+   After the first count (or `systemctl start apt-stats@<get-site-user>.service apt-stats-publish@<website-user>.service`) the page shows data.
+3. In the panel, open the hostashi.com site, Access, turn on basic auth for "only these paths" with `/stats`. That covers the page and its JSON.
+
+The page is not in the navigation, has `noindex` and is not in the sitemap. To publish it later, add it to the navigation in `website/zensical.toml` and remove the protection.
+
 ## Fallback
 
 Point the `get` record back to `maki-it.github.io`. Pages is deployed on every release and runtimes update, so it is current. GitHub issues the TLS certificate again once the record points to it, which can take a while.
@@ -56,5 +76,7 @@ day,servers,installs,debs,apt
 - `apt`: servers per apt version, a rough split by distribution.
 
 The CSV never holds an address. The access log keeps them for the log retention of the server.
+
+The JSON holds the same numbers per day, with `debs` and `apt` as objects (`{"1.25.0": 2}`); lines of the CSV that do not have the expected form are left out.
 
 Test: `tools/apt-stats/test.sh`.

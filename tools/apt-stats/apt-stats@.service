@@ -3,7 +3,8 @@
 # Counts yesterday's Hostashi installations from the access log of the
 # get.hostashi.com site (ADR-0091). The instance is the site's system user:
 #   systemctl enable --now apt-stats@<site-user>.timer
-# Reads /var/log/nginx/sites/<site-user>, writes /var/lib/apt-stats/<site-user>.csv.
+# Reads /var/log/nginx/sites/<site-user>, writes /var/lib/apt-stats/<site-user>.csv
+# and .json; the directory is readable for apt-stats-publish@.service.
 [Unit]
 Description=Count Hostashi installations from the get site %i
 
@@ -11,7 +12,7 @@ Description=Count Hostashi installations from the get site %i
 Type=oneshot
 ExecStart=/usr/local/sbin/apt-stats.sh /var/log/nginx/sites/%i /var/lib/apt-stats/%i.csv
 StateDirectory=apt-stats
-StateDirectoryMode=0750
+StateDirectoryMode=0755
 UMask=0027
 PrivateNetwork=yes
 PrivateTmp=yes
