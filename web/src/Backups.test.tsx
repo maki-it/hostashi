@@ -427,6 +427,42 @@ describe("Backups", () => {
     expect(await screen.findByText("Backups of this site are disabled")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Enable backups" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Disable backups…" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Back up now" })).not.toBeInTheDocument();
+  });
+
+  it("lets a user back up their site now and shows the new snapshot (ADR-0008 addendum 1)", async () => {
+    const user = userEvent.setup();
+    let snapshots: { id: string; time: string; kind: string }[] = [];
+    const job = { id: "0123456789abcdef", site: "shop", state: "queued", created: "2026-12-04T16:00:00Z", items: [] };
+    const calls = mockFetch({
+      "GET /api/v1/sites": { body: { sites: [{ name: "shop", state: "active" }] } },
+      "GET /api/v1/sites/shop/backups": () => ({ body: { snapshots } }),
+      "POST /api/v1/sites/shop/backups/run": () => {
+        snapshots = [{ id: snapFiles, time: "2026-12-04T16:00:30Z", kind: "files" }];
+        return { status: 202, body: job };
+      },
+      "GET /api/v1/backups/site-runs/0123456789abcdef": { body: { ...job, state: "done", items: [{ kind: "files", site: "shop", dataAdded: 1, files: 1, bytes: 1 }] } },
+    });
+    render(<Harness initial="site=shop" role="user" />);
+    expect(await screen.findByText("No snapshots of this site yet.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Back up now" }));
+    expect(await screen.findByText("shop is backed up. The new snapshots are in the list.")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Restore files of/ })).toBeInTheDocument();
+    expect(calls.some((c) => c.path === "/api/v1/backups/run")).toBe(false);
+  });
+
+  it("tells a user to wait between two backups of a site, in German", async () => {
+    setLanguage("de");
+    const user = userEvent.setup();
+    mockFetch({
+      "GET /api/v1/sites": { body: { sites: [{ name: "shop", state: "active" }] } },
+      "GET /api/v1/sites/shop/backups": { body: { snapshots: [] } },
+      "POST /api/v1/sites/shop/backups/run": { status: 429, body: { error: { code: "backup_too_soon", message: "this site was backed up on demand less than 30 minutes ago" } } },
+    });
+    render(<Harness initial="site=shop" role="user" />);
+    await user.click(await screen.findByRole("button", { name: "Jetzt sichern" }));
+    expect(await screen.findByText("Diese Site wurde vor weniger als 30 Minuten manuell gesichert. Versuch es später noch einmal.")).toBeInTheDocument();
+    setLanguage("en");
   });
 
   it("cancels excluding a site", async () => {

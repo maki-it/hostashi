@@ -240,6 +240,17 @@
     "confirm_mismatch": "Type the site's name to confirm.",
     "source_exists": "A site of this name exists. Restore its earlier snapshots into that site.",
     "test_running": "A connection test is in progress.",
-    "no_host_key": "An S3 target has no host key."
+    "no_host_key": "An S3 target has no host key.",
+    "backup_too_soon": "This site was backed up on demand less than 30 minutes ago. Try again later.",
+    "backup_busy": "A backup is in progress. Try again when it has finished.",
+    "site_excluded": "Backups of this site are disabled."
+  },
+  "siteRun": {
+    "hint": "Saves the files and databases of <code>{{site}}</code> now, in addition to the scheduled backups.",
+    "button": "Back up now",
+    "running": "Backing up…",
+    "inProgress": "Backing up {{site}}…",
+    "done": "{{site}} is backed up. The new snapshots are in the list.",
+    "failed": "Backup failed: {{error}}"
   }
 }

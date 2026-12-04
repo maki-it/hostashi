@@ -240,6 +240,17 @@
     "confirm_mismatch": "Tippe zum Bestätigen den Namen der Site ein.",
     "source_exists": "Es gibt eine Site mit diesem Namen. Stelle ihre früheren Snapshots in dieser Site wieder her.",
     "test_running": "Ein Verbindungstest läuft gerade.",
-    "no_host_key": "Ein S3-Ziel hat keinen Host-Key."
+    "no_host_key": "Ein S3-Ziel hat keinen Host-Key.",
+    "backup_too_soon": "Diese Site wurde vor weniger als 30 Minuten manuell gesichert. Versuch es später noch einmal.",
+    "backup_busy": "Gerade läuft ein Backup. Versuch es noch einmal, wenn es fertig ist.",
+    "site_excluded": "Backups dieser Site sind deaktiviert."
+  },
+  "siteRun": {
+    "hint": "Sichert die Dateien und Datenbanken von <code>{{site}}</code> jetzt, zusätzlich zu den geplanten Backups.",
+    "button": "Jetzt sichern",
+    "running": "Wird gesichert…",
+    "inProgress": "{{site}} wird gesichert…",
+    "done": "{{site}} ist gesichert. Die neuen Snapshots stehen in der Liste.",
+    "failed": "Backup fehlgeschlagen: {{error}}"
   }
 }

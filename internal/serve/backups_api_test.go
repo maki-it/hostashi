@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,7 +25,7 @@ import (
 	"github.com/maki-it/hostashi/internal/store"
 )
 
-type nopUnits struct{ runs int }
+type nopUnits struct{ runs, siteRuns int }
 
 func (u *nopUnits) StartRun(context.Context) error             { u.runs++; return nil }
 func (u *nopUnits) Reload(context.Context) error               { return nil }
@@ -32,6 +33,7 @@ func (u *nopUnits) EnableTimer(context.Context) error          { return nil }
 func (u *nopUnits) DisableTimer(context.Context) error         { return nil }
 func (u *nopUnits) StartRestore(context.Context, string) error { return nil }
 func (u *nopUnits) StartTest(context.Context) error            { return nil }
+func (u *nopUnits) StartSiteRun(context.Context, string) error { u.siteRuns++; return nil }
 
 // localBackups is Backups with the real agent side in a temp directory and
 // a fixed host key for the scan.
@@ -84,6 +86,14 @@ func (l *localBackups) Exclude(_ context.Context, req agentapi.BackupExcludeRequ
 
 func (l *localBackups) Restore(ctx context.Context, site, snapshot, target string) (agentapi.BackupRestore, error) {
 	return l.a.StartRestoreInto(ctx, site, snapshot, target)
+}
+
+func (l *localBackups) SiteRun(ctx context.Context, req agentapi.BackupSiteRunRequest) (agentapi.BackupSiteRun, error) {
+	return l.a.StartSiteRun(ctx, req)
+}
+
+func (l *localBackups) GetSiteRun(_ context.Context, id string) (agentapi.BackupSiteRun, error) {
+	return l.a.GetSiteRun(id)
 }
 
 func (l *localBackups) GetRestore(_ context.Context, id string) (agentapi.BackupRestore, error) {
@@ -830,5 +840,130 @@ func TestSiteBackupStateForUserOverHTTP(t *testing.T) {
 
 	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/shop/backups", header: bearerHeader(tok.Token)}); rec.Code != http.StatusNotFound && rec.Code != http.StatusForbidden {
 		t.Errorf("token foreign site: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// Everyone with a site backs it up on demand; every role but admin waits
+// 30 minutes between two, and nobody but admins reads error texts
+// (ADR-0008 addendum 1).
+func TestSiteBackupRunOverHTTP(t *testing.T) {
+	e, lb, _ := newBackupAPI(t)
+	c := e.adminCookie(t)
+	readyRestores(t, e, lb, c, "blog", "shop")
+
+	gina, gid := matrixLogin(t, e, c, "gina", "user")
+	if rec := e.do(t, reqOpts{method: "PUT", path: userPath(gid, "/grants"), cookie: c, body: `{"sites":["blog"]}`}); rec.Code != http.StatusOK {
+		t.Fatalf("grant: %d %s", rec.Code, rec.Body)
+	}
+
+	run := func(who *http.Cookie, site string) *httptest.ResponseRecorder {
+		return e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/" + site + "/backups/run", cookie: who})
+	}
+
+	// finish marks a job as done or failed, as its unit would.
+	finish := func(id, state, msg string) {
+		t.Helper()
+
+		r, err := lb.a.GetSiteRun(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		r.State, r.Error = state, msg
+		r.Items = []agentapi.BackupItemResult{{Kind: "files", Site: r.Site, Error: msg}}
+
+		raw, _ := json.Marshal(r)
+		if err := os.WriteFile(filepath.Join(lb.a.StatusDir, "site-run-"+id+".json"), raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if rec := run(gina, "shop"); rec.Code != http.StatusNotFound {
+		t.Errorf("foreign site: %d %s", rec.Code, rec.Body)
+	}
+
+	rec := run(gina, "blog")
+
+	var job agentapi.BackupSiteRun
+	if rec.Code != http.StatusAccepted || json.Unmarshal(rec.Body.Bytes(), &job) != nil || job.Site != "blog" {
+		t.Fatalf("user run: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := run(c, "shop"); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "backup_busy") {
+		t.Errorf("second job at once: %d %s", rec.Code, rec.Body)
+	}
+
+	finish(job.ID, agentapi.RestoreDone, "")
+
+	secret := "sftp u1@u1.your-storagebox.de: connection refused"
+
+	// The user waits; the admin does not.
+	rec = run(gina, "blog")
+	if rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), "backup_too_soon") || rec.Header().Get("Retry-After") == "" {
+		t.Errorf("too soon: %d %s %v", rec.Code, rec.Body, rec.Header())
+	}
+
+	rec = run(c, "blog")
+
+	var adminJob agentapi.BackupSiteRun
+	if rec.Code != http.StatusAccepted || json.Unmarshal(rec.Body.Bytes(), &adminJob) != nil {
+		t.Fatalf("admin run: %d %s", rec.Code, rec.Body)
+	}
+
+	finish(adminJob.ID, agentapi.RestoreFailed, secret)
+
+	// The user follows the job of their site without the error text; the
+	// admin reads it.
+	rec = e.do(t, reqOpts{method: "GET", path: "/api/v1/backups/site-runs/" + adminJob.ID, cookie: gina})
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "refused") || !strings.Contains(rec.Body.String(), `"state":"failed"`) {
+		t.Errorf("user reads job: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/backups/site-runs/" + adminJob.ID, cookie: c}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "refused") {
+		t.Errorf("admin reads job: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/backups/site-runs/" + strings.Repeat("0", 16), cookie: c}); rec.Code != http.StatusNotFound {
+		t.Errorf("unknown job: %d %s", rec.Code, rec.Body)
+	}
+
+	// A job of a site the user does not have does not exist for them.
+	rec = run(c, "shop")
+
+	var shopJob agentapi.BackupSiteRun
+	if rec.Code != http.StatusAccepted || json.Unmarshal(rec.Body.Bytes(), &shopJob) != nil {
+		t.Fatalf("admin run shop: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/backups/site-runs/" + shopJob.ID, cookie: gina}); rec.Code != http.StatusNotFound {
+		t.Errorf("user reads foreign job: %d %s", rec.Code, rec.Body)
+	}
+
+	finish(shopJob.ID, agentapi.RestoreDone, "")
+
+	// A token needs the scope backups:run and reaches only its sites.
+	read := e.createToken(t, c, `{"name":"read","scopes":["backups:read"]}`)
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/shop/backups/run", header: bearerHeader(read.Token)}); rec.Code != http.StatusForbidden {
+		t.Errorf("token without scope: %d %s", rec.Code, rec.Body)
+	}
+
+	limited := e.createToken(t, c, `{"name":"ci","scopes":["backups:run"],"sites":["blog"]}`)
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/shop/backups/run", header: bearerHeader(limited.Token)}); rec.Code != http.StatusNotFound && rec.Code != http.StatusForbidden {
+		t.Errorf("site-limited token on another site: %d %s", rec.Code, rec.Body)
+	}
+
+	// An excluded site is refused.
+	if rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/sites/shop/backups/exclusion", cookie: c}); rec.Code != http.StatusOK {
+		t.Fatalf("exclude: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := run(c, "shop"); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "site_excluded") {
+		t.Errorf("excluded site: %d %s", rec.Code, rec.Body)
+	}
+
+	// Every start is in the audit log.
+	entries, _, err := e.st.AuditEntries(t.Context(), store.AuditFilter{Action: "backup.site.run"}, 0, 10)
+	if err != nil || len(entries) != 3 {
+		t.Errorf("audit: %+v, %v", entries, err)
 	}
 }

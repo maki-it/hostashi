@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
@@ -80,6 +81,26 @@ func registerBackup(s *agentrpc.Server, b *backup.Agent) {
 		}
 
 		return agentapi.BackupRunResponse{}, mapBackupError(b.StartRun(ctx))
+	})
+
+	agentrpc.Handle(s, agentapi.BackupSiteRunStart, func(ctx context.Context, _ agentrpc.Caller, req agentapi.BackupSiteRunRequest) (agentapi.BackupSiteRun, error) {
+		if b == nil {
+			return agentapi.BackupSiteRun{}, errNoBackup
+		}
+
+		r, err := b.StartSiteRun(ctx, req)
+
+		return r, mapBackupError(err)
+	})
+
+	agentrpc.Handle(s, agentapi.BackupSiteRunGet, func(_ context.Context, _ agentrpc.Caller, req agentapi.BackupSiteRunGetRequest) (agentapi.BackupSiteRun, error) {
+		if b == nil {
+			return agentapi.BackupSiteRun{}, errNoBackup
+		}
+
+		r, err := b.GetSiteRun(req.ID)
+
+		return r, mapBackupError(err)
 	})
 
 	agentrpc.Handle(s, agentapi.BackupStatusGet, func(_ context.Context, _ agentrpc.Caller, _ agentapi.BackupStatusRequest) (agentapi.BackupStatus, error) {
@@ -185,9 +206,27 @@ func mapBackupError(err error) error {
 		return &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "no such site to restore into"}
 	case errors.Is(err, backup.ErrNoSpace):
 		return &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: err.Error()}
+	case errors.Is(err, backup.ErrSiteExcluded):
+		return &agentrpc.Error{Code: agentrpc.CodeConflict, Message: agentapi.SiteExcludedMessage}
+	case errors.Is(err, backup.ErrSiteRunBusy):
+		return &agentrpc.Error{Code: agentrpc.CodeConflict, Message: "a backup of a site is in progress"}
+	case errors.Is(err, backup.ErrSiteRunNotFound):
+		return &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "no such backup of a site"}
+	case tooSoon(err) != nil:
+		// The panel reads the time after the prefix.
+		return &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: agentapi.SiteRunTooSoonPrefix + tooSoon(err).Next.UTC().Format(time.RFC3339)}
 	case errors.Is(err, backup.ErrRestoreNotFound):
 		return &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "no such restore"}
 	default:
 		return err
 	}
+}
+
+func tooSoon(err error) *backup.TooSoonError {
+	var ts *backup.TooSoonError
+	if errors.As(err, &ts) {
+		return ts
+	}
+
+	return nil
 }

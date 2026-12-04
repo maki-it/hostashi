@@ -34,6 +34,16 @@ A run saves one site after the other. From 51 sites on it saves two at the same 
 
 **Back up now** runs a backup right away; it runs in the background.
 
+## Back up one site now
+
+Under **Snapshots**, choose a site and select **Back up now** next to it. Hostashi saves the files and databases of that site only, in addition to the scheduled backups; the new snapshots appear in the list when it is done. It never runs at the same time as a scheduled backup, and only one site is backed up this way at a time on the server. Sites with disabled backups do not offer it.
+
+Users, agencies and managers can back up their own sites this way, at most once every 30 minutes per site; admins have no such wait. If the backup fails, they only see that it failed: the reason can name the backup target, so it is on the admin's backups page.
+
+![Back up now for one site](images/backups-site-run-user.png)
+
+On the command line: `hostashi backup site-run ID` is what the systemd unit `hostashi-backup-site@ID.service` runs; start a site backup through the panel or the API (`POST /api/v1/sites/{name}/backups/run`).
+
 **Test connection** checks the target without a backup: it opens the repository with the server's password and says whether it is ready, still empty (the first backup creates it), or what failed, for example a refused login or a host that does not answer. For SFTP it works once the host key is confirmed.
 
 ## S3 object storage

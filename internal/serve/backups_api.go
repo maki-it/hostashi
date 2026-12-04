@@ -55,6 +55,10 @@ type Backups interface {
 	// how it goes.
 	Restore(ctx context.Context, site, snapshot, target string) (agentapi.BackupRestore, error)
 	GetRestore(ctx context.Context, id string) (agentapi.BackupRestore, error)
+	// SiteRun starts a backup of one site on demand; GetSiteRun reports
+	// how it goes (ADR-0008 addendum 1).
+	SiteRun(ctx context.Context, req agentapi.BackupSiteRunRequest) (agentapi.BackupSiteRun, error)
+	GetSiteRun(ctx context.Context, id string) (agentapi.BackupSiteRun, error)
 	// Import reads a dump below a site's home into a database (the
 	// agent's db.import); ImportJob reports how it goes.
 	Import(ctx context.Context, database, path string) (agentapi.DBJob, error)
@@ -155,6 +159,16 @@ func (b RPCBackups) Restore(ctx context.Context, site, snapshot, target string) 
 // GetRestore implements Backups.
 func (b RPCBackups) GetRestore(ctx context.Context, id string) (agentapi.BackupRestore, error) {
 	return agentapi.BackupRestoreGet.Call(ctx, b.C, agentapi.BackupRestoreGetRequest{ID: id})
+}
+
+// SiteRun implements Backups.
+func (b RPCBackups) SiteRun(ctx context.Context, req agentapi.BackupSiteRunRequest) (agentapi.BackupSiteRun, error) {
+	return agentapi.BackupSiteRunStart.Call(ctx, b.C, req)
+}
+
+// GetSiteRun implements Backups.
+func (b RPCBackups) GetSiteRun(ctx context.Context, id string) (agentapi.BackupSiteRun, error) {
+	return agentapi.BackupSiteRunGet.Call(ctx, b.C, agentapi.BackupSiteRunGetRequest{ID: id})
 }
 
 // Import implements Backups.
@@ -1005,6 +1019,8 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 		log.InfoContext(r.Context(), "restore of a deleted site started", "id", res.ID, "source", req.Site, "site", res.Site, "snapshot", res.Snapshot, "dir", res.Dir)
 		writeJSON(w, http.StatusAccepted, res)
 	}))
+
+	registerSiteRuns(mux, a, b, aud, log)
 
 	// A restore writes a new directory restore-<time> into the site's
 	// home and never touches live files; it is still high-risk, because

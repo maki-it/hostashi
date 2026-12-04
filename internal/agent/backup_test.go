@@ -25,6 +25,7 @@ func (u *countingUnits) StartRun(context.Context) error             { u.started+
 func (u *countingUnits) Reload(context.Context) error               { return nil }
 func (u *countingUnits) EnableTimer(context.Context) error          { return nil }
 func (u *countingUnits) StartTest(context.Context) error            { return nil }
+func (u *countingUnits) StartSiteRun(context.Context, string) error { return nil }
 func (u *countingUnits) StartRestore(context.Context, string) error { return nil }
 func (u *countingUnits) DisableTimer(context.Context) error         { return nil }
 

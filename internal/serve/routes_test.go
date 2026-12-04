@@ -349,6 +349,8 @@ var routeAccess = map[string]authz.Action{
 	"PUT /api/v1/backups/deleted/{name}/removal":             "backups.server:delete",
 	"DELETE /api/v1/backups/deleted/{name}/removal":          "backups.server:delete",
 	"POST /api/v1/sites/{name}/backups/{snapshot}/restore":   "backups:restore",
+	"POST /api/v1/sites/{name}/backups/run":                  "sites.backups:run",
+	"GET /api/v1/backups/site-runs/{id}":                     "backups:read",
 	"POST /api/v1/backups/restores/{id}/import":              "backups:restore",
 	"GET /api/v1/backups/imports/{id}":                       "backups:read",
 	"GET /api/v1/backups/restores/{id}":                      "backups:read",

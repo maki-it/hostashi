@@ -243,6 +243,12 @@ func backupsBySite(st agentapi.BackupStatus) map[string]siteBackupSummaryJSON {
 			b = siteBackupSummaryJSON{At: st.Finished, OK: true}
 		}
 
+		// A backup of the site on demand saved it after the run
+		// (ADR-0008 addendum 1).
+		if it.At.After(b.At) {
+			b.At = it.At
+		}
+
 		if it.Error != "" {
 			b.OK = false
 		}

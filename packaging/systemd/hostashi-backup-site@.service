@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# One backup of a site on demand (ADR-0008 addendum 1), started by the agent
+# as hostashi-backup-site@<id>.service when someone with the site presses
+# "Back up now". It saves that site's home and its databases with the same
+# tags as a scheduled run, takes the scheduled run's lock so the two never
+# overlap, and does no retention or maintenance; the next scheduled run
+# does. The job record names the site; the instance is only its id.
+#
+# The sandbox is that of hostashi-backup.service: root for reading every
+# file of the site and dumping its databases over the MariaDB socket, the
+# file system read-only except the status and cache directories, and only
+# CAP_DAC_READ_SEARCH of root's capabilities.
+
+[Unit]
+Description=Hostashi backup of a site %i
+Documentation=https://github.com/maki-it/hostashi
+After=network-online.target mariadb.service hostashi-agent.service
+Wants=network-online.target
+
+[Service]
+# No core dumps: they would hold keys, passwords and session data (ADR-0033).
+LimitCORE=0
+Type=oneshot
+ExecStart=/usr/bin/hostashi backup -state-dir /var/lib/hostashi-agent site-run %i
+# A large site can take a while; this bounds a hanging job.
+TimeoutStartSec=12h
+StateDirectory=hostashi-agent/backup
+StateDirectoryMode=0700
+CacheDirectory=hostashi-backup
+CacheDirectoryMode=0700
+UMask=0077
+
+Nice=10
+CPUSchedulingPolicy=batch
+IOSchedulingClass=idle
+
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+AmbientCapabilities=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native

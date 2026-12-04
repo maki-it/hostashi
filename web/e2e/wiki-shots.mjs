@@ -97,6 +97,20 @@ const userAnswers = {
 const shots = [
   { name: "sites-user", hash: "#/sites", ready: "text=/Last backup|Letztes Backup/", answers: userAnswers },
   { name: "site-backup-user", hash: "#/sites/blog", ready: "text=/Backup/", answers: userAnswers },
+  {
+    name: "backups-site-run-user",
+    hash: "#/backups?site=blog",
+    ready: "text=/Back up now|Jetzt sichern/",
+    answers: {
+      ...userAnswers,
+      "**/api/v1/sites/blog/backups/run": { id: "0123456789abcdef", site: "blog", state: "queued", created: "2026-11-22T16:00:00Z", items: [] },
+      "**/api/v1/backups/site-runs/0123456789abcdef": { id: "0123456789abcdef", site: "blog", state: "done", created: "2026-11-22T16:00:00Z", items: [] },
+    },
+    act: async (page) => {
+      await page.getByRole("button", { name: /^(Back up now|Jetzt sichern)$/ }).click();
+      await page.getByText(/is backed up|ist gesichert/).waitFor();
+    },
+  },
   { name: "overview-agency", hash: "#/", ready: "text=/Your sites|Deine Sites/", full: true, answers: agencyOverview },
   { name: "parked-owner", hash: "#/parked", ready: "table", answers: adminAnswers },
   { name: "parked-owner-edit", hash: "#/parked?edit=coming-soon.example.org", ready: "text=/Owner|Besitzer/", answers: adminAnswers, height: 1200 },

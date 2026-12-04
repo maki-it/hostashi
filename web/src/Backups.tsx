@@ -14,6 +14,9 @@ import {
   getBackups,
   getImport,
   getRestore,
+  getSiteRun,
+  runSiteBackup,
+  type SiteRun,
   everyText,
   importDump,
   intervals,
@@ -782,6 +785,15 @@ function SnapshotsCard({
           </p>
         )}
       </div>
+      {!gone && site && !exclusion(site) && (
+        <BackUpSite
+          key={site}
+          site={site}
+          onDone={() => {
+            (admin ? siteSnapshots(site) : siteBackups(site).then((b) => b.snapshots)).then(setSnaps, () => undefined);
+          }}
+        />
+      )}
       {(error || restoreError || active || (gone && sites?.length === 0)) && (
         <div className="ui-card-body ui-stack">
           {error && <Notice tone="err" title={error} />}
@@ -842,6 +854,48 @@ function SnapshotsCard({
         </div>
       )}
     </Card>
+  );
+}
+
+// BackUpSite backs up one site now (ADR-0008 addendum 1) and follows the
+// job until it ends. Everyone with the site may; every role but admin
+// waits 30 minutes between two backups of the same site.
+function BackUpSite({ site, onDone }: { site: string; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [run, setRun] = useState<SiteRun | null>(null);
+  const [error, setError] = useState("");
+  const busy = run !== null && (run.state === "queued" || run.state === "running");
+
+  async function start() {
+    setError("");
+    try {
+      const r = await runSiteBackup(site);
+      setRun(r);
+      const end = await poll(() => getSiteRun(r.id), (x) => x.state === "done" || x.state === "failed");
+      setRun(end);
+      if (end.state === "done") onDone();
+    } catch (err) {
+      setRun(null);
+      setError(backupMessage(err));
+    }
+  }
+
+  return (
+    <div className="ui-card-body ui-stack">
+      <div className="ui-list-row">
+        <p className="ui-hint">
+          <Trans i18nKey="backups.siteRun.hint" values={{ site }} components={{ code: <code /> }} />
+        </p>
+        <Button onClick={() => void start()} disabled={busy} aria-busy={busy}>
+          <CloudArrowUp size={16} aria-hidden="true" />
+          {busy ? t("backups.siteRun.running") : t("backups.siteRun.button")}
+        </Button>
+      </div>
+      {error && <Notice tone="err" title={error} />}
+      {busy && <p aria-busy="true">{t("backups.siteRun.inProgress", { site })}</p>}
+      {run?.state === "done" && <Notice tone="ok" title={t("backups.siteRun.done", { site })} />}
+      {run?.state === "failed" && <Notice tone="err" title={t("backups.siteRun.failed", { error: run.error || run.items.find((i) => i.error)?.error || t("backups.snapshots.unknownError") })} />}
+    </div>
   );
 }
 

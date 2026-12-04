@@ -139,6 +139,9 @@ commands:
             next run on, or back it up again; its snapshots stay (admins)
   backup restore-run ID
             one restore (root; started by hostashi-restore@ID.service)
+  backup site-run ID
+            one backup of a site on demand (root; started by
+            hostashi-backup-site@ID.service)
   backup key show
             print the repository password and the panel key to keep outside
             the server (root only, never available over the API)
@@ -392,6 +395,8 @@ func run(ctx context.Context, args []string, euid int, stdout, stderr io.Writer)
 			err = backup.TestOnce(ctx, backup.RunConfig{StateDir: *stateDir, Log: log})
 		case len(a) == 2 && a[0] == "restore-run":
 			err = backup.RestoreOnce(ctx, backup.RunConfig{StateDir: *stateDir, Log: log}, a[1])
+		case len(a) == 2 && a[0] == "site-run":
+			err = backup.SiteRunOnce(ctx, backup.RunConfig{StateDir: *stateDir, Log: log}, a[1])
 		case strings.Join(a, " ") == "key show":
 			err = showBackupKeys(euid, stdout)
 		default:

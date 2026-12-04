@@ -212,7 +212,7 @@ for kv in fs.suid_dumpable=0 fs.protected_regular=2 kernel.kptr_restrict=2 net.i
   [ "$got" = "${kv#*=}" ] || fail "$k is $got, want ${kv#*=}"
 done
 # A template has no properties of its own; an instance shows them.
-for u in hostashi-agent.service hostashi.service hostashi-backup.service hostashi-backup-test.service hostashi-restore@probe.service hostashi-import@probe.service hostashi-cpscan@probe.service hostashi-dbjob@probe.service; do
+for u in hostashi-agent.service hostashi.service hostashi-backup.service hostashi-backup-test.service hostashi-backup-site@probe.service hostashi-restore@probe.service hostashi-import@probe.service hostashi-cpscan@probe.service hostashi-dbjob@probe.service; do
   [ "$(x systemctl show -p LimitCORE --value "$u")" = 0 ] || fail "$u allows core dumps"
 done
 
@@ -2249,6 +2249,20 @@ x grep -q '"ok": true' /var/lib/hostashi-agent/backup/status.json || fail "secon
 # Retention keeps the newest snapshot per day, and restic also keeps the
 # oldest one while fewer days than the policy exist: two snapshots now.
 [ "$(r snapshots --tag site:bk,kind:files --json | grep -o '"short_id"' | wc -l)" = 2 ] || fail "second run made no snapshot"
+# A backup of one site on demand (ADR-0008 addendum 1): its own unit, the
+# site's files and databases, no retention; the status shows the new time.
+[ "$(api POST /api/v1/sites/bk/backups/run)" = 202 ] || fail "site backup: $(x cat /tmp/api.out)"
+site_run=$(x grep -o '"id":"[0-9a-f]\{16\}"' /tmp/api.out | cut -d'"' -f4)
+for _ in $(seq 1 90); do
+  api GET "/api/v1/backups/site-runs/$site_run" >/dev/null
+  x grep -q '"state":"\(done\|failed\)"' /tmp/api.out && break
+  sleep 1
+done
+x grep -q '"state":"done"' /tmp/api.out || fail "site backup: $(x cat /tmp/api.out; x journalctl -u "hostashi-backup-site@$site_run.service" --no-pager | tail -20)"
+[ "$(r snapshots --tag site:bk,kind:files --json | grep -o '"short_id"' | wc -l)" = 3 ] || fail "site backup made no files snapshot"
+[ "$(r snapshots --tag site:bk,kind:db,db:bk_db --json | grep -o '"short_id"' | wc -l)" = 3 ] || fail "site backup made no database snapshot"
+x grep -q '"at": "' /var/lib/hostashi-agent/backup/status.json || fail "site backup not in the status: $(x cat /var/lib/hostashi-agent/backup/status.json)"
+x systemd-analyze security "hostashi-backup-site@0000000000000000.service" | tail -1
 # Restore into a new directory of the home, through the API.
 restore() {
   [ "$(api POST "/api/v1/sites/bk/backups/$1/restore")" = 202 ] || fail "restore $1: $(x cat /tmp/api.out)"
