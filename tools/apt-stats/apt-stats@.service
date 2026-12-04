@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Counts yesterday's Hostashi installations from the access log of the
+# get.hostashi.com site (ADR-0091). The instance is the site's system user:
+#   systemctl enable --now apt-stats@<site-user>.timer
+# Reads /var/log/nginx/sites/<site-user>, writes /var/lib/apt-stats/<site-user>.csv.
+[Unit]
+Description=Count Hostashi installations from the get site %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/apt-stats.sh /var/log/nginx/sites/%i /var/lib/apt-stats/%i.csv
+StateDirectory=apt-stats
+StateDirectoryMode=0750
+UMask=0027
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadOnlyPaths=/var/log/nginx/sites/%i
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
