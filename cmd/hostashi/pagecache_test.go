@@ -7,66 +7,49 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/maki-it/hostashi/internal/agentapi"
 )
 
 func TestPagecachePurge(t *testing.T) {
 	start := time.Date(2026, 11, 29, 14, 0, 0, 500_000_000, time.UTC)
 
-	for name, tc := range map[string]struct {
-		mtime  time.Time
-		exists bool
-		want   int
-	}{
-		"no change":         {mtime: start.Add(-time.Minute), exists: true, want: 1},
-		"changed meanwhile": {mtime: start.Add(3 * time.Second), exists: true, want: 2},
-		"same second":       {mtime: start.Truncate(time.Second), exists: true, want: 2},
-		"no file":           {want: 1},
-	} {
-		t.Run(name, func(t *testing.T) {
-			var purged []string
+	var (
+		calls []agentapi.PageCachePurgeRequest
+		slept time.Duration
+	)
 
-			var slept time.Duration
+	p := pagecachePurge{
+		purge: func(_ context.Context, req agentapi.PageCachePurgeRequest) error {
+			calls = append(calls, req)
+			return nil
+		},
+		sleep: func(_ context.Context, d time.Duration) error { slept += d; return nil },
+		now:   func() time.Time { return start },
+	}
 
-			p := pagecachePurge{
-				purge: func(_ context.Context, user string) error { purged = append(purged, user); return nil },
-				mtime: func(path string) (time.Time, bool) {
-					if path != "/home/blog/.hostashi/purge" {
-						t.Fatalf("path %q", path)
-					}
+	if err := p.run(t.Context(), "blog"); err != nil {
+		t.Fatal(err)
+	}
 
-					return tc.mtime, tc.exists
-				},
-				sleep: func(_ context.Context, d time.Duration) error { slept += d; return nil },
-				now:   func() time.Time { return start },
-			}
-
-			if err := p.run(t.Context(), "blog", "/home/blog/.hostashi/purge"); err != nil {
-				t.Fatal(err)
-			}
-
-			if len(purged) != tc.want || purged[0] != "blog" || slept != purgeQuiet {
-				t.Fatalf("purged %v, slept %v", purged, slept)
-			}
-		})
+	// At once, then after the quiet time only for a change since the start.
+	if len(calls) != 2 || calls[0] != (agentapi.PageCachePurgeRequest{User: "blog"}) ||
+		calls[1] != (agentapi.PageCachePurgeRequest{User: "blog", ChangedSince: start}) || slept != purgeQuiet {
+		t.Fatalf("calls %+v, slept %v", calls, slept)
 	}
 
 	fail := errors.New("agent down")
-	p := pagecachePurge{
-		purge: func(context.Context, string) error { return fail },
-		mtime: func(string) (time.Time, bool) { return time.Time{}, false },
+	p = pagecachePurge{
+		purge: func(context.Context, agentapi.PageCachePurgeRequest) error { return fail },
 		sleep: func(context.Context, time.Duration) error { t.Fatal("slept after a failed purge"); return nil },
 		now:   time.Now,
 	}
 
-	if err := p.run(t.Context(), "blog", "/x"); !errors.Is(err, fail) {
+	if err := p.run(t.Context(), "blog"); !errors.Is(err, fail) {
 		t.Fatalf("failed purge: %v", err)
 	}
 
-	if err := p.run(t.Context(), "../x", "/x"); err == nil {
+	if err := p.run(t.Context(), "../x"); err == nil {
 		t.Fatal("bad site name")
-	}
-
-	if err := p.run(t.Context(), "blog", ""); err == nil {
-		t.Fatal("no signal file")
 	}
 }

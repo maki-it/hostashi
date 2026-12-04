@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/maki-it/hostashi/internal/agentrpc"
 )
@@ -108,13 +109,21 @@ func ValidatePageCacheExcludes(paths []string) error {
 // PageCachePurgeRequest names the site whose page cache is emptied.
 type PageCachePurgeRequest struct {
 	User string `json:"user"`
+	// ChangedSince, when set, purges only if the site's purge signal file
+	// (ADR-0080 part 4) changed at or after this time, counted in whole
+	// seconds. The agent looks at the file itself: the purge service has
+	// no capabilities and cannot see into the site's home.
+	ChangedSince time.Time `json:"changedSince,omitzero"`
 }
 
 // Validate checks the site name.
 func (r PageCachePurgeRequest) Validate() error { return ValidateSiteUser(r.User) }
 
-// PageCachePurgeResponse is empty.
-type PageCachePurgeResponse struct{}
+// PageCachePurgeResponse says whether a purge with ChangedSince was
+// skipped because the signal file did not change.
+type PageCachePurgeResponse struct {
+	Skipped bool `json:"skipped,omitempty"`
+}
 
 // PageCachePurge empties the page cache of a site (ADR-0046). The site must
 // have its cache switched on in the live web state; otherwise the call

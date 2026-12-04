@@ -8,11 +8,13 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/pagecache"
 	"github.com/maki-it/hostashi/internal/php"
+	"github.com/maki-it/hostashi/internal/purgeunit"
 	"github.com/maki-it/hostashi/internal/web"
 )
 
@@ -99,6 +101,57 @@ func TestPageCachePurge(t *testing.T) {
 
 	if fq.assigned[dir] == 0 {
 		t.Errorf("purged directory not in the site's project: %v", fq.assigned)
+	}
+
+	// With ChangedSince, the agent looks at the site's signal file
+	// (ADR-0080 part 4): no file or an older one skips the purge, a change
+	// in the same second or later purges.
+	refill := func() {
+		t.Helper()
+
+		if err := os.MkdirAll(filepath.Join(dir, "a"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	since := time.Date(2026, 12, 4, 9, 0, 0, 700_000_000, time.UTC)
+	signal := purgeunit.Signal(filepath.Join(pool, "blog"))
+
+	for _, tc := range []struct {
+		name  string
+		mtime time.Time // zero: no file
+		skip  bool
+	}{
+		{"no signal", time.Time{}, true},
+		{"older", since.Add(-time.Minute), true},
+		{"same second", since.Truncate(time.Second), false},
+		{"later", since.Add(3 * time.Second), false},
+	} {
+		refill()
+
+		if !tc.mtime.IsZero() {
+			if err := os.MkdirAll(filepath.Dir(signal), 0o700); err != nil {
+				t.Fatal(err)
+			}
+
+			if err := os.WriteFile(signal, []byte("1\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			if err := os.Chtimes(signal, tc.mtime, tc.mtime); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		res, err := agentapi.PageCachePurge.Call(ctx, c, agentapi.PageCachePurgeRequest{User: "blog", ChangedSince: since})
+		if err != nil || res.Skipped != tc.skip {
+			t.Fatalf("%s: %+v %v", tc.name, res, err)
+		}
+
+		ents, _ := os.ReadDir(dir)
+		if purged := len(ents) == 0; purged == tc.skip {
+			t.Fatalf("%s: entries %v", tc.name, ents)
+		}
 	}
 
 	// Off, unknown or invalid: refused, and nothing is created.
