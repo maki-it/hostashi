@@ -769,6 +769,8 @@ const routes = [
   ["GET", /^\/users\/policy$/, () => ({ requireSecondFactor: false })],
   ["POST", /^\/users\/(\d+)\/invitation$/, () => ({ invitation: { token: "wQ3p8Zr5Kx2Vn7Lm4Tb9Hc6Yf1Jd0Sa3Ue8Gi5Oq2", expiresAt: "2026-11-23T18:00:00Z", emailedTo: "trial@example.com" } })],
   ["GET", /^\/users\/(\d+)\/grants$/, (m) => ({ sites: accounts.find((a) => a.id === Number(m[1]))?.sites ?? [] })],
+  // The parked domains an agency owns (ADR-0088 addendum 1).
+  ["GET", /^\/users\/(\d+)\/parked-domains$/, (m) => ({ parkedDomains: Number(m[1]) === 5 ? ["old-shop.example.com", "summer-sale.example.com"] : [] })],
   ["GET", /^\/databases$/, () => ({ databases })],
   ["GET", /^\/sites\/([^/]+)\/databases$/, (m) => ({ databases: databases.filter((d) => d.site === m[1]) })],
   ["GET", /^\/db-servers$/, () => ({ servers: dbServers })],

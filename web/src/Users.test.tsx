@@ -26,6 +26,12 @@ const kim = {
 const uma = { ...kim, id: 2, username: "uma", role: "user", totpEnabled: false, email: "" };
 const trial = { ...uma, id: 3, username: "trial", invited: true, email: "", unconfirmedEmail: "", lastLoginAt: null };
 const err = (status: number, code: string, message = code) => ({ status, body: { error: { code, message } } });
+const parked = (domain: string, owner?: string) => ({
+  domain,
+  page: "builtin-parked",
+  tls: { enabled: false, active: false, notAfter: null },
+  ...(owner ? { owner } : {}),
+});
 
 // Harness keeps the address query in state, as the app does.
 function Harness({ initial = "" }: { initial?: string }) {
@@ -248,6 +254,7 @@ describe("Users", () => {
       "GET /api/v1/sites": { body: { sites: [{ name: "alpha" }, { name: "beta" }] } },
       "GET /api/v1/users/policy": { body: { requireSecondFactor: false } },
       "GET /api/v1/users/3/grants": { body: { sites: ["alpha"] } },
+      "GET /api/v1/users/3/parked-domains": { body: { parkedDomains: [] } },
       "PUT /api/v1/users/3": (b) => ({ body: { ...ada, ...(b as object) } }),
     });
     render(<Harness initial="user=ada" />);
@@ -265,6 +272,56 @@ describe("Users", () => {
     await user.click(screen.getByRole("button", { name: "Save maximum" }));
     expect(await screen.findByText("Maximum: 5 sites.")).toBeInTheDocument();
     expect(calls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({ maxSites: 5 });
+  });
+
+  it("hands parked domains to a new agency while inviting", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch({
+      "GET /api/v1/users": { body: { users: [kim] } },
+      "GET /api/v1/sites": { body: { sites: [] } },
+      "GET /api/v1/users/policy": { body: { requireSecondFactor: false } },
+      "GET /api/v1/parked-domains": { body: { parkedDomains: [parked("free.example"), parked("other.example"), parked("taken.example", "bea")] } },
+      "POST /api/v1/users": {
+        status: 201,
+        body: { user: { ...uma, username: "ada", role: "agency", invited: true }, invitation: { token: "T".repeat(43), expiresAt: "2026-11-21T12:00:00Z" } },
+      },
+    });
+    render(<Harness initial="new=1" />);
+    await user.type(await screen.findByLabelText("Username"), "ada");
+    // Only agencies own parked domains.
+    expect(screen.queryByRole("group", { name: "Parked domains" })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Role"), "agency");
+    const group = screen.getByRole("group", { name: "Parked domains" });
+    // A domain of another agency is not offered.
+    expect(within(group).queryByRole("checkbox", { name: "taken.example" })).not.toBeInTheDocument();
+    await user.click(within(group).getByRole("checkbox", { name: "free.example" }));
+    await user.click(screen.getByRole("button", { name: "Create invitation" }));
+    expect(await screen.findByLabelText("Invitation link")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ username: "ada", role: "agency", parkedDomains: ["free.example"] });
+  });
+
+  it("sets the parked domains of an agency on its page", async () => {
+    const user = userEvent.setup();
+    const ada = { ...uma, id: 3, username: "ada", role: "agency", maxSites: 0 };
+    const calls = mockFetch({
+      "GET /api/v1/users": { body: { users: [kim, ada] } },
+      "GET /api/v1/sites": { body: { sites: [] } },
+      "GET /api/v1/users/policy": { body: { requireSecondFactor: false } },
+      "GET /api/v1/parked-domains": { body: { parkedDomains: [parked("mine.example", "ada"), parked("free.example"), parked("taken.example", "bea")] } },
+      "GET /api/v1/users/3/grants": { body: { sites: [] } },
+      "GET /api/v1/users/3/parked-domains": { body: { parkedDomains: ["mine.example"] } },
+      "PUT /api/v1/users/3/parked-domains": (b) => ({ body: b }),
+    });
+    render(<Harness initial="user=ada" />);
+    const group = await screen.findByRole("group", { name: "Parked domains ada owns" });
+    expect(within(group).getByRole("checkbox", { name: "mine.example" })).toBeChecked();
+    expect(within(group).getByRole("checkbox", { name: "free.example" })).not.toBeChecked();
+    expect(within(group).queryByRole("checkbox", { name: "taken.example" })).not.toBeInTheDocument();
+    await user.click(within(group).getByRole("checkbox", { name: "mine.example" }));
+    await user.click(within(group).getByRole("checkbox", { name: "free.example" }));
+    await user.click(screen.getByRole("button", { name: "Save parked domains" }));
+    expect(await screen.findByText("ada owns: free.example.")).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({ parkedDomains: ["free.example"] });
   });
 
   it("shows no actions for the own account", async () => {

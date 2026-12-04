@@ -64,7 +64,9 @@
     "sitesHint": "The sites the new account may work on. You can change them later on the account's page.",
     "sitesAgencyHint": "Granted sites count towards the agency's maximum number of own sites, which starts at 0; set it on the account's page.",
     "reachesAll_one": "The role {{role}} reaches every site, {{count}} site today.",
-    "reachesAll_other": "The role {{role}} reaches every site, {{count}} sites today."
+    "reachesAll_other": "The role {{role}} reaches every site, {{count}} sites today.",
+    "parked": "Parked domains",
+    "parkedHint": "The agency owns these domains: it may change their parking page and turn them into its own sites. Only domains without an agency are listed."
   },
   "link": {
     "title": "Invitation for {{name}}",
@@ -137,7 +139,14 @@
     "disable": "Disable",
     "enabled": "Enabled.",
     "disabled": "Disabled. Its sessions ended.",
-    "delete": "Delete account"
+    "delete": "Delete account",
+    "parked": "Parked domains",
+    "loadingParked": "Loading parked domains…",
+    "parkedLegend": "Parked domains {{name}} owns",
+    "parkedHint": "{{name}} may change their parking page and turn them into its own sites. Domains taken off the list go back to the server. Domains of other agencies are not listed.",
+    "saveParked": "Save parked domains",
+    "parkedSaved": "{{name}} owns: {{domains}}.",
+    "parkedNone": "{{name}} owns no parked domains."
   },
   "errors": {
     "user_exists": "This username is taken.",
@@ -149,7 +158,8 @@
     "not_found": "This account does not exist any more. Reload the page.",
     "second_factor_required": "Set up a second factor for your own account first (Settings).",
     "forbidden": "Only admins can manage accounts.",
-    "mail_not_configured": "Email is not set up (Administration, Email). Leave the address empty and pass the link on yourself."
+    "mail_not_configured": "Email is not set up (Administration, Email). Leave the address empty and pass the link on yourself.",
+    "not_agency": "Only agencies own parked domains."
   },
   "picker": {
     "noSites": "There are no sites yet.",
@@ -164,5 +174,19 @@
     "pickedList": "Picked sites",
     "remove": "Remove {{site}}",
     "noMatch": "No site matches “{{query}}”."
+  },
+  "domainPicker": {
+    "noSites": "There are no parked domains without an agency.",
+    "search": "Find a domain",
+    "searchPlaceholder": "Domain",
+    "clear": "Clear the search",
+    "picked": "{{n}} of {{total}} picked",
+    "all": "Pick all",
+    "allShown_one": "Pick the {{count}} match",
+    "allShown_other": "Pick all {{count}} matches",
+    "none": "Pick none",
+    "pickedList": "Picked domains",
+    "remove": "Remove {{site}}",
+    "noMatch": "No domain matches “{{query}}”."
   }
 }

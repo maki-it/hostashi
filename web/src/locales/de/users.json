@@ -64,7 +64,9 @@
     "sitesHint": "Die Sites, an denen das neue Konto arbeiten darf. Du kannst sie später auf der Seite des Kontos ändern.",
     "sitesAgencyHint": "Freigegebene Sites zählen zur Höchstzahl eigener Sites der Agentur. Sie beginnt bei 0 und wird auf der Seite des Kontos eingestellt.",
     "reachesAll_one": "Die Rolle {{role}} hat Zugriff auf jede Site, derzeit {{count}} Site.",
-    "reachesAll_other": "Die Rolle {{role}} hat Zugriff auf jede Site, derzeit {{count}} Sites."
+    "reachesAll_other": "Die Rolle {{role}} hat Zugriff auf jede Site, derzeit {{count}} Sites.",
+    "parked": "Geparkte Domains",
+    "parkedHint": "Die Agentur besitzt diese Domains: Sie kann ihre Parkseite ändern und sie zu eigenen Sites machen. Aufgeführt sind nur Domains ohne Agentur."
   },
   "link": {
     "title": "Einladung für {{name}}",
@@ -137,7 +139,14 @@
     "disable": "Deaktivieren",
     "enabled": "Aktiviert.",
     "disabled": "Deaktiviert. Die Sitzungen des Kontos sind beendet.",
-    "delete": "Konto löschen"
+    "delete": "Konto löschen",
+    "parked": "Geparkte Domains",
+    "loadingParked": "Geparkte Domains werden geladen…",
+    "parkedLegend": "Geparkte Domains von {{name}}",
+    "parkedHint": "{{name}} kann ihre Parkseite ändern und sie zu eigenen Sites machen. Abgewählte Domains gehen an den Server zurück. Domains anderer Agenturen sind nicht aufgeführt.",
+    "saveParked": "Geparkte Domains speichern",
+    "parkedSaved": "{{name}} besitzt: {{domains}}.",
+    "parkedNone": "{{name}} besitzt keine geparkten Domains."
   },
   "errors": {
     "user_exists": "Dieser Benutzername ist vergeben.",
@@ -149,7 +158,8 @@
     "not_found": "Dieses Konto gibt es nicht mehr. Lade die Seite neu.",
     "second_factor_required": "Richte zuerst für dein eigenes Konto einen zweiten Faktor ein („Dein Konto“).",
     "forbidden": "Nur Admins können Konten verwalten.",
-    "mail_not_configured": "E-Mail ist nicht eingerichtet (Verwaltung, E-Mail). Lass die Adresse leer und gib den Link selbst weiter."
+    "mail_not_configured": "E-Mail ist nicht eingerichtet (Verwaltung, E-Mail). Lass die Adresse leer und gib den Link selbst weiter.",
+    "not_agency": "Nur Agenturen besitzen geparkte Domains."
   },
   "picker": {
     "noSites": "Es gibt noch keine Sites.",
@@ -164,5 +174,19 @@
     "pickedList": "Ausgewählte Sites",
     "remove": "{{site}} entfernen",
     "noMatch": "Keine Site passt zu „{{query}}“."
+  },
+  "domainPicker": {
+    "noSites": "Es gibt keine geparkten Domains ohne Agentur.",
+    "search": "Domain suchen",
+    "searchPlaceholder": "Domain",
+    "clear": "Suche leeren",
+    "picked": "{{n}} von {{total}} ausgewählt",
+    "all": "Alle auswählen",
+    "allShown_one": "Den {{count}} Treffer auswählen",
+    "allShown_other": "Alle {{count}} Treffer auswählen",
+    "none": "Keine auswählen",
+    "pickedList": "Ausgewählte Domains",
+    "remove": "{{site}} entfernen",
+    "noMatch": "Keine Domain passt zu „{{query}}“."
   }
 }

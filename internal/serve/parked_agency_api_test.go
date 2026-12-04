@@ -219,3 +219,83 @@ func TestSetParkedDomainOwner(t *testing.T) {
 		t.Fatalf("audit %d %v", n, err)
 	}
 }
+
+// An admin picks an agency's parked domains when inviting it and on its
+// account page (ADR-0088 addendum 1).
+func TestUserParkedDomains(t *testing.T) {
+	e := newAPIWithAgent(t, &stubAgent{})
+	c := e.adminCookie(t)
+
+	for _, d := range []string{"a.example.net", "b.example.net"} {
+		if rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/parked-domains/" + d, cookie: c, body: `{"tls":false}`}); rec.Code != http.StatusOK {
+			t.Fatalf("park: %d %s", rec.Code, rec.Body)
+		}
+	}
+
+	create := func(body string) *httptest.ResponseRecorder {
+		return e.do(t, reqOpts{method: "POST", path: "/api/v1/users", cookie: c, body: body})
+	}
+
+	if rec := create(`{"username":"bob","role":"user","parkedDomains":["a.example.net"]}`); rec.Code != http.StatusConflict || errCode(t, rec) != "not_agency" {
+		t.Fatalf("user with parked domains: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := create(`{"username":"ada","role":"agency","parkedDomains":["nope.example.net"]}`); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "nope.example.net") {
+		t.Fatalf("unknown parked domain: %d %s", rec.Code, rec.Body)
+	}
+
+	rec := create(`{"username":"ada","role":"agency","parkedDomains":["a.example.net"]}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+
+	var created accountCreatedJSON
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+
+	path := fmt.Sprintf("/api/v1/users/%d/parked-domains", created.User.ID)
+
+	owned := func() []string {
+		t.Helper()
+
+		rec := e.do(t, reqOpts{method: "GET", path: path, cookie: c})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("get: %d %s", rec.Code, rec.Body)
+		}
+
+		var out ownedParkedJSON
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+
+		return out.ParkedDomains
+	}
+
+	if got := owned(); !slices.Equal(got, []string{"a.example.net"}) {
+		t.Fatalf("after create: %v", got)
+	}
+
+	if rec := e.do(t, reqOpts{method: "PUT", path: path, cookie: c, body: `{"parkedDomains":["b.example.net"]}`}); rec.Code != http.StatusOK {
+		t.Fatalf("set: %d %s", rec.Code, rec.Body)
+	}
+
+	if got := owned(); !slices.Equal(got, []string{"b.example.net"}) {
+		t.Fatalf("after set: %v", got)
+	}
+
+	if rec := e.do(t, reqOpts{method: "PUT", path: path, cookie: c, body: `{}`}); rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("no list: %d %s", rec.Code, rec.Body)
+	}
+
+	// Managers and tokens do not manage accounts.
+	mgr, _ := matrixLogin(t, e, c, "max", "manager")
+	if rec := e.do(t, reqOpts{method: "PUT", path: path, cookie: mgr, body: `{"parkedDomains":[]}`}); rec.Code != http.StatusForbidden {
+		t.Fatalf("manager: %d %s", rec.Code, rec.Body)
+	}
+
+	var n int
+	if err := e.st.RawCount(t.Context(), `SELECT count(*) FROM audit_log WHERE action = ?`, "user.parked", &n); err != nil || n != 1 {
+		t.Fatalf("audit %d %v", n, err)
+	}
+}

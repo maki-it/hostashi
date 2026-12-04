@@ -61,6 +61,10 @@ A site that is not given to a user is invisible to them: it is not listed, and i
 
 For the roles `user` and `agency`, choose which sites the account gets on the account's page. You can change that at any time.
 
+For an agency you can also pick parked domains it owns from then on, both while inviting it and later on the account's page under **Parked domains**. Only domains without an agency are offered; one you take off the list goes back to the server. What an agency does with its parked domains is under [Parked domains](Parked-domains.md).
+
+![Picking the parked domains of a new agency](images/user-invite-agency.png)
+
 ## Second factor
 
 Admins, managers and agencies always need a second factor (authenticator app or passkey). For users it is optional; you can require it per account under **Sign-in**.

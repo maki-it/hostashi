@@ -23,6 +23,8 @@ type SitePickerProps = {
   legend: ReactNode;
   hint?: ReactNode;
   disabled?: boolean;
+  /** What is picked: sites (the default) or parked domains, which only changes the wording. */
+  kind?: "sites" | "domains";
 };
 
 /**
@@ -32,8 +34,9 @@ type SitePickerProps = {
  * a button that takes it out, so a pick stays visible while the list is
  * filtered.
  */
-export function SitePicker({ sites, value, onChange, legend, hint, disabled = false }: SitePickerProps) {
+export function SitePicker({ sites, value, onChange, legend, hint, disabled = false, kind = "sites" }: SitePickerProps) {
   const { t } = useTranslation();
+  const k = kind === "domains" ? "users.domainPicker" : "users.picker";
   const [query, setQuery] = useState("");
   const hintId = useId();
   const many = sites.length > searchFrom;
@@ -55,19 +58,19 @@ export function SitePicker({ sites, value, onChange, legend, hint, disabled = fa
           {hint}
         </p>
       )}
-      {sites.length === 0 && <p className="ui-hint ui-flush">{t("users.picker.noSites")}</p>}
+      {sites.length === 0 && <p className="ui-hint ui-flush">{t(`${k}.noSites`)}</p>}
       {many && (
         <>
           <div className="ui-narrow">
             <Field
-              label={t("users.picker.search")}
+              label={t(`${k}.search`)}
               actions={
                 query === "" ? (
                   <span className="ui-pick-icon" aria-hidden="true">
                     <MagnifyingGlass size={16} />
                   </span>
                 ) : (
-                  <IconButton label={t("users.picker.clear")} icon={<X size={16} aria-hidden="true" />} onClick={() => setQuery("")} />
+                  <IconButton label={t(`${k}.clear`)} icon={<X size={16} aria-hidden="true" />} onClick={() => setQuery("")} />
                 )
               }
             >
@@ -76,7 +79,7 @@ export function SitePicker({ sites, value, onChange, legend, hint, disabled = fa
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={t("users.picker.searchPlaceholder")}
+                placeholder={t(`${k}.searchPlaceholder`)}
                 autoComplete="off"
                 spellCheck={false}
               />
@@ -84,21 +87,21 @@ export function SitePicker({ sites, value, onChange, legend, hint, disabled = fa
           </div>
           <div className="ui-row ui-pick-bar">
             <span className="ui-hint" aria-live="polite">
-              {t("users.picker.picked", { n: value.length, total: sites.length })}
+              {t(`${k}.picked`, { n: value.length, total: sites.length })}
             </span>
             <Button small disabled={shown.every((s) => picked.has(s))} onClick={() => set(new Set([...picked, ...shown]))}>
-              {query.trim() === "" ? t("users.picker.all") : t("users.picker.allShown", { count: shown.length })}
+              {query.trim() === "" ? t(`${k}.all`) : t(`${k}.allShown`, { count: shown.length })}
             </Button>
             <Button small disabled={value.length === 0} onClick={() => set(new Set())}>
-              {t("users.picker.none")}
+              {t(`${k}.none`)}
             </Button>
           </div>
           {value.length > 0 && (
-            <ul className="ui-pick-chips" aria-label={t("users.picker.pickedList")}>
+            <ul className="ui-pick-chips" aria-label={t(`${k}.pickedList`)}>
               {value.map((s) => (
                 <li key={s} className="ui-pick-chip">
                   <span>{s}</span>
-                  <button type="button" aria-label={t("users.picker.remove", { site: s })} onClick={() => toggle(s, false)}>
+                  <button type="button" aria-label={t(`${k}.remove`, { site: s })} onClick={() => toggle(s, false)}>
                     <X size={12} aria-hidden="true" />
                   </button>
                 </li>
@@ -115,7 +118,7 @@ export function SitePicker({ sites, value, onChange, legend, hint, disabled = fa
               {s}
             </label>
           ))}
-          {shown.length === 0 && <p className="ui-hint ui-flush">{t("users.picker.noMatch", { query: query.trim() })}</p>}
+          {shown.length === 0 && <p className="ui-hint ui-flush">{t(`${k}.noMatch`, { query: query.trim() })}</p>}
         </div>
       )}
     </fieldset>

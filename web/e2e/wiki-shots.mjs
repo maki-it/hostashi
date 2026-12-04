@@ -55,6 +55,18 @@ const adminAnswers = {
   "**/api/v1/parked-domains/coming-soon.example.org/tls/certificate": { certificate: null },
 };
 
+// Handing parked domains to an agency on the users page: free ones, those of
+// pixelwerk and one of another agency, which is not offered.
+const usersAnswers = {
+  "**/api/v1/parked-domains": {
+    parkedDomains: [
+      ...adminParked,
+      { ...adminParked[1], domain: "new-brand.example.net" },
+      { ...adminParked[1], domain: "launch.example.de", owner: "studio" },
+    ],
+  },
+};
+
 const shots = [
   { name: "parked-owner", hash: "#/parked", ready: "table", answers: adminAnswers },
   { name: "parked-owner-edit", hash: "#/parked?edit=coming-soon.example.org", ready: "text=/Owner|Besitzer/", answers: adminAnswers, height: 1200 },
@@ -602,6 +614,30 @@ const shots = [
   // users and agencies.
   { name: "users-site-filter", hash: "#/users?site=shop", ready: "table" },
   { name: "user-agency", hash: "#/users?user=pixelwerk", ready: "text=/Maximum|Höchstzahl/", full: true },
+  {
+    name: "user-agency-parked",
+    hash: "#/users?user=pixelwerk",
+    ready: "text=/Save parked domains|Geparkte Domains speichern/",
+    answers: usersAnswers,
+    act: async (page) => {
+      await page.getByRole("group", { name: /Parked domains pixelwerk owns|Geparkte Domains von pixelwerk/ }).evaluate((h) => {
+        h.style.scrollMarginTop = "120px";
+        h.scrollIntoView({ block: "start" });
+      });
+    },
+  },
+  {
+    name: "user-invite-agency",
+    hash: "#/users?new=1",
+    ready: "form",
+    answers: usersAnswers,
+    height: 1300,
+    act: async (page) => {
+      await page.getByLabel(/^(Username|Benutzername)$/).fill("brandhaus");
+      await page.getByLabel(/^(Role|Rolle)$/).selectOption("agency");
+      await page.getByRole("checkbox", { name: "new-brand.example.net" }).check();
+    },
+  },
   { name: "user-manager", hash: "#/users?user=alex", ready: "text=/every site|jede Site/" },
   // An invitation that expired is sent again from the account's page.
   { name: "user-invite-again", hash: "#/users?user=trial-team", ready: "form[aria-label]" },

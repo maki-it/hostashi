@@ -5691,6 +5691,39 @@
         ],
         "type": "object"
       },
+      "OwnedParked": {
+        "additionalProperties": false,
+        "properties": {
+          "parkedDomains": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "parkedDomains"
+        ],
+        "type": "object"
+      },
+      "OwnedParkedInput": {
+        "additionalProperties": false,
+        "properties": {
+          "parkedDomains": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "PHPInstallStatus": {
         "additionalProperties": false,
         "properties": {
@@ -10331,6 +10364,15 @@
         "properties": {
           "email": {
             "type": "string"
+          },
+          "parkedDomains": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "role": {
             "type": "string"
@@ -30221,6 +30263,110 @@
           }
         ],
         "summary": "Make a new invitation link for an account that has not accepted its invitation",
+        "tags": [
+          "users"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "users:write"
+      }
+    },
+    "/api/v1/users/{id}/parked-domains": {
+      "get": {
+        "operationId": "getUserParkedDomains",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnedParked"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The parked domains an agency owns",
+        "tags": [
+          "users"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "users:read"
+      },
+      "put": {
+        "operationId": "setUserParkedDomains",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnedParkedInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnedParked"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Set the parked domains an agency owns; the others it owned go back to the server",
         "tags": [
           "users"
         ],
