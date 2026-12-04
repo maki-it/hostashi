@@ -199,7 +199,7 @@ Notes on the email of a failed deploy; they change no decision.
 
 - A failed run left its release on disk until the prune after the next successful deploy, so a series of failed builds could fill the site's quota. The panel now prunes right after a failed run too (failed build, a run the agent lost, a release that could not go live): the kept releases stay as before, the failed one goes, its log stays [V: `TestDeployFailures`; the installer test checks the release is gone and the log is there]. The agent still deletes nothing while a run of the site is going.
 
-## Addendum 1: smaller backups of sites with Git deploy (Proposed, 2026-12-04)
+## Addendum 1: smaller backups of sites with Git deploy (Accepted, Kim, 2026-12-04)
 
 ### Context
 
