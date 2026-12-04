@@ -1,6 +1,6 @@
 # ADR-0091 Counting Hostashi installations from apt requests
 
-**Status:** Proposed. **Date drafted:** 2026-12-04. **Decides:** Kim. **Related:** ADR-0013 (business model, "no telemetry"), ADR-0029 (custom nginx snippets), ADR-0033 (daily security updates), ADR-0050 (signed releases and apt repository), ADR-0053 (site logs), ADR-0062 (Git deploy), ADR-0079 (website on Hostashi).
+**Status:** Accepted (Kim, 2026-12-04). **Date drafted:** 2026-12-04. **Decides:** Kim. **Related:** ADR-0013 (business model, "no telemetry"), ADR-0029 (custom nginx snippets), ADR-0033 (daily security updates), ADR-0050 (signed releases and apt repository), ADR-0053 (site logs), ADR-0062 (Git deploy), ADR-0079 (website on Hostashi).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge. Nothing here is legal advice.
 
