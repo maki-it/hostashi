@@ -3,6 +3,7 @@
 package hosting
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -202,5 +203,60 @@ func TestWordPressObjectCachePlugin(t *testing.T) {
 
 	if _, err := s.WordPressStatus(ctx, "blog"); err != nil || len(task.starts) != n+1 || last() != agentapi.WPTaskObjectCacheOn {
 		t.Fatalf("object cache after the plugin: %d %s %v", len(task.starts)-n, last(), err)
+	}
+}
+
+// After the panel starts, sites with WordPress rules get their plugin
+// replaced without anyone opening them; other sites are left alone.
+func TestRefreshPurgePlugins(t *testing.T) {
+	s, _, _ := newService(t)
+	ctx := t.Context()
+
+	wp, task := &fakeWP{db: "blog_wp", purge: "current"}, &fakeWPTask{status: agentapi.WPTaskStatus{State: agentapi.WPNone}}
+	s.EnableWordPress(wp)
+	s.EnableWordPressTasks(task)
+
+	for _, n := range []string{"blog", "shop", "plain"} {
+		if _, err := s.Create(ctx, 1, CreateRequest{Name: n, PHP: "8.4", Domains: []string{n + ".example.com"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := s.Create(ctx, 1, CreateRequest{Name: "files", Domains: []string{"files.example.com"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	for n, preset := range map[string]string{"blog": agentapi.PageCacheWordPress, "shop": agentapi.PageCacheWooCommerce, "plain": agentapi.PageCachePHP} {
+		if _, err := s.SetPageCache(ctx, 1, n, PageCacheSettings{Enabled: true, Preset: preset, Minutes: 10}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Up to date: nothing starts.
+	task.starts = nil
+	s.refreshPurgePlugins(ctx)
+
+	if len(task.starts) != 0 {
+		t.Fatalf("current: %+v", task.starts)
+	}
+
+	// An older plugin is replaced on both WordPress sites, not on the
+	// one with PHP rules.
+	wp.purge = "changed"
+	s.refreshPurgePlugins(ctx)
+
+	var got []string
+	for _, r := range task.starts {
+		if r.Kind != agentapi.WPTaskPurgeOn {
+			t.Fatalf("kind: %+v", r)
+		}
+
+		got = append(got, r.Site)
+	}
+
+	slices.Sort(got)
+
+	if !slices.Equal(got, []string{"blog", "shop"}) {
+		t.Fatalf("sites: %v", got)
 	}
 }
