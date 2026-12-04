@@ -317,3 +317,20 @@ WHERE site_id = ? AND kind = 'deploy' AND state = 'succeeded' ORDER BY id DESC L
 
 	return out, nil
 }
+
+// LatestSiteDeploys returns the newest run of every site that has runs, by
+// site id.
+func (s *Store) LatestSiteDeploys(ctx context.Context) (map[int64]SiteDeploy, error) {
+	list, err := s.queryDeploys(ctx, `SELECT `+siteDeployColumns+` FROM site_deploys
+		WHERE id IN (SELECT MAX(id) FROM site_deploys GROUP BY site_id)`)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make(map[int64]SiteDeploy, len(list))
+	for _, d := range list {
+		out[d.SiteID] = d
+	}
+
+	return out, nil
+}

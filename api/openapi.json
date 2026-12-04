@@ -8559,6 +8559,23 @@
         ],
         "type": "object"
       },
+      "SiteBackupSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "at",
+          "ok"
+        ],
+        "type": "object"
+      },
       "SiteCreateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -8656,6 +8673,27 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "SiteDeploySummary": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "number",
+          "state"
+        ],
         "type": "object"
       },
       "SiteDisabledRequest": {
@@ -9196,6 +9234,61 @@
         ],
         "type": "object"
       },
+      "SiteSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "backup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteBackupSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "backupExcluded": {
+            "type": "boolean"
+          },
+          "deploy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteDeploySummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diskLimitBytes": {
+            "type": "integer"
+          },
+          "diskUsedBytes": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "outBytes": {
+            "type": "number"
+          },
+          "requests": {
+            "type": "number"
+          },
+          "site": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "backupExcluded",
+          "diskLimitBytes",
+          "outBytes",
+          "requests",
+          "site"
+        ],
+        "type": "object"
+      },
       "SiteTypeRequest": {
         "additionalProperties": false,
         "properties": {
@@ -9330,6 +9423,24 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "SitesSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteSummary"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sites"
+        ],
         "type": "object"
       },
       "SnippetCheckResponse": {
@@ -17584,6 +17695,49 @@
           "system"
         ],
         "x-hostashi-access": "any"
+      }
+    },
+    "/api/v1/overview/sites": {
+      "get": {
+        "operationId": "getSitesOverview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SitesSummary"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:read"
+            ]
+          }
+        ],
+        "summary": "Disk, traffic of the last 24 hours, last backup and last deploy of the visible sites",
+        "tags": [
+          "sites"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "overview.sites:read"
       }
     },
     "/api/v1/panel/tls": {

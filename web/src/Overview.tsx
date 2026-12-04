@@ -12,11 +12,13 @@ import { checkTitle, runDoctor, type DoctorReport } from "./doctor";
 import { canSee } from "./nav";
 import { listParked, type ParkedDomain } from "./parked";
 import i18n from "./i18n";
-import { formatNumber } from "./format";
+import { formatCount, formatNumber } from "./format";
 import { formatHash } from "./routes";
 import { bytes } from "./services";
 import { cronFailing, listCron } from "./cron";
 import { groupsForSite } from "./SiteNav";
+import { getSitesSummary, type SitesSummary } from "./overview";
+import { diskPercent, diskWarnPercent, SitesCard } from "./OverviewSites";
 import { listPools, listSitesMarked, poolUsed, type Pool, type Site, type SiteMarks, type SiteType } from "./sites";
 import { Badge, Card, Meter, Notice, PageHead, RelTime, type Tone } from "./ui";
 
@@ -25,7 +27,7 @@ type Item = { key: string; tone: Tone; word: string; title: string; detail?: str
 
 // What the overview could load; a part the role may not see, or that
 // failed to load, stays undefined and is left out.
-type Data = { sites?: Site[]; marks?: Record<string, SiteMarks>; cron?: Record<string, number>; doctor?: DoctorReport; backups?: BackupInfo; parked?: ParkedDomain[]; pools?: Pool[] };
+type Data = { sites?: Site[]; marks?: Record<string, SiteMarks>; cron?: Record<string, number>; doctor?: DoctorReport; backups?: BackupInfo; parked?: ParkedDomain[]; pools?: Pool[]; summary?: SitesSummary };
 
 const ignore = () => undefined;
 
@@ -136,6 +138,33 @@ export function attention(d: Data): Item[] {
       link: t("overview.attention.openCron"),
     });
   }
+  // The summary of the own sites (non-admins): a failed backup of a site and
+  // a disk close to its limit.
+  for (const s of d.summary?.sites ?? []) {
+    if (s.backup && !s.backup.ok && !s.backupExcluded) {
+      items.push({
+        key: "sitebackup-" + s.site,
+        tone: "err",
+        word: failed,
+        title: t("overview.attention.siteBackupFailed", { site: s.site }),
+        detail: t("overview.attention.siteBackupFailedDetail"),
+        href: formatHash({ page: "sites", site: { name: s.site, tab: "backups" } }),
+        link: t("overview.attention.openBackups"),
+      });
+    }
+    const pct = diskPercent(s);
+    if (pct !== null && pct >= diskWarnPercent) {
+      items.push({
+        key: "disk-" + s.site,
+        tone: pct >= 100 ? "err" : "warn",
+        word: pct >= 100 ? failed : warning,
+        title: t("overview.attention.diskFull", { site: s.site, percent: Math.round(pct) }),
+        detail: t("overview.attention.diskFullDetail"),
+        href: formatHash({ page: "sites", site: { name: s.site, tab: "limits" } }),
+        link: t("overview.attention.openLimits"),
+      });
+    }
+  }
   for (const p of d.parked ?? []) {
     const left = p.tls.certSource === "custom" ? daysLeft(p.tls.notAfter) : null;
     if (left === null || left >= 30) continue;
@@ -182,7 +211,9 @@ export function Overview({ user }: { user: User }) {
       opt(user.role === "admin", getBackups),
       opt(canSee(user.role, "parked"), listParked),
       opt(canSee(user.role, "pools"), listPools),
-    ]).then(async ([list, doctor, backups, parked, pools]) => {
+      // Admins see the server; the others a summary of their own sites.
+      opt(user.role !== "admin", getSitesSummary),
+    ]).then(async ([list, doctor, backups, parked, pools, summary]) => {
       const sites = list?.sites;
       // Without Health, look at the cron jobs of the (few) own sites.
       const cron: Record<string, number> = {};
@@ -207,6 +238,7 @@ export function Overview({ user }: { user: User }) {
         ...(backups ? { backups } : {}),
         ...(parked ? { parked } : {}),
         ...(pools ? { pools } : {}),
+        ...(summary ? { summary } : {}),
       });
     });
     return () => {
@@ -233,6 +265,8 @@ export function Overview({ user }: { user: User }) {
   for (const s of sites) byType.set(s.type ?? "php", (byType.get(s.type ?? "php") ?? 0) + 1);
   const siteFacts: Fact[] = [...byType].sort((a, b) => b[1] - a[1]).map(([type, n]) => ({ key: type, term: t(`sites.type.${type}`), value: formatNumber(n) }));
   const siteNote = [disabled && t("overview.stats.disabled", { count: disabled }), maintenance && t("overview.stats.maintenance", { count: maintenance })].filter(Boolean).join(", ");
+  // An agency may create sites up to its quota (ADR-0088).
+  const quota = user.role === "agency" && user.siteQuota && user.siteQuota.max > 0 ? user.siteQuota : null;
 
   return (
     <>
@@ -274,6 +308,7 @@ export function Overview({ user }: { user: User }) {
           <Stat title={t("overview.stats.sites")} href={formatHash({ page: "sites" })} link={t("overview.stats.allSites")} facts={siteFacts}>
             <span className="ui-stat-value">{sites.length}</span>
             {siteNote && <p className="ui-hint ui-flush">{siteNote}</p>}
+            {quota && <p className="ui-hint ui-flush">{t("overview.stats.siteQuota", { held: quota.held, max: quota.max })}</p>}
           </Stat>
         )}
         {user.role === "admin" && data.backups && (
@@ -292,7 +327,10 @@ export function Overview({ user }: { user: User }) {
             )}
           </Stat>
         )}
+        {data.summary && <OwnBackups summary={data.summary} />}
+        {data.summary && <OwnTraffic summary={data.summary} />}
       </div>
+      {data.summary && data.sites && <SitesCard sites={data.sites} summary={data.summary} />}
       {may("pools") && data.pools && data.pools.length > 0 && <PoolUsage pools={data.pools} />}
       {may("services") && <ServerDashboard />}
       {may("services") && <SitesByUsage />}
@@ -302,6 +340,54 @@ export function Overview({ user }: { user: User }) {
 }
 
 type Fact = { key: string; term: string; value: ReactNode };
+
+// OwnBackups sums up the last backup of the sites a non-admin looks after.
+function OwnBackups({ summary }: { summary: SitesSummary }) {
+  const { t } = useTranslation();
+  const included = summary.sites.filter((s) => !s.backupExcluded);
+  const done = included.filter((s) => s.backup);
+  const ok = done.filter((s) => s.backup?.ok).length;
+  const failed = done.length - ok;
+  const excluded = summary.sites.length - included.length;
+  const newest = done.map((s) => s.backup?.at ?? "").sort().at(-1);
+  const facts: Fact[] = [
+    { key: "ok", term: t("overview.stats.backupsOk"), value: formatNumber(ok) },
+    { key: "failed", term: t("overview.stats.backupsFailed"), value: formatNumber(failed) },
+  ];
+  if (excluded > 0) facts.push({ key: "excluded", term: t("overview.stats.backupsExcluded"), value: formatNumber(excluded) });
+  return (
+    <Stat title={t("overview.stats.backups")} href={formatHash({ page: "backups" })} link={t("overview.attention.openBackups")} facts={facts}>
+      {newest ? (
+        <>
+          <Badge tone={failed > 0 ? "err" : "ok"}>{failed > 0 ? t("overview.stats.failed") : t("overview.stats.ok")}</Badge>
+          <p className="ui-hint ui-flush">
+            {t("overview.stats.lastBackup")} <RelTime iso={newest} />
+          </p>
+        </>
+      ) : (
+        <Badge tone="off">{t("overview.stats.noBackup")}</Badge>
+      )}
+    </Stat>
+  );
+}
+
+// OwnTraffic sums up the web traffic and disk of the own sites.
+function OwnTraffic({ summary }: { summary: SitesSummary }) {
+  const { t } = useTranslation();
+  const requests = summary.sites.reduce((n, s) => n + s.requests, 0);
+  const out = summary.sites.reduce((n, s) => n + s.outBytes, 0);
+  const disk = summary.sites.reduce((n, s) => n + (s.diskUsedBytes ?? 0), 0);
+  const facts: Fact[] = [
+    { key: "out", term: t("overview.stats.trafficOut"), value: bytes(out) },
+    { key: "disk", term: t("overview.stats.diskUsed"), value: bytes(disk) },
+  ];
+  return (
+    <Stat title={t("overview.stats.traffic")} href={formatHash({ page: "sites" })} link={t("overview.stats.allSites")} facts={facts}>
+      <span className="ui-stat-value">{formatCount(requests)}</span>
+      <p className="ui-hint ui-flush">{t("overview.stats.requests24h")}</p>
+    </Stat>
+  );
+}
 
 // backupFacts says how and when backups run, how big the last run was and
 // how much space all backups take in the target.

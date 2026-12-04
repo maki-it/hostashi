@@ -1338,3 +1338,15 @@ func isCode(err error, code string) bool {
 
 	return errors.As(err, &e) && e.Code == code
 }
+
+// DiskLimits returns the disk limit in bytes of every site with limits, by
+// site id; 0 is none.
+func (s *Service) DiskLimits(ctx context.Context) (map[int64]int64, error) {
+	return s.st.SiteDiskLimits(ctx)
+}
+
+// LatestDeploys returns the newest deploy run of every site with runs, by
+// site id (ADR-0062).
+func (s *Service) LatestDeploys(ctx context.Context) (map[int64]store.SiteDeploy, error) {
+	return s.st.LatestSiteDeploys(ctx)
+}

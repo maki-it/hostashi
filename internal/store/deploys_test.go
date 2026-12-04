@@ -300,3 +300,47 @@ func TestDeployNumbersMigration(t *testing.T) {
 		t.Fatalf("next: %+v %v", d, err)
 	}
 }
+
+func TestLatestSiteDeploys(t *testing.T) {
+	s := open(t, dbPath(t))
+	ctx := t.Context()
+	now := time.Unix(2_000_000, 0).UTC()
+
+	blog, err := s.CreateSite(ctx, "blog", "default", "8.4", []string{"blog.example.com"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	shop, err := s.CreateSite(ctx, "shop", "default", "8.4", []string{"shop.example.com"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := s.LatestSiteDeploys(ctx); err != nil || len(got) != 0 {
+		t.Fatalf("no runs: %v %v", got, err)
+	}
+
+	// Two runs of blog, the second still queued; none of shop.
+	first, err := s.CreateSiteDeploy(ctx, SiteDeploy{SiteID: blog.ID, Kind: DeployKindDeploy, Source: DeploySourcePanel}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.FinishSiteDeploy(ctx, SiteDeploy{ID: first.ID, State: DeployFailed}, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+
+	second, err := s.CreateSiteDeploy(ctx, SiteDeploy{SiteID: blog.ID, Kind: DeployKindDeploy, Source: DeploySourceAPI}, now.Add(2*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := s.LatestSiteDeploys(ctx)
+	if err != nil || len(got) != 1 || got[blog.ID].ID != second.ID || got[blog.ID].Number != 2 || got[blog.ID].State != DeployQueued {
+		t.Fatalf("latest %+v %v", got, err)
+	}
+
+	if _, ok := got[shop.ID]; ok {
+		t.Fatal("shop has a run")
+	}
+}

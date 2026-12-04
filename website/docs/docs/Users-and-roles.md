@@ -52,6 +52,19 @@ An agency may also create sites itself, up to the **Maximum number of sites** yo
 
 A site that is not given to a user is invisible to them: it is not listed, and its address answers as if it did not exist.
 
+### What the overview shows
+
+Managers, agencies and users see an overview of their own sites on the first page, and nothing of the server:
+
+![The overview of an agency](images/overview-agency.png)
+
+- **Needs attention** lists their sites' problems: a failed certificate, an own certificate that expires soon, files flagged by the virus scan, failing cron jobs, a failed backup, and a disk that is 90 % or more of its limit.
+- **Backups** counts how the sites did in the last backup run: OK, failed and excluded. The reason a backup failed is only on the admin's backups page, because it can name the backup target.
+- **Traffic** sums up the requests and the data sent in the last 24 hours, and the disk the sites use.
+- **Your sites** lists up to eight sites, problems first and then the busiest: state, disk and its limit, requests, last backup and, for sites with Git deploy, the last deploy.
+
+Admins see the server instead: health, backups, storage pools, server load and all sites by their usage.
+
 ## Invite someone
 
 1. Open **Administration → Users** and choose **Invite someone**.

@@ -100,8 +100,9 @@ var routeAccess = map[string]authz.Action{
 	"GET /api/v1/settings/php-on-demand":    authz.SettingsRead,
 	"PUT /api/v1/settings/php-on-demand":    authz.SettingsWrite,
 
-	"GET /api/v1/sites":        "sites:list",
-	"GET /api/v1/sites/{name}": "sites:read",
+	"GET /api/v1/sites":          "sites:list",
+	"GET /api/v1/overview/sites": "overview.sites:read",
+	"GET /api/v1/sites/{name}":   "sites:read",
 
 	"GET /api/v1/sites/{name}/files":                "files:read",
 	"GET /api/v1/sites/{name}/files/stat":           "files:read",

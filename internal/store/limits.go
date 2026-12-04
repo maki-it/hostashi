@@ -497,3 +497,31 @@ func (s *Store) PendingSiteLimits(ctx context.Context) ([]int64, error) {
 
 	return out, nil
 }
+
+// SiteDiskLimits returns the disk limit in bytes of every site that has
+// limits, by site id; 0 is no disk limit. One query for the overview of
+// many sites.
+func (s *Store) SiteDiskLimits(ctx context.Context) (map[int64]int64, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT site_id, disk_bytes FROM site_limits`)
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	defer rows.Close()
+
+	out := map[int64]int64{}
+
+	for rows.Next() {
+		var id, disk int64
+		if err := rows.Scan(&id, &disk); err != nil {
+			return nil, fmt.Errorf("store: %w", err)
+		}
+
+		out[id] = disk
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+
+	return out, nil
+}
