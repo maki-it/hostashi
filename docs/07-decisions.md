@@ -167,7 +167,7 @@ Linux user per site, FPM pool over a Unix socket, systemd sandbox, cgroup limits
 
 ## ADR-0008 Backups with restic
 
-**Accepted (Kim, 2026-11-19):** [adr/0008-backups-with-restic.md](adr/0008-backups-with-restic.md). Summary: a sandboxed systemd unit runs restic for the agent, one repository per server on the Storage Box over SFTP, files, database dumps and the panel per run.
+**Accepted (Kim, 2026-11-19):** [adr/0008-backups-with-restic.md](adr/0008-backups-with-restic.md). Summary: a sandboxed systemd unit runs restic for the agent, one repository per server on the Storage Box over SFTP, files, database dumps and the panel per run. Addendum 1 (Proposed, 2026-12-04): every role backs up its own site on demand (one site job at a time, 30 minutes between manual backups per site for non-admins) and restores a snapshot either as a copy or in place, after a safety snapshot tagged `reason:pre-restore`; the backup state of its own sites shows in the site list and on the site page without error texts. No migration.
 
 Original entry: Restic as the engine (encryption, deduplication, many backends, also through Rclone). Databases through consistent dumps (MariaDB: `mariadb-dump --single-transaction` or `mariabackup`, PostgreSQL: `pg_dump`). Restore test as a feature. The alternative Borg is good too, but has fewer backends.
 
