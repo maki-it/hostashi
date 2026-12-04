@@ -2302,6 +2302,48 @@ for _ in $(seq 1 60); do
 done
 x grep -q '"state":"done"' /tmp/api.out || fail "import job: $(x cat /tmp/api.out)"
 [ "$(x mariadb -N -e 'SELECT v FROM bk_restored.t')" = "from the dump" ] || fail "restored database content"
+# A restore in place (ADR-0008 addendum 1): a safety snapshot of the live
+# state first, then the snapshot's files replace the home's and the dump
+# goes over the live database.
+in_place() {
+  [ "$(api POST "/api/v1/sites/bk/backups/$1/restore" '{"replace":true}')" = 202 ] || fail "restore in place $1: $(x cat /tmp/api.out)"
+  local id
+  id=$(x grep -o '"id":"[0-9a-f]\{16\}"' /tmp/api.out | cut -d'"' -f4)
+  for _ in $(seq 1 90); do
+    api GET "/api/v1/backups/restores/$id" >/dev/null
+    x grep -q '"state":"\(done\|failed\)"' /tmp/api.out && break
+    sleep 1
+  done
+  x grep -q '"state":"done"' /tmp/api.out || fail "restore in place $1: $(x cat /tmp/api.out; x journalctl -u "hostashi-restore@$id.service" --no-pager | tail -20)"
+  x grep -q '"safetySnapshot":"[0-9a-f]\{64\}"' /tmp/api.out || fail "no safety snapshot: $(x cat /tmp/api.out)"
+  echo "$id"
+}
+x sh -c 'echo changed >/home/bk/htdocs/index.html && echo new >/home/bk/htdocs/new.txt && chown bk:bk /home/bk/htdocs/index.html /home/bk/htdocs/new.txt'
+x install -d -o bk -g bk -m 700 /home/bk/.ssh
+x sh -c 'echo key >/home/bk/.ssh/authorized_keys'
+in_place "$files_snap" >/dev/null
+[ "$(x cat /home/bk/htdocs/index.html)" = "backed up" ] || fail "live file not replaced"
+[ "$(x stat -c '%U' /home/bk/htdocs/index.html)" = bk ] || fail "replaced file owner"
+if x test -e /home/bk/htdocs/new.txt; then fail "file created after the snapshot survived the restore in place"; fi
+[ "$(x cat /home/bk/.ssh/authorized_keys)" = key ] || fail ".ssh not kept"
+if x sh -c 'ls -a /home/bk | grep "^\.restore-old-"' >/dev/null; then fail "old files left behind: $(x ls -a /home/bk)"; fi
+safety=$(r snapshots --tag site:bk,kind:files,reason:pre-restore --json | grep -o '"id":"[0-9a-f]\{64\}"' | sed -n 1p | cut -d'"' -f4)
+[ -n "$safety" ] || fail "no safety snapshot in the repository"
+[ "$(r dump "$safety" /home/bk/htdocs/index.html)" = changed ] || fail "safety snapshot does not hold the live state"
+[ "$(api GET /api/v1/sites/bk/backups)" = 200 ] || fail "snapshot list after the restore in place"
+x grep -q '"reason":"pre-restore"' /tmp/api.out || fail "safety snapshot not listed: $(x cat /tmp/api.out)"
+x mariadb -e "UPDATE bk_db.t SET v='changed'"
+id=$(in_place "$db_snap")
+[ "$(api POST "/api/v1/backups/restores/$id/import" '{"database":"bk_db","replace":true}')" = 202 ] || fail "import in place: $(x cat /tmp/api.out)"
+job=$(x grep -o '"id":"[0-9a-f]\{16\}"' /tmp/api.out | cut -d'"' -f4)
+for _ in $(seq 1 60); do
+  api GET "/api/v1/backups/imports/$job" >/dev/null
+  x grep -q '"state":"\(done\|failed\)"' /tmp/api.out && break
+  sleep 1
+done
+x grep -q '"state":"done"' /tmp/api.out || fail "import in place: $(x cat /tmp/api.out)"
+[ "$(x mariadb -N -e 'SELECT v FROM bk_db.t')" = "from the dump" ] || fail "live database not replaced: $(x mariadb -N -e 'SELECT v FROM bk_db.t')"
+[ "$(r snapshots --tag site:bk,kind:db,db:bk_db,reason:pre-restore --json | grep -o '"short_id"' | wc -l)" = 1 ] || fail "no database safety snapshot"
 # The restore unit is no more exposed than the backup run.
 x systemd-analyze security "hostashi-restore@0000000000000000.service" | tail -1
 for d in bk_db bk_restored; do
