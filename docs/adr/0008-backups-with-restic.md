@@ -76,3 +76,58 @@ Options **A, A, A** (restic source decided by Kim, 2026-11-19: the distribution'
 1. ~~What is backed up?~~ Decided by Kim (2026-11-19): site files, database dumps and the panel, as in recommendation 1.
 2. ~~Schedule and retention?~~ Decided by Kim (2026-11-19): the defaults of recommendation 3, adjustable in the panel.
 3. ~~restic from the distribution or upstream?~~ Decided by Kim (2026-11-19): the distribution's package (option A).
+
+## Addendum 1: site owners back up and restore their own sites (2026-12-04)
+
+**Status:** Accepted (Kim, 2026-12-04, decision card, with the recommendations of the three questions). Kim wants users to create backups of their sites and to restore them, and to see the backup state of their sites in the site list and on the site page (Kim, 2026-12-04). Kim decided that a restore may also replace the live site, with a safety backup before it (Kim, 2026-12-04, decision card).
+
+**Context**
+
+- Every role may already list the snapshots of its own sites and restore one, but only as a copy: files go into `<home>/restore-<time>`, a dump into a new, empty database of the site (recommendation 7) [V: `internal/authz/authz.go` `backups:read`, `backups:restore` are `ownSite`; `web/src/Backups.tsx`]. Importing over an existing database is refused (`409 database_not_new`) [V: `internal/serve/backups_api.go`].
+- A run on demand (`POST /api/v1/backups/run`) is for admins only and backs up the whole server [V: `backups.server:write`]. There is no backup of one site.
+- The site list and the backup tile on the site page read the server's backup status, which only admins may read; for every other role they show nothing [V: `web/src/Sites.tsx` `useBackupStatus`, `web/src/SiteStatus.tsx`]. The overview for non-admins already gets "last backup ok/at" per visible site without any error text (PR 857) [V: `internal/serve/overview_api.go`].
+- Retention runs `restic forget` per group of host and tags (one group per site and kind) [V: `internal/backup/run.go`]. With `--keep-daily`, the newest snapshot of a day stays and the others of that day go [U: restic documentation].
+- Replacing a home except some paths already exists for staging ("refresh from source", ADR-0070): it empties the target home apart from `.ssh` and the Git deploy cache and results, then copies [V: `internal/sites/copy.go` `emptyHome`, `agentapi.HomeCopySkippedDirs`].
+
+**Options**
+
+| Option | Pro | Contra |
+|---|---|---|
+| **A. Back up one site on demand + restore in place with a safety snapshot, both as agent jobs like today's restore** | Same unit pattern, locks and records as the restore; every step can be undone from the safety snapshot; no panel migration | Two new code paths in the agent (swap of a home, import over a database) |
+| B. Only "back up now" per site, restore stays a copy | Smallest change, nothing overwritten | Site owners have to move files and switch databases themselves; not what Kim asked for |
+| C. Let non-admins start the whole server's run | No new agent code | Anyone with a site can make the server back up every site; spam and load |
+
+**Recommendation: A.**
+
+1. **Back up one site now.** A new typed agent operation `backup.site.run` (site) records a job and starts `hostashi-backup-site@<id>.service` (id: 16 hex digits, like a restore). The job backs up exactly the items `Plan` gives for that one site (home and its databases, local and external), with the same tags as a scheduled run, so retention treats them alike. It does no retention, prune or check; the next scheduled run does. It takes the run lock, so it never overlaps a scheduled run or another site's job (`409 backup_busy`). An excluded site (ADR-0084) is refused (`409 site_excluded`). Afterwards the job adds the site's new snapshots to the snapshot list.
+2. **Limits against spam.** At most one site job at a time on the server, and per site at most one manual backup every 30 minutes for roles other than admin (`429 backup_too_soon` with the time it is possible again). The limit is read from the agent's job records, so no migration is needed.
+3. **Restore in place.** The restore gets a mode: `copy` (today, default) or `replace`. `replace`:
+   - **Files:** first a safety snapshot of the site's home, tagged `reason:pre-restore` in addition to the usual tags, so it forms its own retention group and a later backup on the same day cannot push it out. If the safety snapshot fails, nothing is replaced. Then the snapshot is extracted into `<home>/restore-<time>` as today (with the same quota check), the live entries of the home move into `<home>/.restore-old-<time>`, the restored entries move into the home (renames on one file system), and the old entries are deleted. If a move fails, the moved entries go back. Kept as they are: `.ssh`, `.sessions`, the Git deploy cache and results (as in `HomeCopySkippedDirs`), and other `restore-*` directories.
+   - **Database:** first a safety dump of that database, tagged `reason:pre-restore`. Then the database is emptied (dropped and created again with the same name, character set and collation; its users and grants stay) and the dump is imported with the existing import job. A failed import leaves the safety dump to restore from; the panel says so.
+   - In this step only databases on the local MariaDB; databases on external servers keep the copy restore (question 3).
+   - The site keeps running; visitors may see a mix of old and new files for the seconds the moves take [E]. After a file restore the panel offers "Reset permissions" (ADR-0067), because a restore writes everything as the site user with setuid/setgid bits dropped.
+4. **Who.** Every role on its own sites: the new action `sites.backups:run` (token scope `backups:run`) and the existing `backups:restore` for both modes. Site-limited tokens reach only their sites, as today. Nothing a non-admin sees names the backup target: job and restore errors shown to non-admins are fixed texts; the full text goes to the log and to admins.
+5. **Confirmation.** "Back up now" needs no confirmation. "Replace the site" needs the site's name typed, with the name shown in code style with a copy button, and the dialog says what is replaced (files or which database), that a safety snapshot comes first, and that the replaced data is gone from the live site.
+6. **Audit.** `backup.site.run` (site), `backup.restore` (site, snapshot, mode, safety snapshot id). Admins get the usual mail when a job fails.
+7. **Backup state for everyone.** The site list and the site page show every role the time of the newest snapshot of its own sites and whether the last backup of that site failed, from the per-site data (newest snapshot, last scheduled run's item, last manual job), never an error text. "Disabled" for excluded sites as today.
+
+**Consequences**
+
+- Agent: operation `backup.site.run` and `backup.site.job` (state), unit `hostashi-backup-site@.service` (sandbox as `hostashi-backup.service`), `replace` mode in `backup.restore` and the restore unit (it then also needs the MariaDB socket and the network to write the safety snapshot); tests for the swap, the rollback on a failed move, the kept paths, the lock, the 30-minute limit, an excluded site and a foreign site.
+- New token scope `backups:run`, granted to every role in `authz.RoleScopes`; existing tokens do not get it automatically.
+- API: `POST /api/v1/sites/{name}/backups/run`, `GET /api/v1/backups/site-runs/{id}`, `mode` on `POST /api/v1/sites/{name}/backups/{id}/restore`; OpenAPI document updated.
+- Panel: "Back up now" on the Backups page and the site page, the mode choice in the restore dialog, backup state in the site list and the site tile for every role. Screenshots first (German and English, light and dark).
+- No panel migration.
+- Coordination: the work "slimmer backups for Git deploy sites" changes what `Plan` puts into a site's file snapshot; a restore in place of such a site restores what the snapshot holds and keeps the deploy cache, so its releases outside the snapshot are gone after a replace [A], and the next deploy rebuilds them.
+
+**Risks to name openly**
+
+- A restore in place overwrites live data. A wrong snapshot, or a restore while the site's application writes, loses what was written since the snapshot. The safety snapshot makes it recoverable, but only while the backup target is reachable and only until retention removes it.
+- A site owner can now cause load on demand (restic reading the home, a dump). The 30-minute limit and one job at a time bound it; a very large site still takes its time.
+- The swap runs as root in a home the site user controls. It uses the same openat2-without-symlinks rules as the extraction; the moves are inside one home only. This is our own review, not a pentest.
+
+**Open questions for Kim**
+
+1. ~~Is 30 minutes per site between manual backups right, and for whom?~~ Decided by Kim (2026-12-04): 30 minutes, for every role except admins.
+2. ~~Should the safety snapshot be optional?~~ Decided by Kim (2026-12-04): no, always.
+3. ~~Restore in place for databases on external servers?~~ Decided by Kim (2026-12-04): later; copy restore for them until then.
