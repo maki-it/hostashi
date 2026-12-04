@@ -91,7 +91,7 @@ Index of all architecture decision records; the full texts are in [`adr/`](adr/)
 | 0085 | Starting PHP pools on demand | Accepted on 2026-12-01 ([adr/0085](adr/0085-php-pools-on-demand.md)) | |
 | 0086 | Custom nginx snippets for reverse proxy sites | Accepted on 2026-12-01 ([adr/0086](adr/0086-snippets-for-reverse-proxy-sites.md)) | |
 | 0088 | An agency role between user and manager | Accepted on 2026-12-02 ([adr/0088](adr/0088-agency-role.md)) | |
-| 0091 | Counting Hostashi installations | Proposed ([adr/0091](adr/0091-counting-installations.md)) | Opt-in or opt-out, identifier, collector host |
+| 0091 | Counting Hostashi installations from apt requests | Proposed ([adr/0091](adr/0091-counting-installations-from-apt-requests.md)) | |
 
 ---
 
