@@ -119,7 +119,16 @@ export function everyText(hours: number) {
 export const overdueHours = (hours: number) => (hours > 0 && hours < 24 ? hours : 24) + 2;
 
 /** A snapshot; bytes and files are the size of its content when the backup ran, missing when restic did not record it. */
-export type Snapshot = { id: string; time: string; kind: string; database?: string; bytes?: number; files?: number };
+export type Snapshot = {
+  id: string;
+  time: string;
+  kind: string;
+  database?: string;
+  bytes?: number;
+  files?: number;
+  /** "pre-restore": the safety snapshot a restore in place took first. */
+  reason?: string;
+};
 
 export type Restore = {
   id: string;
@@ -137,6 +146,9 @@ export type Restore = {
   bytes: number;
   skipped?: number;
   error?: string;
+  /** A restore in place (ADR-0008 addendum 1) and the safety snapshot it took first. */
+  replace?: boolean;
+  safetySnapshot?: string;
 };
 
 export type ImportJob = { id: string; database: string; state: "running" | "done" | "failed"; error?: string };
@@ -193,8 +205,8 @@ export type SiteRun = {
 };
 export const runSiteBackup = (site: string) => request<SiteRun>("POST", "/sites/" + encodeURIComponent(site) + "/backups/run");
 export const getSiteRun = (id: string) => request<SiteRun>("GET", "/backups/site-runs/" + id);
-export const startRestore = (site: string, snapshot: string) =>
-  request<Restore>("POST", "/sites/" + encodeURIComponent(site) + "/backups/" + snapshot + "/restore");
+export const startRestore = (site: string, snapshot: string, replace = false) =>
+  request<Restore>("POST", "/sites/" + encodeURIComponent(site) + "/backups/" + snapshot + "/restore", replace ? { replace } : undefined);
 export const listDeleted = async () => (await request<{ sites: DeletedSite[] }>("GET", "/backups/deleted")).sites;
 export const deletedSnapshots = async (site: string) =>
   (await request<{ snapshots: Snapshot[] }>("GET", "/backups/deleted/" + encodeURIComponent(site))).snapshots;
@@ -210,8 +222,8 @@ export const includeSite = (site: string) =>
 export const getRestore = (id: string) => request<Restore>("GET", "/backups/restores/" + id);
 export const createDatabase = (site: string, name: string, server = "") =>
   request<unknown>("POST", "/sites/" + encodeURIComponent(site) + "/databases", { name, ...(server ? { server } : {}) });
-export const importDump = (restore: string, database: string) =>
-  request<ImportJob>("POST", "/backups/restores/" + restore + "/import", { database });
+export const importDump = (restore: string, database: string, replace = false) =>
+  request<ImportJob>("POST", "/backups/restores/" + restore + "/import", replace ? { database, replace } : { database });
 export const getImport = (id: string) => request<ImportJob>("GET", "/backups/imports/" + id);
 
 // backupMessage turns an API error into a sentence in the current

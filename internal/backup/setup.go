@@ -361,7 +361,7 @@ func (a *Agent) Snapshots(site string) ([]agentapi.BackupSnapshot, error) {
 
 	for _, s := range all {
 		if s.Site == site {
-			out = append(out, agentapi.BackupSnapshot{ID: s.ID, Time: s.Time, Kind: s.Kind, Database: s.Database, Bytes: s.Bytes, Files: s.Files})
+			out = append(out, agentapi.BackupSnapshot{ID: s.ID, Time: s.Time, Kind: s.Kind, Database: s.Database, Bytes: s.Bytes, Files: s.Files, Reason: s.Reason})
 		}
 	}
 

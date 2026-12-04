@@ -163,7 +163,7 @@ func registerBackup(s *agentrpc.Server, b *backup.Agent) {
 			return agentapi.BackupRestore{}, errNoBackup
 		}
 
-		r, err := b.StartRestoreInto(ctx, req.Site, req.Snapshot, req.Target)
+		r, err := b.StartRestoreRequest(ctx, req)
 
 		return r, mapBackupError(err)
 	})
@@ -204,6 +204,8 @@ func mapBackupError(err error) error {
 		return &agentrpc.Error{Code: agentrpc.CodeConflict, Message: "the snapshot's site still exists; restore it into that site"}
 	case errors.Is(err, backup.ErrTargetNotFound):
 		return &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "no such site to restore into"}
+	case errors.Is(err, backup.ErrReplaceExternal):
+		return &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: agentapi.ReplaceExternalMessage}
 	case errors.Is(err, backup.ErrNoSpace):
 		return &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: err.Error()}
 	case errors.Is(err, backup.ErrSiteExcluded):

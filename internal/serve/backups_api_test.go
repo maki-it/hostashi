@@ -84,8 +84,8 @@ func (l *localBackups) Exclude(_ context.Context, req agentapi.BackupExcludeRequ
 	return l.a.Exclude(req)
 }
 
-func (l *localBackups) Restore(ctx context.Context, site, snapshot, target string) (agentapi.BackupRestore, error) {
-	return l.a.StartRestoreInto(ctx, site, snapshot, target)
+func (l *localBackups) Restore(ctx context.Context, req agentapi.BackupRestoreRequest) (agentapi.BackupRestore, error) {
+	return l.a.StartRestoreRequest(ctx, req)
 }
 
 func (l *localBackups) SiteRun(ctx context.Context, req agentapi.BackupSiteRunRequest) (agentapi.BackupSiteRun, error) {
@@ -100,8 +100,13 @@ func (l *localBackups) GetRestore(_ context.Context, id string) (agentapi.Backup
 	return l.a.GetRestore(id)
 }
 
-func (l *localBackups) Import(_ context.Context, database, path string) (agentapi.DBJob, error) {
-	l.imports = append(l.imports, database+" "+path)
+func (l *localBackups) Import(_ context.Context, database, path string, replace bool) (agentapi.DBJob, error) {
+	entry := database + " " + path
+	if replace {
+		entry += " replace"
+	}
+
+	l.imports = append(l.imports, entry)
 
 	return agentapi.DBJob{ID: "0123456789abcdef", Kind: "import", Database: database, Path: path, State: agentapi.JobRunning}, nil
 }
@@ -965,5 +970,122 @@ func TestSiteBackupRunOverHTTP(t *testing.T) {
 	entries, _, err := e.st.AuditEntries(t.Context(), store.AuditFilter{Action: "backup.site.run"}, 0, 10)
 	if err != nil || len(entries) != 3 {
 		t.Errorf("audit: %+v, %v", entries, err)
+	}
+}
+
+// A user restores their site in place: the restore is recorded as such and
+// audited, and its dump goes over the live database only after the safety
+// snapshot, never over another one (ADR-0008 addendum 1).
+func TestRestoreInPlaceOverHTTP(t *testing.T) {
+	e, lb, _ := newBackupAPI(t)
+	c := e.adminCookie(t)
+	readyRestores(t, e, lb, c, "blog", "shop")
+
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/blog/databases", cookie: c, body: `{"name":"blog_wp"}`}); rec.Code != http.StatusCreated {
+		t.Fatalf("create database: %d %s", rec.Code, rec.Body)
+	}
+
+	// The agent's registry names blog_wp as blog's database on this server.
+	reg := `{"version":1,"databases":[{"name":"blog_wp","site":"blog","users":[]}]}`
+	if err := os.WriteFile(filepath.Join(lb.a.StateDir, "databases.json"), []byte(reg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Database creation times are kept in seconds: blog_wp must predate
+	// the restore for the database_not_new check.
+	time.Sleep(1100 * time.Millisecond)
+
+	gina, gid := matrixLogin(t, e, c, "gina", "user")
+	if rec := e.do(t, reqOpts{method: "PUT", path: userPath(gid, "/grants"), cookie: c, body: `{"sites":["blog"]}`}); rec.Code != http.StatusOK {
+		t.Fatalf("grant: %d %s", rec.Code, rec.Body)
+	}
+
+	now := time.Now().UTC().Add(time.Minute)
+	dbSnap, extSnap, shopSnap := strings.Repeat("ab", 32), strings.Repeat("cd", 32), strings.Repeat("ef", 32)
+
+	if err := backup.WriteSnapshots(lb.a.StatusDir, []backup.SnapshotEntry{
+		{ID: dbSnap, Kind: backup.KindDB, Site: "blog", Database: "blog_wp", Time: now},
+		{ID: extSnap, Kind: backup.KindDB, Site: "blog", Database: "blog_ext", Time: now},
+		{ID: shopSnap, Kind: backup.KindFiles, Site: "shop", Time: now},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/shop/backups/" + shopSnap + "/restore", cookie: gina, body: `{"replace":true}`}); rec.Code != http.StatusNotFound {
+		t.Errorf("foreign site in place: %d %s", rec.Code, rec.Body)
+	}
+
+	// blog_ext is not in the agent's registry: on another server.
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/blog/backups/" + extSnap + "/restore", cookie: gina, body: `{"replace":true}`}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "external_database") {
+		t.Errorf("external database in place: %d %s", rec.Code, rec.Body)
+	}
+
+	rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/blog/backups/" + dbSnap + "/restore", cookie: gina, body: `{"replace":true}`})
+
+	var r agentapi.BackupRestore
+	if rec.Code != http.StatusAccepted || json.Unmarshal(rec.Body.Bytes(), &r) != nil || !r.Replace {
+		t.Fatalf("restore in place: %d %s", rec.Code, rec.Body)
+	}
+
+	importPath := "/api/v1/backups/restores/" + r.ID + "/import"
+
+	// finish ends the restore as its unit would, with or without a safety
+	// snapshot.
+	finish := func(safety string) {
+		t.Helper()
+
+		r.State, r.SafetySnapshot, r.DumpFile = agentapi.RestoreDone, safety, "blog_wp.sql"
+
+		raw, _ := json.Marshal(r)
+		if err := os.WriteFile(filepath.Join(lb.a.StatusDir, "restore-"+r.ID+".json"), raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	finish("")
+
+	if rec := e.do(t, reqOpts{method: "POST", path: importPath, cookie: gina, body: `{"database":"blog_wp","replace":true}`}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "not_in_place") {
+		t.Errorf("without a safety snapshot: %d %s", rec.Code, rec.Body)
+	}
+
+	finish(strings.Repeat("99", 32))
+
+	// Without replace the old rule holds: never over an existing database.
+	if rec := e.do(t, reqOpts{method: "POST", path: importPath, cookie: gina, body: `{"database":"blog_wp"}`}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "database_not_new") {
+		t.Errorf("plain import over the live database: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/blog/databases", cookie: c, body: `{"name":"blog_other"}`}); rec.Code != http.StatusCreated {
+		t.Fatalf("create database: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "POST", path: importPath, cookie: gina, body: `{"database":"blog_other","replace":true}`}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "wrong_database") {
+		t.Errorf("in place over another database: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "POST", path: importPath, cookie: gina, body: `{"database":"blog_wp","replace":true}`}); rec.Code != http.StatusAccepted {
+		t.Fatalf("in place: %d %s", rec.Code, rec.Body)
+	}
+
+	if len(lb.imports) != 1 || lb.imports[0] != "blog_wp "+r.Dir+"/blog_wp.sql replace" {
+		t.Errorf("imports: %v", lb.imports)
+	}
+
+	for action, n := range map[string]int{"backup.restore": 1, "backup.restore.database": 1} {
+		entries, _, err := e.st.AuditEntries(t.Context(), store.AuditFilter{Action: action}, 0, 5)
+
+		// The filter matches by prefix: backup.restore also finds
+		// backup.restore.database.
+		var exact []store.AuditEntry
+
+		for _, entry := range entries {
+			if entry.Action == action {
+				exact = append(exact, entry)
+			}
+		}
+
+		if err != nil || len(exact) != n || exact[0].Target != "blog" {
+			t.Errorf("audit %s: %+v, %v", action, exact, err)
+		}
 	}
 }

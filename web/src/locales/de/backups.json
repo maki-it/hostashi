@@ -184,7 +184,7 @@
     "restoreInto": "Wiederherstellen in",
     "earlierNote": "Diese Snapshots stammen von einer früheren Site namens <code>{{site}}</code>, von vor dem Anlegen der aktuellen Site. Nur Admins sehen sie. Eine Wiederherstellung schreibt in ein neues Verzeichnis <code>restore-&lt;Zeit&gt;</code> im Home der aktuellen Site.",
     "deletedNote": "Die Site <code>{{site}}</code> wurde gelöscht; ihre Snapshots bleiben, bis du sie löschst. Eine Wiederherstellung schreibt in ein neues Verzeichnis <code>restore-&lt;Zeit&gt;</code> im Home der gewählten Site und ändert nie Live-Dateien.",
-    "note": "Eine Wiederherstellung schreibt in ein neues Verzeichnis <code>restore-&lt;Zeit&gt;</code> im Home der Site und ändert nie die Live-Site.",
+    "note": "Eine Wiederherstellung schreibt in ein neues Verzeichnis <code>restore-&lt;Zeit&gt;</code> im Home der Site. Wenn du willst, ersetzt sie stattdessen die Live-Site, nach einem Sicherheits-Backup.",
     "restoring": "{{what}}: Wiederherstellung läuft…",
     "restoreFailed": "Wiederherstellung fehlgeschlagen: {{error}}",
     "unknownError": "unbekannter Fehler",
@@ -243,7 +243,10 @@
     "no_host_key": "Ein S3-Ziel hat keinen Host-Key.",
     "backup_too_soon": "Diese Site wurde vor weniger als 30 Minuten manuell gesichert. Versuch es später noch einmal.",
     "backup_busy": "Gerade läuft ein Backup. Versuch es noch einmal, wenn es fertig ist.",
-    "site_excluded": "Backups dieser Site sind deaktiviert."
+    "site_excluded": "Backups dieser Site sind deaktiviert.",
+    "external_database": "Eine Datenbank auf einem externen Server lässt sich nur als Kopie wiederherstellen.",
+    "not_in_place": "Nur eine Wiederherstellung, die die Live-Site ersetzt, geht über die Live-Datenbank.",
+    "wrong_database": "Das Backup geht nur über die Datenbank, von der es stammt."
   },
   "siteRun": {
     "hint": "Sichert die Dateien und Datenbanken von <code>{{site}}</code> jetzt, zusätzlich zu den geplanten Backups.",
@@ -252,5 +255,27 @@
     "inProgress": "{{site}} wird gesichert…",
     "done": "{{site}} ist gesichert. Die neuen Snapshots stehen in der Liste.",
     "failed": "Backup fehlgeschlagen: {{error}}"
+  },
+  "inPlace": {
+    "title": "{{what}} vom {{time}} wiederherstellen",
+    "legend": "Wie wiederherstellen",
+    "copy": "Als Kopie",
+    "copyFiles": "Schreibt die Dateien in ein neues Verzeichnis <code>restore-&lt;Zeit&gt;</code> im Home. Die Live-Site bleibt, wie sie ist.",
+    "copyDb": "Entpackt den Dump. Danach lädst du ihn in eine neue Datenbank. Die Live-Datenbank bleibt, wie sie ist.",
+    "replace": "Live-Site ersetzen",
+    "replaceFiles": "Ersetzt die Dateien im Home von <code>{{site}}</code> durch die aus dem Backup. <code>.ssh</code> und die PHP-Sessions bleiben. Dateien, die seit dem Backup dazugekommen sind, sind weg.",
+    "replaceDb": "Ersetzt den Inhalt der Datenbank <code>{{database}}</code> durch das Backup. Änderungen seit dem Backup sind weg.",
+    "safety": "Bevor etwas ersetzt wird, sichert Hostashi den aktuellen Stand. Dieses Sicherheits-Backup erscheint in dieser Liste, du kannst also dorthin zurück.",
+    "copyName": "{{name}} kopieren",
+    "submitCopy": "Als Kopie wiederherstellen",
+    "submitReplace": "Jetzt ersetzen",
+    "replacing": "Aktueller Stand wird gesichert, dann werden {{what}} ersetzt…",
+    "replacedFiles": "Die Dateien von {{site}} sind durch das Backup vom {{time}} ersetzt.",
+    "replacedDb": "Die Datenbank {{database}} ist durch das Backup vom {{time}} ersetzt.",
+    "loadingDb": "Backup wird in die Datenbank {{database}} geladen…",
+    "loadDbFailed": "Laden des Backups in {{database}} fehlgeschlagen: {{error}}",
+    "safetyNote": "Das Sicherheits-Backup <code>{{id}}</code> enthält den Stand von vorher.",
+    "permissionsHint": "Zeigt eine Datei danach falsche Rechte, nutze „Dateirechte zurücksetzen“ im Tab Dateien der Site.",
+    "safetyBadge": "Sicherheits-Backup"
   }
 }

@@ -66,6 +66,7 @@ func RestoreOnce(ctx context.Context, cfg RunConfig, id string) error {
 	res, err := restore(ctx, cfg, r)
 
 	r.Files, r.Bytes, r.Skipped, r.DumpFile = res.files, res.bytes, res.skipped, res.dumpFile
+	r.SafetySnapshot = res.safety
 	r.Finished = time.Now().UTC()
 	r.State = agentapi.RestoreDone
 
@@ -158,6 +159,22 @@ func restore(ctx context.Context, cfg RunConfig, r Restore) (extracted, error) {
 		return extracted{}, ErrSnapshotNotFound
 	}
 
+	// A restore in place saves what it is about to replace first; without
+	// that snapshot nothing is replaced (ADR-0008 addendum 1).
+	var safety string
+
+	if r.Replace {
+		if r.Source != "" && r.Source != r.Site {
+			return extracted{}, fmt.Errorf("%w: a restore in place goes only into the snapshot's own site", ErrInvalid)
+		}
+
+		if safety, err = safetySnapshot(ctx, repo, *site, r); err != nil {
+			return extracted{}, fmt.Errorf("safety snapshot before the restore: %w", err)
+		}
+
+		listSafety(cfg, r, safety)
+	}
+
 	target, err := createRestoreDir(site.Home, r.Dir, site.UID)
 	if err != nil {
 		return extracted{}, err
@@ -206,11 +223,19 @@ func restore(ctx context.Context, cfg RunConfig, r Restore) (extracted, error) {
 		n.dumpFile = path.Base(prefix)
 	}
 
+	n.safety = safety
+
 	switch {
 	case err != nil:
 		return n, err
 	case derr != nil:
 		return n, derr
+	}
+
+	if r.Replace && r.Kind == KindFiles {
+		if err := replaceHome(site.Home, site.UID, r.Dir, cfg.Log); err != nil {
+			return n, err
+		}
 	}
 
 	return n, nil
@@ -260,6 +285,8 @@ func createRestoreDir(home, name string, uid uint32) (int, error) {
 type extracted struct {
 	files, bytes, skipped int64
 	dumpFile              string
+	// safety is the snapshot a restore in place took first.
+	safety string
 }
 
 // extractor writes a tar stream from restic dump below root. Every path is

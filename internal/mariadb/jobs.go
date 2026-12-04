@@ -133,15 +133,24 @@ func (m *Manager) wait(id string) {
 // asOwner, the dump is loaded as the database's owner account with its
 // DEFINER clauses stripped (ADR-0030).
 func (m *Manager) StartImport(database, rel string, asOwner bool) (agentapi.DBJob, error) {
-	return m.start("import", database, rel, asOwner)
+	return m.start("import", database, rel, asOwner, false)
+}
+
+// StartImportReplacing is StartImport into an emptied database: the job
+// drops the database and creates it again with its character set and
+// collation before the load (ADR-0008 addendum 1). Its accounts and their
+// grants stay, as MariaDB keeps database grants when a database is
+// dropped.
+func (m *Manager) StartImportReplacing(database, rel string, asOwner bool) (agentapi.DBJob, error) {
+	return m.start("import", database, rel, asOwner, true)
 }
 
 // StartExport checks the request, creates the file and starts the job.
 func (m *Manager) StartExport(database, rel string) (agentapi.DBJob, error) {
-	return m.start("export", database, rel, false)
+	return m.start("export", database, rel, false, false)
 }
 
-func (m *Manager) start(kind, database, rel string, asOwner bool) (agentapi.DBJob, error) {
+func (m *Manager) start(kind, database, rel string, asOwner, replace bool) (agentapi.DBJob, error) {
 	if err := (agentapi.DBDumpRequest{Database: database, Path: rel}).Validate(); err != nil {
 		return agentapi.DBJob{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
@@ -218,10 +227,21 @@ func (m *Manager) start(kind, database, rel string, asOwner bool) (agentapi.DBJo
 		defer close(done)
 
 		var err error
-		if asOwner {
+
+		if replace {
+			err = m.recreate(database)
+		}
+
+		switch {
+		case err != nil:
+		case asOwner:
 			err = m.runOwnerLoad(database, home, rel, f, read)
-		} else {
+		default:
 			err = m.runJob(kind, database, home, rel, f, read)
+		}
+
+		if replace && err != nil {
+			_ = f.Close()
 		}
 
 		m.mu.Lock()
@@ -594,4 +614,57 @@ func (c countingReader) Read(p []byte) (int, error) {
 	c.n.Add(int64(k))
 
 	return k, err
+}
+
+// charsetRe is what a character set or collation name from
+// information_schema may look like before it goes into a statement.
+var charsetRe = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
+
+// recreate empties database for an import that replaces it: it reads the
+// character set and collation, drops the database and creates it again
+// with them. The open sessions of the database tool end first.
+func (m *Manager) recreate(database string) error {
+	ctx, cancel := context.WithTimeout(m.dumps.Ctx, time.Minute)
+	defer cancel()
+
+	ident, err := quoteName(database)
+	if err != nil {
+		return err
+	}
+
+	// The production *sql.DB can query; without that, the database gets
+	// the character set Create gives a new one.
+	charset, collation := "utf8mb4", ""
+
+	if q, ok := m.db.(interface {
+		QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+	}); ok {
+		row := q.QueryRowContext(ctx, "SELECT DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?", database)
+		if err := row.Scan(&charset, &collation); err != nil {
+			return classify("read character set", err)
+		}
+
+		if !charsetRe.MatchString(charset) || !charsetRe.MatchString(collation) {
+			return fmt.Errorf("mariadb: unexpected character set %q or collation %q", charset, collation)
+		}
+	}
+
+	create := "CREATE DATABASE " + ident + " CHARACTER SET " + charset
+	if collation != "" {
+		create += " COLLATE " + collation
+	}
+
+	m.mu.Lock()
+	err = m.closeToolsOf(ctx, database)
+	m.mu.Unlock()
+
+	if err != nil {
+		return err
+	}
+
+	if err := m.exec(ctx, "drop database for a replacing import", "DROP DATABASE IF EXISTS "+ident); err != nil {
+		return err
+	}
+
+	return m.exec(ctx, "create database for a replacing import", create)
 }

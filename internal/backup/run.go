@@ -185,6 +185,9 @@ type SnapshotEntry struct {
 	// record it.
 	Bytes int64 `json:"bytes,omitempty"`
 	Files int64 `json:"files,omitempty"`
+	// Reason is why a snapshot was taken outside the schedule:
+	// "pre-restore" for the safety snapshot of a restore in place.
+	Reason string `json:"reason,omitempty"`
 }
 
 // entries decodes the tags Item.Tags writes; snapshots with other tags
@@ -208,6 +211,8 @@ func entries(snaps []resticctl.Snapshot) []SnapshotEntry {
 				e.Site = v
 			case "db":
 				e.Database = v
+			case "reason":
+				e.Reason = v
 			}
 		}
 

@@ -798,6 +798,12 @@
           "kind": {
             "type": "string"
           },
+          "replace": {
+            "type": "boolean"
+          },
+          "safetySnapshot": {
+            "type": "string"
+          },
           "site": {
             "type": "string"
           },
@@ -1090,6 +1096,9 @@
             "type": "string"
           },
           "kind": {
+            "type": "string"
+          },
+          "reason": {
             "type": "string"
           },
           "time": {
@@ -7922,6 +7931,18 @@
         "properties": {
           "database": {
             "type": "string"
+          },
+          "replace": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "RestoreRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "replace": {
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -21859,6 +21880,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "202": {
             "content": {
@@ -21891,7 +21922,7 @@
             ]
           }
         ],
-        "summary": "Restore a snapshot into a new directory of the site",
+        "summary": "Restore a snapshot into a new directory of the site, or in place",
         "tags": [
           "backups"
         ],

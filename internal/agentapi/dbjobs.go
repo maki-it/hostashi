@@ -93,6 +93,10 @@ type DBDumpRequest struct {
 	// the dump's DEFINER clauses, so views, triggers and routines from
 	// another server keep working (ADR-0030). Only for db.import.
 	AsOwner bool `json:"asOwner,omitempty"`
+	// Replace empties the database before the import: it is dropped and
+	// created again with its character set and collation; its accounts
+	// and grants stay (ADR-0008 addendum 1). Only for db.import.
+	Replace bool `json:"replace,omitempty"`
 }
 
 // Validate checks the request.
