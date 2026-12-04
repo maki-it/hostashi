@@ -775,3 +775,60 @@ func TestAgencyExcludesOwnSiteOverHTTP(t *testing.T) {
 		t.Errorf("admin info: %d %s", rec.Code, rec.Body)
 	}
 }
+
+// A user sees how their site fared in the last run, but never the run's
+// error texts, which can name the backup target (ADR-0008 addendum 1).
+func TestSiteBackupStateForUserOverHTTP(t *testing.T) {
+	e, lb, _ := newBackupAPI(t)
+	c := e.adminCookie(t)
+	readyRestores(t, e, lb, c, "blog", "shop")
+
+	secret := "sftp://u1@u1.your-storagebox.de: connection refused"
+	now := time.Now().UTC()
+
+	if err := backup.WriteStatus(lb.a.StatusDir, backup.Status{
+		Version: backup.StatusVersion, Started: now.Add(-time.Hour), Finished: now, Error: secret,
+		Items: []backup.ItemResult{
+			{Kind: backup.KindFiles, Site: "blog"},
+			{Kind: backup.KindDB, Site: "blog", Database: "blog_wp", Error: secret},
+			{Kind: backup.KindFiles, Site: "shop"},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	gina, gid := matrixLogin(t, e, c, "gina", "user")
+	if rec := e.do(t, reqOpts{method: "PUT", path: userPath(gid, "/grants"), cookie: c, body: `{"sites":["blog"]}`}); rec.Code != http.StatusOK {
+		t.Fatalf("grant: %d %s", rec.Code, rec.Body)
+	}
+
+	rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/blog/backups", cookie: gina})
+
+	var out backupSnapshotListJSON
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &out) != nil {
+		t.Fatalf("site list: %d %s", rec.Code, rec.Body)
+	}
+
+	if out.State == nil || !out.State.Ready || out.State.LastRun == nil || out.State.LastRun.OK || !out.State.LastRun.At.Equal(now) {
+		t.Errorf("state: %+v", out.State)
+	}
+
+	if strings.Contains(rec.Body.String(), "refused") || strings.Contains(rec.Body.String(), "storagebox") {
+		t.Errorf("error text reached a user: %s", rec.Body)
+	}
+
+	// Another site does not exist for the user.
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/shop/backups", cookie: gina}); rec.Code != http.StatusNotFound {
+		t.Errorf("foreign site: %d %s", rec.Code, rec.Body)
+	}
+
+	// A token limited to blog reads blog's state, not shop's.
+	tok := e.createToken(t, c, `{"name":"ci","scopes":["backups:read"],"sites":["blog"]}`)
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/blog/backups", header: bearerHeader(tok.Token)}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"lastRun"`) {
+		t.Errorf("token own site: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/shop/backups", header: bearerHeader(tok.Token)}); rec.Code != http.StatusNotFound && rec.Code != http.StatusForbidden {
+		t.Errorf("token foreign site: %d %s", rec.Code, rec.Body)
+	}
+}

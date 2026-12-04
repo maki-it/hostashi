@@ -86,7 +86,17 @@ const agencyOverview = {
   "**/api/v1/parked-domains": { parkedDomains: agencyParked },
 };
 
+// A user with two sites sees their backup state (ADR-0008 addendum 1).
+const userSites = ["blog", "news"];
+const userAnswers = {
+  "**/api/v1/auth/me": { username: "gina", role: "user", secondFactor: true, secondFactorRequired: false, clientIp: "203.0.113.24" },
+  "**/api/v1/sites": { sites: allSites.filter((x) => userSites.includes(x.name)), marks: {} },
+  "**/api/v1/overview/sites": { sites: agencySummary.sites.filter((x) => userSites.includes(x.site)) },
+};
+
 const shots = [
+  { name: "sites-user", hash: "#/sites", ready: "text=/Last backup|Letztes Backup/", answers: userAnswers },
+  { name: "site-backup-user", hash: "#/sites/blog", ready: "text=/Backup/", answers: userAnswers },
   { name: "overview-agency", hash: "#/", ready: "text=/Your sites|Deine Sites/", full: true, answers: agencyOverview },
   { name: "parked-owner", hash: "#/parked", ready: "table", answers: adminAnswers },
   { name: "parked-owner-edit", hash: "#/parked?edit=coming-soon.example.org", ready: "text=/Owner|Besitzer/", answers: adminAnswers, height: 1200 },

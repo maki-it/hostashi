@@ -431,6 +431,8 @@
     "running": "Läuft gerade",
     "noBackup": "Noch kein Backup",
     "setUp": "Backup-Ziel einrichten",
+    "lastFailedOwn": "Das letzte Backup ist fehlgeschlagen; Details sieht dein Administrator",
+    "notSetUpOwn": "Dein Administrator hat noch keine Backups eingerichtet",
     "lastFailed": "Der letzte Lauf ist fehlgeschlagen",
     "overdue": "Überfällig",
     "included": "Der letzte Lauf hat diese Site gesichert",

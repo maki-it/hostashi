@@ -147,6 +147,29 @@ describe("Sites", () => {
       .slice(1)
       .map((r) => within(r).getAllByRole("cell")[0]!.querySelector("a")?.textContent);
 
+  it("shows users the backup state of their sites from the summary", async () => {
+    const at = new Date(Date.now() - 2 * 3600_000).toISOString();
+    mockFetch({
+      ...php,
+      "GET /api/v1/sites": { body: { sites: [blog, shop] } },
+      "GET /api/v1/overview/sites": {
+        body: {
+          sites: [
+            { site: "blog", diskLimitBytes: 0, requests: 0, outBytes: 0, backupExcluded: false, backup: { at, ok: true } },
+            { site: "shop", diskLimitBytes: 0, requests: 0, outBytes: 0, backupExcluded: false, backup: { at, ok: false } },
+          ],
+        },
+      },
+    });
+    render(<ListHarness role="user" />);
+    const table = await screen.findByRole("table", { name: "Sites" });
+    expect(await within(table).findByRole("columnheader", { name: "Last backup" })).toBeInTheDocument();
+    const b = within(within(table).getByRole("link", { name: "blog" }).closest("tr")!);
+    expect(b.getByText("2 hours ago")).toBeInTheDocument();
+    const s = within(within(table).getByRole("link", { name: "shop" }).closest("tr")!);
+    expect(s.getByText("Failed")).toBeInTheDocument();
+  });
+
   it("lists sites in German", async () => {
     setLanguage("de");
     mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [blog, shop] } } });
@@ -783,6 +806,21 @@ describe("SitePage", () => {
     expect(screen.getByRole("link", { name: /^blog\.example\.com/ })).toHaveAttribute("href", "https://blog.example.com");
   });
 
+  it("shows a user the backup of their site without error texts", async () => {
+    const at = new Date(Date.now() - 3 * 3600_000).toISOString();
+    mockFetch({
+      ...php,
+      "GET /api/v1/sites": { body: { sites: [blog] } },
+      "GET /api/v1/sites/blog/backups": {
+        body: { snapshots: [], state: { ready: true, running: false, overdue: false, intervalHours: 24, lastRun: { at, ok: false } } },
+      },
+    });
+    render(<PageHarness role="user" />);
+    const tile = (await screen.findByText("The last backup failed; your administrator sees the details")).closest("a")!;
+    expect(tile).toHaveAttribute("href", "#/backups?site=blog");
+    expect(within(tile).getByText("3 hours ago")).toBeInTheDocument();
+  });
+
   it("shows the details and the tabs of a site", async () => {
     const user = userEvent.setup();
     mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [blog] } } });
@@ -989,7 +1027,7 @@ describe("SitePage", () => {
     render(<PageHarness role="manager" />);
     await user.click(await screen.findByRole("button", { name: "Delete" }));
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(calls.some((c) => c.path.includes("/backups"))).toBe(false);
+    expect(calls.some((c) => c.path.startsWith("/api/v1/backups"))).toBe(false);
   });
 
   it("says when the site is gone but marking its backups failed", async () => {

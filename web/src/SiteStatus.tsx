@@ -24,7 +24,7 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formatCount, formatDate } from "./format";
-import { everyText, exclusionOf, getBackups, siteSnapshots, type BackupInfo } from "./backups";
+import { everyText, exclusionOf, getBackups, siteBackups, siteSnapshots, type BackupInfo, type SiteBackups } from "./backups";
 import { canClone } from "./Clone";
 import { canMove } from "./Move";
 import { cronFailing, lastRun, listCron, type CronList } from "./cron";
@@ -75,7 +75,7 @@ function Tile({ icon, head, value, sub, tone, bar, href }: { icon: ReactNode; he
 // account may not read, or that failed, leaves its tile out.
 // snapshot is the time of the newest file snapshot of the site, read only
 // when the last run left the site out: null when there is none.
-type Data = { limits: SiteLimits | null; dbs: DB[] | null; backups: BackupInfo | null; snapshot?: string | null; scan: SiteScan | null; cron: CronList | null; git: GitSetting | null; deploy: Deploy | null };
+type Data = { limits: SiteLimits | null; dbs: DB[] | null; backups: BackupInfo | null; own?: SiteBackups; snapshot?: string | null; scan: SiteScan | null; cron: CronList | null; git: GitSetting | null; deploy: Deploy | null };
 
 // inLastRun reports whether the last backup run included the files of a site.
 const inLastRun = (b: BackupInfo, site: string) => b.status.items.some((i) => i.site === site && i.kind === "files");
@@ -112,6 +112,9 @@ function useStatus(site: Site, groups: SiteGroup[], admin: boolean): Data {
         () => undefined,
       );
     }
+    // Every other role reads its own site's state, without error texts
+    // (ADR-0008 addendum 1).
+    if (!admin && account) siteBackups(site.name).then((own) => put({ own }), () => undefined);
     if (malware) getSiteScan(site.name).then((scan) => put({ scan }), () => undefined);
     if (cron) listCron(site.name).then((c) => put({ cron: c }), () => undefined);
     if (git) {
@@ -255,6 +258,10 @@ export function StatusTiles({ site, groups, admin }: { site: Site; groups: SiteG
         }
       />,
     );
+  }
+
+  if (d.own?.state) {
+    tiles.push(<OwnBackupTile key="backup" own={d.own} href={backupsHref} />);
   }
 
   if (d.scan) {
@@ -423,6 +430,45 @@ export function SiteActions({
           {t("sites.actions.button")}
           <CaretDown size={14} aria-hidden="true" />
         </>
+      }
+    />
+  );
+}
+
+// OwnBackupTile is the backup tile for every role but admin: the site's
+// result in the last run, else its newest snapshot, and never an error
+// text, which can name the backup target (ADR-0008 addendum 1).
+function OwnBackupTile({ own, href }: { own: SiteBackups; href: string }) {
+  const { t } = useTranslation();
+  const st = own.state!;
+  const icon = <ClockCounterClockwise size={14} aria-hidden="true" />;
+  if (st.ready && own.excluded) {
+    return <Tile href={href} icon={icon} head={t("sites.tiles.backup")} value={t("sites.tiles.excluded")} sub={t("sites.tiles.excludedSub")} />;
+  }
+  const last = st.lastRun;
+  const failed = last !== undefined && !last.ok;
+  const at = last?.at ?? newest(own.snapshots) ?? undefined;
+  return (
+    <Tile
+      href={href}
+      icon={icon}
+      head={t("sites.tiles.backup")}
+      tone={!st.ready ? "warn" : failed ? "err" : st.overdue ? "warn" : undefined}
+      value={!st.ready ? t("sites.tiles.notSetUp") : st.running ? t("sites.tiles.running") : at ? ago(at) : t("sites.tiles.noBackup")}
+      sub={
+        !st.ready
+          ? t("sites.tiles.notSetUpOwn")
+          : failed
+            ? t("sites.tiles.lastFailedOwn")
+            : st.overdue
+              ? t("sites.tiles.overdue")
+              : last
+                ? t("sites.tiles.included")
+                : st.running
+                  ? ""
+                  : at
+                    ? t("sites.tiles.notInLastRun")
+                    : t("sites.tiles.nextRun", { every: everyText(st.intervalHours) })
       }
     />
   );

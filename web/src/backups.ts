@@ -163,9 +163,21 @@ export const runBackup = () => request<void>("POST", "/backups/run");
 export const listSites = async () => (await request<{ sites: Site[] }>("GET", "/sites")).sites;
 export const siteSnapshots = async (site: string) =>
   (await request<{ snapshots: Snapshot[] }>("GET", "/sites/" + encodeURIComponent(site) + "/backups")).snapshots;
-/** siteBackups is a site's snapshots and, if the site is left out of the backups, since when (ADR-0084). */
-export const siteBackups = (site: string) =>
-  request<{ snapshots: Snapshot[]; excluded?: Exclusion }>("GET", "/sites/" + encodeURIComponent(site) + "/backups");
+/**
+ * SiteBackupState is what everyone with a site may know about its backups
+ * (ADR-0008 addendum 1): no error text, which can name the backup target.
+ */
+export type SiteBackupState = {
+  ready: boolean;
+  running: boolean;
+  overdue: boolean;
+  intervalHours: number;
+  /** The site's result in the last finished run; missing when that run left it out. */
+  lastRun?: { at: string; ok: boolean };
+};
+export type SiteBackups = { snapshots: Snapshot[]; excluded?: Exclusion; state?: SiteBackupState };
+/** siteBackups is a site's snapshots, if the site is left out of the backups since when (ADR-0084), and its backup state. */
+export const siteBackups = (site: string) => request<SiteBackups>("GET", "/sites/" + encodeURIComponent(site) + "/backups");
 export const startRestore = (site: string, snapshot: string) =>
   request<Restore>("POST", "/sites/" + encodeURIComponent(site) + "/backups/" + snapshot + "/restore");
 export const listDeleted = async () => (await request<{ sites: DeletedSite[] }>("GET", "/backups/deleted")).sites;
