@@ -23,6 +23,8 @@ export type ParkedDomain = {
   domain: string;
   page: string;
   tls: ParkedTLS;
+  /** The domain belongs to the agency asking (ADR-0088 addendum 1). */
+  mine?: boolean;
   createdAt: string;
   updatedAt: string;
 };

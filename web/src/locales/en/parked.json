@@ -1,6 +1,7 @@
 {
   "title": "Parked domains",
   "description": "A domain without a site that shows a parking page on every path. It is dropped when a site takes the domain.",
+  "agencyDescription": "Your own parked domains: a domain without a site that shows a parking page on every path. It is dropped when one of your sites takes the domain.",
   "allLink": "All parked domains",
   "notParked": "{{domain}} is not parked.",
   "parkedSince": "Parked <time/>.",
@@ -68,6 +69,7 @@
     "enterDomain": "Enter a domain.",
     "page": "Page",
     "pageHint": "Parking pages are managed under Maintenance pages.",
+    "pageHintAgency": "The parking pages are the server's; your panel admin manages them.",
     "https": "HTTPS with a Let's Encrypt certificate",
     "parking": "Parking…",
     "submit": "Park domain",

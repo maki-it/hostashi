@@ -34,7 +34,31 @@ const siteAction = async (page, item) => {
   await page.getByRole("menuitem", { name: item }).click();
 };
 
+// An agency with its own parked domains (ADR-0088 addendum 1).
+const agencyMe = { username: "studio", role: "agency", secondFactor: true, secondFactorRequired: true, clientIp: "203.0.113.24", siteQuota: { held: 2, max: 5 } };
+const agencyParked = [
+  { domain: "old-shop.example.com", page: "builtin-parking", mine: true, tls: { enabled: true, active: true, notAfter: "2027-02-14T08:00:00Z", source: "letsencrypt", certSource: "letsencrypt", trusted: true, renewPending: false }, createdAt: "2026-11-20T09:12:00Z", updatedAt: "2026-11-20T09:12:00Z" },
+  { domain: "summer-sale.example.com", page: "builtin-parking", mine: true, tls: { enabled: true, active: false, notAfter: null, source: "letsencrypt", certSource: "", trusted: true, renewPending: false }, createdAt: "2026-11-22T17:40:00Z", updatedAt: "2026-11-22T17:40:00Z" },
+];
+const parkingPages = [{ id: "builtin-parking", name: "Parking", kind: "parking", builtin: true, default: true, sha256: "", files: [], sites: [], parked: agencyParked.map((p) => p.domain), createdAt: null, updatedAt: null }];
+const agencyAnswers = { "**/api/v1/auth/me": agencyMe, "**/api/v1/parked-domains": { parkedDomains: agencyParked }, "**/api/v1/status-pages": { pages: parkingPages } };
+
 const shots = [
+  { name: "parked-agency", hash: "#/parked", ready: "table", answers: agencyAnswers },
+  { name: "parked-agency-new", hash: "#/parked?new=1", ready: "form", answers: agencyAnswers },
+  {
+    name: "site-delete-park-agency",
+    hash: "#/sites/shop",
+    ready: "text=/Delete and park domains|Löschen und Domains parken/",
+    answers: agencyAnswers,
+    act: async (page) => {
+      await page.getByRole("button", { name: /^(Delete and park domains|Löschen und Domains parken)$/ }).click();
+      await page.getByRole("group", { name: /Domains to park|Zu parkende Domains/ }).evaluate((h) => {
+        h.style.scrollMarginTop = "120px";
+        h.scrollIntoView({ block: "start" });
+      });
+    },
+  },
   { name: "sites", hash: "#/sites", ready: "table" },
   {
     name: "dashboard-io",

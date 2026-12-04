@@ -203,7 +203,7 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
           groups={groups}
           onChange={load}
           staff={siteStaff}
-          canPark={staff}
+          canPark={siteStaff}
           admin={role === "admin"}
           clone={clone ?? null}
           onCloneChange={reloadClone}
@@ -373,7 +373,7 @@ function Overview({
 }: TabProps & {
   groups: SiteGroup[];
   staff: boolean;
-  /** Parking domains on delete spans all sites: admins and managers. */
+  /** Parking domains on delete: admins, managers and agencies, whose parked domains are their own (ADR-0088 addendum 1). */
   canPark: boolean;
   admin: boolean;
   clone: Clone | null;

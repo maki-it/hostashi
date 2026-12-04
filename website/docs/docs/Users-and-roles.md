@@ -46,7 +46,7 @@ The role `agency` is for someone who builds and looks after sites for their own 
 - disable, clone or delete the site, and remove its SFTP/SSH account,
 - turn backups of the site off and on again.
 
-It may not change limits, let PHP start programs, choose the PHP mode, proxy to private addresses, park domains, use DNS-01, add own nginx directives or move a site to another storage pool. It sees no server settings and no users.
+It may not change limits, let PHP start programs, choose the PHP mode, proxy to private addresses, use DNS-01, add own nginx directives or move a site to another storage pool. It sees no server settings and no users. It parks the domains of its sites and sees only its own parked domains ([Parked domains](Parked-domains.md)).
 
 An agency may also create sites itself, up to the **Maximum number of sites** you set on the account's page under **Own sites** (0 to 1000; 0, the default, means none). A new site goes to the default storage pool with the default limits and is given to the agency right away. Every site given to the agency counts, including the ones you gave it. When it has reached the maximum, **New site** and cloning are refused until you raise the number or take a site away.
 

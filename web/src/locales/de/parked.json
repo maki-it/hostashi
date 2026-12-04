@@ -1,6 +1,7 @@
 {
   "title": "Geparkte Domains",
   "description": "Eine Domain ohne Site, die auf jedem Pfad eine Parkseite zeigt. Sie fällt weg, sobald eine Site die Domain übernimmt.",
+  "agencyDescription": "Deine eigenen geparkten Domains: eine Domain ohne Site, die auf jedem Pfad eine Parkseite zeigt. Sie fällt weg, sobald eine deiner Sites die Domain übernimmt.",
   "allLink": "Alle geparkten Domains",
   "notParked": "{{domain}} ist nicht geparkt.",
   "parkedSince": "Geparkt <time/>.",
@@ -68,6 +69,7 @@
     "enterDomain": "Gib eine Domain ein.",
     "page": "Seite",
     "pageHint": "Parkseiten verwaltest du unter Wartungsseiten.",
+    "pageHintAgency": "Die Parkseiten gehören zum Server; sie verwaltet dein Panel-Admin.",
     "https": "HTTPS mit einem Zertifikat von Let's Encrypt",
     "parking": "Wird geparkt…",
     "submit": "Domain parken",
