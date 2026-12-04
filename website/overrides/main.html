@@ -5,5 +5,9 @@
 -#}
 {% extends "base.html" %}
 {% block extrahead %}
+  {#- A page can keep itself out of search engines with "robots:" in its front matter (stats.md). -#}
+  {% if page and page.meta and page.meta.robots %}
+  <meta name="robots" content="{{ page.meta.robots }}">
+  {% endif %}
   <script src="https://tracking.maki-it.de/api/script.js?siteId=e54d6542c501" defer></script>
 {% endblock %}

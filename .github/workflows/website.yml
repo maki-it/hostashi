@@ -53,6 +53,17 @@ jobs:
       - name: Build
         working-directory: website
         run: '"$RUNNER_TEMP/venv/bin/zensical" build --strict'
+      - name: Keep the statistics page out of the sitemap (ADR-0091 addendum 1)
+        run: |
+          python3 - website/site/sitemap.xml <<'PY'
+          import re, sys
+          p = sys.argv[1]
+          s = open(p, encoding="utf-8").read()
+          out, n = re.subn(r"\s*<url>\s*<loc>https://hostashi\.com/stats/</loc>.*?</url>", "", s, flags=re.S)
+          if n != 1:
+              sys.exit("expected the stats page once in the sitemap, found %d" % n)
+          open(p, "w", encoding="utf-8").write(out)
+          PY
       - name: Add Expires to security.txt and check it (RFC 9116)
         run: python3 website/tools/security_txt.py website/site/.well-known/security.txt
       - name: Check the output
