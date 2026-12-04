@@ -55,8 +55,11 @@ func (s *Service) ParkedDomain(ctx context.Context, domain string) (store.Parked
 
 // SetParked parks a domain or changes its page and HTTPS. page "" is the
 // built-in parking page. With HTTPS the certificate comes in the
-// background; until then the domain is served over HTTP.
-func (s *Service) SetParked(ctx context.Context, actor int64, domain, page string, tls bool) (store.Parked, error) {
+// background; until then the domain is served over HTTP. owner is the
+// agency acting (ADR-0088 addendum 1), 0 for admins and managers: a new
+// domain belongs to it, and a domain parked by anyone else is
+// ErrParkedNotFound for it.
+func (s *Service) SetParked(ctx context.Context, actor, owner int64, domain, page string, tls bool) (store.Parked, error) {
 	domain = strings.ToLower(domain)
 	if err := agentapi.ValidateDomain(domain); err != nil {
 		return store.Parked{}, fmt.Errorf("%w: %w", ErrInvalid, err)
@@ -76,12 +79,16 @@ func (s *Service) SetParked(ctx context.Context, actor int64, domain, page strin
 		return store.Parked{}, err
 	}
 
+	if err := s.checkParkedOwner(ctx, owner, domain, true); err != nil {
+		return store.Parked{}, err
+	}
+
 	ref, page, err := s.parkingPage(ctx, page)
 	if err != nil {
 		return store.Parked{}, err
 	}
 
-	old, existed, err := s.st.PutParked(ctx, domain, ref, tls, s.now())
+	old, existed, err := s.st.PutParked(ctx, domain, owner, ref, tls, s.now())
 
 	switch {
 	case errors.Is(err, store.ErrDomainTaken):
@@ -154,15 +161,46 @@ func (s *Service) parkingPage(ctx context.Context, page string) (int64, string, 
 	return ref, page, nil
 }
 
-// DeleteParked ends the parking of a domain.
-func (s *Service) DeleteParked(ctx context.Context, actor int64, domain string) error {
+// checkParkedOwner checks that owner may act on the parked domain: 0 (an
+// admin or manager) always, an agency only on its own. A domain that is
+// not parked is fine if free is true (parking it is new) and
+// ErrParkedNotFound otherwise. The caller holds s.mu.
+func (s *Service) checkParkedOwner(ctx context.Context, owner int64, domain string, free bool) error {
+	if owner == 0 {
+		return nil
+	}
+
+	p, err := s.st.ParkedDomain(ctx, domain)
+
+	switch {
+	case errors.Is(err, store.ErrNotFound) && free:
+		return nil
+	case errors.Is(err, store.ErrNotFound):
+		return ErrParkedNotFound
+	case err != nil:
+		return err
+	case p.Owner != owner:
+		return ErrParkedNotFound
+	}
+
+	return nil
+}
+
+// ParkedDomainsOf returns the parked domains an agency owns (ADR-0088
+// addendum 1).
+func (s *Service) ParkedDomainsOf(ctx context.Context, owner int64) ([]store.Parked, error) {
+	return s.st.ParkedDomainsOf(ctx, owner)
+}
+
+// DeleteParked ends the parking of a domain. owner is as for SetParked.
+func (s *Service) DeleteParked(ctx context.Context, actor, owner int64, domain string) error {
 	domain = strings.ToLower(domain)
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	old, err := s.st.ParkedDomain(ctx, domain)
-	if errors.Is(err, store.ErrNotFound) {
+	if errors.Is(err, store.ErrNotFound) || err == nil && owner != 0 && old.Owner != owner {
 		return ErrParkedNotFound
 	}
 
@@ -175,7 +213,7 @@ func (s *Service) DeleteParked(ctx context.Context, actor int64, domain string) 
 	}
 
 	if err := s.applyWeb(ctx); err != nil {
-		if _, _, rerr := s.st.PutParked(context.WithoutCancel(ctx), domain, old.Page, old.TLS, s.now()); rerr != nil {
+		if rerr := s.st.ReinsertParked(context.WithoutCancel(ctx), []store.Parked{old}); rerr != nil {
 			s.log.ErrorContext(ctx, "restore parked domain after failed delete", "domain", domain, "err", rerr)
 		}
 
@@ -248,6 +286,9 @@ type ParkRequest struct {
 	Page    string   // "" is the default parking page
 	TLS     bool
 	Confirm string // the site's name, typed again
+	// Owner is the agency the parked domains belong to (ADR-0088
+	// addendum 1); 0 for server-wide.
+	Owner int64
 }
 
 // DeleteAndPark deletes an active site and parks the chosen domains of it
@@ -290,7 +331,7 @@ func (s *Service) DeleteAndPark(ctx context.Context, actor int64, name string, r
 		return err
 	}
 
-	err = s.st.ParkSiteDomains(ctx, name, domains, ref, req.TLS, s.now())
+	err = s.st.ParkSiteDomains(ctx, name, req.Owner, domains, ref, req.TLS, s.now())
 
 	switch {
 	case errors.Is(err, store.ErrNotFound):

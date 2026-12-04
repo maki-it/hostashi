@@ -162,10 +162,12 @@ var table = map[Action]Rule{
 	"sites:create":        {Scope: "sites:write", Roles: agencies},
 	"limits.presets:read": manage("limits:read"),
 	"pages:write":         manage("pages:write"),
-	"parked:read":         manage("sites:read"),
+	// Parked domains: an agency reaches only its own, which the handlers
+	// check (ADR-0088 addendum 1).
+	"parked:read": {Scope: "sites:read", Roles: agencies},
 	// The pool choice of "New site" (ADR-0016).
 	"pools:read":   manage("sites:read"),
-	"parked:write": manage("sites.maintenance:write"),
+	"parked:write": {Scope: "sites.maintenance:write", Roles: agencies},
 	"sites:delete": agcSite("sites:delete"),
 	// A clone is a new site with a copy of the source's files and data
 	// (ADR-0070); a refresh replaces the clone's with the source's again.
@@ -173,8 +175,9 @@ var table = map[Action]Rule{
 	"sites:clone":         agcSite("sites:write"),
 	"sites.clone:refresh": agcSite("sites:write"),
 	// Delete a site and park domains of it (ADR-0048); the handler also
-	// asks for parked:write.
-	"sites:park":          mgrSite("sites:delete"),
+	// asks for parked:write. An agency's parked domains belong to it
+	// (ADR-0088 addendum 1).
+	"sites:park":          agcSite("sites:delete"),
 	"sites.domains:write": agcSite("sites:write"),
 	// The www redirect decides which names of the site answer (ADR-0065).
 	"sites.www:write":      agcSite("sites:write"),

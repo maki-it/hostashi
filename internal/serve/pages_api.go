@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/maki-it/hostashi/internal/auth"
+	"github.com/maki-it/hostashi/internal/authz"
 	"github.com/maki-it/hostashi/internal/hosting"
 	"github.com/maki-it/hostashi/internal/openapi"
 	"github.com/maki-it/hostashi/internal/statuspage"
@@ -331,9 +332,12 @@ func registerPages(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 }
 
 type parkedJSON struct {
-	Domain    string    `json:"domain"`
-	Page      string    `json:"page"`
-	TLS       parkTLS   `json:"tls"`
+	Domain string  `json:"domain"`
+	Page   string  `json:"page"`
+	TLS    parkTLS `json:"tls"`
+	// Mine: the domain belongs to the requesting agency (ADR-0088
+	// addendum 1); false for server-wide ones.
+	Mine      bool      `json:"mine"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
@@ -352,9 +356,43 @@ type parkTLS struct {
 	RenewPending bool       `json:"renewPending"`
 }
 
-func toParkedJSON(svc *hosting.Service, p store.Parked) parkedJSON {
+// parkOwner is the owner an account parks for and acts on (ADR-0088
+// addendum 1): 0 for admins and managers, who reach every parked domain,
+// the account itself for an agency.
+func parkOwner(p auth.Principal) int64 {
+	if authz.SeesAllSites(authz.Role(p.User.Role)) {
+		return 0
+	}
+
+	return p.User.ID
+}
+
+// allowParked is allow for a route of one parked domain: an agency reaches
+// only its own, any other answers 404 like a missing one.
+func (a authn) allowParked(action authz.Action, svc *hosting.Service, log *slog.Logger, h func(http.ResponseWriter, *http.Request, auth.Principal)) http.HandlerFunc {
+	return a.allow(action, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		if owner := parkOwner(p); owner != 0 {
+			x, err := svc.ParkedDomain(r.Context(), r.PathValue("domain"))
+			if err == nil && x.Owner != owner {
+				err = hosting.ErrParkedNotFound
+			}
+
+			if err != nil {
+				pageFail(log, w, err, "find parked domain")
+
+				return
+			}
+		}
+
+		h(w, r, p)
+	})
+}
+
+// toParkedJSON is the JSON of a parked domain for the account viewer.
+func toParkedJSON(svc *hosting.Service, p store.Parked, viewer int64) parkedJSON {
 	return parkedJSON{
 		Domain: p.Domain, Page: hosting.ParkedPageID(p), CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
+		Mine: p.Owner != 0 && p.Owner == viewer,
 		TLS: parkTLS{
 			Enabled: p.TLS, Active: svc.ParkedTLSActive(p), NotAfter: timeOrNil(p.TLSNotAfter),
 			Error: p.TLSError, FailedAt: timeOrNil(p.TLSFailedAt),
@@ -368,8 +406,20 @@ func toParkedJSON(svc *hosting.Service, p store.Parked) parkedJSON {
 func registerParked(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logger) {
 	mux.Op("GET /api/v1/parked-domains", openapi.Operation{
 		ID: "listParkedDomains", Tag: "parked", Summary: "List the parked domains", Out: parkedListJSON{},
-	}, a.allow("parked:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
-		list, err := svc.ParkedDomains(r.Context())
+	}, a.allow("parked:read", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		var (
+			list []store.Parked
+			err  error
+		)
+
+		// An agency sees its own parked domains only (ADR-0088
+		// addendum 1).
+		if owner := parkOwner(p); owner != 0 {
+			list, err = svc.ParkedDomainsOf(r.Context(), owner)
+		} else {
+			list, err = svc.ParkedDomains(r.Context())
+		}
+
 		if err != nil {
 			pageFail(log, w, err, "list parked domains")
 
@@ -377,8 +427,8 @@ func registerParked(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logg
 		}
 
 		out := make([]parkedJSON, 0, len(list))
-		for _, p := range list {
-			out = append(out, toParkedJSON(svc, p))
+		for _, x := range list {
+			out = append(out, toParkedJSON(svc, x, p.User.ID))
 		}
 
 		writeJSON(w, http.StatusOK, parkedListJSON{ParkedDomains: out})
@@ -386,7 +436,7 @@ func registerParked(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logg
 
 	mux.Op("GET /api/v1/parked-domains/{domain}", openapi.Operation{
 		ID: "getParkedDomain", Tag: "parked", Summary: "Get a parked domain", Out: parkedJSON{},
-	}, a.allow("parked:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+	}, a.allowParked("parked:read", svc, log, func(w http.ResponseWriter, r *http.Request, pr auth.Principal) {
 		p, err := svc.ParkedDomain(r.Context(), r.PathValue("domain"))
 		if err != nil {
 			pageFail(log, w, err, "get parked domain")
@@ -394,7 +444,7 @@ func registerParked(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logg
 			return
 		}
 
-		writeJSON(w, http.StatusOK, toParkedJSON(svc, p))
+		writeJSON(w, http.StatusOK, toParkedJSON(svc, p, pr.User.ID))
 	}))
 
 	// Parks a domain or changes its page and HTTPS ("tls" defaults to on).
@@ -411,14 +461,14 @@ func registerParked(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logg
 		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
 		defer cancel()
 
-		parked, err := svc.SetParked(ctx, p.User.ID, r.PathValue("domain"), in.Page, tls)
+		parked, err := svc.SetParked(ctx, p.User.ID, parkOwner(p), r.PathValue("domain"), in.Page, tls)
 		if err != nil {
 			pageFail(log, w, err, "park domain")
 
 			return
 		}
 
-		writeJSON(w, http.StatusOK, toParkedJSON(svc, parked))
+		writeJSON(w, http.StatusOK, toParkedJSON(svc, parked, p.User.ID))
 	}))
 
 	mux.Op("DELETE /api/v1/parked-domains/{domain}", openapi.Operation{
@@ -427,7 +477,7 @@ func registerParked(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logg
 		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
 		defer cancel()
 
-		if err := svc.DeleteParked(ctx, p.User.ID, r.PathValue("domain")); err != nil {
+		if err := svc.DeleteParked(ctx, p.User.ID, parkOwner(p), r.PathValue("domain")); err != nil {
 			pageFail(log, w, err, "unpark domain")
 
 			return

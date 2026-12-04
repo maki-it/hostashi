@@ -81,7 +81,7 @@ Full drafts for the decisions that need the project owner's input. The overview 
 | [0084](0084-excluding-a-site-from-backups.md) | Excluding a site from backups | Accepted |
 | [0085](0085-php-pools-on-demand.md) | Starting PHP pools on demand | Accepted |
 | [0086](0086-snippets-for-reverse-proxy-sites.md) | Custom nginx snippets for reverse proxy sites | Accepted |
-| [0088](0088-agency-role.md) | An agency role between user and manager | Accepted (Addendum 1 Proposed) |
+| [0088](0088-agency-role.md) | An agency role between user and manager | Accepted (Addendum 1 too) |
 | [0090](0090-opcache-in-the-memory-breakdown.md) | OPcache in the memory breakdown of a site | Accepted |
 
 Only the project owner sets a status to `Accepted`.

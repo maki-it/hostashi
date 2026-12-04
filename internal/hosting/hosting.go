@@ -22,6 +22,7 @@ import (
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
+	"github.com/maki-it/hostashi/internal/authz"
 	"github.com/maki-it/hostashi/internal/dnsprov"
 	"github.com/maki-it/hostashi/internal/secrets"
 	"github.com/maki-it/hostashi/internal/store"
@@ -586,6 +587,10 @@ func (s *Service) Create(ctx context.Context, actor int64, req CreateRequest) (s
 		return store.Site{}, err
 	}
 
+	if err := s.checkParkedClaim(ctx, actor, parked); err != nil {
+		return store.Site{}, err
+	}
+
 	var created store.Site
 
 	switch {
@@ -780,6 +785,32 @@ func (s *Service) parkedAmong(ctx context.Context, domains []string) ([]store.Pa
 	}
 
 	return out, nil
+}
+
+// checkParkedClaim refuses parked domains that the actor may not take into
+// a site (ADR-0088 addendum 1): an agency or a user only its own, an
+// admin or manager any. Actor 0 is the panel itself.
+func (s *Service) checkParkedClaim(ctx context.Context, actor int64, parked []store.Parked) error {
+	if actor == 0 || len(parked) == 0 {
+		return nil
+	}
+
+	u, err := s.st.UserByID(ctx, actor)
+	if err != nil {
+		return fmt.Errorf("check parked domains: %w", err)
+	}
+
+	if authz.SeesAllSites(authz.Role(u.Role)) {
+		return nil
+	}
+
+	for _, p := range parked {
+		if p.Owner != actor {
+			return fmt.Errorf("%w: %s is parked", ErrDomainTaken, p.Domain)
+		}
+	}
+
+	return nil
 }
 
 // parkAgain parks domains again that a failed site change had taken over,

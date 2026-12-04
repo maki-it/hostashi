@@ -88,6 +88,8 @@ func TestAgencyRules(t *testing.T) {
 		"sites.disabled:write", "sites.type:write", "sites.account:delete", "sites.git:write", "sites.deploy",
 		"sites.malware:manage", "sites:create", "sites:clone", "sites.clone:refresh", "sites.pagecache.size:write", "sites.objectcache.size:write",
 		"backups:read", "backups:restore", "sites.backups.exclusion:write", "files:write", "databases:write", "cron:write", "ssh:write", "sites.logs:read",
+		// Its own parked domains only, checked by the handlers (addendum 1).
+		"sites:park", "parked:read", "parked:write",
 	}
 	for _, a := range may {
 		if !authz.Allowed(authz.RoleAgency, a) {
@@ -97,7 +99,7 @@ func TestAgencyRules(t *testing.T) {
 
 	never := []authz.Action{
 		authz.UsersRead, authz.UsersWrite, authz.SettingsRead, authz.SettingsWrite, "limits:write", "limits.presets:read",
-		"sites.programs:write", "sites.php.mode:write", "sites.proxy.private:write", "sites:park", "parked:read", "parked:write",
+		"sites.programs:write", "sites.php.mode:write", "sites.proxy.private:write",
 		"pages:write", "pools:read", "sites.snippets:write", "sites.tls.challenge:write", "sites.realip.ranges:write", "sites:move",
 		"backups.server:read", "backups.server:write", "backups.server:restore", "audit:read", "usage:read", "firewall:read",
 		"services:read", "system:read", "doctor:read", "metrics:read",
@@ -141,6 +143,12 @@ func TestUserActionsAreSiteBound(t *testing.T) {
 		for _, role := range []authz.Role{authz.RoleUser, authz.RoleAgency} {
 			// An agency's new site is granted to it, up to its maximum.
 			if role == authz.RoleAgency && a == "sites:create" {
+				continue
+			}
+
+			// Parked domains belong to no site; an agency reaches its own
+			// only, which the handlers check (ADR-0088 addendum 1).
+			if role == authz.RoleAgency && (a == "parked:read" || a == "parked:write") {
 				continue
 			}
 

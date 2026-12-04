@@ -379,11 +379,11 @@ func TestDefaultPages(t *testing.T) {
 		t.Fatalf("%+v %v", site, err)
 	}
 
-	if p, err := s.SetParked(ctx, 1, "a.example.net", "", false); err != nil || ParkedPageID(p) != park.ID {
+	if p, err := s.SetParked(ctx, 1, 0, "a.example.net", "", false); err != nil || ParkedPageID(p) != park.ID {
 		t.Fatalf("%+v %v", p, err)
 	}
 
-	if p, err := s.SetParked(ctx, 1, "b.example.net", statuspage.BuiltinParking, false); err != nil || ParkedPageID(p) != statuspage.BuiltinParking {
+	if p, err := s.SetParked(ctx, 1, 0, "b.example.net", statuspage.BuiltinParking, false); err != nil || ParkedPageID(p) != statuspage.BuiltinParking {
 		t.Fatalf("%+v %v", p, err)
 	}
 

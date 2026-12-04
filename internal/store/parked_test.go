@@ -19,11 +19,11 @@ func TestParkedDomains(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, _, err := s.PutParked(ctx, "blog.example.com", 0, true, now); !errors.Is(err, ErrDomainTaken) {
+	if _, _, err := s.PutParked(ctx, "blog.example.com", 0, 0, true, now); !errors.Is(err, ErrDomainTaken) {
 		t.Fatalf("site domain: %v", err)
 	}
 
-	if _, ok, err := s.PutParked(ctx, "soon.example.net", 0, true, now); err != nil || ok {
+	if _, ok, err := s.PutParked(ctx, "soon.example.net", 0, 0, true, now); err != nil || ok {
 		t.Fatalf("park: %v %v", ok, err)
 	}
 
@@ -32,12 +32,12 @@ func TestParkedDomains(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	old, ok, err := s.PutParked(ctx, "soon.example.net", page, false, now)
+	old, ok, err := s.PutParked(ctx, "soon.example.net", 0, page, false, now)
 	if err != nil || !ok || old.Page != 0 || !old.TLS {
 		t.Fatalf("change: %+v %v %v", old, ok, err)
 	}
 
-	if _, _, err := s.PutParked(ctx, "other.example.net", page+10, true, now); !errors.Is(err, ErrNotFound) {
+	if _, _, err := s.PutParked(ctx, "other.example.net", 0, page+10, true, now); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown page: %v", err)
 	}
 
@@ -94,7 +94,7 @@ func TestParkedCertificateSource(t *testing.T) {
 	ctx := t.Context()
 	now := time.Unix(2_000_000, 0)
 
-	if _, _, err := s.PutParked(ctx, "soon.example.net", 0, false, now); err != nil {
+	if _, _, err := s.PutParked(ctx, "soon.example.net", 0, 0, false, now); err != nil {
 		t.Fatal(err)
 	}
 
@@ -113,7 +113,7 @@ func TestParkedCertificateSource(t *testing.T) {
 	}
 
 	// Changing the page keeps the certificate source.
-	if _, _, err := s.PutParked(ctx, "soon.example.net", 0, true, now); err != nil {
+	if _, _, err := s.PutParked(ctx, "soon.example.net", 0, 0, true, now); err != nil {
 		t.Fatal(err)
 	}
 
@@ -168,7 +168,7 @@ func TestReinsertParked(t *testing.T) {
 	ctx := t.Context()
 	now := time.Unix(2_000_000, 0)
 
-	if _, _, err := s.PutParked(ctx, "soon.example.net", 0, true, now); err != nil {
+	if _, _, err := s.PutParked(ctx, "soon.example.net", 0, 0, true, now); err != nil {
 		t.Fatal(err)
 	}
 
@@ -235,17 +235,17 @@ func TestParkSiteDomains(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := s.ParkSiteDomains(ctx, "nope", []string{"blog.example.com"}, 0, false, now); !errors.Is(err, ErrNotFound) {
+	if err := s.ParkSiteDomains(ctx, "nope", 0, []string{"blog.example.com"}, 0, false, now); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown site: %v", err)
 	}
 
 	for _, d := range []string{"shop.example.com", "free.example.com"} {
-		if err := s.ParkSiteDomains(ctx, "blog", []string{"blog.example.com", d}, 0, false, now); !errors.Is(err, ErrDomainTaken) {
+		if err := s.ParkSiteDomains(ctx, "blog", 0, []string{"blog.example.com", d}, 0, false, now); !errors.Is(err, ErrDomainTaken) {
 			t.Fatalf("%s: %v", d, err)
 		}
 	}
 
-	if err := s.ParkSiteDomains(ctx, "blog", []string{"blog.example.com"}, 99, false, now); !errors.Is(err, ErrNotFound) {
+	if err := s.ParkSiteDomains(ctx, "blog", 0, []string{"blog.example.com"}, 99, false, now); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown page: %v", err)
 	}
 
@@ -254,7 +254,7 @@ func TestParkSiteDomains(t *testing.T) {
 		t.Fatalf("parked %+v", p)
 	}
 
-	if err := s.ParkSiteDomains(ctx, "blog", []string{"blog.example.com"}, 0, true, now); err != nil {
+	if err := s.ParkSiteDomains(ctx, "blog", 0, []string{"blog.example.com"}, 0, true, now); err != nil {
 		t.Fatal(err)
 	}
 
@@ -280,7 +280,7 @@ func TestParkSiteDomains(t *testing.T) {
 	}
 
 	// After the site row is gone, the parked domain stays.
-	if err := s.ParkSiteDomains(ctx, "blog", []string{"www.blog.example.com"}, 0, false, now); err != nil {
+	if err := s.ParkSiteDomains(ctx, "blog", 0, []string{"www.blog.example.com"}, 0, false, now); err != nil {
 		t.Fatal(err)
 	}
 
@@ -290,5 +290,75 @@ func TestParkSiteDomains(t *testing.T) {
 
 	if _, err := s.ParkedDomain(ctx, "www.blog.example.com"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestParkedOwner checks the owner of parked domains (ADR-0088 addendum 1):
+// set on a new domain, kept on changes and when put back, and gone with the
+// account.
+func TestParkedOwner(t *testing.T) {
+	s, _, uid := grantsEnv(t)
+	ctx := t.Context()
+	now := time.Unix(2_000_000, 0)
+
+	if _, _, err := s.PutParked(ctx, "mine.example.net", uid, 0, true, now); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, err := s.PutParked(ctx, "server.example.net", 0, 0, true, now); err != nil {
+		t.Fatal(err)
+	}
+
+	// An admin's change keeps the owner, an owner never takes a
+	// server-wide domain over.
+	if _, _, err := s.PutParked(ctx, "mine.example.net", 0, 0, false, now); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, err := s.PutParked(ctx, "server.example.net", uid, 0, false, now); err != nil {
+		t.Fatal(err)
+	}
+
+	if p, err := s.ParkedDomain(ctx, "mine.example.net"); err != nil || p.Owner != uid || p.TLS {
+		t.Fatalf("mine: %+v %v", p, err)
+	}
+
+	if p, err := s.ParkedDomain(ctx, "server.example.net"); err != nil || p.Owner != 0 {
+		t.Fatalf("server-wide: %+v %v", p, err)
+	}
+
+	if err := s.ParkSiteDomains(ctx, "alpha", uid, []string{"alpha.example"}, 0, false, now); err != nil {
+		t.Fatal(err)
+	}
+
+	mine, err := s.ParkedDomainsOf(ctx, uid)
+	if err != nil || len(mine) != 2 || mine[0].Domain != "alpha.example" || mine[1].Domain != "mine.example.net" {
+		t.Fatalf("own list: %+v %v", mine, err)
+	}
+
+	// Putting a domain back keeps its owner.
+	if err := s.DeleteParked(ctx, "mine.example.net"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.ReinsertParked(ctx, []Parked{mine[1]}); err != nil {
+		t.Fatal(err)
+	}
+
+	if p, err := s.ParkedDomain(ctx, "mine.example.net"); err != nil || p.Owner != uid {
+		t.Fatalf("reinserted: %+v %v", p, err)
+	}
+
+	// A removed account leaves its parked domains server-wide.
+	if err := s.RawExec(ctx, `DELETE FROM users WHERE id = ?`, uid); err != nil {
+		t.Fatal(err)
+	}
+
+	if mine, err := s.ParkedDomainsOf(ctx, uid); err != nil || len(mine) != 0 {
+		t.Fatalf("after removal: %+v %v", mine, err)
+	}
+
+	if p, err := s.ParkedDomain(ctx, "mine.example.net"); err != nil || p.Owner != 0 {
+		t.Fatalf("server-wide after removal: %+v %v", p, err)
 	}
 }

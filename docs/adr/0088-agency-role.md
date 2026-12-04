@@ -1,6 +1,6 @@
 # ADR-0088 An agency role between user and manager
 
-**Status:** Accepted (Kim, 2026-12-02); addendum 1 Proposed. **Date drafted:** 2026-12-02. **Decides:** Kim. **Related:** ADR-0010 (v1 scope, no reseller), ADR-0018 (API, token scopes), ADR-0029 (custom nginx snippets), ADR-0033 (hardening), ADR-0035 (users and roles), ADR-0048 (parked domains), ADR-0062 (Git deploy), ADR-0064 (malware scan), ADR-0070 (staging clones), ADR-0074 (backups of deleted sites), ADR-0076 (DNS-01), ADR-0084 (excluding a site from backups).
+**Status:** Accepted (Kim, 2026-12-02); addendum 1 Accepted (Kim, 2026-12-04). **Date drafted:** 2026-12-02. **Decides:** Kim. **Related:** ADR-0010 (v1 scope, no reseller), ADR-0018 (API, token scopes), ADR-0029 (custom nginx snippets), ADR-0033 (hardening), ADR-0035 (users and roles), ADR-0048 (parked domains), ADR-0062 (Git deploy), ADR-0064 (malware scan), ADR-0070 (staging clones), ADR-0074 (backups of deleted sites), ADR-0076 (DNS-01), ADR-0084 (excluding a site from backups).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
@@ -124,7 +124,7 @@ Per-grant permissions, custom roles, agencies who create users or grant sites to
 
 ## Addendum 1: agencies park their own domains (2026-12-04)
 
-**Status:** Proposed. Kim wants agencies to park their sites' domains and to make a parked domain a site again (Kim, 2026-12-04).
+**Status:** Accepted (Kim, 2026-12-04). Kim wants agencies to park their sites' domains and to make a parked domain a site again (Kim, 2026-12-04).
 
 **Context**
 

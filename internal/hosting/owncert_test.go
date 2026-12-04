@@ -175,7 +175,7 @@ func TestOwnCertificateParked(t *testing.T) {
 	now := day(1000)
 	s.now = func() time.Time { return now }
 
-	if _, err := s.SetParked(ctx, 1, "soon.example.net", "", false); err != nil {
+	if _, err := s.SetParked(ctx, 1, 0, "soon.example.net", "", false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -189,7 +189,7 @@ func TestOwnCertificateParked(t *testing.T) {
 	}
 
 	// Without an ACME client, HTTPS can be turned on again with the own certificate.
-	if _, err := s.SetParked(ctx, 1, "soon.example.net", "", true); err != nil {
+	if _, err := s.SetParked(ctx, 1, 0, "soon.example.net", "", true); err != nil {
 		t.Fatalf("tls on with own certificate: %v", err)
 	}
 
@@ -241,7 +241,7 @@ func TestOwnCertificateParked(t *testing.T) {
 		t.Fatalf("delete while on: %v", err)
 	}
 
-	if _, err := s.SetParked(ctx, 1, "soon.example.net", "", false); err != nil {
+	if _, err := s.SetParked(ctx, 1, 0, "soon.example.net", "", false); err != nil {
 		t.Fatal(err)
 	}
 
