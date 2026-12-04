@@ -1946,8 +1946,11 @@ html:has(.ui-files) {
 .ui-mem-processes {
   background: var(--series-1);
 }
-.ui-mem-shared {
+.ui-mem-opcache {
   background: var(--series-2);
+}
+.ui-mem-shared {
+  background: repeating-linear-gradient(135deg, var(--series-2) 0 2px, transparent 2px 5px);
 }
 .ui-mem-cache {
   background: repeating-linear-gradient(135deg, var(--series-1) 0 2px, transparent 2px 5px);

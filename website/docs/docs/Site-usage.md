@@ -30,13 +30,14 @@ Below the charts, the card **Memory breakdown** splits the site's memory at this
 
 ![The card Memory breakdown of a site](images/site-memory.png)
 
-- **In use** is the same number as in the memory chart. The bar splits it into four parts:
+- **In use** is the same number as in the memory chart. The bar splits it into five parts:
   - **Processes**: memory that PHP, Node.js, Python or another program of the site allocated itself. A PHP script that loads a lot of data shows up here.
-  - **Shared**: shared memory and files in memory: PHP's OPcache and the site's private `/tmp` (on Debian 13 `/tmp` lives in memory).
+  - **OPcache**: PHP's cache of compiled code, with its maximum next to it (`opcache.memory_consumption`, 128 MiB by default). Every PHP site has its own, filled by the workers and kept by the PHP master while the pool runs. It grows with the code of the site's plugins and themes, so a WordPress site with page builders and many add-ons holds more than a small one. A value close to the maximum means the cache is nearly full.
+  - **Shared**: other shared memory and files in memory, mostly the site's private `/tmp` (on Debian 13 `/tmp` lives in memory).
   - **File cache**: site files the kernel read recently and keeps in memory. It is freed when memory runs short.
   - **Kernel**: what the kernel needs for the site's processes and files.
 - Older file cache is not counted at all; the line below the legend says how much there is.
-- **By service** shows the same parts for each unit of the site: PHP-FPM, object cache, app, cron jobs, the file manager, Git deploys and the SSH and SFTP sessions. **Left by ended processes** is file cache and shared memory that processes which have ended left behind (cron jobs, deploys, an import, a PHP pool stopped by on-demand mode); the kernel frees it first. With it the services add up to the number in the chart.
+- **By service** shows the same parts for each unit of the site, and for PHP-FPM the OPcache in use and its maximum: PHP-FPM, object cache, app, cron jobs, the file manager, Git deploys and the SSH and SFTP sessions. **Left by ended processes** is file cache and shared memory that processes which have ended left behind (cron jobs, deploys, an import, a PHP pool stopped by on-demand mode); the kernel frees it first. With it the services add up to the number in the chart.
 - **By process** lists each process with:
   - **Private**: memory only this process has. It is what the process costs on its own and what is freed when it ends. The list is sorted by it, so the most expensive PHP worker is on top.
   - **Share (PSS)**: its fair share of everything it maps, shared pages split between the processes that use them.
@@ -60,6 +61,6 @@ The last hour is kept in memory; 5-minute averages are kept for 48 hours and hou
 ## API and metrics
 
 - `GET /api/v1/sites/NAME/usage?range=1h` (or `24h`, `7d`, `30d`), scope `sites:read`. `cpu` is in percent of one core; `cpus` is the server's cores and `cores` the cores the site may use.
-- `GET /api/v1/sites/NAME/memory`, scope `sites:read`: the split of **Memory breakdown**, all sizes in bytes. `processes`, `shared`, `cache` and `kernel` add up to `inUse`; `processList` holds the processes.
+- `GET /api/v1/sites/NAME/memory`, scope `sites:read`: the split of **Memory breakdown**, all sizes in bytes. `processes`, `opcache`, `shared`, `cache` and `kernel` add up to `inUse`; each PHP unit in `units` has `opcacheMax`; `processList` holds the processes.
 - `GET /api/v1/usage/sites?range=24h&sort=cpu` (or `memory`, `traffic`, `io`), admins, scope `services:read`.
 - [`/metrics`](Metrics.md) has `hostashi_site_cpu_seconds_total`, `hostashi_site_memory_bytes`, `hostashi_site_tasks`, `hostashi_site_io_bytes_total`, `hostashi_site_http_bytes_total` and `hostashi_site_http_requests_total`, each with the label `site`.

@@ -6,7 +6,7 @@ import { bytes, serviceMessage } from "./services";
 import { Card, Notice, RelTime, Table, type Column, type Sort } from "./ui";
 import { getSiteMemory, type MemoryParts, type MemoryProcess, type MemoryUnit, type SiteMemory } from "./usage";
 
-const parts = ["processes", "shared", "cache", "kernel"] as const satisfies readonly (keyof MemoryParts)[];
+const parts = ["processes", "opcache", "shared", "cache", "kernel"] as const satisfies readonly (keyof MemoryParts)[];
 
 // MemoryBar is one bar split into the parts, widths relative to whole.
 function MemoryBar({ value, whole, label }: { value: MemoryParts; whole: number; label: string }) {
@@ -57,6 +57,9 @@ export function SiteMemoryCard({ site }: { site: string }) {
 
   const kindLabel = (k: MemoryUnit["kind"]) => t(`usage.mem.kinds.${k}`);
   const summary = data ? parts.map((p) => `${t(`usage.mem.parts.${p}`)} ${bytes(data[p])}`).join(", ") : "";
+  // The OPcache maximum of the site: the sum over its PHP units (one,
+  // unless a version change left the old pool running for a moment).
+  const opcacheMax = data ? data.units.reduce((n, u) => n + (u.opcacheMax ?? 0), 0) : 0;
 
   const unitColumns: Column<MemoryUnit>[] = [
     {
@@ -67,6 +70,7 @@ export function SiteMemoryCard({ site }: { site: string }) {
         <span className="ui-stack-tight">
           <span>{kindLabel(u.kind)}</span>
           <code className="ui-hint">{u.unit}</code>
+          {(u.opcacheMax ?? 0) > 0 && <span className="ui-hint">{t("usage.mem.opcacheOf", { used: bytes(u.opcache), max: bytes(u.opcacheMax ?? 0) })}</span>}
         </span>
       ),
       sortValue: (u) => u.unit,
@@ -138,6 +142,7 @@ export function SiteMemoryCard({ site }: { site: string }) {
                 <span className={`ui-mem-key ui-mem-${p}`} aria-hidden="true" />
                 <span>
                   <strong>{t(`usage.mem.parts.${p}`)}</strong> {bytes(data[p])}
+                  {p === "opcache" && opcacheMax > 0 && <span className="ui-hint"> {t("usage.mem.opcacheMax", { max: bytes(opcacheMax) })}</span>}
                   <span className="ui-hint"> · {t(`usage.mem.explain.${p}`)}</span>
                 </span>
               </li>
@@ -148,6 +153,7 @@ export function SiteMemoryCard({ site }: { site: string }) {
           <h3 className="ui-chart-title">{t("usage.mem.byService")}</h3>
           <Table label={t("usage.mem.byService")} columns={unitColumns} rows={data.units} rowKey={(u) => u.unit} sort={unitSort} onSort={setUnitSort} empty={t("usage.mem.noServices")} />
           {data.units.some((u) => u.kind === "ended" && u.inUse > 0) && <p className="ui-hint ui-flush">{t("usage.mem.endedHint")}</p>}
+          {data.units.some((u) => u.opcacheCapped) && <p className="ui-hint ui-flush">{t("usage.mem.opcacheCapped")}</p>}
 
           <h3 className="ui-chart-title">{t("usage.mem.byProcess")}</h3>
           <p className="ui-hint ui-flush">{t("usage.mem.processHint")}</p>

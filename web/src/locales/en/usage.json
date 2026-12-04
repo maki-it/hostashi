@@ -46,16 +46,21 @@
     "inUse": "In use",
     "parts": {
       "processes": "Processes",
+      "opcache": "OPcache",
       "shared": "Shared",
       "cache": "File cache",
       "kernel": "Kernel"
     },
     "explain": {
       "processes": "memory PHP or the app allocated itself",
-      "shared": "OPcache and the site's /tmp",
+      "opcache": "compiled PHP code; every site has its own, and it grows with the code of its plugins and themes",
+      "shared": "the site's /tmp and other shared memory",
       "cache": "site files read recently; freed when memory runs short",
       "kernel": "kernel structures for the site's processes and files"
     },
+    "opcacheOf": "OPcache {{used}} of {{max}}",
+    "opcacheMax": "of at most {{max}}",
+    "opcacheCapped": "Part of the OPcache is counted for another service of the site, so the OPcache column shows less than the cache holds.",
     "reclaimable": "Not counted: {{size}} of older file cache, which the kernel frees first.",
     "byService": "By service",
     "byProcess": "By process",

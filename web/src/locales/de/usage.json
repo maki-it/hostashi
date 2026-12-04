@@ -46,16 +46,21 @@
     "inUse": "Belegt",
     "parts": {
       "processes": "Prozesse",
+      "opcache": "OPcache",
       "shared": "Geteilt",
       "cache": "Datei-Cache",
       "kernel": "Kernel"
     },
     "explain": {
       "processes": "Speicher, den PHP oder die App selbst angefordert hat",
-      "shared": "OPcache und das /tmp der Site",
+      "opcache": "kompilierter PHP-Code; jede Site hat ihren eigenen, und er wächst mit dem Code ihrer Plugins und Themes",
+      "shared": "das /tmp der Site und sonstiger geteilter Speicher",
       "cache": "zuletzt gelesene Dateien der Site; wird freigegeben, wenn Speicher knapp wird",
       "kernel": "Kernel-Strukturen für Prozesse und Dateien der Site"
     },
+    "opcacheOf": "OPcache {{used}} von {{max}}",
+    "opcacheMax": "von höchstens {{max}}",
+    "opcacheCapped": "Ein Teil des OPcache wird einem anderen Dienst der Site zugerechnet, daher zeigt die Spalte OPcache weniger, als der Cache belegt.",
     "reclaimable": "Nicht mitgezählt: {{size}} älterer Datei-Cache, den der Kernel zuerst freigibt.",
     "byService": "Nach Dienst",
     "byProcess": "Nach Prozess",

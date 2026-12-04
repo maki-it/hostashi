@@ -1060,12 +1060,12 @@ function dashboard(range) {
 function siteMemory(site) {
   const at = "2026-11-22T18:00:00Z";
   const ago = (s) => new Date(Date.parse(at) - s * 1000).toISOString();
-  const unit = (kind, name, processes, shared, cache, kernel) => ({ kind, unit: name, processes, shared, cache, kernel, inUse: processes + shared + cache + kernel });
+  const unit = (kind, name, processes, opcache, shared, cache, kernel, extra = {}) => ({ kind, unit: name, processes, opcache, shared, cache, kernel, inUse: processes + opcache + shared + cache + kernel, ...extra });
   const units = [
-    unit("php", `hostashi-php-8.3@${site}.service`, 104 * MiB, 70 * MiB, 30 * MiB, 10 * MiB),
-    unit("cache", `hostashi-valkey@${site}.service`, 12 * MiB, 0, 16 * MiB, 1 * MiB),
-    unit("sessions", "user-1003.slice", 2 * MiB, 2 * MiB, 0, 1 * MiB),
-    unit("ended", `hostashi-site-${site}.slice`, 0, 3 * MiB, 140 * MiB, 1 * MiB),
+    unit("php", `hostashi-php-8.3@${site}.service`, 104 * MiB, 64 * MiB, 6 * MiB, 30 * MiB, 10 * MiB, { opcacheMax: 128 * MiB }),
+    unit("cache", `hostashi-valkey@${site}.service`, 12 * MiB, 0, 0, 16 * MiB, 1 * MiB),
+    unit("sessions", "user-1003.slice", 2 * MiB, 0, 2 * MiB, 0, 1 * MiB),
+    unit("ended", `hostashi-site-${site}.slice`, 0, 0, 3 * MiB, 140 * MiB, 1 * MiB),
   ];
   const sum = (k) => units.reduce((a, u) => a + u[k], 0);
   const proc = (pid, kind, role, name, priv, pss, rss, started) => ({ pid, kind, role, name, private: priv, pss, rss, swap: 0, startedAt: ago(started) });
@@ -1074,6 +1074,7 @@ function siteMemory(site) {
     at,
     inUse: sum("inUse"),
     processes: sum("processes"),
+    opcache: sum("opcache"),
     shared: sum("shared"),
     cache: sum("cache"),
     kernel: sum("kernel"),
