@@ -1552,17 +1552,27 @@ for _ in $(seq 1 20); do
 done
 [ "$purged" = yes ] || { x journalctl --no-pager -u hostashi-pagecache-purge@wpq.service -n 20 || true; fail "publishing did not purge the cache"; }
 # Turning a plugin on or off changes every page (Kim, 2026-12-04).
+# Each step waits until the purge of the step before is over (it purges,
+# waits 5 seconds and purges again only for a later signal).
 for act in activate deactivate; do
+  for _ in $(seq 1 30); do
+    x systemctl is-active --quiet hostashi-pagecache-purge@wpq.service || break
+    sleep 0.5
+  done
   wqcache http://127.0.0.1/ >/dev/null
   [ "$(wqcache http://127.0.0.1/)" = HIT ] || fail "request on wpq before plugin $act not a HIT"
   x runuser -u wpq -- env HOME=/home/wpq "php$ver" "$(x sh -c 'ls -d /opt/hostashi/wp-cli/*/wp-cli.phar | tail -n 1')" \
     --path=/home/wpq/htdocs --skip-themes plugin "$act" hello >/dev/null || fail "plugin $act hello on wpq"
   purged=no
-  for _ in $(seq 1 20); do
+  for _ in $(seq 1 30); do
     [ "$(wqcache http://127.0.0.1/)" = MISS ] && { purged=yes; break; }
     sleep 0.5
   done
-  [ "$purged" = yes ] || fail "plugin $act did not purge the cache"
+  [ "$purged" = yes ] || {
+    x stat -c 'signal %y' /home/wpq/.hostashi/purge || true
+    x journalctl --no-pager -u hostashi-pagecache-purge@wpq.service -u hostashi-pagecache-purge@wpq.path -n 20 || true
+    fail "plugin $act did not purge the cache"
+  }
 done
 [ "$(api PUT /api/v1/sites/wpq/page-cache '{"enabled":true,"preset":"php","minutes":10}')" = 200 ] ||
   fail "page cache with PHP rules on wpq: $(x cat /tmp/api.out)"
