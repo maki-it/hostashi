@@ -1832,7 +1832,7 @@ func Run(ctx context.Context, cfg Config) error {
 
 	if cfg.Deploy == nil {
 		cfg.Deploy = &deployunit.Manager{
-			Dir: filepath.Join(cmp.Or(cfg.StateDir, DefaultStateDir), "deploy"), Site: deploySite(cfg.Sites), Hidden: cfg.Sites.HiddenPaths,
+			Dir: filepath.Join(cmp.Or(cfg.StateDir, DefaultStateDir), deployunit.StateSubdir), Site: deploySite(cfg.Sites), Hidden: cfg.Sites.HiddenPaths,
 			Ctl: phpctl.DeployController{}, Log: cfg.Log,
 		}
 	}

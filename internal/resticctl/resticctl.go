@@ -305,6 +305,9 @@ func (r *Repo) CatConfig(ctx context.Context) error {
 	return err
 }
 
+// MaxExcludes is the most excluded paths one Backup takes.
+const MaxExcludes = 32
+
 // Backup saves the given directories as one snapshot, without the
 // excluded paths. Every path must be an absolute clean path of plain
 // characters, so restic reads none of them as a pattern. restic does not
@@ -324,8 +327,8 @@ func (r *Repo) Backup(ctx context.Context, tags, excludes []string, paths ...str
 		}
 	}
 
-	if len(excludes) > 32 {
-		return Summary{}, fmt.Errorf("%w: at most 32 excluded paths", ErrInvalid)
+	if len(excludes) > MaxExcludes {
+		return Summary{}, fmt.Errorf("%w: at most %d excluded paths", ErrInvalid, MaxExcludes)
 	}
 
 	args := []string{"backup", "--quiet", "--one-file-system", "--exclude-caches", "--tag", strings.Join(tags, ",")}

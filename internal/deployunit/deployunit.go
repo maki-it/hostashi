@@ -966,6 +966,10 @@ func (m *Manager) Remove(ctx context.Context, site string) error {
 		}
 	}
 
+	if err := m.recordDir(site, ""); err != nil {
+		return err
+	}
+
 	return m.Ctl.DaemonReload(ctx)
 }
 

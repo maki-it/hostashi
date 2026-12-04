@@ -198,3 +198,39 @@ Notes on the email of a failed deploy; they change no decision.
 ## Implementation notes: failed releases (2026-11-29)
 
 - A failed run left its release on disk until the prune after the next successful deploy, so a series of failed builds could fill the site's quota. The panel now prunes right after a failed run too (failed build, a run the agent lost, a release that could not go live): the kept releases stay as before, the failed one goes, its log stays [V: `TestDeployFailures`; the installer test checks the release is gone and the log is there]. The agent still deletes nothing while a run of the site is going.
+
+## Addendum 1: smaller backups of sites with Git deploy (Accepted, Kim, 2026-12-04)
+
+### Context
+
+The backup (ADR-0008) saves a site's whole home, with the PHP sessions as its only exclusion (ADR-0085) [V: `internal/backup/run.go`, `Plan`]. For a site with Git deploy that includes every kept release in `.deploy/releases` (5 by default, up to 20, each a full checkout with its build output such as `vendor/` or `node_modules/`) and the bare Git cache `.deploy/repo`. restic stores equal file content only once, so the repository grows little [V: restic deduplicates by content chunks], but every run still reads and hashes all of it, and a restore folder holds all releases. Kim asked how sites with Git deploy should be backed up (2026-12-04) and agreed to the recommendation below.
+
+What a deploy cannot bring back: `.deploy/shared` (`.env`, uploads, storage), the databases, the release `0-initial` with the files from before the first deploy, and other files in the home. What it can: any release of a commit that is still in the repository, and the cache, which git-sync clones again when it is missing [V: `Prune` with `Cache` deletes it and the next run works]. The deploy key and token are sealed in the panel database (`site_git`), not in the home, and the panel database is in every backup (ADR-0008).
+
+### Options
+
+1. **Keep saving the whole home.** Simple; slow runs and large restore folders for sites with many releases.
+2. **Leave out the cache and all releases but the live one and `0-initial`** (recommended). A restored folder is complete: the link to the live release, the release itself, the shared files and `.deploy/results` with the commit of each release.
+3. **Leave out all releases and only record the live commit.** Smallest, but a restore always needs a deploy before the site works, and it fails when the commit is gone from the repository (force push, deleted repository).
+
+### Recommendation
+
+Option 2.
+
+- The backup run leaves out `<home>/.deploy/repo` and every directory in `<home>/.deploy/releases` that is neither the live release nor `0-initial`. Everything else in the home stays in the snapshot, `.deploy/results` included (small JSON files with the commit, author and message of each release), so the snapshot records which release and commit were live without a new restic tag. A tag cannot carry it: retention groups snapshots by host and tags, so a tag per release would give each release its own retention group.
+- The live release is the target of the link at the deploy directory. Only the panel's settings hold that directory, so the agent records it in its own state file `/var/lib/hostashi-agent/deploy/dirs.json` (root, 0600) on every switch and prune, and removes the entry when the site is deleted. The backup run reads the file with the rules of the other state files (no symlinks, owner root, 0600) and reads the link through an `os.Root` of the home, so the site user can neither lead it out of the home nor make it leave out anything but releases of the site's own home.
+- Saving too much is the safer mistake: when the directory is not recorded yet (sites deployed before this change, until their next deploy or rollback), when the link does not point to a release, when the list is unreadable or when the releases would not fit restic's limit of 32 excluded paths (with at most 20 kept releases they fit), the run keeps all releases. The cache is always left out. An unreadable list is reported as a warning of the run.
+- Restore stays as it is (a folder next to the live site, ADR-0008): it holds the live release, so the restored files are complete. To get an older state live again, restore the shared files and databases and deploy the commit from `.deploy/results` of the restored folder again. No in-place restore is added.
+- No migration, no API change, no change to retention.
+
+### Consequences
+
+- Runs of Git deploy sites read and hash one release instead of up to the kept count, plus no cache [E: with the default of 5 kept releases of similar size, roughly a fifth of the release data].
+- Releases older than the live one cannot be restored from a backup; they come back by a deploy of their commit, which needs the commit to still be in the repository.
+- Existing sites get the savings after their next deploy or rollback after the update.
+- A second small state file in the agent, written under the deploy manager's lock.
+
+### Implementation notes (2026-12-04)
+
+- `deployunit.Manager.Switch` and `Prune` record the deploy directory, `Remove` forgets it; a failure to record only logs a warning [V: `TestRecordDir`]. `deployunit.ReadDirs` drops entries with a bad site name or directory [V: `TestReadDirsDropsBadEntries`].
+- `deployunit.BackupSkips` returns the paths to leave out [V: `TestBackupSkips`: no deploy, no link, foreign link, sub folder, too many paths, missing home]. `backup.DeploySkips` fills them in for each site before the plan; `Plan` adds them to the files item after the sessions [V: `TestDeploySkips`, `TestPlanSkips`].

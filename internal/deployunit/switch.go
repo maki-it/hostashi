@@ -50,7 +50,7 @@ func liveRelease(root *os.Root, dir string) string {
 // becomes a link to it, in one rename. On the first switch the directory's
 // own files become the release InitialRelease, so a rollback can bring
 // them back.
-func (m *Manager) Switch(_ context.Context, req agentapi.DeploySwitchRequest) (agentapi.DeploySwitchResult, error) {
+func (m *Manager) Switch(ctx context.Context, req agentapi.DeploySwitchRequest) (agentapi.DeploySwitchResult, error) {
 	if err := req.Validate(); err != nil {
 		return agentapi.DeploySwitchResult{}, err
 	}
@@ -127,7 +127,17 @@ func (m *Manager) Switch(_ context.Context, req agentapi.DeploySwitchRequest) (a
 		return out, fmt.Errorf("deployunit: %w", err)
 	}
 
+	m.keepDir(ctx, req.Site, req.Dir)
+
 	return out, nil
+}
+
+// keepDir records the deploy directory for the backup; m.mu is held. A
+// failure only costs the backup its savings, so it is logged.
+func (m *Manager) keepDir(ctx context.Context, site, dir string) {
+	if err := m.recordDir(site, dir); err != nil {
+		m.log().WarnContext(ctx, "record the deploy directory", "site", site, "err", err)
+	}
 }
 
 // Prune deletes the releases of a site that are neither in Keep nor live,
@@ -158,6 +168,8 @@ func (m *Manager) Prune(ctx context.Context, req agentapi.DeployPruneRequest) (a
 	defer root.Close()
 
 	out := agentapi.DeployReleases{Releases: []string{}, Live: liveRelease(root, req.Dir)}
+
+	m.keepDir(ctx, req.Site, req.Dir)
 
 	all, err := releases(root)
 	if err != nil {

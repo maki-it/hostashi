@@ -64,6 +64,10 @@ type Site struct {
 	Databases []string
 	// External are the site's databases on external servers.
 	External []ExternalDB
+	// Skips are paths below Home the files snapshot leaves out besides
+	// the PHP sessions: with Git deploy the Git cache and the releases
+	// that are not live (ADR-0062 Addendum 1).
+	Skips []string
 }
 
 // ExternalDB is a database on an external server with its connection, or
@@ -94,7 +98,8 @@ func Plan(sites []Site, panelPaths []string) []Item {
 		// PHP's sessions are only good for minutes and hold visitors'
 		// logins and data: a backup would keep them for months and a
 		// restore could make old logins valid again (ADR-0085).
-		items = append(items, Item{Kind: KindFiles, Site: s.Name, Paths: []string{s.Home}, Excludes: []string{s.Home + "/" + php.SessionDirName}})
+		excludes := append([]string{s.Home + "/" + php.SessionDirName}, s.Skips...)
+		items = append(items, Item{Kind: KindFiles, Site: s.Name, Paths: []string{s.Home}, Excludes: excludes})
 
 		dbs := append([]string{}, s.Databases...)
 		sort.Strings(dbs)

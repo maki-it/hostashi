@@ -2131,7 +2131,12 @@ hkey=$(x cat /tmp/api.out | python3 -c 'import json,sys; print(json.load(sys.std
 [ "$(api PUT /api/v1/sites/gitsite/git/hostkey "{\"key\":\"$hkey\"}")" = 200 ] || fail "confirm host key: $(x cat /tmp/api.out)"
 x grep -q "\"hostKeyFingerprint\":\"$hkfp\"" /tmp/api.out || fail "confirmed host key not shown: $(x cat /tmp/api.out)"
 x pkill -f 'sshd -p 2296' || true
+# The backup learns the deploy directory from the switches (ADR-0062
+# Addendum 1); the delete forgets it.
+x grep -q '"gitsite": "htdocs"' /var/lib/hostashi-agent/deploy/dirs.json || fail "deploy directory not recorded: $(x cat /var/lib/hostashi-agent/deploy/dirs.json)"
+expect_mode /var/lib/hostashi-agent/deploy/dirs.json "600 root:root"
 [ "$(api DELETE /api/v1/sites/gitsite)" = 204 ] || fail "delete Git site: $(x cat /tmp/api.out)"
+! x grep -q gitsite /var/lib/hostashi-agent/deploy/dirs.json || fail "deploy directory left after delete"
 x test ! -e /etc/systemd/system/hostashi-deploy@gitsite.service.d || fail "deploy drop-ins left after delete"
 x test ! -e /etc/systemd/system/hostashi-build@gitsite.service.d || fail "build drop-ins left after delete"
 x test ! -e /var/lib/hostashi-deploy/gitsite || fail "build script left after delete"
@@ -2199,6 +2204,16 @@ xi runuser -u bk -- sh -c 'cat >/home/bk/htdocs/index.html' <<<"backed up"
 x runuser -u bk -- ln -s /etc /home/bk/htdocs/etc-link
 [ "$(api POST /api/v1/sites/bk/databases '{"name":"bk_db"}')" = 201 ] || fail "create bk_db: $(x cat /tmp/api.out)"
 x mariadb -e "CREATE TABLE bk_db.t (v VARCHAR(20)); INSERT INTO bk_db.t VALUES ('from the dump');"
+# Git deploy layout (ADR-0062 Addendum 1): live release 2 behind the link
+# web, the initial release, an old release 1 and the Git cache. The first
+# two are saved, the others left out.
+for d in .deploy/releases/0-initial .deploy/releases/1 .deploy/releases/2 .deploy/repo .deploy/shared; do
+  x runuser -u bk -- mkdir -p "/home/bk/$d"
+  x runuser -u bk -- sh -c "echo kept > /home/bk/$d/f.txt"
+done
+x runuser -u bk -- ln -s .deploy/releases/2 /home/bk/web
+x install -d -m 700 /var/lib/hostashi-agent/deploy
+xi sh -c 'umask 077; cat >/var/lib/hostashi-agent/deploy/dirs.json' <<<'{"bk": "web"}'
 x systemctl start hostashi-backup.service || fail "backup run failed: $(x cat /var/lib/hostashi-agent/backup/status.json)"
 x grep -q '"ok": true' /var/lib/hostashi-agent/backup/status.json || fail "status: $(x cat /var/lib/hostashi-agent/backup/status.json)"
 x grep -q '"initialized": true' /var/lib/hostashi-agent/backup/status.json || fail "first run did not create the repository"
@@ -2212,6 +2227,13 @@ r ls latest --tag kind:panel | grep '^/var/lib/hostashi/backup/panel.db$' >/dev/
 [ "$(r snapshots --tag site:bk,kind:files --json | grep -o '"short_id"' | wc -l)" = 1 ] || fail "no files snapshot of bk"
 [ "$(r dump latest /home/bk/htdocs/index.html --tag site:bk,kind:files)" = "backed up" ] || fail "site file not in the backup"
 r dump latest bk_db.sql --tag site:bk,kind:db,db:bk_db | grep "from the dump" >/dev/null || fail "database dump not in the backup"
+r ls latest --tag site:bk,kind:files >/tmp/bk-ls.txt || fail "list bk snapshot"
+for f in .deploy/releases/0-initial/f.txt .deploy/releases/2/f.txt .deploy/shared/f.txt web; do
+  grep -qx "/home/bk/$f" /tmp/bk-ls.txt || fail "$f not in the backup of a Git deploy site"
+done
+for f in .deploy/releases/1 .deploy/repo; do
+  ! grep -q "^/home/bk/$f" /tmp/bk-ls.txt || fail "$f saved, a deploy brings it back"
+done
 r dump latest /etc/hostashi/hostashi.env --tag kind:panel | grep HOSTASHI_PUBLIC_URL >/dev/null || fail "panel state not in the backup"
 if r ls latest --tag kind:panel | grep 'secret.key\|/etc/hostashi-agent' >/dev/null; then fail "secrets in the panel backup"; fi
 # A run on demand through the agent returns at once.

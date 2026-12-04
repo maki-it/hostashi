@@ -139,6 +139,14 @@ func run(ctx context.Context, cfg RunConfig, prev Status) Status {
 		sites, r.Skipped = Skip(sites, x)
 	}
 
+	// Git deploy (ADR-0062 Addendum 1): what a deploy brings back stays
+	// out. A problem keeps the releases and is reported.
+	if err := DeploySkips(sites, cfg.StateDir, 0); err != nil {
+		cfg.Log.ErrorContext(ctx, "deploy directories", "err", err)
+
+		r.Warning = joinWarning(r.Warning, "Git deploy releases saved in full: "+err.Error())
+	}
+
 	if settings.Target != nil {
 		repo, err := NewRepo(settings, cfg.ConfigDir, cfg.CacheDir, cfg.Host)
 		if err != nil {
