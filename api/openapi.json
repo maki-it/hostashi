@@ -1075,6 +1075,16 @@
               "array",
               "null"
             ]
+          },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteBackupState"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -8604,6 +8614,40 @@
         "required": [
           "site",
           "status"
+        ],
+        "type": "object"
+      },
+      "SiteBackupState": {
+        "additionalProperties": false,
+        "properties": {
+          "intervalHours": {
+            "type": "integer"
+          },
+          "lastRun": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteBackupSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "running": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "intervalHours",
+          "overdue",
+          "ready",
+          "running"
         ],
         "type": "object"
       },

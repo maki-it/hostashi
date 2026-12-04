@@ -431,6 +431,8 @@
     "running": "Running now",
     "noBackup": "No backup yet",
     "setUp": "Set up a backup target",
+    "lastFailedOwn": "The last backup failed; your administrator sees the details",
+    "notSetUpOwn": "Your administrator has not set up backups yet",
     "lastFailed": "The last run failed",
     "overdue": "Overdue",
     "included": "The last run included this site",

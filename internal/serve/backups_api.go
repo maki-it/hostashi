@@ -197,6 +197,27 @@ type backupSnapshotListJSON struct {
 	// Excluded is set when the site is left out of the backups (ADR-0084),
 	// so whoever may see the site sees that too; only in a site's list.
 	Excluded *agentapi.BackupExclusion `json:"excluded,omitempty"`
+	// State is the site's backup state for everyone who may see the site;
+	// only in a site's list.
+	State *siteBackupStateJSON `json:"state,omitempty"`
+}
+
+// siteBackupStateJSON is what a site's owner may know about its backups
+// (ADR-0008 addendum 1): whether backups are set up and running, and how
+// the site fared in the last finished run. It never carries an error text,
+// which can name the backup target.
+type siteBackupStateJSON struct {
+	// Ready: a backup target is set up.
+	Ready bool `json:"ready"`
+	// Running: a scheduled run is in progress.
+	Running bool `json:"running"`
+	// Overdue: no run finished within the interval plus two hours.
+	Overdue bool `json:"overdue"`
+	// IntervalHours is the schedule, for "next run within" hints.
+	IntervalHours int `json:"intervalHours"`
+	// LastRun is the site's result in the last finished run; missing when
+	// that run did not include the site.
+	LastRun *siteBackupSummaryJSON `json:"lastRun,omitempty"`
 }
 
 // PanelSites lists the panel's sites; hosting.Service.List implements it.
@@ -623,6 +644,21 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 				if e.Site == site {
 					out.Excluded = &e
 				}
+			}
+
+			st, err := b.Status(r.Context())
+			if err != nil {
+				backupFail(log, w, err, "backup status")
+
+				return
+			}
+
+			out.State = &siteBackupStateJSON{
+				Ready: info.Ready, Running: st.Running, IntervalHours: info.Settings.IntervalHours,
+				Overdue: agentapi.BackupOverdue(info.Settings, info.Ready, st, time.Now()),
+			}
+			if last, ok := backupsBySite(st)[site]; ok {
+				out.State.LastRun = &last
 			}
 		}
 

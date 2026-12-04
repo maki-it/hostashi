@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { Trans, useTranslation } from "react-i18next";
 import i18n from "./i18n";
 import { exclusionOf, getBackups, type BackupInfo } from "./backups";
+import { getSitesSummary, type SiteSummary } from "./overview";
 import { formatBytes, getSiteLimits, type Usage } from "./limits";
 import { relativeTime } from "./ui/Time";
 import { cronFailing, listCron } from "./cron";
@@ -144,26 +145,53 @@ const loadCronFailing = async (name: string): Promise<number> => (await listCron
 const activeWith = (sites: Site[] | null, tab: SiteTab) =>
   (sites ?? []).filter((s) => s.state === "active" && groupsForSite(s).some((g) => g.tabs.some((t) => t.id === tab))).map((s) => s.name);
 
-// useBackupStatus loads the backup state for administrators; for other
-// roles the request fails and the column stays hidden.
-function useBackupStatus(): BackupInfo | null {
-  const [info, setInfo] = useState<BackupInfo | null>(null);
+type BackupCell = { word: string; tone?: "err" | "warn"; at: number };
+// BackupView says how the last backup went for a site: word "" when there
+// is nothing to say.
+type BackupView = (s: Site) => BackupCell;
+
+// useBackupStatus loads the backup state: administrators read the server's
+// last run, every other role the summary of its own sites, which carries
+// no error text (ADR-0008 addendum 1). On failure the column stays hidden.
+function useBackupStatus(admin: boolean): BackupView | null {
+  const [view, setView] = useState<BackupView | null>(null);
   useEffect(() => {
     let live = true;
-    getBackups().then(
-      (b) => live && setInfo(b),
-      () => undefined,
-    );
+    if (admin) {
+      getBackups().then(
+        (b) => live && setView(() => (s: Site) => backupOf(b, s)),
+        () => undefined,
+      );
+    } else {
+      getSitesSummary().then(
+        (sum) => {
+          const by = new Map(sum.sites.map((x) => [x.site, x]));
+          if (live) setView(() => (s: Site) => summaryBackup(by.get(s.name)));
+        },
+        () => undefined,
+      );
+    }
     return () => {
       live = false;
     };
-  }, []);
-  return info;
+  }, [admin]);
+  return view;
+}
+
+// summaryBackup is backupOf for the summary of a site that is not the
+// administrator's view: the site's own result in the last run.
+export function summaryBackup(x: SiteSummary | undefined): BackupCell {
+  if (!x) return { word: "", at: 0 };
+  if (x.backupExcluded) return { word: i18n.t("sites.list.backupExcluded"), at: 0 };
+  if (!x.backup) return { word: "", at: 0 };
+  if (!x.backup.ok) return { word: i18n.t("sites.list.backupFailed"), tone: "err", at: 0 };
+  const at = new Date(x.backup.at).getTime();
+  return { word: relativeTime(new Date(at)), at };
 }
 
 // backupOf says how the last backup run went for a site: "" when the site
 // was not part of it.
-function backupOf(info: BackupInfo, s: Site): { word: string; tone?: "err" | "warn"; at: number } {
+function backupOf(info: BackupInfo, s: Site): BackupCell {
   const st = info.status;
   if (info.ready && exclusionOf(info, s.name)) return { word: i18n.t("sites.list.backupExcluded"), at: 0 };
   const item = st.items.find((i) => i.site === s.name && i.kind === "files");
@@ -183,10 +211,10 @@ const stateFilters = [
   { value: "staging", key: "staging" },
 ] as const;
 
-function matches(s: Site, q: string, state: string, m: SiteMarks | undefined, disk: Disk | undefined, failing: number, backups: BackupInfo | null): boolean {
+function matches(s: Site, q: string, state: string, m: SiteMarks | undefined, disk: Disk | undefined, failing: number, backups: BackupView | null): boolean {
   if (q && !s.name.includes(q) && !(s.title ?? "").toLowerCase().includes(q) && !s.domains.some((d) => d.includes(q))) return false;
   if (state === "attention")
-    return siteIssues(s).length > 0 || (m?.openFindings ?? 0) > 0 || failing > 0 || (disk !== undefined && disk.usage.level !== "ok") || (backups !== null && backupOf(backups, s).tone !== undefined);
+    return siteIssues(s).length > 0 || (m?.openFindings ?? 0) > 0 || failing > 0 || (disk !== undefined && disk.usage.level !== "ok") || (backups !== null && backups(s).tone !== undefined);
   if (state === "staging") return m?.staging === true;
   if (state === "problem") return s.tls.enabled && !s.tls.active && Boolean(s.tls.error);
   if (state) return siteStatus(s).key === state;
@@ -219,10 +247,10 @@ function stateBadge(s: Site) {
   return <Badge tone={st.tone}>{st.word}</Badge>;
 }
 
-type ListData = { marks: Record<string, SiteMarks>; disks: Record<string, Disk>; crons: Record<string, number>; backups: BackupInfo | null };
+type ListData = { marks: Record<string, SiteMarks>; disks: Record<string, Disk>; crons: Record<string, number>; backups: BackupView | null };
 
 // siteColumns are the columns of the list. Disk and backup come in after
-// the list; the backup column is only there for administrators.
+// the list; the backup column waits for the backup state.
 function siteColumns({ marks, disks, crons, backups }: ListData): Column<Site>[] {
   const t = i18n.t;
   const cols: Column<Site>[] = [
@@ -282,9 +310,9 @@ function siteColumns({ marks, disks, crons, backups }: ListData): Column<Site>[]
     cols.push({
       key: "backup",
       header: t("sites.list.columns.backup"),
-      sortValue: (s) => backupOf(backups, s).at,
+      sortValue: (s) => backups(s).at,
       cell: (s) => {
-        const b = backupOf(backups, s);
+        const b = backups(s);
         if (!b.word) return <span className="ui-hint">—</span>;
         return b.tone ? <Badge tone={b.tone}>{b.word}</Badge> : b.word;
       },
@@ -350,7 +378,7 @@ export function Sites({ query, onQuery, role = "user", maxSites = 0 }: QueryProp
     loadDisk,
   );
   const crons = usePerSite(activeWith(sites, "cron"), loadCronFailing);
-  const backups = useBackupStatus();
+  const backups = useBackupStatus(role === "admin");
   const columns = useMemo(() => siteColumns({ marks, disks, crons, backups }), [marks, disks, crons, backups, lang]);
   const set = (key: string, value: string) => {
     const next = new URLSearchParams(query);
