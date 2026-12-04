@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -474,4 +475,186 @@ func (s *Store) UnparkSiteDomains(ctx context.Context, site string, domains []st
 	}
 
 	return nil
+}
+
+// ErrNotAgency means an account that should own parked domains is not an
+// agency (ADR-0088 addendum 1).
+var ErrNotAgency = errors.New("store: the account is not an agency")
+
+// SetParkedOwner hands a parked domain to an agency, or to the server with
+// owner 0 (ADR-0088 addendum 1). A missing domain is ErrNotFound, an
+// account that is not an agency ErrNotAgency. It returns the domain as it
+// was before.
+func (s *Store) SetParkedOwner(ctx context.Context, domain string, owner int64, now time.Time) (Parked, error) {
+	tx, err := s.w.BeginTx(ctx, nil)
+	if err != nil {
+		return Parked{}, fmt.Errorf("store: %w", err)
+	}
+
+	defer func() { _ = tx.Rollback() }()
+
+	old, err := scanParked(tx.QueryRowContext(ctx, `SELECT `+parkedColumns+` FROM parked_domains WHERE domain = ?`, domain))
+	if err != nil {
+		return Parked{}, err
+	}
+
+	if owner != 0 {
+		var role string
+
+		err := tx.QueryRowContext(ctx, `SELECT role FROM users WHERE id = ?`, owner).Scan(&role)
+
+		switch {
+		case errors.Is(err, sql.ErrNoRows) || err == nil && role != "agency":
+			return Parked{}, ErrNotAgency
+		case err != nil:
+			return Parked{}, fmt.Errorf("store: %w", err)
+		}
+	}
+
+	if _, err := tx.ExecContext(ctx, `UPDATE parked_domains SET owner = ?, updated_at = ? WHERE id = ?`, ownerRef(owner), now.Unix(), old.ID); err != nil {
+		return Parked{}, fmt.Errorf("store: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return Parked{}, fmt.Errorf("store: %w", err)
+	}
+
+	return old, nil
+}
+
+// ErrUnknownParked means a domain named as a parked domain is not parked.
+var ErrUnknownParked = errors.New("store: the domain is not parked")
+
+// MaxParkedPerAgency bounds one request that hands parked domains to an
+// agency.
+const MaxParkedPerAgency = 1000
+
+// OwnedParked returns the parked domains an account owns, sorted.
+func (s *Store) OwnedParked(ctx context.Context, owner int64) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT domain FROM parked_domains WHERE owner = ? ORDER BY domain`, owner)
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+
+	defer rows.Close()
+
+	out := []string{}
+
+	for rows.Next() {
+		var d string
+		if err := rows.Scan(&d); err != nil {
+			return nil, fmt.Errorf("store: %w", err)
+		}
+
+		out = append(out, d)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+
+	return out, nil
+}
+
+// SetOwnedParked makes domains the parked domains of an agency (ADR-0088
+// addendum 1): each of them moves to it, also from another agency, and
+// those it owned before and are not listed go back to the server. It
+// returns what it added and removed.
+func (s *Store) SetOwnedParked(ctx context.Context, owner int64, domains []string, now time.Time) (added, removed []string, err error) {
+	tx, err := s.w.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, nil, fmt.Errorf("store: %w", err)
+	}
+
+	defer func() { _ = tx.Rollback() }()
+
+	var role string
+
+	err = tx.QueryRowContext(ctx, `SELECT role FROM users WHERE id = ?`, owner).Scan(&role)
+
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil, nil, ErrNotFound
+	case err != nil:
+		return nil, nil, fmt.Errorf("store: %w", err)
+	case role != "agency" && len(domains) > 0:
+		return nil, nil, ErrNotAgency
+	}
+
+	if added, removed, err = setOwnedParked(ctx, tx, owner, domains, now); err != nil {
+		return nil, nil, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, nil, fmt.Errorf("store: %w", err)
+	}
+
+	return added, removed, nil
+}
+
+func setOwnedParked(ctx context.Context, tx *sql.Tx, owner int64, domains []string, now time.Time) (added, removed []string, err error) {
+	want := make([]string, 0, len(domains))
+	for _, d := range domains {
+		want = append(want, strings.ToLower(strings.TrimSpace(d)))
+	}
+
+	slices.Sort(want)
+	want = slices.Compact(want)
+
+	if len(want) > MaxParkedPerAgency {
+		return nil, nil, fmt.Errorf("store: at most %d parked domains at once", MaxParkedPerAgency)
+	}
+
+	rows, err := tx.QueryContext(ctx, `SELECT domain FROM parked_domains WHERE owner = ?`, owner)
+	if err != nil {
+		return nil, nil, fmt.Errorf("store: %w", err)
+	}
+
+	had := map[string]bool{}
+
+	for rows.Next() {
+		var d string
+		if err := rows.Scan(&d); err != nil {
+			rows.Close()
+
+			return nil, nil, fmt.Errorf("store: %w", err)
+		}
+
+		had[d] = true
+	}
+
+	rows.Close()
+
+	for _, d := range want {
+		res, err := tx.ExecContext(ctx, `UPDATE parked_domains SET owner = ?, updated_at = ? WHERE domain = ? AND owner IS NOT ?`, owner, now.Unix(), d, owner)
+		if err != nil {
+			return nil, nil, fmt.Errorf("store: %w", err)
+		}
+
+		if n, _ := res.RowsAffected(); n == 1 {
+			added = append(added, d)
+
+			continue
+		}
+
+		if !had[d] {
+			return nil, nil, fmt.Errorf("%w: %s", ErrUnknownParked, d)
+		}
+	}
+
+	for d := range had {
+		if slices.Contains(want, d) {
+			continue
+		}
+
+		if _, err := tx.ExecContext(ctx, `UPDATE parked_domains SET owner = NULL, updated_at = ? WHERE domain = ?`, now.Unix(), d); err != nil {
+			return nil, nil, fmt.Errorf("store: %w", err)
+		}
+
+		removed = append(removed, d)
+	}
+
+	slices.Sort(removed)
+
+	return added, removed, nil
 }

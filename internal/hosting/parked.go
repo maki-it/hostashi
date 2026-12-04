@@ -192,6 +192,58 @@ func (s *Service) ParkedDomainsOf(ctx context.Context, owner int64) ([]store.Par
 	return s.st.ParkedDomainsOf(ctx, owner)
 }
 
+// SetParkedOwner hands a parked domain to an agency, or back to the server
+// with owner 0 (ADR-0088 addendum 1). The caller checks that the actor is
+// an admin. The web server serves the domain as before; nothing is
+// applied.
+func (s *Service) SetParkedOwner(ctx context.Context, actor int64, domain string, owner int64) (store.Parked, error) {
+	domain = strings.ToLower(domain)
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	old, err := s.st.SetParkedOwner(ctx, domain, owner, s.now())
+
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return store.Parked{}, ErrParkedNotFound
+	case errors.Is(err, store.ErrNotAgency):
+		return store.Parked{}, fmt.Errorf("%w: only an agency can own a parked domain", ErrInvalid)
+	case err != nil:
+		return store.Parked{}, err
+	}
+
+	s.auditChange(ctx, actor, "parked.owner", domain, nil,
+		map[string]string{"owner": s.ownerName(ctx, old.Owner)}, map[string]string{"owner": s.ownerName(ctx, owner)})
+
+	return s.st.ParkedDomain(ctx, domain)
+}
+
+// ownerName is the account name of a parked domain's owner for the audit
+// log; "" is the server.
+func (s *Service) ownerName(ctx context.Context, owner int64) string {
+	if owner == 0 {
+		return ""
+	}
+
+	u, err := s.st.UserByID(ctx, owner)
+	if err != nil {
+		return strconv.FormatInt(owner, 10)
+	}
+
+	return u.Username
+}
+
+// ParkedOwnerName is the account name of a parked domain's owner, "" for
+// the server; for admins, who manage the owners.
+func (s *Service) ParkedOwnerName(ctx context.Context, p store.Parked) string {
+	if p.Owner == 0 {
+		return ""
+	}
+
+	return s.ownerName(ctx, p.Owner)
+}
+
 // DeleteParked ends the parking of a domain. owner is as for SetParked.
 func (s *Service) DeleteParked(ctx context.Context, actor, owner int64, domain string) error {
 	domain = strings.ToLower(domain)

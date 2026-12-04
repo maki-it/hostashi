@@ -362,3 +362,113 @@ func TestParkedOwner(t *testing.T) {
 		t.Fatalf("server-wide after removal: %+v %v", p, err)
 	}
 }
+
+// TestSetParkedOwner hands a parked domain to an agency and back; only an
+// agency can own one (ADR-0088 addendum 1).
+func TestSetParkedOwner(t *testing.T) {
+	s, admin, uid := grantsEnv(t)
+	ctx := t.Context()
+	now := time.Unix(2_000_000, 0)
+
+	if _, _, err := s.PutParked(ctx, "kim.example.net", 0, 0, true, now); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.SetParkedOwner(ctx, "nope.example.net", 0, now); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing domain: %v", err)
+	}
+
+	// The account is a user, the admin no agency, 999 nobody.
+	for _, id := range []int64{uid, admin.ID, 999} {
+		if _, err := s.SetParkedOwner(ctx, "kim.example.net", id, now); !errors.Is(err, ErrNotAgency) {
+			t.Errorf("owner %d: %v", id, err)
+		}
+	}
+
+	if err := s.RawExec(ctx, `UPDATE users SET role = 'agency' WHERE id = ?`, uid); err != nil {
+		t.Fatal(err)
+	}
+
+	old, err := s.SetParkedOwner(ctx, "kim.example.net", uid, now)
+	if err != nil || old.Owner != 0 {
+		t.Fatalf("to agency: %+v %v", old, err)
+	}
+
+	if p, _ := s.ParkedDomain(ctx, "kim.example.net"); p.Owner != uid {
+		t.Fatalf("owner %d", p.Owner)
+	}
+
+	if old, err := s.SetParkedOwner(ctx, "kim.example.net", 0, now); err != nil || old.Owner != uid {
+		t.Fatalf("to server: %+v %v", old, err)
+	}
+
+	if p, _ := s.ParkedDomain(ctx, "kim.example.net"); p.Owner != 0 {
+		t.Fatalf("owner %d after handing back", p.Owner)
+	}
+}
+
+// TestSetOwnedParked sets the parked domains of an agency as a list, also
+// when creating the account (ADR-0088 addendum 1).
+func TestSetOwnedParked(t *testing.T) {
+	s, _, uid := grantsEnv(t)
+	ctx := t.Context()
+	now := time.Unix(2_000_000, 0)
+
+	for _, d := range []string{"a.example", "b.example", "c.example"} {
+		if _, _, err := s.PutParked(ctx, d, 0, 0, true, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, _, err := s.SetOwnedParked(ctx, uid, []string{"a.example"}, now); !errors.Is(err, ErrNotAgency) {
+		t.Fatalf("user: %v", err)
+	}
+
+	if _, _, err := s.SetOwnedParked(ctx, 999, nil, now); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("nobody: %v", err)
+	}
+
+	ada, err := s.CreateAccountWithGrants(ctx, "ada", "agency", inv(7, now), nil, []string{"A.example", "b.example"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got, _ := s.OwnedParked(ctx, ada.ID); !slices.Equal(got, []string{"a.example", "b.example"}) {
+		t.Fatalf("after create: %v", got)
+	}
+
+	// Nothing is created with an unknown domain or for another role.
+	if _, err := s.CreateAccountWithGrants(ctx, "eve", "agency", inv(8, now), nil, []string{"nope.example"}, now); !errors.Is(err, ErrUnknownParked) {
+		t.Fatalf("unknown: %v", err)
+	}
+
+	if _, err := s.CreateAccountWithGrants(ctx, "eve", "user", inv(9, now), nil, []string{"c.example"}, now); !errors.Is(err, ErrNotAgency) {
+		t.Fatalf("user with parked: %v", err)
+	}
+
+	if _, err := s.UserByUsername(ctx, "eve"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("eve exists: %v", err)
+	}
+
+	added, removed, err := s.SetOwnedParked(ctx, ada.ID, []string{"b.example", "c.example"}, now)
+	if err != nil || !slices.Equal(added, []string{"c.example"}) || !slices.Equal(removed, []string{"a.example"}) {
+		t.Fatalf("set: %v %v %v", added, removed, err)
+	}
+
+	if p, _ := s.ParkedDomain(ctx, "a.example"); p.Owner != 0 {
+		t.Fatalf("a.example still owned by %d", p.Owner)
+	}
+
+	if _, _, err := s.SetOwnedParked(ctx, ada.ID, []string{"b.example", "nope.example"}, now); !errors.Is(err, ErrUnknownParked) {
+		t.Fatalf("unknown in list: %v", err)
+	}
+
+	// Nothing of the failed list was stored.
+	if got, _ := s.OwnedParked(ctx, ada.ID); !slices.Equal(got, []string{"b.example", "c.example"}) {
+		t.Fatalf("after failed set: %v", got)
+	}
+
+	if _, removed, err := s.SetOwnedParked(ctx, ada.ID, []string{}, now); err != nil || len(removed) != 2 {
+		t.Fatalf("clear: %v %v", removed, err)
+	}
+}

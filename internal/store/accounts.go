@@ -137,7 +137,7 @@ type Invitation struct {
 // CreateAccount adds an account without a password and its invitation, in
 // one transaction. A taken username returns ErrUserExists.
 func (s *Store) CreateAccount(ctx context.Context, username, role string, inv Invitation) (Account, error) {
-	return s.CreateAccountWithGrants(ctx, username, role, inv, nil, time.Time{})
+	return s.CreateAccountWithGrants(ctx, username, role, inv, nil, nil, time.Time{})
 }
 
 // CreateAccountWithGrants is CreateAccount that also grants the named
@@ -147,7 +147,11 @@ func (s *Store) CreateAccount(ctx context.Context, username, role string, inv In
 // returns ErrNotFound. Like SetSiteGrants, an admin's grants are not
 // limited by an agency's max_sites; they count only when the agency
 // creates a site itself (ADR-0088).
-func (s *Store) CreateAccountWithGrants(ctx context.Context, username, role string, inv Invitation, sites []string, now time.Time) (Account, error) {
+//
+// parked hands parked domains to a new agency in the same step (ADR-0088
+// addendum 1): an unknown one is ErrUnknownParked, any for another role
+// ErrNotAgency.
+func (s *Store) CreateAccountWithGrants(ctx context.Context, username, role string, inv Invitation, sites, parked []string, now time.Time) (Account, error) {
 	want := slices.Clone(sites)
 	slices.Sort(want)
 	want = slices.Compact(want)
@@ -158,6 +162,10 @@ func (s *Store) CreateAccountWithGrants(ctx context.Context, username, role stri
 
 	if len(want) > MaxGrantsPerUser {
 		return Account{}, fmt.Errorf("store: at most %d site grants per user", MaxGrantsPerUser)
+	}
+
+	if len(parked) > 0 && role != "agency" {
+		return Account{}, ErrNotAgency
 	}
 
 	tx, err := s.w.BeginTx(ctx, nil)
@@ -201,6 +209,10 @@ func (s *Store) CreateAccountWithGrants(ctx context.Context, username, role stri
 			`INSERT INTO site_grants (user_id, site_id, created_at) VALUES (?, ?, ?)`, id, site, now.Unix()); err != nil {
 			return Account{}, fmt.Errorf("store: %w", err)
 		}
+	}
+
+	if _, _, err := setOwnedParked(ctx, tx, id, parked, now); err != nil {
+		return Account{}, err
 	}
 
 	if err := tx.Commit(); err != nil {

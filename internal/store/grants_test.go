@@ -484,7 +484,7 @@ func TestCreateAccountWithGrants(t *testing.T) {
 		}
 	}
 
-	a, err := s.CreateAccountWithGrants(ctx, "ada", "agency", inv(1, now), []string{"beta", "alpha", "beta"}, now)
+	a, err := s.CreateAccountWithGrants(ctx, "ada", "agency", inv(1, now), []string{"beta", "alpha", "beta"}, nil, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -493,15 +493,15 @@ func TestCreateAccountWithGrants(t *testing.T) {
 		t.Fatalf("grants %v %v", g, err)
 	}
 
-	if _, err := s.CreateAccountWithGrants(ctx, "anna", "user", inv(2, now), []string{"alpha", "missing"}, now); !errors.Is(err, ErrNotFound) {
+	if _, err := s.CreateAccountWithGrants(ctx, "anna", "user", inv(2, now), []string{"alpha", "missing"}, nil, now); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown site: %v", err)
 	}
 
-	if _, err := s.CreateAccountWithGrants(ctx, "max", "manager", inv(3, now), []string{"alpha"}, now); !errors.Is(err, ErrNotGrantee) {
+	if _, err := s.CreateAccountWithGrants(ctx, "max", "manager", inv(3, now), []string{"alpha"}, nil, now); !errors.Is(err, ErrNotGrantee) {
 		t.Fatalf("manager: %v", err)
 	}
 
-	if _, err := s.CreateAccountWithGrants(ctx, "ada", "user", inv(4, now), []string{"alpha"}, now); !errors.Is(err, ErrUserExists) {
+	if _, err := s.CreateAccountWithGrants(ctx, "ada", "user", inv(4, now), []string{"alpha"}, nil, now); !errors.Is(err, ErrUserExists) {
 		t.Fatalf("taken name: %v", err)
 	}
 
@@ -517,7 +517,7 @@ func TestCreateAccountWithGrants(t *testing.T) {
 	}
 
 	// No sites works for every role.
-	if _, err := s.CreateAccountWithGrants(ctx, "max", "manager", inv(5, now), nil, now); err != nil {
+	if _, err := s.CreateAccountWithGrants(ctx, "max", "manager", inv(5, now), nil, nil, now); err != nil {
 		t.Fatal(err)
 	}
 }

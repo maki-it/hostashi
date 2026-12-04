@@ -38,6 +38,7 @@
   },
   "columns": {
     "domain": "Domain",
+    "owner": "Agentur",
     "page": "Seite",
     "https": "HTTPS",
     "created": "Geparkt",
@@ -84,5 +85,15 @@
     "parked_not_found": "Diese Domain ist nicht mehr geparkt. Lade die Seite neu.",
     "page_not_found": "Diese Seite gibt es nicht mehr. Lade die Seite neu.",
     "forbidden": "Nur Admins können Domains parken."
+  },
+  "owner": {
+    "card": "Agentur",
+    "label": "Besitzer",
+    "server": "Server (keine Agentur)",
+    "serverShort": "Server",
+    "hint": "Die Agentur sieht die Domain dann bei ihren geparkten Domains, ändert sie und kann eine Site daraus machen. Besucher merken nichts davon.",
+    "noAgencies": "Es gibt noch kein Agentur-Konto; lege eins unter Benutzer an.",
+    "savedAgency": "{{domain}} gehört jetzt {{agency}}.",
+    "savedServer": "{{domain}} gehört jetzt dem Server."
   }
 }

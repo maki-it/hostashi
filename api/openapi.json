@@ -5691,6 +5691,39 @@
         ],
         "type": "object"
       },
+      "OwnedParked": {
+        "additionalProperties": false,
+        "properties": {
+          "parkedDomains": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "parkedDomains"
+        ],
+        "type": "object"
+      },
+      "OwnedParkedInput": {
+        "additionalProperties": false,
+        "properties": {
+          "parkedDomains": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "PHPInstallStatus": {
         "additionalProperties": false,
         "properties": {
@@ -6229,6 +6262,9 @@
           "mine": {
             "type": "boolean"
           },
+          "owner": {
+            "type": "string"
+          },
           "page": {
             "type": "string"
           },
@@ -6266,6 +6302,18 @@
         "required": [
           "parkedDomains"
         ],
+        "type": "object"
+      },
+      "ParkedOwnerRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "owner": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "Passkey": {
@@ -10427,6 +10475,15 @@
         "properties": {
           "email": {
             "type": "string"
+          },
+          "parkedDomains": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "role": {
             "type": "string"
@@ -18268,6 +18325,64 @@
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "parked:write"
+      }
+    },
+    "/api/v1/parked-domains/{domain}/owner": {
+      "put": {
+        "operationId": "setParkedDomainOwner",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParkedOwnerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Parked"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Hand a parked domain to an agency or back to the server",
+        "tags": [
+          "parked"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "users:write"
       }
     },
     "/api/v1/parked-domains/{domain}/tls/certificate": {
@@ -30302,6 +30417,110 @@
           }
         ],
         "summary": "Make a new invitation link for an account that has not accepted its invitation",
+        "tags": [
+          "users"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "users:write"
+      }
+    },
+    "/api/v1/users/{id}/parked-domains": {
+      "get": {
+        "operationId": "getUserParkedDomains",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnedParked"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The parked domains an agency owns",
+        "tags": [
+          "users"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "users:read"
+      },
+      "put": {
+        "operationId": "setUserParkedDomains",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnedParkedInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnedParked"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Set the parked domains an agency owns; the others it owned go back to the server",
         "tags": [
           "users"
         ],

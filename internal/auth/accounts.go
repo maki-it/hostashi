@@ -126,14 +126,16 @@ func (s *Service) Account(ctx context.Context, id int64) (store.Account, error) 
 // email is optional: the address the invitation is emailed to, which
 // becomes the account's address once the link is accepted (ADR-0044).
 func (s *Service) CreateAccount(ctx context.Context, actor store.User, username, role, email, ip string) (store.Account, NewInvitation, error) {
-	return s.CreateAccountWithGrants(ctx, actor, username, role, email, nil, ip)
+	return s.CreateAccountWithGrants(ctx, actor, username, role, email, nil, nil, ip)
 }
 
 // CreateAccountWithGrants is CreateAccount that also grants sites to a new
 // user or agency, in one step: an unknown site stores nothing and returns
 // an error that matches store.ErrNotFound, and sites for an admin or
-// manager return store.ErrNotGrantee.
-func (s *Service) CreateAccountWithGrants(ctx context.Context, actor store.User, username, role, email string, sites []string, ip string) (store.Account, NewInvitation, error) {
+// manager return store.ErrNotGrantee. parked hands parked domains to a new
+// agency (ADR-0088 addendum 1): an unknown one returns
+// store.ErrUnknownParked, any for another role store.ErrNotAgency.
+func (s *Service) CreateAccountWithGrants(ctx context.Context, actor store.User, username, role, email string, sites, parked []string, ip string) (store.Account, NewInvitation, error) {
 	if err := ValidateUsername(username); err != nil {
 		return store.Account{}, NewInvitation{}, err
 	}
@@ -159,9 +161,9 @@ func (s *Service) CreateAccountWithGrants(ctx context.Context, actor store.User,
 	inv.Email = email
 	out.Email = email
 
-	a, err := s.st.CreateAccountWithGrants(ctx, username, role, inv, sites, s.now())
+	a, err := s.st.CreateAccountWithGrants(ctx, username, role, inv, sites, parked, s.now())
 	if err != nil {
-		if errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrNotGrantee) {
+		if errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrNotGrantee) || errors.Is(err, store.ErrUnknownParked) || errors.Is(err, store.ErrNotAgency) {
 			// An unknown site, not an unknown account.
 			return store.Account{}, NewInvitation{}, err
 		}
@@ -181,6 +183,15 @@ func (s *Service) CreateAccountWithGrants(ctx context.Context, actor store.User,
 		}
 
 		detail["sites"] = strings.Join(granted, " ")
+	}
+
+	if len(parked) > 0 {
+		owned, err := s.st.OwnedParked(ctx, a.ID)
+		if err != nil {
+			return store.Account{}, NewInvitation{}, fmt.Errorf("auth: %w", err)
+		}
+
+		detail["parked"] = strings.Join(owned, " ")
 	}
 
 	_ = s.st.Audit(ctx, &actor.ID, "user.create", username, detail)
@@ -415,6 +426,48 @@ func (s *Service) SetSiteGrants(ctx context.Context, actor store.User, id int64,
 	}
 
 	return s.st.SiteGrants(ctx, id)
+}
+
+// SetOwnedParked makes domains the parked domains of an agency (ADR-0088
+// addendum 1); those it owned before and are not listed go back to the
+// server.
+func (s *Service) SetOwnedParked(ctx context.Context, actor store.User, id int64, domains []string, ip string) ([]string, error) {
+	a, err := s.st.AccountByID(ctx, id)
+	if err != nil {
+		return nil, accountErr(err)
+	}
+
+	was, err := s.st.OwnedParked(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("auth: %w", err)
+	}
+
+	added, removed, err := s.st.SetOwnedParked(ctx, id, domains, s.now())
+	if err != nil {
+		return nil, err
+	}
+
+	now, err := s.st.OwnedParked(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("auth: %w", err)
+	}
+
+	if len(added)+len(removed) > 0 {
+		_ = s.st.AuditChange(ctx, &actor.ID, "user.parked", a.Username, map[string]string{
+			"id": idString(id), "added": fmt.Sprint(added), "removed": fmt.Sprint(removed), "ip": ip,
+		}, store.DiffOf(map[string]string{"parked": strings.Join(was, " ")}, map[string]string{"parked": strings.Join(now, " ")}))
+	}
+
+	return now, nil
+}
+
+// OwnedParked returns the parked domains of an account.
+func (s *Service) OwnedParked(ctx context.Context, id int64) ([]string, error) {
+	if _, err := s.st.AccountByID(ctx, id); err != nil {
+		return nil, accountErr(err)
+	}
+
+	return s.st.OwnedParked(ctx, id)
 }
 
 // SiteGrants returns the sites granted to a user.

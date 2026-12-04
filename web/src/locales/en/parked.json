@@ -38,6 +38,7 @@
   },
   "columns": {
     "domain": "Domain",
+    "owner": "Agency",
     "page": "Page",
     "https": "HTTPS",
     "created": "Parked",
@@ -84,5 +85,15 @@
     "parked_not_found": "This domain is not parked any more. Reload the page.",
     "page_not_found": "This page does not exist any more. Reload the page.",
     "forbidden": "Only administrators can park domains."
+  },
+  "owner": {
+    "card": "Agency",
+    "label": "Owner",
+    "server": "Server (no agency)",
+    "serverShort": "Server",
+    "hint": "The agency sees this domain on its parked domains, changes it and can make a site of it. Visitors notice nothing.",
+    "noAgencies": "There is no agency account yet; create one under Users.",
+    "savedAgency": "{{domain}} now belongs to {{agency}}.",
+    "savedServer": "{{domain}} now belongs to the server."
   }
 }

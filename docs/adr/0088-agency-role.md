@@ -157,4 +157,12 @@ Per-grant permissions, custom roles, agencies who create users or grant sites to
 **Risks**
 
 - An agency still claims free names it may not own, now also as parked domains; same risk as in "Risks to name openly" above.
-- Existing parked domains stay server-wide; an agency does not get back domains it cannot see. Kim can hand one over only by unparking it and letting the agency park it again [A: rare enough not to need an "assign owner" control now].
+- Existing parked domains stay server-wide until an admin hands them to an agency (below). The first version had no such control on the assumption that it would rarely be needed; Kim needed it on the first day (2026-12-04).
+
+**Handing a parked domain to an agency** (Kim, 2026-12-04: admins only)
+
+- An admin sets the owner of a parked domain: an agency account, or the server. `PUT /api/v1/parked-domains/{domain}/owner` with `{"owner": <account id>}`, `0` for the server. Like site grants it is account management: admins only, browser session only (`users:write`), audit entry `parked.owner` with the account names before and after.
+- Only an account with the role `agency` can own a parked domain (`422` otherwise). The web server serves the domain as before; nothing changes for visitors, its page or its certificate.
+- Admins see the owner's account name on each parked domain (`owner`); managers do not, as they do not see accounts.
+- Panel: an "Agency" column on the parked domains list for admins, and an owner choice when an admin changes a parked domain.
+- From the account's side (Kim, 2026-12-04: pick them in the user dialog): `GET`/`PUT /api/v1/users/{id}/parked-domains` sets every parked domain an agency owns in one step, and `POST /api/v1/users` takes `parkedDomains` for a new agency, in the same transaction as the account. Domains left out of the list go back to the server; audit entry `user.parked`. At most 1000 per request. The panel offers the domains without an agency and the agency's own in the same list as the sites, marked as parked, both when inviting it and on its page (Kim: one list); a domain of another agency can still be moved with the owner choice on the domain.

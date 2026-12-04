@@ -43,6 +43,30 @@ const agencyParked = [
 const parkingPages = [{ id: "builtin-parking", name: "Parking", kind: "parking", builtin: true, default: true, sha256: "", files: [], sites: [], parked: agencyParked.map((p) => p.domain), createdAt: null, updatedAt: null }];
 const agencyAnswers = { "**/api/v1/auth/me": agencyMe, "**/api/v1/parked-domains": { parkedDomains: agencyParked }, "**/api/v1/status-pages": { pages: parkingPages } };
 
+// The admin's view: who owns which parked domain (ADR-0088 addendum 1).
+const adminParked = [
+  { ...agencyParked[0], mine: false, owner: "pixelwerk" },
+  { domain: "coming-soon.example.org", page: "builtin-parking", mine: false, tls: { enabled: true, active: true, notAfter: "2027-01-30T08:00:00Z", source: "letsencrypt", certSource: "letsencrypt", trusted: true, renewPending: false }, createdAt: "2026-10-02T11:00:00Z", updatedAt: "2026-10-02T11:00:00Z" },
+  { ...agencyParked[1], mine: false, owner: "pixelwerk" },
+];
+const adminAnswers = {
+  "**/api/v1/parked-domains": { parkedDomains: adminParked },
+  "**/api/v1/status-pages": { pages: parkingPages },
+  "**/api/v1/parked-domains/coming-soon.example.org/tls/certificate": { certificate: null },
+};
+
+// Handing parked domains to an agency on the users page: free ones, those of
+// pixelwerk and one of another agency, which is not offered.
+const usersAnswers = {
+  "**/api/v1/parked-domains": {
+    parkedDomains: [
+      ...adminParked,
+      { ...adminParked[1], domain: "new-brand.example.net" },
+      { ...adminParked[1], domain: "launch.example.de", owner: "studio" },
+    ],
+  },
+};
+
 // The overview of an agency: a summary of its own sites only.
 const GiB = 1024 ** 3;
 const agencySites = ["api", "app", "blog", "docs", "news"];
@@ -64,6 +88,8 @@ const agencyOverview = {
 
 const shots = [
   { name: "overview-agency", hash: "#/", ready: "text=/Your sites|Deine Sites/", full: true, answers: agencyOverview },
+  { name: "parked-owner", hash: "#/parked", ready: "table", answers: adminAnswers },
+  { name: "parked-owner-edit", hash: "#/parked?edit=coming-soon.example.org", ready: "text=/Owner|Besitzer/", answers: adminAnswers, height: 1200 },
   { name: "parked-agency", hash: "#/parked", ready: "table", answers: agencyAnswers },
   { name: "parked-agency-new", hash: "#/parked?new=1", ready: "form", answers: agencyAnswers },
   {
@@ -608,6 +634,30 @@ const shots = [
   // users and agencies.
   { name: "users-site-filter", hash: "#/users?site=shop", ready: "table" },
   { name: "user-agency", hash: "#/users?user=pixelwerk", ready: "text=/Maximum|Höchstzahl/", full: true },
+  {
+    name: "user-agency-parked",
+    hash: "#/users?user=pixelwerk",
+    ready: "text=/Parked|Geparkt/",
+    answers: usersAnswers,
+    act: async (page) => {
+      await page.getByRole("group", { name: /Sites pixelwerk may work on|Sites, an denen pixelwerk arbeiten darf/ }).evaluate((h) => {
+        h.style.scrollMarginTop = "120px";
+        h.scrollIntoView({ block: "start" });
+      });
+    },
+  },
+  {
+    name: "user-invite-agency",
+    hash: "#/users?new=1",
+    ready: "form",
+    answers: usersAnswers,
+    height: 1150,
+    act: async (page) => {
+      await page.getByLabel(/^(Username|Benutzername)$/).fill("brandhaus");
+      await page.getByLabel(/^(Role|Rolle)$/).selectOption("agency");
+      await page.getByRole("checkbox", { name: /new-brand\.example\.net/ }).check();
+    },
+  },
   { name: "user-manager", hash: "#/users?user=alex", ready: "text=/every site|jede Site/" },
   // An invitation that expired is sent again from the account's page.
   { name: "user-invite-again", hash: "#/users?user=trial-team", ready: "form[aria-label]" },

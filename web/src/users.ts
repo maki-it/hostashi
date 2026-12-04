@@ -56,13 +56,17 @@ const userPath = (id: number) => "/users/" + String(id);
 
 export const listUsers = async () => (await request<{ users: Account[] }>("GET", "/users")).users;
 
-/** createUser invites a new account; sites are granted in the same step and only go along for users and agencies. */
-export const createUser = (username: string, role: Role, email = "", sites: string[] = []) =>
+/**
+ * createUser invites a new account; sites are granted in the same step and
+ * only go along for users and agencies, parked domains only for agencies.
+ */
+export const createUser = (username: string, role: Role, email = "", sites: string[] = [], parkedDomains: string[] = []) =>
   request<{ user: Account; invitation: Invitation }>("POST", "/users", {
     username,
     role,
     ...(email !== "" && { email }),
     ...(isGrantee(role) && sites.length > 0 && { sites }),
+    ...(role === "agency" && parkedDomains.length > 0 && { parkedDomains }),
   });
 
 export const updateUser = (id: number, change: { role?: Role; disabled?: boolean; requireSecondFactor?: boolean; maxSites?: number }) =>
@@ -102,3 +106,11 @@ export const inviteLink = (token: string) => window.location.origin + "/#/invite
 
 /** usersMessage explains an error of the account routes in the current language. */
 export const usersMessage = (err: unknown): string => areaErrorText("users.errors", err);
+
+/** getOwnedParked lists the parked domains an agency owns (ADR-0088 addendum 1). */
+export const getOwnedParked = async (id: number) =>
+  (await request<{ parkedDomains: string[] }>("GET", userPath(id) + "/parked-domains")).parkedDomains;
+
+/** setOwnedParked sets the parked domains an agency owns; those it owned before and are not listed go back to the server. */
+export const setOwnedParked = async (id: number, parkedDomains: string[]) =>
+  (await request<{ parkedDomains: string[] }>("PUT", userPath(id) + "/parked-domains", { parkedDomains })).parkedDomains;

@@ -6,7 +6,8 @@ import { Trans, useTranslation } from "react-i18next";
 import { CertificateCard } from "./Certificate";
 import i18n from "./i18n";
 import { parkedCertBase } from "./certs";
-import { deleteParked, listParked, parkedMessage, setParked, type ParkedDomain, type ParkedTLS } from "./parked";
+import { deleteParked, listParked, parkedMessage, setParked, setParkedOwner, type ParkedDomain, type ParkedTLS } from "./parked";
+import { listUsers, type Account } from "./users";
 import { choiceName, defaultPageId, listPages, type StatusPage } from "./pages";
 import { formatHash } from "./routes";
 import { domainProblem, newSiteHash } from "./sites";
@@ -34,10 +35,14 @@ type QueryProps = {
   onQuery?: (q: URLSearchParams) => void;
   /** An agency sees its own parked domains only (ADR-0088 addendum 1). */
   agency?: boolean;
+  /** An admin sees and sets the agency that owns a parked domain. */
+  admin?: boolean;
 };
 
 // Whether an agency looks at the page: it cannot manage the parking pages.
 const AgencyView = createContext(false);
+// Whether an admin looks at the page: it hands parked domains to agencies.
+const AdminView = createContext(false);
 
 const parkedHash = (q?: Record<string, string>) => formatHash({ page: "parked", ...(q ? { query: new URLSearchParams(q) } : {}) });
 
@@ -53,16 +58,19 @@ function httpsOf(t: ParkedTLS): HTTPS {
 
 // Parked lists the parked domains and parks new ones. A parked domain shows
 // a parking page on every path; it is dropped when a site takes the domain.
-export function Parked({ agency = false, ...props }: QueryProps) {
+export function Parked({ agency = false, admin = false, ...props }: QueryProps) {
   return (
     <AgencyView.Provider value={agency}>
-      <ParkedView {...props} />
+      <AdminView.Provider value={admin}>
+        <ParkedView {...props} />
+      </AdminView.Provider>
     </AgencyView.Provider>
   );
 }
 
 function ParkedView({ query = new URLSearchParams(), onQuery = () => undefined }: QueryProps) {
   const agency = useContext(AgencyView);
+  const admin = useContext(AdminView);
   const { t } = useTranslation();
   const [parked, setList] = useState<ParkedDomain[] | null>(null);
   const [pages, setPages] = useState<StatusPage[]>([]);
@@ -196,6 +204,11 @@ function ParkedView({ query = new URLSearchParams(), onQuery = () => undefined }
         <Card title={t("parked.edit.card")}>
           <EditForm key={p.domain + p.updatedAt} parked={p} pages={pages} onCancel={() => set({ edit: "" })} onSaved={changed} />
         </Card>
+        {admin && (
+          <Card title={t("parked.owner.card")}>
+            <OwnerForm key={p.domain + p.updatedAt} parked={p} onSaved={changed} />
+          </Card>
+        )}
         <CertificateCard
           base={parkedCertBase(p.domain)}
           name={p.domain}
@@ -240,6 +253,16 @@ function ParkedView({ query = new URLSearchParams(), onQuery = () => undefined }
         </span>
       ),
     },
+    ...(admin
+      ? [
+          {
+            key: "owner",
+            header: t("parked.columns.owner"),
+            sortValue: (p: ParkedDomain) => p.owner ?? "",
+            cell: (p: ParkedDomain) => p.owner ?? <span className="ui-muted">{t("parked.owner.serverShort")}</span>,
+          },
+        ]
+      : []),
     { key: "page", header: t("parked.columns.page"), sortValue: (p) => pageName(p.page), cell: (p) => pageName(p.page) },
     {
       key: "https",
@@ -421,6 +444,68 @@ function ParkForm({ pages, onParked, onCancel }: { pages: StatusPage[]; onParked
           {busy ? t("parked.form.parking") : t("parked.form.submit")}
         </Button>
         <Button onClick={onCancel}>{t("common.actions.cancel")}</Button>
+      </div>
+    </form>
+  );
+}
+
+// OwnerForm hands a parked domain to an agency or back to the server
+// (ADR-0088 addendum 1); for admins.
+function OwnerForm({ parked, onSaved }: { parked: ParkedDomain; onSaved: (msg: string) => Promise<void> }) {
+  const { t } = useTranslation();
+  const [agencies, setAgencies] = useState<Account[] | null>(null);
+  const [owner, setOwner] = useState("0");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    listUsers()
+      .then((all) => {
+        const list = all.filter((u) => u.role === "agency");
+        setAgencies(list);
+        setOwner(String(list.find((u) => u.username === parked.owner)?.id ?? 0));
+      })
+      .catch((err) => setError(parkedMessage(err)));
+  }, [parked.owner]);
+
+  const current = String(agencies?.find((u) => u.username === parked.owner)?.id ?? 0);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const id = Number(owner);
+      await setParkedOwner(parked.domain, id);
+      const name = agencies?.find((u) => u.id === id)?.username;
+      await onSaved(name ? t("parked.owner.savedAgency", { domain: parked.domain, agency: name }) : t("parked.owner.savedServer", { domain: parked.domain }));
+    } catch (err) {
+      setError(parkedMessage(err));
+      setBusy(false);
+    }
+  }
+
+  if (agencies === null) return error ? <Notice tone="err" title={error} /> : <p aria-busy="true">{t("common.status.loading")}</p>;
+
+  return (
+    <form className="ui-stack" onSubmit={(e) => void save(e)} noValidate aria-label={t("parked.owner.card")}>
+      <div className="ui-narrow">
+        <Field label={t("parked.owner.label")} hint={agencies.length === 0 ? t("parked.owner.noAgencies") : t("parked.owner.hint")}>
+          <select className="ui-select" value={owner} onChange={(e) => setOwner(e.target.value)}>
+            <option value="0">{t("parked.owner.server")}</option>
+            {agencies.map((u) => (
+              <option key={u.id} value={String(u.id)}>
+                {u.username}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      {error && <Notice tone="err" title={error} />}
+      <div className="ui-row">
+        <Button type="submit" variant="primary" disabled={busy || owner === current}>
+          {t("common.actions.save")}
+        </Button>
       </div>
     </form>
   );

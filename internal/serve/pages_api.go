@@ -407,9 +407,17 @@ type parkedJSON struct {
 	TLS    parkTLS `json:"tls"`
 	// Mine: the domain belongs to the requesting agency (ADR-0088
 	// addendum 1); false for server-wide ones.
-	Mine      bool      `json:"mine"`
+	Mine bool `json:"mine"`
+	// Owner is the account name of the agency the domain belongs to, ""
+	// for the server; filled for admins only, who assign it.
+	Owner     string    `json:"owner,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+type parkedOwnerRequest struct {
+	// Owner is the id of an agency account, 0 for the server.
+	Owner *int64 `json:"owner"`
 }
 
 type parkTLS struct {
@@ -458,6 +466,15 @@ func (a authn) allowParked(action authz.Action, svc *hosting.Service, log *slog.
 	})
 }
 
+// withOwner adds the owner's name for an admin (ADR-0088 addendum 1).
+func withOwner(ctx context.Context, svc *hosting.Service, j parkedJSON, p store.Parked, viewer auth.Principal) parkedJSON {
+	if authz.Role(viewer.User.Role) == authz.RoleAdmin {
+		j.Owner = svc.ParkedOwnerName(ctx, p)
+	}
+
+	return j
+}
+
 // toParkedJSON is the JSON of a parked domain for the account viewer.
 func toParkedJSON(svc *hosting.Service, p store.Parked, viewer int64) parkedJSON {
 	return parkedJSON{
@@ -498,7 +515,7 @@ func registerParked(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logg
 
 		out := make([]parkedJSON, 0, len(list))
 		for _, x := range list {
-			out = append(out, toParkedJSON(svc, x, p.User.ID))
+			out = append(out, withOwner(r.Context(), svc, toParkedJSON(svc, x, p.User.ID), x, p))
 		}
 
 		writeJSON(w, http.StatusOK, parkedListJSON{ParkedDomains: out})
@@ -514,7 +531,7 @@ func registerParked(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logg
 			return
 		}
 
-		writeJSON(w, http.StatusOK, toParkedJSON(svc, p, pr.User.ID))
+		writeJSON(w, http.StatusOK, withOwner(r.Context(), svc, toParkedJSON(svc, p, pr.User.ID), p, pr))
 	}))
 
 	// Parks a domain or changes its page and HTTPS ("tls" defaults to on).
@@ -538,8 +555,40 @@ func registerParked(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logg
 			return
 		}
 
-		writeJSON(w, http.StatusOK, toParkedJSON(svc, parked, p.User.ID))
+		writeJSON(w, http.StatusOK, withOwner(r.Context(), svc, toParkedJSON(svc, parked, p.User.ID), parked, p))
 	}))
+
+	// Hands a parked domain to an agency or back to the server (ADR-0088
+	// addendum 1). Like the grants of sites it is account management:
+	// admins, browser session only.
+	mux.Op("PUT /api/v1/parked-domains/{domain}/owner", openapi.Operation{
+		ID: "setParkedDomainOwner", Tag: "parked", Summary: "Hand a parked domain to an agency or back to the server", In: parkedOwnerRequest{}, Out: parkedJSON{},
+	}, func(w http.ResponseWriter, r *http.Request) {
+		u, ok := a.sessionAllow(w, r, authz.UsersWrite)
+		if !ok {
+			return
+		}
+
+		var in parkedOwnerRequest
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+
+		if in.Owner == nil || *in.Owner < 0 {
+			writeError(w, http.StatusUnprocessableEntity, "invalid_argument", `"owner" is required: the id of an agency account, or 0 for the server`)
+
+			return
+		}
+
+		parked, err := svc.SetParkedOwner(r.Context(), u.ID, r.PathValue("domain"), *in.Owner)
+		if err != nil {
+			pageFail(log, w, err, "set parked domain owner")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, withOwner(r.Context(), svc, toParkedJSON(svc, parked, u.ID), parked, auth.Principal{User: u}))
+	})
 
 	mux.Op("DELETE /api/v1/parked-domains/{domain}", openapi.Operation{
 		ID: "deleteParkedDomain", Tag: "parked", Summary: "Remove a parked domain",

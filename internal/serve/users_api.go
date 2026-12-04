@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/maki-it/hostashi/internal/auth"
@@ -82,6 +83,10 @@ func usersFail(a authn, w http.ResponseWriter, err error, what string) {
 		writeError(w, http.StatusConflict, "user_exists", "this username is taken")
 	case errors.Is(err, store.ErrNotGrantee):
 		writeError(w, http.StatusConflict, "not_grantee", "only accounts with the role user or agency get site grants; admins and managers reach every site")
+	case errors.Is(err, store.ErrUnknownParked):
+		writeError(w, http.StatusUnprocessableEntity, "invalid_argument", "unknown parked domain: "+strings.TrimPrefix(err.Error(), store.ErrUnknownParked.Error()+": "))
+	case errors.Is(err, store.ErrNotAgency):
+		writeError(w, http.StatusConflict, "not_agency", "only an account with the role agency owns parked domains")
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusUnprocessableEntity, "invalid_argument", "unknown site")
 	case errors.Is(err, auth.ErrInvalidRole), errors.Is(err, auth.ErrEmailInvalid), errors.Is(err, auth.ErrInvalidMaxSites):
@@ -151,6 +156,13 @@ type userCreateRequest struct {
 	// unknown site creates nothing. Admins and managers reach every site
 	// and take none.
 	Sites []string `json:"sites"`
+	// ParkedDomains are handed to a new agency in the same step (ADR-0088
+	// addendum 1); an unknown one creates nothing.
+	ParkedDomains []string `json:"parkedDomains"`
+}
+
+type ownedParkedJSON struct {
+	ParkedDomains []string `json:"parkedDomains"`
 }
 
 type userUpdateRequest struct {
@@ -244,7 +256,13 @@ func registerUsers(mux *routeMux, a authn, m *mailer) {
 			return
 		}
 
-		acc, inv, err := a.svc.CreateAccountWithGrants(r.Context(), u, in.Username, in.Role, in.Email, in.Sites, clientIP(r))
+		if len(in.ParkedDomains) > store.MaxParkedPerAgency {
+			writeError(w, http.StatusUnprocessableEntity, "invalid_argument", "too many parked domains")
+
+			return
+		}
+
+		acc, inv, err := a.svc.CreateAccountWithGrants(r.Context(), u, in.Username, in.Role, in.Email, in.Sites, in.ParkedDomains, clientIP(r))
 		if err != nil {
 			usersFail(a, w, err, "create user")
 
@@ -542,6 +560,64 @@ func registerUsers(mux *routeMux, a authn, m *mailer) {
 		}
 
 		writeJSON(w, http.StatusOK, grantsJSON{Sites: g})
+	})
+
+	// The parked domains of an agency (ADR-0088 addendum 1): account
+	// management like the grants, admins and browser sessions only.
+	mux.Op("GET /api/v1/users/{id}/parked-domains", openapi.Operation{
+		ID: "getUserParkedDomains", Tag: "users", Summary: "The parked domains an agency owns", Out: ownedParkedJSON{},
+	}, func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := a.sessionAllow(w, r, authz.UsersRead); !ok {
+			return
+		}
+
+		id, ok := pathID(w, r)
+		if !ok {
+			return
+		}
+
+		d, err := a.svc.OwnedParked(r.Context(), id)
+		if err != nil {
+			usersFail(a, w, err, "read parked domains")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, ownedParkedJSON{ParkedDomains: d})
+	})
+
+	mux.Op("PUT /api/v1/users/{id}/parked-domains", openapi.Operation{
+		ID: "setUserParkedDomains", Tag: "users", Summary: "Set the parked domains an agency owns; the others it owned go back to the server", In: ownedParkedJSON{}, Out: ownedParkedJSON{},
+	}, func(w http.ResponseWriter, r *http.Request) {
+		u, ok := a.sessionAllow(w, r, authz.UsersWrite)
+		if !ok {
+			return
+		}
+
+		id, ok := pathID(w, r)
+		if !ok {
+			return
+		}
+
+		var in ownedParkedJSON
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+
+		if in.ParkedDomains == nil || len(in.ParkedDomains) > store.MaxParkedPerAgency {
+			writeError(w, http.StatusUnprocessableEntity, "invalid_argument", "parkedDomains is required (an empty list hands every one back to the server), at most 1000")
+
+			return
+		}
+
+		d, err := a.svc.SetOwnedParked(r.Context(), u, id, in.ParkedDomains, clientIP(r))
+		if err != nil {
+			usersFail(a, w, err, "set parked domains")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, ownedParkedJSON{ParkedDomains: d})
 	})
 
 	// The invitation routes are public: the token in the body is the
