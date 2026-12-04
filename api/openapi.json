@@ -1098,6 +1098,9 @@
           "kind": {
             "type": "string"
           },
+          "reason": {
+            "type": "string"
+          },
           "time": {
             "format": "date-time",
             "type": "string"

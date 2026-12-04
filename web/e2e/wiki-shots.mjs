@@ -111,6 +111,58 @@ const shots = [
       await page.getByText(/is backed up|ist gesichert/).waitFor();
     },
   },
+  {
+    name: "backups-restore-in-place-user",
+    hash: "#/backups?site=blog",
+    ready: "table",
+    height: 1100,
+    answers: userAnswers,
+    act: async (page) => {
+      await page.getByRole("button", { name: /^(Restore files of|Dateien vom)/ }).nth(1).click();
+      await page.getByRole("radio", { name: /Replace the live site|Live-Site ersetzen/ }).check();
+      await page.getByRole("textbox", { name: /to confirm|zur Bestätigung/i }).fill("blog");
+      await page.getByRole("radio", { name: /Replace the live site|Live-Site ersetzen/ }).evaluate((h) => h.closest("form").scrollIntoView({ block: "center" }));
+    },
+  },
+  {
+    name: "backups-restore-in-place-done-user",
+    hash: "#/backups?site=blog",
+    ready: "table",
+    height: 1100,
+    answers: {
+      ...userAnswers,
+      "**/api/v1/sites/blog/backups": {
+        snapshots: [
+          { id: "5afe7e2c" + "0".repeat(56), time: "2026-11-22T15:58:00Z", kind: "files", bytes: 181_200_000, files: 2405, reason: "pre-restore" },
+          { id: "snap0abcd", time: "2026-11-22T03:12:00Z", kind: "files", bytes: 180_000_000, files: 2400 },
+          { id: "dbsnap0abc", time: "2026-11-22T03:12:00Z", kind: "db", database: "blog_wp", bytes: 24_600_000, files: 1 },
+          { id: "snap1abcd", time: "2026-11-21T03:12:00Z", kind: "files", bytes: 178_600_000, files: 2397 },
+          { id: "snap2abcd", time: "2026-11-20T03:12:00Z", kind: "files", bytes: 177_200_000, files: 2394 },
+        ],
+        state: { ready: true, running: false, overdue: false, intervalHours: 24, lastRun: { at: "2026-11-22T03:12:00Z", ok: true } },
+      },
+      "**/api/v1/sites/blog/backups/snap1abcd/restore": { id: "0123456789abcdef", site: "blog", snapshot: "snap1abcd", kind: "files", dir: "restore-x", state: "queued", files: 0, bytes: 0, replace: true },
+      "**/api/v1/backups/restores/0123456789abcdef": {
+        id: "0123456789abcdef",
+        site: "blog",
+        snapshot: "snap1abcd",
+        kind: "files",
+        dir: "restore-x",
+        state: "done",
+        files: 2397,
+        bytes: 178600000,
+        replace: true,
+        safetySnapshot: "5afe7e2c" + "0".repeat(56),
+      },
+    },
+    act: async (page) => {
+      await page.getByRole("button", { name: /^(Restore files of|Dateien vom)/ }).nth(2).click();
+      await page.getByRole("radio", { name: /Replace the live site|Live-Site ersetzen/ }).check();
+      await page.getByRole("textbox", { name: /to confirm|zur Bestätigung/i }).fill("blog");
+      await page.getByRole("button", { name: /^(Replace now|Jetzt ersetzen)$/ }).click();
+      await page.getByText(/are replaced|sind durch das Backup/).waitFor();
+    },
+  },
   { name: "overview-agency", hash: "#/", ready: "text=/Your sites|Deine Sites/", full: true, answers: agencyOverview },
   { name: "parked-owner", hash: "#/parked", ready: "table", answers: adminAnswers },
   { name: "parked-owner-edit", hash: "#/parked?edit=coming-soon.example.org", ready: "text=/Owner|Besitzer/", answers: adminAnswers, height: 1200 },

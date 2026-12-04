@@ -1001,10 +1001,11 @@ func TestRestoreInPlaceOverHTTP(t *testing.T) {
 	}
 
 	now := time.Now().UTC().Add(time.Minute)
-	dbSnap, shopSnap := strings.Repeat("ab", 32), strings.Repeat("ef", 32)
+	dbSnap, extSnap, shopSnap := strings.Repeat("ab", 32), strings.Repeat("cd", 32), strings.Repeat("ef", 32)
 
 	if err := backup.WriteSnapshots(lb.a.StatusDir, []backup.SnapshotEntry{
 		{ID: dbSnap, Kind: backup.KindDB, Site: "blog", Database: "blog_wp", Time: now},
+		{ID: extSnap, Kind: backup.KindDB, Site: "blog", Database: "blog_ext", Time: now},
 		{ID: shopSnap, Kind: backup.KindFiles, Site: "shop", Time: now},
 	}); err != nil {
 		t.Fatal(err)
@@ -1012,6 +1013,11 @@ func TestRestoreInPlaceOverHTTP(t *testing.T) {
 
 	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/shop/backups/" + shopSnap + "/restore", cookie: gina, body: `{"replace":true}`}); rec.Code != http.StatusNotFound {
 		t.Errorf("foreign site in place: %d %s", rec.Code, rec.Body)
+	}
+
+	// blog_ext is not in the agent's registry: on another server.
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/blog/backups/" + extSnap + "/restore", cookie: gina, body: `{"replace":true}`}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "external_database") {
+		t.Errorf("external database in place: %d %s", rec.Code, rec.Body)
 	}
 
 	rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/blog/backups/" + dbSnap + "/restore", cookie: gina, body: `{"replace":true}`})

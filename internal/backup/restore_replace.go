@@ -256,3 +256,22 @@ func namesIn(dfd int) ([]string, error) {
 
 	return f.Readdirnames(-1)
 }
+
+// listSafety puts a safety snapshot at the top of the snapshot list, so
+// it shows before the next run lists the repository again. A failure only
+// delays that; the next run writes the whole list.
+func listSafety(cfg RunConfig, r agentapi.BackupRestore, id string) {
+	list, err := ReadSnapshots(cfg.StatusDir, owner())
+	if err == nil {
+		e := SnapshotEntry{ID: id, Time: time.Now().UTC(), Kind: r.Kind, Site: r.Site, Database: r.Database, Reason: SafetyReason}
+		err = WriteSnapshots(cfg.StatusDir, append([]SnapshotEntry{e}, list...))
+	}
+
+	if err != nil {
+		cfg.Log.Warn("list the safety snapshot", "snapshot", id, "err", err)
+	}
+}
+
+// SafetyReason is the reason of a safety snapshot in the snapshot list,
+// from agentapi.RestoreSafetyTag.
+const SafetyReason = "pre-restore"

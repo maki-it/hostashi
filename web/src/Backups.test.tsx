@@ -237,12 +237,100 @@ describe("Backups", () => {
     const rows = within(table).getAllByRole("row").slice(1);
     expect(within(rows[0]!).getByRole("cell", { name: "Database blog_wp" })).toBeInTheDocument();
     await user.click(within(rows[1]!).getByRole("button", { name: /^Restore files of / }));
+    await user.click(await screen.findByRole("button", { name: "Restore as a copy" }));
     expect(await screen.findByText(/Restored 3 files into/)).toHaveTextContent("restore-1");
     await user.click(within(rows[0]!).getByRole("button", { name: /^Restore database blog_wp of / }));
+    await user.click(await screen.findByRole("button", { name: "Restore as a copy" }));
     await user.click(await screen.findByRole("button", { name: "Create and import" }));
     expect(await screen.findByText(/The dump is in the new database/)).toHaveTextContent("blog_wp_restored");
     expect(calls.find((c) => c.path === "/api/v1/sites/blog/databases")?.body).toEqual({ name: "blog_wp_restored" });
     expect(calls.find((c) => c.path.endsWith("/import"))?.body).toEqual({ database: "blog_wp_restored" });
+  });
+
+  describe("a restore in place", () => {
+    const safety = "c".repeat(64);
+    const done = { site: "blog", files: 3, bytes: 10, state: "done", replace: true, safetySnapshot: safety };
+    const routes = {
+      "GET /api/v1/backups": { body: ready },
+      "GET /api/v1/sites": { body: { sites: [{ name: "blog", state: "active" }] } },
+      "GET /api/v1/sites/blog/backups": {
+        body: {
+          snapshots: [
+            { id: safety, time: "2026-11-20T10:00:00Z", kind: "files", reason: "pre-restore" },
+            { id: snapFiles, time: "2026-11-19T01:12:00Z", kind: "files" },
+            { id: snapDB, time: "2026-11-19T01:13:00Z", kind: "db", database: "blog_wp" },
+          ],
+        },
+      },
+      ["POST /api/v1/sites/blog/backups/" + snapFiles + "/restore"]: {
+        status: 202,
+        body: { ...done, id: "1111111111111111", snapshot: snapFiles, kind: "files", dir: "restore-1", state: "queued" },
+      },
+      "GET /api/v1/backups/restores/1111111111111111": { body: { ...done, id: "1111111111111111", kind: "files", dir: "restore-1" } },
+      ["POST /api/v1/sites/blog/backups/" + snapDB + "/restore"]: {
+        status: 202,
+        body: { ...done, id: "2222222222222222", kind: "db", database: "blog_wp", dir: "restore-2", state: "queued" },
+      },
+      "GET /api/v1/backups/restores/2222222222222222": { body: { ...done, id: "2222222222222222", kind: "db", database: "blog_wp", dir: "restore-2" } },
+      "POST /api/v1/backups/restores/2222222222222222/import": { status: 202, body: { id: "3333333333333333", state: "running" } },
+      "GET /api/v1/backups/imports/3333333333333333": { body: { id: "3333333333333333", state: "done" } },
+    };
+
+    it("replaces the files after the site's name is typed", async () => {
+      const user = userEvent.setup();
+      const calls = mockFetch(routes);
+      render(<Harness />);
+      const table = await screen.findByRole("table", { name: "Snapshots of blog" });
+      // The safety snapshot of an earlier restore is marked.
+      expect(within(table).getByText("Safety backup")).toBeInTheDocument();
+      await user.click(within(table).getAllByRole("button", { name: /^Restore files of / })[1]!);
+      await user.click(screen.getByRole("radio", { name: /Replace the live site/ }));
+      expect(screen.getByText(/backs up the current state/)).toBeInTheDocument();
+      // The name to type stands out and can be copied.
+      expect(screen.getByText("blog", { selector: "code.ui-confirm-phrase" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Copy blog" })).toBeInTheDocument();
+      const go = screen.getByRole("button", { name: "Replace now" });
+      expect(go).toBeDisabled();
+      await user.type(screen.getByRole("textbox", { name: /to confirm/ }), "blog");
+      await user.click(go);
+      expect(await screen.findByText(/The files of blog are replaced/)).toBeInTheDocument();
+      expect(screen.getByText("cccccccc", { selector: "code" })).toBeInTheDocument();
+      expect(screen.getByText(/Reset file permissions/)).toBeInTheDocument();
+      expect(calls.find((c) => c.method === "POST" && c.path.endsWith("/restore"))?.body).toEqual({ replace: true });
+      expect(calls.some((c) => c.path.endsWith("/import"))).toBe(false);
+    });
+
+    it("loads a dump over the live database", async () => {
+      const user = userEvent.setup();
+      const calls = mockFetch(routes);
+      render(<Harness />);
+      await user.click(await screen.findByRole("button", { name: /^Restore database blog_wp of / }));
+      await user.click(screen.getByRole("radio", { name: /Replace the live site/ }));
+      expect(screen.getByText(/Replaces the content of the database/)).toHaveTextContent("blog_wp");
+      await user.type(screen.getByRole("textbox", { name: /to confirm/ }), "blog");
+      await user.click(screen.getByRole("button", { name: "Replace now" }));
+      expect(await screen.findByText(/The database blog_wp is replaced/)).toBeInTheDocument();
+      expect(calls.find((c) => c.path.endsWith("/import"))?.body).toEqual({ database: "blog_wp", replace: true });
+      // No new database is created.
+      expect(calls.some((c) => c.method === "POST" && c.path === "/api/v1/sites/blog/databases")).toBe(false);
+    });
+
+    it("says that an external database is restored as a copy only", async () => {
+      const user = userEvent.setup();
+      mockFetch({
+        ...routes,
+        ["POST /api/v1/sites/blog/backups/" + snapDB + "/restore"]: {
+          status: 409,
+          body: { error: { code: "external_database", message: "a database on an external server is restored as a copy only" } },
+        },
+      });
+      render(<Harness />);
+      await user.click(await screen.findByRole("button", { name: /^Restore database blog_wp of / }));
+      await user.click(screen.getByRole("radio", { name: /Replace the live site/ }));
+      await user.type(screen.getByRole("textbox", { name: /to confirm/ }), "blog");
+      await user.click(screen.getByRole("button", { name: "Replace now" }));
+      expect(await screen.findByText("A database on an external server can only be restored as a copy.")).toBeInTheDocument();
+    });
   });
 
   describe("a PostgreSQL dump", () => {
@@ -268,6 +356,7 @@ describe("Backups", () => {
       const calls = mockFetch(pgRoutes([local, pg1]));
       render(<Harness />);
       await user.click(await screen.findByRole("button", { name: /^Restore database shop_pg of / }));
+      await user.click(await screen.findByRole("button", { name: "Restore as a copy" }));
       await user.click(await screen.findByRole("button", { name: "Create and import" }));
       expect(await screen.findByText(/The dump is in the new database/)).toBeInTheDocument();
       // Only one PostgreSQL server: no choice to make.
@@ -280,6 +369,7 @@ describe("Backups", () => {
       mockFetch(pgRoutes([local]));
       render(<Harness />);
       await user.click(await screen.findByRole("button", { name: /^Restore database shop_pg of / }));
+      await user.click(await screen.findByRole("button", { name: "Restore as a copy" }));
       expect(await screen.findByText(/Add a PostgreSQL server under Databases/)).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Create and import" })).not.toBeInTheDocument();
     });

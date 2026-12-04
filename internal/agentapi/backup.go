@@ -577,6 +577,9 @@ type BackupSnapshot struct {
 	// Bytes and Files are the size of the content, 0 when unknown.
 	Bytes int64 `json:"bytes,omitempty"`
 	Files int64 `json:"files,omitempty"`
+	// Reason is "pre-restore" for the safety snapshot a restore in place
+	// takes first, empty for scheduled and on-demand backups.
+	Reason string `json:"reason,omitempty"`
 }
 
 // BackupSitesRequest asks for every site name that has snapshots.

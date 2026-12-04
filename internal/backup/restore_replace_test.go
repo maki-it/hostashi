@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -238,5 +239,31 @@ func TestStartRestoreReplace(t *testing.T) {
 
 	if _, err := a.StartRestoreRequest(ctx, agentapi.BackupRestoreRequest{Site: "blog", Snapshot: files, Target: "shop", Replace: true}); !errors.Is(err, ErrInvalid) {
 		t.Errorf("in place into another site: %v", err)
+	}
+}
+
+func TestListSafety(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	old := SnapshotEntry{ID: strings.Repeat("aa", 32), Time: time.Now().UTC().Add(-time.Hour), Kind: KindFiles, Site: "blog"}
+
+	if err := WriteSnapshots(dir, []SnapshotEntry{old}); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := RunConfig{StatusDir: dir}.withDefaults()
+	listSafety(cfg, Restore{Kind: KindDB, Site: "blog", Database: "blog_wp"}, strings.Repeat("bb", 32))
+
+	got, err := ReadSnapshots(dir, owner())
+	if err != nil || len(got) != 2 || got[0].ID != strings.Repeat("bb", 32) || got[0].Reason != SafetyReason ||
+		got[0].Database != "blog_wp" || got[1].ID != old.ID {
+		t.Fatalf("list: %+v, %v", got, err)
+	}
+
+	// The tag is read back from the repository the same way.
+	if e := entries([]resticctl.Snapshot{{ID: "x", Tags: []string{"site:blog", "kind:files", agentapi.RestoreSafetyTag}}}); len(e) != 1 || e[0].Reason != SafetyReason {
+		t.Errorf("entries: %+v", e)
 	}
 }

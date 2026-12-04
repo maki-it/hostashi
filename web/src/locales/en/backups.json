@@ -184,7 +184,7 @@
     "restoreInto": "Restore into",
     "earlierNote": "These snapshots are from an earlier site named <code>{{site}}</code>, from before the current site was created. Only administrators see them. A restore writes into a new directory <code>restore-&lt;time&gt;</code> in the home of the current site.",
     "deletedNote": "The site <code>{{site}}</code> was deleted; its snapshots stay until you delete them. A restore writes into a new directory <code>restore-&lt;time&gt;</code> in the home of the site you pick and never changes live files.",
-    "note": "A restore writes into a new directory <code>restore-&lt;time&gt;</code> in the site's home and never changes the live site.",
+    "note": "A restore goes into a new directory <code>restore-&lt;time&gt;</code> in the site's home. If you choose, it replaces the live site instead, after a safety backup.",
     "restoring": "Restoring {{what}}…",
     "restoreFailed": "Restore failed: {{error}}",
     "unknownError": "unknown error",
@@ -243,7 +243,10 @@
     "no_host_key": "An S3 target has no host key.",
     "backup_too_soon": "This site was backed up on demand less than 30 minutes ago. Try again later.",
     "backup_busy": "A backup is in progress. Try again when it has finished.",
-    "site_excluded": "Backups of this site are disabled."
+    "site_excluded": "Backups of this site are disabled.",
+    "external_database": "A database on an external server can only be restored as a copy.",
+    "not_in_place": "Only a restore that replaces the live site goes over the live database.",
+    "wrong_database": "The backup goes only over the database it was taken of."
   },
   "siteRun": {
     "hint": "Saves the files and databases of <code>{{site}}</code> now, in addition to the scheduled backups.",
@@ -252,5 +255,27 @@
     "inProgress": "Backing up {{site}}…",
     "done": "{{site}} is backed up. The new snapshots are in the list.",
     "failed": "Backup failed: {{error}}"
+  },
+  "inPlace": {
+    "title": "Restore {{what}} of {{time}}",
+    "legend": "How to restore",
+    "copy": "As a copy",
+    "copyFiles": "Writes the files into a new directory <code>restore-&lt;time&gt;</code> in the home. The live site stays as it is.",
+    "copyDb": "Extracts the dump. You then load it into a new database. The live database stays as it is.",
+    "replace": "Replace the live site",
+    "replaceFiles": "Replaces the files in the home of <code>{{site}}</code> with those of the backup. <code>.ssh</code> and the PHP sessions stay. Files created since the backup are gone.",
+    "replaceDb": "Replaces the content of the database <code>{{database}}</code> with the backup. Changes since the backup are gone.",
+    "safety": "Before anything is replaced, Hostashi backs up the current state. That safety backup appears in this list, so you can go back to it.",
+    "copyName": "Copy {{name}}",
+    "submitCopy": "Restore as a copy",
+    "submitReplace": "Replace now",
+    "replacing": "Backing up the current state, then replacing {{what}}…",
+    "replacedFiles": "The files of {{site}} are replaced with the backup of {{time}}.",
+    "replacedDb": "The database {{database}} is replaced with the backup of {{time}}.",
+    "loadingDb": "Loading the backup into the database {{database}}…",
+    "loadDbFailed": "Loading the backup into {{database}} failed: {{error}}",
+    "safetyNote": "The safety backup <code>{{id}}</code> holds the state from before.",
+    "permissionsHint": "If a file shows wrong permissions afterwards, use “Reset file permissions” on the site's Files tab.",
+    "safetyBadge": "Safety backup"
   }
 }

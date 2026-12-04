@@ -171,6 +171,8 @@ func restore(ctx context.Context, cfg RunConfig, r Restore) (extracted, error) {
 		if safety, err = safetySnapshot(ctx, repo, *site, r); err != nil {
 			return extracted{}, fmt.Errorf("safety snapshot before the restore: %w", err)
 		}
+
+		listSafety(cfg, r, safety)
 	}
 
 	target, err := createRestoreDir(site.Home, r.Dir, site.UID)

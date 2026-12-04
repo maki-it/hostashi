@@ -324,6 +324,9 @@ func backupFail(log *slog.Logger, w http.ResponseWriter, err error, what string)
 		writeError(w, http.StatusNotFound, "not_found", "no such snapshot or restore")
 	case errors.Is(err, backup.ErrRestoreBusy):
 		writeError(w, http.StatusConflict, "restore_running", "a restore is in progress")
+	case errors.Is(err, backup.ErrReplaceExternal),
+		errors.As(err, &ae) && ae.Code == agentrpc.CodePrecondition && ae.Message == agentapi.ReplaceExternalMessage:
+		writeError(w, http.StatusConflict, "external_database", agentapi.ReplaceExternalMessage)
 	case errors.Is(err, agentapi.ErrBackupInvalid):
 		writeError(w, http.StatusUnprocessableEntity, "invalid_argument", err.Error())
 	case errors.Is(err, backup.ErrBadHostKey):
