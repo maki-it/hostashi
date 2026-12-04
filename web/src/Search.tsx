@@ -1,30 +1,48 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { FileText, Globe, MagnifyingGlass, UserCircle, type Icon } from "@phosphor-icons/react";
+import { FileText, Globe, MagnifyingGlass, Signpost, UserCircle, type Icon } from "@phosphor-icons/react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "./i18n";
 import { groupLabel, navFor, pageLabel } from "./nav";
+import { listParked, type ParkedDomain } from "./parked";
 import { formatHash } from "./routes";
 import { runtimes } from "./Runtimes";
 import { groupsForSite } from "./SiteNav";
 import { listSites, type Site } from "./sites";
 
 /** group: shell.search.groups.<group> names it. */
-export type SearchItem = { group: "sites" | "sections" | "pages"; label: string; detail: string; href: string; icon: Icon; words: string };
+export type SearchItem = { group: "sites" | "parked" | "sections" | "pages"; label: string; detail: string; href: string; icon: Icon; words: string };
 
 // Each group shows this many hits, so a short query does not list every tab
 // of every site.
 const perGroup = 6;
 
+/** seesParked tells whether a role has the parked domains page (ADR-0048, ADR-0088). */
+export const seesParked = (role: string): boolean => navFor(role).some((g) => g.items.some((i) => i.page === "parked"));
+
 /**
- * searchItems builds what the search can find for a role and its sites, in
- * the current language. The English names of the pages stay findable in
- * every language.
+ * searchItems builds what the search can find for a role, its sites and its
+ * parked domains, in the current language. The English names of the pages
+ * stay findable in every language.
  */
-export function searchItems(role: string, sites: readonly Site[]): SearchItem[] {
+export function searchItems(role: string, sites: readonly Site[], parked: readonly ParkedDomain[] = []): SearchItem[] {
   const out: SearchItem[] = [];
   const english = i18n.getFixedT("en");
+  // The server lists only what the role may see; a role without the page
+  // gets none here either, whatever it was handed.
+  if (seesParked(role)) {
+    for (const p of parked) {
+      out.push({
+        group: "parked",
+        label: p.domain,
+        detail: i18n.t("shell.search.parkedDetail"),
+        href: formatHash({ page: "parked", query: new URLSearchParams({ edit: p.domain }) }),
+        icon: Signpost,
+        words: `${english("shell.search.parkedWords")} ${i18n.t("shell.search.parkedWords")}`,
+      });
+    }
+  }
   for (const s of sites) {
     const name = s.title || s.name;
     const domain = s.domains[0] ?? "";
@@ -84,7 +102,7 @@ function score(label: string, words: readonly string[]): number {
   return words.reduce((n, w) => n + (parts.some((p) => p.startsWith(w)) ? 2 : label.toLowerCase().includes(w) ? 1 : 0), 0);
 }
 
-const groupOrder: Record<SearchItem["group"], number> = { sites: 0, sections: 1, pages: 2 };
+const groupOrder: Record<SearchItem["group"], number> = { sites: 0, parked: 1, sections: 2, pages: 3 };
 
 /**
  * matchItems keeps the items that contain every word of the query, the best
@@ -113,7 +131,7 @@ export function matchItems(items: readonly SearchItem[], query: string): SearchI
 export const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
 
 /**
- * Search jumps to a site, a tab of a site or a page. It opens from the top
+ * Search jumps to a site, a parked domain, a tab of a site or a page. It opens from the top
  * bar or with Ctrl K (⌘ K on a Mac); the arrow keys move, Enter opens and
  * Esc closes.
  */
@@ -121,6 +139,7 @@ export function Search({ role, onClose }: { role: string; onClose: () => void })
   const { t, i18n: lang } = useTranslation();
   const [query, setQuery] = useState("");
   const [sites, setSites] = useState<Site[]>([]);
+  const [parked, setParked] = useState<ParkedDomain[]>([]);
   const [active, setActive] = useState(0);
   const listId = useId();
   const back = useRef<HTMLDivElement>(null);
@@ -130,13 +149,19 @@ export function Search({ role, onClose }: { role: string; onClose: () => void })
     listSites()
       .then((s) => live && setSites(s))
       .catch(() => undefined);
+    // Without parked domains the search still finds everything else.
+    if (seesParked(role)) {
+      listParked()
+        .then((p) => live && setParked(p))
+        .catch(() => undefined);
+    }
     return () => {
       live = false;
     };
-  }, []);
+  }, [role]);
 
   // The language is a dependency: the labels are built in it.
-  const items = useMemo(() => searchItems(role, sites), [role, sites, lang.language]);
+  const items = useMemo(() => searchItems(role, sites, parked), [role, sites, parked, lang.language]);
   const hits = matchItems(items, query);
   const cur = Math.min(active, Math.max(hits.length - 1, 0));
 
