@@ -3,8 +3,10 @@
 # started by hostashi-pagecache-purge@%i.path. It purges at once, then
 # waits a few seconds and purges once more only if the signal file changed
 # in that time: many changes in a row empty the cache once every few
-# seconds, not on every save. The file's content is never read, only its
-# modification time; the site name comes from the unit instance.
+# seconds, not on every save. The agent checks the file's modification
+# time, since this unit has no capabilities and cannot look into the
+# site's home; the content is never read. The site name comes from the
+# unit instance.
 
 [Unit]
 Description=Page cache purge of Hostashi site %i

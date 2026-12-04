@@ -5,13 +5,16 @@ package agent
 import (
 	"context"
 	"fmt"
+	"os"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/doctor"
 	"github.com/maki-it/hostashi/internal/pagecache"
+	"github.com/maki-it/hostashi/internal/purgeunit"
 	"github.com/maki-it/hostashi/internal/sites"
 	"github.com/maki-it/hostashi/internal/web"
 )
@@ -245,6 +248,10 @@ func (h *siteOps) pageCachePurge(ctx context.Context, _ agentrpc.Caller, req age
 		return agentapi.PageCachePurgeResponse{}, &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: "the page cache of this site is off"}
 	}
 
+	if !req.ChangedSince.IsZero() && !h.purgeSignalSince(req.User, req.ChangedSince) {
+		return agentapi.PageCachePurgeResponse{Skipped: true}, nil
+	}
+
 	if err := h.purgeCache(req.User); err != nil {
 		return agentapi.PageCachePurgeResponse{}, err
 	}
@@ -252,6 +259,25 @@ func (h *siteOps) pageCachePurge(ctx context.Context, _ agentrpc.Caller, req age
 	go h.sweepCaches(context.WithoutCancel(ctx))
 
 	return agentapi.PageCachePurgeResponse{}, nil
+}
+
+// purgeSignalSince reports whether the purge signal file of a site changed
+// at or after since. Modification times have whole-second resolution on
+// some file systems, so a change in the same second counts as later. Only
+// the time of the file is read (Lstat, no link followed), never its
+// content; a missing file counts as no change.
+func (h *siteOps) purgeSignalSince(user string, since time.Time) bool {
+	home, ok := h.m.Home(user)
+	if !ok {
+		return false
+	}
+
+	fi, err := os.Lstat(purgeunit.Signal(home))
+	if err != nil {
+		return false
+	}
+
+	return !fi.ModTime().Before(since.Truncate(time.Second))
 }
 
 // pageCacheChecks are the doctor checks of the page caches (ADR-0046): each

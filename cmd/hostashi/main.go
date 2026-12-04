@@ -31,7 +31,6 @@ import (
 	"github.com/maki-it/hostashi/internal/files"
 	"github.com/maki-it/hostashi/internal/gitsync"
 	"github.com/maki-it/hostashi/internal/nodeinstall"
-	"github.com/maki-it/hostashi/internal/purgeunit"
 	"github.com/maki-it/hostashi/internal/pythoninstall"
 	"github.com/maki-it/hostashi/internal/reqid"
 	"github.com/maki-it/hostashi/internal/runtimepins"
@@ -546,7 +545,7 @@ func run(ctx context.Context, args []string, euid int, stdout, stderr io.Writer)
 			break
 		}
 
-		err = newPagecachePurge(*socket).run(ctx, fs.Arg(0), os.Getenv(purgeunit.EnvSignal))
+		err = newPagecachePurge(*socket).run(ctx, fs.Arg(0))
 	case "wpcli-install":
 		if fs.Parse(args) != nil || fs.NArg() != 0 {
 			fmt.Fprint(stderr, usage)

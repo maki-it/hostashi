@@ -233,7 +233,7 @@ The job appears under [Cron jobs](Cron-jobs.md), marked **WordPress**. There you
 
 ## The page cache empties itself when content changes
 
-With the **WordPress** or **WooCommerce** rules of the page cache (tab **Cache**), the panel puts a small must-use plugin into the site, `wp-content/mu-plugins/hostashi.php`. When you publish, change or delete a post or page, approve a comment, change menus, widgets, categories or the theme, or update WordPress, a plugin or a theme, the plugin writes the file `~/.hostashi/purge` in the site's home. The server watches that file and empties the site's page cache at once, so visitors see the new content without waiting for the cache time to run out.
+With the **WordPress** or **WooCommerce** rules of the page cache (tab **Cache**), the panel puts a small must-use plugin into the site, `wp-content/mu-plugins/hostashi.php`. When you publish, change or delete a post or page, approve a comment, change menus, widgets, categories, the theme or the settings, turn a plugin on or off, delete a plugin or theme, save a file in the plugin or theme editor, or update WordPress, a plugin or a theme, the plugin writes the file `~/.hostashi/purge` in the site's home. The server watches that file and empties the site's page cache at once, so visitors see the new content without waiting for the cache time to run out.
 
 The plugin has no password or token and cannot reach the panel: it only writes that file. Many changes in a short time empty the cache once at first and once more after a few seconds. The **Purge** button on the **Cache** tab still empties the cache at once.
 

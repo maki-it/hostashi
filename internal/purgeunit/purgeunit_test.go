@@ -50,9 +50,9 @@ func TestSync(t *testing.T) {
 		t.Fatalf("path drop-in %q %v", got, err)
 	}
 
-	got, err = os.ReadFile(filepath.Join(dir, "hostashi-pagecache-purge@blog.service.d", DropIn))
-	if err != nil || !strings.Contains(string(got), "\nEnvironment=HOSTASHI_PURGE_SIGNAL=/home/blog/.hostashi/purge\n") {
-		t.Fatalf("service drop-in %q %v", got, err)
+	// The agent checks the signal file for the service; it has no drop-in.
+	if _, err := os.Stat(filepath.Join(dir, "hostashi-pagecache-purge@blog.service.d")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("service drop-in: %v", err)
 	}
 
 	if !slices.Equal(ctl.calls, []string{"reload", "start hostashi-pagecache-purge@blog.path"}) {
@@ -64,6 +64,25 @@ func TestSync(t *testing.T) {
 	if err := m.Sync(ctx, map[string]string{"blog": "/home/blog"}); err != nil || len(ctl.calls) != 0 {
 		t.Fatalf("same state %v %v", ctl.calls, err)
 	}
+
+	// A service drop-in from an older Hostashi goes, and the unit restarts.
+	if err := os.MkdirAll(filepath.Join(dir, "hostashi-pagecache-purge@blog.service.d"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := m.Sync(ctx, map[string]string{"blog": "/home/blog"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Stat(filepath.Join(dir, "hostashi-pagecache-purge@blog.service.d")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("old service drop-in left: %v", err)
+	}
+
+	if !slices.Equal(ctl.calls, []string{"reload", "stop hostashi-pagecache-purge@blog.path", "start hostashi-pagecache-purge@blog.path"}) {
+		t.Fatalf("old service drop-in %v", ctl.calls)
+	}
+
+	ctl.calls = nil
 
 	// A moved home restarts the unit.
 	if err := m.Sync(ctx, map[string]string{"blog": "/srv/vol1/blog"}); err != nil {
