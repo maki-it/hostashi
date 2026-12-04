@@ -189,7 +189,6 @@ func (h *siteOps) registerDB(s *agentrpc.Server) {
 			return agentapi.DBJob{}, errNoDB
 		}
 
-		//nolint:contextcheck // the job outlives the request and runs under the agent context
 		start := h.db.StartImport
 		if req.Replace {
 			start = h.db.StartImportReplacing

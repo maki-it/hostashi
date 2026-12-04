@@ -107,6 +107,7 @@ func TestReplaceHomeRollsBack(t *testing.T) {
 	home, dir := replaceFixture(t)
 
 	orig := renameat
+
 	t.Cleanup(func() { renameat = orig })
 
 	renameat = func(from int, a string, to int, b string) error {
@@ -247,6 +248,7 @@ func TestListSafety(t *testing.T) {
 	if err := os.Chmod(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
+
 	old := SnapshotEntry{ID: strings.Repeat("aa", 32), Time: time.Now().UTC().Add(-time.Hour), Kind: KindFiles, Site: "blog"}
 
 	if err := WriteSnapshots(dir, []SnapshotEntry{old}); err != nil {
