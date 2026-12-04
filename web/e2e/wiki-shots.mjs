@@ -14,7 +14,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
-import { answer, runningMove, updatedOverview } from "./wiki-fixtures.mjs";
+import { answer, runningMove, sites as allSites, updatedOverview } from "./wiki-fixtures.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 // SHOTS_OUT, SHOTS_SCHEME (light, dark), SHOTS_WIDTH and SHOTS_LOCALE
@@ -43,7 +43,27 @@ const agencyParked = [
 const parkingPages = [{ id: "builtin-parking", name: "Parking", kind: "parking", builtin: true, default: true, sha256: "", files: [], sites: [], parked: agencyParked.map((p) => p.domain), createdAt: null, updatedAt: null }];
 const agencyAnswers = { "**/api/v1/auth/me": agencyMe, "**/api/v1/parked-domains": { parkedDomains: agencyParked }, "**/api/v1/status-pages": { pages: parkingPages } };
 
+// The overview of an agency: a summary of its own sites only.
+const GiB = 1024 ** 3;
+const agencySites = ["api", "app", "blog", "docs", "news"];
+const agencySummary = {
+  sites: [
+    { site: "blog", diskUsedBytes: 9.3 * GiB, diskLimitBytes: 10 * GiB, requests: 48210, outBytes: 3.1 * GiB, backup: { at: "2026-11-22T15:02:00Z", ok: true }, backupExcluded: false },
+    { site: "app", diskUsedBytes: 1.2 * GiB, diskLimitBytes: 5 * GiB, requests: 12904, outBytes: 0.4 * GiB, backup: { at: "2026-11-22T15:02:00Z", ok: true }, backupExcluded: false, deploy: { number: 14, state: "succeeded", at: "2026-11-22T16:10:00Z" } },
+    { site: "api", diskUsedBytes: 0.6 * GiB, diskLimitBytes: 5 * GiB, requests: 30877, outBytes: 0.2 * GiB, backup: { at: "2026-11-22T15:02:00Z", ok: true }, backupExcluded: false, deploy: { number: 6, state: "failed", at: "2026-11-22T17:20:00Z" } },
+    { site: "docs", diskUsedBytes: 0.12 * GiB, diskLimitBytes: 0, requests: 2210, outBytes: 0.05 * GiB, backupExcluded: true },
+    { site: "news", diskUsedBytes: 2.4 * GiB, diskLimitBytes: 10 * GiB, requests: 9120, outBytes: 0.9 * GiB, backup: { at: "2026-11-22T15:02:00Z", ok: false }, backupExcluded: false },
+  ],
+};
+const agencyOverview = {
+  "**/api/v1/auth/me": { ...agencyMe, siteQuota: { held: 5, max: 8 } },
+  "**/api/v1/sites": { sites: allSites.filter((x) => agencySites.includes(x.name)), marks: {} },
+  "**/api/v1/overview/sites": agencySummary,
+  "**/api/v1/parked-domains": { parkedDomains: agencyParked },
+};
+
 const shots = [
+  { name: "overview-agency", hash: "#/", ready: "text=/Your sites|Deine Sites/", full: true, answers: agencyOverview },
   { name: "parked-agency", hash: "#/parked", ready: "table", answers: agencyAnswers },
   { name: "parked-agency-new", hash: "#/parked?new=1", ready: "form", answers: agencyAnswers },
   {

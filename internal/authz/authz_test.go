@@ -63,7 +63,7 @@ func TestDecidedRules(t *testing.T) {
 	}
 
 	userMay := []authz.Action{
-		"sites:list", "sites:read", "sites.php:write", "sites.maintenance:write", "limits:read",
+		"sites:list", "overview.sites:read", "sites:read", "sites.php:write", "sites.maintenance:write", "limits:read",
 		"cron:write", "ssh:write", "databases:write", "databases:delete", "backups:read", "backups:restore",
 		"sites.pagecache:write", "sites.pagecache:purge", "sites.web:write", "sites.redirect:write", "sites.proxy:write", "sites.app:write", "sites.app.env:read", "sites.headers:write", "sites.access:write",
 	}
@@ -136,7 +136,7 @@ func TestAgencyBetweenUserAndManager(t *testing.T) {
 // The actions of a user and an agency on one site must be site actions, or
 // a grant would not limit them.
 func TestUserActionsAreSiteBound(t *testing.T) {
-	unbound := []authz.Action{"sites:list", "databases:list", "db_servers:list", "php.versions:read", "node:read", "python:read", "ssh.hostkeys:read", "pages:read", "profiles:read", authz.MCPUse}
+	unbound := []authz.Action{"sites:list", "overview.sites:read", "databases:list", "db_servers:list", "php.versions:read", "node:read", "python:read", "ssh.hostkeys:read", "pages:read", "profiles:read", authz.MCPUse}
 
 	for _, a := range authz.Actions() {
 		r, _ := authz.Lookup(a)
@@ -210,16 +210,17 @@ func TestRoleScopes(t *testing.T) {
 
 func TestForSiteToken(t *testing.T) {
 	for a, want := range map[authz.Action]bool{
-		"sites:read":      true,  // a site action
-		"cron:write":      true,  // a site action
-		"sites:list":      true,  // filtered list
-		"databases:list":  true,  // filtered list
-		"sites:create":    false, // claims a name for all sites
-		"firewall:read":   false, // server
-		"parked:write":    false, // spans all sites
-		authz.UsersWrite:  false, // session only, no scope
-		"unknown:action":  false,
-		"sites.tls:write": true, // a site action of managers
+		"sites:read":          true,  // a site action
+		"cron:write":          true,  // a site action
+		"sites:list":          true,  // filtered list
+		"overview.sites:read": true,  // filtered list
+		"databases:list":      true,  // filtered list
+		"sites:create":        false, // claims a name for all sites
+		"firewall:read":       false, // server
+		"parked:write":        false, // spans all sites
+		authz.UsersWrite:      false, // session only, no scope
+		"unknown:action":      false,
+		"sites.tls:write":     true, // a site action of managers
 	} {
 		if got := authz.ForSiteToken(a); got != want {
 			t.Errorf("%s: %v, want %v", a, got, want)

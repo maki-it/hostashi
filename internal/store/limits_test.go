@@ -162,3 +162,33 @@ func TestLimitPresets(t *testing.T) {
 		t.Error("restore to none kept the row")
 	}
 }
+
+func TestSiteDiskLimits(t *testing.T) {
+	s := open(t, dbPath(t))
+	ctx := t.Context()
+	now := time.Unix(2_000_000, 0).UTC()
+
+	blog, err := s.CreateSite(ctx, "blog", "default", "8.4", []string{"blog.example.com"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	shop, err := s.CreateSite(ctx, "shop", "default", "8.4", []string{"shop.example.com"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.SetSiteLimits(ctx, blog.ID, 0, Limits{DiskBytes: 5 << 30, MemoryBytes: 256 << 20, PHPWorkers: 3, Tasks: 64, CPUPriority: "low"}, now); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := s.SiteDiskLimits(ctx)
+	if err != nil || got[blog.ID] != 5<<30 {
+		t.Fatalf("disk limits %v %v", got, err)
+	}
+
+	// A site without limits is missing, which the overview reads as none.
+	if v, ok := got[shop.ID]; ok && v != 0 {
+		t.Fatalf("shop has a disk limit: %d", v)
+	}
+}

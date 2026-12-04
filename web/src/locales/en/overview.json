@@ -36,7 +36,12 @@
     "openMalware": "Open virus scan",
     "cron_one": "{{count}} cron job of site {{site}} fails",
     "cron_other": "{{count}} cron jobs of site {{site}} fail",
-    "openCron": "Open cron jobs"
+    "openCron": "Open cron jobs",
+    "siteBackupFailed": "The last backup of site {{site}} failed",
+    "diskFull": "Site {{site}} uses {{percent}} % of its disk limit",
+    "diskFullDetail": "When the limit is reached, the site can no longer write files. Delete files or ask for a higher limit.",
+    "openLimits": "Open limits",
+    "siteBackupFailedDetail": "The next run tries again. If it fails again, tell the server's administrator."
   },
   "stats": {
     "sites": "Sites",
@@ -58,7 +63,15 @@
     "lastSizeTip": "Size of all content in the last run; {{added}} of it was new",
     "totalSize": "All backups",
     "totalSizeTip": "Space all snapshots take in the target, compressed and deduplicated",
-    "totalSizeUnknown": "Measured by the next backup run"
+    "totalSizeUnknown": "Measured by the next backup run",
+    "siteQuota": "{{held}} of at most {{max}} sites",
+    "backupsOk": "OK",
+    "backupsFailed": "Failed",
+    "backupsExcluded": "Excluded",
+    "traffic": "Traffic",
+    "requests24h": "Requests in the last 24 hours",
+    "trafficOut": "Sent",
+    "diskUsed": "Disk used"
   },
   "sitesFailed": "The sites could not be loaded. Reload the page.",
   "pools": {
@@ -111,5 +124,30 @@
     "swap": "Swap",
     "usedOf": "{{used}} of {{total}}",
     "steal": "CPU taken by the host (steal): {{value}}"
+  },
+  "sites": {
+    "title": "Your sites",
+    "site": "Site",
+    "state": "State",
+    "disk": "Disk",
+    "requests": "Requests (24 h)",
+    "backup": "Last backup",
+    "deploy": "Last deploy",
+    "empty": "No sites yet.",
+    "allCount_one": "All {{count}} sites",
+    "allCount_other": "All {{count}} sites",
+    "certExpired": "Certificate expired",
+    "certDays_one": "Certificate: {{count}} day left",
+    "certDays_other": "Certificate: {{count}} days left",
+    "notMeasured": "Not measured yet",
+    "diskOf": "{{used}} of {{limit}}",
+    "diskPercent": "{{percent}} % used",
+    "diskFull": "{{percent}} % full",
+    "excluded": "Excluded",
+    "deployState": {
+      "succeeded": "#{{number}} deployed",
+      "failed": "#{{number}} failed",
+      "running": "#{{number}} running"
+    }
   }
 }

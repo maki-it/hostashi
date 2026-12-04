@@ -195,17 +195,19 @@ describe("Overview", () => {
   it("asks only for what a user may see", async () => {
     const calls = mockFetch({
       "GET /api/v1/sites": { body: { sites: [site("shop")] } },
+      "GET /api/v1/overview/sites": { body: { sites: [] } },
       "GET /api/v1/sites/shop/cron": { body: { statusKnown: true, jobs: [] } },
     });
     render(<Overview user={{ username: "uma", role: "user", secondFactor: true } as never} />);
     expect(await screen.findByText("Nothing needs attention.")).toBeInTheDocument();
-    expect(calls.map((c) => c.path)).toEqual(["/api/v1/sites", "/api/v1/sites/shop/cron"]);
+    expect(calls.map((c) => c.path)).toEqual(["/api/v1/sites", "/api/v1/overview/sites", "/api/v1/sites/shop/cron"]);
     expect(screen.queryByRole("region", { name: "Health" })).not.toBeInTheDocument();
   });
 
   it("shows a user the virus finds and failing cron jobs of their sites", async () => {
     mockFetch({
       "GET /api/v1/sites": { body: { sites: [site("shop")], marks: { shop: { openFindings: 2, cloneOf: "", staging: false } } } },
+      "GET /api/v1/overview/sites": { body: { sites: [] } },
       "GET /api/v1/sites/shop/cron": {
         body: { statusKnown: true, jobs: [{ id: 1, schedule: "@daily", command: "./x.sh", timeoutSec: 0, nice: null, paused: false, createdAt: 1, updatedAt: 1, status: { running: false, result: "exit-code", exitStatus: 1, lastStart: 1795600000 } }] },
       },
@@ -214,5 +216,43 @@ describe("Overview", () => {
     expect(await screen.findByText("2 files flagged by the virus scan on site shop")).toBeInTheDocument();
     expect(screen.getByText("1 cron job of site shop fails")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open cron jobs" })).toHaveAttribute("href", "#/sites/shop/cron");
+  });
+
+  it("shows an agency its own sites, backups and traffic", async () => {
+    const GiB = 2 ** 30;
+    mockFetch({
+      "GET /api/v1/sites": { body: { sites: [site("shop"), site("blog"), site("docs"), site("gone", { state: "deleting" })] } },
+      "GET /api/v1/parked-domains": { body: { parkedDomains: [] } },
+      "GET /api/v1/overview/sites": {
+        body: {
+          sites: [
+            { site: "shop", diskUsedBytes: 1 * GiB, diskLimitBytes: 5 * GiB, requests: 1000, outBytes: GiB, backup: { at: "2026-11-20T03:00:00Z", ok: true }, backupExcluded: false, deploy: { number: 3, state: "succeeded", at: "2026-11-20T08:00:00Z" } },
+            { site: "blog", diskUsedBytes: 9.5 * GiB, diskLimitBytes: 10 * GiB, requests: 50, outBytes: 0, backup: { at: "2026-11-20T03:00:00Z", ok: false }, backupExcluded: false },
+            { site: "docs", diskLimitBytes: 0, requests: 5000, outBytes: 0, backupExcluded: true },
+          ],
+        },
+      },
+      "GET /api/v1/sites/shop/cron": { body: { statusKnown: true, jobs: [] } },
+      "GET /api/v1/sites/blog/cron": { body: { statusKnown: true, jobs: [] } },
+      "GET /api/v1/sites/docs/cron": { body: { statusKnown: true, jobs: [] } },
+    });
+    render(<Overview user={{ username: "studio", role: "agency", secondFactor: true, siteQuota: { held: 4, max: 6 } } as never} />);
+    const list = within(await screen.findByRole("region", { name: "Needs attention" }));
+    expect(list.getByText("The last backup of site blog failed")).toBeInTheDocument();
+    expect(list.getByText("Site blog uses 95 % of its disk limit")).toBeInTheDocument();
+    expect(list.getByRole("link", { name: "Open limits" })).toHaveAttribute("href", "#/sites/blog/limits");
+    expect(within(screen.getByRole("region", { name: "Sites" })).getByText("4 of at most 6 sites")).toBeInTheDocument();
+    const backupCard = within(screen.getByRole("region", { name: "Backups" }));
+    expect(backupCard.getByText("Failed", { selector: ".ui-badge" })).toBeInTheDocument();
+    expect(backupCard.getByText("Excluded").nextElementSibling).toHaveTextContent("1");
+    expect(within(screen.getByRole("region", { name: "Traffic" })).getByText("6,050")).toBeInTheDocument();
+    // Problems first, then by traffic; a site being deleted is left out.
+    const table = within(screen.getByRole("table", { name: "Your sites" }));
+    const rows = table.getAllByRole("row").slice(1);
+    expect(rows.map((r) => within(r).getAllByRole("link")[0]?.textContent)).toEqual(["blog", "docs", "shop"]);
+    expect(table.getByText("#3 deployed")).toBeInTheDocument();
+    expect(table.getByText("95 % full")).toBeInTheDocument();
+    // Nothing of the server.
+    expect(screen.queryByRole("region", { name: "Storage pools" })).not.toBeInTheDocument();
   });
 });

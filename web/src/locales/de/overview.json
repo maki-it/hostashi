@@ -36,7 +36,12 @@
     "openMalware": "Virenscan öffnen",
     "cron_one": "{{count}} Cron-Job der Site {{site}} schlägt fehl",
     "cron_other": "{{count}} Cron-Jobs der Site {{site}} schlagen fehl",
-    "openCron": "Cron-Jobs öffnen"
+    "openCron": "Cron-Jobs öffnen",
+    "siteBackupFailed": "Das letzte Backup der Site {{site}} ist fehlgeschlagen",
+    "diskFull": "Site {{site}} nutzt {{percent}} % ihres Speicherlimits",
+    "diskFullDetail": "Ist das Limit erreicht, kann die Site keine Dateien mehr schreiben. Lösche Dateien oder frag nach einem höheren Limit.",
+    "openLimits": "Limits öffnen",
+    "siteBackupFailedDetail": "Der nächste Lauf versucht es erneut. Schlägt er wieder fehl, sag dem Administrator des Servers Bescheid."
   },
   "stats": {
     "sites": "Sites",
@@ -58,7 +63,15 @@
     "lastSizeTip": "Größe aller Inhalte des letzten Laufs; davon neu: {{added}}",
     "totalSize": "Alle Backups",
     "totalSizeTip": "Platz aller Snapshots im Ziel, komprimiert und ohne Doppelungen",
-    "totalSizeUnknown": "Wird beim nächsten Backup-Lauf ermittelt"
+    "totalSizeUnknown": "Wird beim nächsten Backup-Lauf ermittelt",
+    "siteQuota": "{{held}} von höchstens {{max}} Sites",
+    "backupsOk": "OK",
+    "backupsFailed": "Fehlgeschlagen",
+    "backupsExcluded": "Ausgeschlossen",
+    "traffic": "Traffic",
+    "requests24h": "Anfragen in den letzten 24 Stunden",
+    "trafficOut": "Gesendet",
+    "diskUsed": "Speicher belegt"
   },
   "sitesFailed": "Die Sites konnten nicht geladen werden. Lade die Seite neu.",
   "pools": {
@@ -111,5 +124,30 @@
     "swap": "Swap",
     "usedOf": "{{used}} von {{total}}",
     "steal": "Vom Host beanspruchte CPU (Steal): {{value}}"
+  },
+  "sites": {
+    "title": "Deine Sites",
+    "site": "Site",
+    "state": "Status",
+    "disk": "Speicher",
+    "requests": "Anfragen (24 h)",
+    "backup": "Letztes Backup",
+    "deploy": "Letzter Deploy",
+    "empty": "Noch keine Sites.",
+    "allCount_one": "Alle {{count}} Sites",
+    "allCount_other": "Alle {{count}} Sites",
+    "certExpired": "Zertifikat abgelaufen",
+    "certDays_one": "Zertifikat: noch {{count}} Tag",
+    "certDays_other": "Zertifikat: noch {{count}} Tage",
+    "notMeasured": "Noch nicht gemessen",
+    "diskOf": "{{used}} von {{limit}}",
+    "diskPercent": "{{percent}} % belegt",
+    "diskFull": "{{percent}} % voll",
+    "excluded": "Ausgeschlossen",
+    "deployState": {
+      "succeeded": "#{{number}} live",
+      "failed": "#{{number}} fehlgeschlagen",
+      "running": "#{{number}} läuft"
+    }
   }
 }
