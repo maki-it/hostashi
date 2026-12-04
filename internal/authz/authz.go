@@ -140,10 +140,13 @@ var table = map[Action]Rule{
 
 	// Read-only things everyone needs. The lists of sites and databases
 	// are filtered to the sites a user may see.
-	"sites:list":        all("sites:read"),
-	"databases:list":    all("databases:read"),
-	"db_servers:list":   all("databases:read"),
-	"php.versions:read": all("sites:read"),
+	"sites:list": all("sites:read"),
+	// The overview of the visible sites: disk, traffic, last backup and
+	// deploy, filtered like the list.
+	"overview.sites:read": all("sites:read"),
+	"databases:list":      all("databases:read"),
+	"db_servers:list":     all("databases:read"),
+	"php.versions:read":   all("sites:read"),
 	// The Node.js and Python lines, for choosing a site's version
 	// (ADR-0054, ADR-0061).
 	"node:read":         all("sites:read"),

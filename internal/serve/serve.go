@@ -182,6 +182,9 @@ type Deps struct {
 	// Memory splits one site's memory right now; nil disables its route.
 	// Needs Usage and Sites.
 	Memory SiteMemoryReader
+	// SiteDisk reads the agent's last disk measurement of every site home
+	// for the overview; nil leaves the disk use out.
+	SiteDisk func(ctx context.Context) ([]agentapi.SiteStats, error)
 
 	// System serves the time zone, hostname and reboot (ADR-0060); nil
 	// disables their routes. Needs Auth and Settings (for the audit log).
@@ -403,6 +406,10 @@ func handler(cfg Config, deps Deps) (http.Handler, *routeMux) {
 			if deps.Memory != nil {
 				registerSiteMemory(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Memory, hostingSiteMemoryLimit(deps.Sites), log)
 			}
+		}
+
+		if deps.Sites != nil {
+			registerOverview(mux, authn{svc: deps.Auth, fail: newFail(log)}, overviewSources(deps), log)
 		}
 
 		if deps.System != nil && deps.Settings != nil {
@@ -716,6 +723,11 @@ func Run(ctx context.Context, cfg Config) error {
 	deps.Monitor = mon
 	deps.Usage = mon
 	deps.Memory = RPCServerAgent{C: client}
+	deps.SiteDisk = func(ctx context.Context) ([]agentapi.SiteStats, error) {
+		res, err := agentapi.MetricsSnapshot.Call(ctx, client, agentapi.MetricsSnapshotRequest{})
+
+		return res.Sites, err
+	}
 	deps.System = RPCSystemAgent{C: client}
 
 	go mon.Run(ctx)

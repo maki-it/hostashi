@@ -53,9 +53,12 @@
     "foot": "↑ ↓ wählen · Enter öffnet · Esc schließt",
     "groups": {
       "sites": "Sites",
+      "parked": "Geparkte Domains",
       "sections": "Site-Bereiche",
       "pages": "Seiten"
     },
+    "parkedDetail": "Geparkte Domain",
+    "parkedWords": "geparkt domain parken",
     "accountDetail": "Passwort, Zwei-Faktor, Farben, Sprache",
     "accountWords": "konto account passwort zwei-faktor totp farben sprache api",
     "runtimeWords": "versionen"
