@@ -1,6 +1,6 @@
 # ADR-0090 OPcache in the memory breakdown of a site
 
-**Status:** Proposed. **Date drafted:** 2026-12-04. **Decides:** Kim. **Related:** ADR-0007 (isolation per site), ADR-0019/0036 (PHP), ADR-0049 (PHP settings), ADR-0063 (resource usage per site), ADR-0085 (PHP pools on demand).
+**Status:** Accepted (Kim, 2026-12-04: as recommended). **Date drafted:** 2026-12-04. **Decides:** Kim. **Related:** ADR-0007 (isolation per site), ADR-0019/0036 (PHP), ADR-0049 (PHP settings), ADR-0063 (resource usage per site), ADR-0085 (PHP pools on demand).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
