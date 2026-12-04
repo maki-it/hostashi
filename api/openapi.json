@@ -6229,6 +6229,9 @@
           "mine": {
             "type": "boolean"
           },
+          "owner": {
+            "type": "string"
+          },
           "page": {
             "type": "string"
           },
@@ -6266,6 +6269,18 @@
         "required": [
           "parkedDomains"
         ],
+        "type": "object"
+      },
+      "ParkedOwnerRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "owner": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "Passkey": {
@@ -18114,6 +18129,64 @@
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "parked:write"
+      }
+    },
+    "/api/v1/parked-domains/{domain}/owner": {
+      "put": {
+        "operationId": "setParkedDomainOwner",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParkedOwnerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Parked"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Hand a parked domain to an agency or back to the server",
+        "tags": [
+          "parked"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "users:write"
       }
     },
     "/api/v1/parked-domains/{domain}/tls/certificate": {

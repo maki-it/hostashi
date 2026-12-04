@@ -157,4 +157,11 @@ Per-grant permissions, custom roles, agencies who create users or grant sites to
 **Risks**
 
 - An agency still claims free names it may not own, now also as parked domains; same risk as in "Risks to name openly" above.
-- Existing parked domains stay server-wide; an agency does not get back domains it cannot see. Kim can hand one over only by unparking it and letting the agency park it again [A: rare enough not to need an "assign owner" control now].
+- Existing parked domains stay server-wide until an admin hands them to an agency (below). The first version had no such control on the assumption that it would rarely be needed; Kim needed it on the first day (2026-12-04).
+
+**Handing a parked domain to an agency** (Kim, 2026-12-04: admins only)
+
+- An admin sets the owner of a parked domain: an agency account, or the server. `PUT /api/v1/parked-domains/{domain}/owner` with `{"owner": <account id>}`, `0` for the server. Like site grants it is account management: admins only, browser session only (`users:write`), audit entry `parked.owner` with the account names before and after.
+- Only an account with the role `agency` can own a parked domain (`422` otherwise). The web server serves the domain as before; nothing changes for visitors, its page or its certificate.
+- Admins see the owner's account name on each parked domain (`owner`); managers do not, as they do not see accounts.
+- Panel: an "Agency" column on the parked domains list for admins, and an owner choice when an admin changes a parked domain.

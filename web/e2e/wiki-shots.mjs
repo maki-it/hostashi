@@ -43,7 +43,21 @@ const agencyParked = [
 const parkingPages = [{ id: "builtin-parking", name: "Parking", kind: "parking", builtin: true, default: true, sha256: "", files: [], sites: [], parked: agencyParked.map((p) => p.domain), createdAt: null, updatedAt: null }];
 const agencyAnswers = { "**/api/v1/auth/me": agencyMe, "**/api/v1/parked-domains": { parkedDomains: agencyParked }, "**/api/v1/status-pages": { pages: parkingPages } };
 
+// The admin's view: who owns which parked domain (ADR-0088 addendum 1).
+const adminParked = [
+  { ...agencyParked[0], mine: false, owner: "pixelwerk" },
+  { domain: "coming-soon.example.org", page: "builtin-parking", mine: false, tls: { enabled: true, active: true, notAfter: "2027-01-30T08:00:00Z", source: "letsencrypt", certSource: "letsencrypt", trusted: true, renewPending: false }, createdAt: "2026-10-02T11:00:00Z", updatedAt: "2026-10-02T11:00:00Z" },
+  { ...agencyParked[1], mine: false, owner: "pixelwerk" },
+];
+const adminAnswers = {
+  "**/api/v1/parked-domains": { parkedDomains: adminParked },
+  "**/api/v1/status-pages": { pages: parkingPages },
+  "**/api/v1/parked-domains/coming-soon.example.org/tls/certificate": { certificate: null },
+};
+
 const shots = [
+  { name: "parked-owner", hash: "#/parked", ready: "table", answers: adminAnswers },
+  { name: "parked-owner-edit", hash: "#/parked?edit=coming-soon.example.org", ready: "text=/Owner|Besitzer/", answers: adminAnswers, height: 1200 },
   { name: "parked-agency", hash: "#/parked", ready: "table", answers: agencyAnswers },
   { name: "parked-agency-new", hash: "#/parked?new=1", ready: "form", answers: agencyAnswers },
   {

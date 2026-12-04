@@ -13,6 +13,10 @@ A domain is either parked or belongs to a site, never both.
 
 An agency sees only its own parked domains: those it parked itself, directly or by deleting one of its sites. It changes, removes and turns into a site only those. The other parked domains of the server do not show up for it, and it cannot add them to its sites; that answers "domain taken". Admins and managers see every parked domain, and a domain an agency parked stays the agency's when they change it. If the agency's account is removed, its parked domains stay parked and belong to the server.
 
+An admin hands an existing parked domain to an agency, or back to the server: open the domain and choose the agency under **Agency** → **Owner**. Visitors notice nothing; the page and the certificate stay. The **Agency** column on the list shows admins who owns each domain.
+
+![Handing a parked domain to an agency](images/parked-owner-edit.png)
+
 An agency chooses from the server's parking pages but cannot add its own; the admin manages them under **Maintenance pages**.
 
 ![The parked domains of an agency](images/parked-agency.png)
@@ -57,5 +61,6 @@ If deleting stops halfway, for example because the server could not remove the s
 ## API
 
 - `GET /api/v1/parked-domains`, `GET`/`PUT`/`DELETE /api/v1/parked-domains/{domain}`. For an agency, the list holds its own domains only (`"mine": true`), and any other domain answers `404`. A token limited to some sites cannot reach parked domains.
+- Hand to an agency (admins, browser session only): `PUT /api/v1/parked-domains/{domain}/owner` with `{"owner": <account id>}`, `0` for the server.
 - Make a site: `POST /api/v1/sites` with the parked domain in `domains`.
 - Delete and park: `POST /api/v1/sites/{name}/park` with `{"domains": ["example.com"], "page": "", "tls": true, "confirm": "<name>"}`. A token needs the scopes `sites:delete` and `sites.maintenance:write`.

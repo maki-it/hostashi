@@ -25,6 +25,8 @@ export type ParkedDomain = {
   tls: ParkedTLS;
   /** The domain belongs to the agency asking (ADR-0088 addendum 1). */
   mine?: boolean;
+  /** For admins: the account name of the agency that owns the domain, missing for the server. */
+  owner?: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -34,6 +36,9 @@ const parkedPath = (domain: string) => "/parked-domains/" + encodeURIComponent(d
 export const listParked = async () => (await request<{ parkedDomains: ParkedDomain[] }>("GET", "/parked-domains")).parkedDomains;
 
 export const setParked = (domain: string, page: string, tls: boolean) => request<ParkedDomain>("PUT", parkedPath(domain), { page, tls });
+
+/** setParkedOwner hands a parked domain to an agency (its account id) or back to the server with 0; admins only. */
+export const setParkedOwner = (domain: string, owner: number) => request<ParkedDomain>("PUT", parkedPath(domain) + "/owner", { owner });
 
 export const deleteParked = (domain: string) => request<void>("DELETE", parkedPath(domain));
 

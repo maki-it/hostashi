@@ -38,12 +38,52 @@ const parkedDomain = (domain: string, tls: ParkedDomain["tls"]): ParkedDomain =>
 });
 
 // Harness keeps the address query in state, as the app does.
-function Harness({ initial = "" }: { initial?: string }) {
+function Harness({ initial = "", admin = false, agency = false }: { initial?: string; admin?: boolean; agency?: boolean }) {
   const [query, setQuery] = useState(new URLSearchParams(initial));
-  return <Parked query={query} onQuery={setQuery} />;
+  return <Parked query={query} onQuery={setQuery} admin={admin} agency={agency} />;
 }
 
+const account = (id: number, username: string, role: string) => ({ id, username, role, disabled: false, totpEnabled: true, passkeys: 0, requireSecondFactor: true, maxSites: 0, invited: false, invitationExpiresAt: null, email: "", unconfirmedEmail: "", lastLoginAt: null });
+
 describe("Parked", () => {
+  it("lets an admin hand a parked domain to an agency (ADR-0088 addendum 1)", async () => {
+    const user = userEvent.setup();
+    let list: ParkedDomain[] = [parkedDomain("old.example", { enabled: false, active: false, notAfter: null })];
+    const calls = mockFetch({
+      "GET /api/v1/parked-domains": () => ({ body: { parkedDomains: list } }),
+      "GET /api/v1/status-pages": { body: { pages } },
+      "GET /api/v1/users": { body: { users: [account(1, "kim", "admin"), account(4, "studio", "agency"), account(6, "bob", "user")] } },
+      "GET /api/v1/parked-domains/old.example/tls/certificate": { body: { certificate: null } },
+      "PUT /api/v1/parked-domains/old.example/owner": (body) => {
+        const b = body as { owner: number };
+        list = [{ ...parkedDomain("old.example", { enabled: false, active: false, notAfter: null }), ...(b.owner === 4 ? { owner: "studio" } : {}), updatedAt: "2026-11-19T09:00:00Z" }];
+        return { body: list[0] };
+      },
+    });
+    render(<Harness initial="edit=old.example" admin />);
+    const select = await screen.findByRole("combobox", { name: "Owner" });
+    // Only agencies can own a parked domain.
+    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["Server (no agency)", "studio"]);
+    await user.selectOptions(select, "4");
+    const form = within(screen.getByRole("form", { name: "Agency" }));
+    await user.click(form.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("old.example now belongs to studio.")).toBeInTheDocument();
+    expect(calls.find((c) => c.path.endsWith("/owner"))?.body).toEqual({ owner: 4 });
+    const table = within(screen.getByRole("table", { name: "Parked domains" }));
+    expect(table.getByRole("columnheader", { name: /Agency/ })).toBeInTheDocument();
+    expect(table.getByText("studio")).toBeInTheDocument();
+  });
+
+  it("shows no owner to managers and agencies", async () => {
+    mockFetch({
+      "GET /api/v1/parked-domains": { body: { parkedDomains: [parkedDomain("old.example", { enabled: false, active: false, notAfter: null })] } },
+      "GET /api/v1/status-pages": { body: { pages } },
+    });
+    render(<Harness agency />);
+    const table = within(await screen.findByRole("table", { name: "Parked domains" }));
+    expect(table.queryByRole("columnheader", { name: /Agency/ })).toBeNull();
+  });
+
   it("parks a domain with HTTPS and offers only parking pages", async () => {
     const user = userEvent.setup();
     let list: ParkedDomain[] = [];

@@ -362,3 +362,47 @@ func TestParkedOwner(t *testing.T) {
 		t.Fatalf("server-wide after removal: %+v %v", p, err)
 	}
 }
+
+// TestSetParkedOwner hands a parked domain to an agency and back; only an
+// agency can own one (ADR-0088 addendum 1).
+func TestSetParkedOwner(t *testing.T) {
+	s, admin, uid := grantsEnv(t)
+	ctx := t.Context()
+	now := time.Unix(2_000_000, 0)
+
+	if _, _, err := s.PutParked(ctx, "kim.example.net", 0, 0, true, now); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.SetParkedOwner(ctx, "nope.example.net", 0, now); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing domain: %v", err)
+	}
+
+	// The account is a user, the admin no agency, 999 nobody.
+	for _, id := range []int64{uid, admin.ID, 999} {
+		if _, err := s.SetParkedOwner(ctx, "kim.example.net", id, now); !errors.Is(err, ErrNotAgency) {
+			t.Errorf("owner %d: %v", id, err)
+		}
+	}
+
+	if err := s.RawExec(ctx, `UPDATE users SET role = 'agency' WHERE id = ?`, uid); err != nil {
+		t.Fatal(err)
+	}
+
+	old, err := s.SetParkedOwner(ctx, "kim.example.net", uid, now)
+	if err != nil || old.Owner != 0 {
+		t.Fatalf("to agency: %+v %v", old, err)
+	}
+
+	if p, _ := s.ParkedDomain(ctx, "kim.example.net"); p.Owner != uid {
+		t.Fatalf("owner %d", p.Owner)
+	}
+
+	if old, err := s.SetParkedOwner(ctx, "kim.example.net", 0, now); err != nil || old.Owner != uid {
+		t.Fatalf("to server: %+v %v", old, err)
+	}
+
+	if p, _ := s.ParkedDomain(ctx, "kim.example.net"); p.Owner != 0 {
+		t.Fatalf("owner %d after handing back", p.Owner)
+	}
+}

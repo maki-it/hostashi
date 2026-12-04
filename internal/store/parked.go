@@ -475,3 +475,48 @@ func (s *Store) UnparkSiteDomains(ctx context.Context, site string, domains []st
 
 	return nil
 }
+
+// ErrNotAgency means an account that should own parked domains is not an
+// agency (ADR-0088 addendum 1).
+var ErrNotAgency = errors.New("store: the account is not an agency")
+
+// SetParkedOwner hands a parked domain to an agency, or to the server with
+// owner 0 (ADR-0088 addendum 1). A missing domain is ErrNotFound, an
+// account that is not an agency ErrNotAgency. It returns the domain as it
+// was before.
+func (s *Store) SetParkedOwner(ctx context.Context, domain string, owner int64, now time.Time) (Parked, error) {
+	tx, err := s.w.BeginTx(ctx, nil)
+	if err != nil {
+		return Parked{}, fmt.Errorf("store: %w", err)
+	}
+
+	defer func() { _ = tx.Rollback() }()
+
+	old, err := scanParked(tx.QueryRowContext(ctx, `SELECT `+parkedColumns+` FROM parked_domains WHERE domain = ?`, domain))
+	if err != nil {
+		return Parked{}, err
+	}
+
+	if owner != 0 {
+		var role string
+
+		err := tx.QueryRowContext(ctx, `SELECT role FROM users WHERE id = ?`, owner).Scan(&role)
+
+		switch {
+		case errors.Is(err, sql.ErrNoRows) || err == nil && role != "agency":
+			return Parked{}, ErrNotAgency
+		case err != nil:
+			return Parked{}, fmt.Errorf("store: %w", err)
+		}
+	}
+
+	if _, err := tx.ExecContext(ctx, `UPDATE parked_domains SET owner = ?, updated_at = ? WHERE id = ?`, ownerRef(owner), now.Unix(), old.ID); err != nil {
+		return Parked{}, fmt.Errorf("store: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return Parked{}, fmt.Errorf("store: %w", err)
+	}
+
+	return old, nil
+}
