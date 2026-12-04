@@ -229,6 +229,12 @@ func (m *Monitor) Sample(ctx context.Context) {
 	}
 	m.mu.Unlock()
 
+	if ok {
+		if err := m.Store.PutHostLiveSample(ctx, h); err != nil {
+			m.log().WarnContext(ctx, "servermon: store live sample", "err", err)
+		}
+	}
+
 	for _, p := range flush {
 		if err := m.Store.PutHostSample(ctx, p.tier, p.h); err != nil {
 			m.log().WarnContext(ctx, "servermon: store sample", "tier", p.tier, "err", err)
