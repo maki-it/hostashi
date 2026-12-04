@@ -237,3 +237,104 @@ func TestReadSliceMemoryLeftOver(t *testing.T) {
 		t.Fatal(units, err)
 	}
 }
+
+func TestSiteMemoryOPcache(t *testing.T) {
+	tmp := t.TempDir()
+	slice := filepath.Join(tmp, "cg", "hostashi-site-shop.slice")
+	proc := filepath.Join(tmp, "proc")
+
+	writeFiles(t, slice, map[string]string{"memory.current": "1\n", "memory.stat": memStat(0, 0, 0, 0, 0)})
+	writeFiles(t, filepath.Join(slice, "hostashi-php-8.4@shop.service"), map[string]string{
+		"memory.current": strconv.Itoa(200 * mib),
+		"memory.stat":    memStat(100*mib, 90*mib, 30*mib, 40*mib, 20*mib),
+		"cgroup.procs":   "10\n11\n",
+	})
+	writeFiles(t, filepath.Join(slice, "hostashi-php-8.3@other.service"), map[string]string{
+		"memory.current": strconv.Itoa(20 * mib),
+		"memory.stat":    memStat(10*mib, 5*mib, 5*mib, 0, 0),
+		"cgroup.procs":   "50\n",
+	})
+
+	fakeProc(t, proc, 10, "php-fpm8.4", "php-fpm: master process (/var/lib/hostashi-agent/php/shop.conf)", 40000, 15000, 4000, 4000, 100)
+	fakeProc(t, proc, 11, "php-fpm8.4", "php-fpm: pool shop", 120000, 70000, 1000, 60000, 5000)
+	fakeProc(t, proc, 50, "php-fpm8.3", "php-fpm: master process (/var/lib/hostashi-agent/php/other.conf)", 4000, 1500, 400, 400, 100)
+
+	// 128 MiB cache segment, FPM's 4 KiB scoreboard, a private mapping of
+	// /dev/zero (not shared), a library and a malformed range: only the
+	// first counts.
+	writeFiles(t, filepath.Join(proc, "10"), map[string]string{
+		"maps": "" +
+			"55d5ccc00000-55d5d4c00000 rw-s 00000000 00:01 2049                       /dev/zero (deleted)\n" +
+			"7f317d8bf000-7f317d8c0000 rw-s 00000000 00:01 2050                       /dev/zero (deleted)\n" +
+			"7f0000000000-7f0000100000 rw-p 00000000 00:01 2050                       /dev/zero (deleted)\n" +
+			"7f1000000000-7f1000200000 r-xp 00000000 08:01 1234                       /usr/lib/php/20240924/opcache.so\n" +
+			"zz-yy rw-s 00000000 00:01 2051 /dev/zero (deleted)\n",
+	})
+	// The other site's master: its segment holds more than its shared memory.
+	writeFiles(t, filepath.Join(proc, "50"), map[string]string{"maps": "7f2000000000-7f2004000000 rw-s 00000000 00:01 9 /dev/zero (deleted)\n"})
+
+	allocated := map[string]uint64{
+		filepath.Join(proc, "10", "map_files", "55d5ccc00000-55d5d4c00000"): 24 * mib,
+		filepath.Join(proc, "50", "map_files", "7f2000000000-7f2004000000"): 8 * mib,
+	}
+	procs := &Procs{Root: proc, Allocated: func(path string) (uint64, error) {
+		n, ok := allocated[path]
+		if !ok {
+			return 0, fmt.Errorf("unexpected %s", path)
+		}
+
+		return n, nil
+	}}
+
+	units, err := ReadSliceMemory(slice)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := SplitSiteMemory(units, procs, time.Now())
+
+	byUnit := map[string]agentapi.MemoryUnit{}
+	for _, u := range got.Units {
+		byUnit[u.Unit] = u
+	}
+
+	shop := byUnit["hostashi-php-8.4@shop.service"]
+	if shop.OPcache != 24*mib || shop.Shared != 6*mib || shop.OPcacheMax != 128*mib || shop.OPcacheCapped {
+		t.Fatalf("shop %+v", shop)
+	}
+
+	other := byUnit["hostashi-php-8.3@other.service"]
+	if other.OPcache != 5*mib || other.Shared != 0 || other.OPcacheMax != 64*mib || !other.OPcacheCapped {
+		t.Fatalf("other %+v", other)
+	}
+
+	if got.OPcache != 29*mib {
+		t.Fatalf("sum opcache %d", got.OPcache)
+	}
+
+	if s := got.Processes + got.OPcache + got.Shared + got.Cache + got.Kernel; s != got.InUse {
+		t.Fatalf("parts add up to %d, not %d", s, got.InUse)
+	}
+}
+
+func TestOPcacheMissing(t *testing.T) {
+	proc := t.TempDir()
+
+	if _, ok := (&Procs{Root: proc}).OPcache(77); ok {
+		t.Fatal("a gone process has an OPcache")
+	}
+
+	writeFiles(t, filepath.Join(proc, "78"), map[string]string{"maps": "7f1000000000-7f1000200000 r-xp 00000000 08:01 1234 /usr/lib/x.so\n"})
+
+	if _, ok := (&Procs{Root: proc}).OPcache(78); ok {
+		t.Fatal("no shared /dev/zero mapping but an OPcache")
+	}
+
+	// A segment whose blocks cannot be read still has a size.
+	writeFiles(t, filepath.Join(proc, "79"), map[string]string{"maps": "7f2000000000-7f2000400000 rw-s 00000000 00:01 9 /dev/zero (deleted)\n"})
+
+	oc, ok := (&Procs{Root: proc}).OPcache(79)
+	if !ok || oc.Max != 4*mib || oc.Used != 0 {
+		t.Fatalf("%+v %v", oc, ok)
+	}
+}

@@ -95,10 +95,11 @@ type SiteMemoryRequest struct {
 func (r SiteMemoryRequest) Validate() error { return ValidateSiteUser(r.Site) }
 
 // MemoryParts split a working set (memory.current minus inactive_file):
-// Processes + Shared + Cache + Kernel is InUse.
+// Processes + OPcache + Shared + Cache + Kernel is InUse.
 type MemoryParts struct {
 	Processes uint64 `json:"processes"` // anonymous memory of the processes
-	Shared    uint64 `json:"shared"`    // shared memory and tmpfs: OPcache, the unit's /tmp
+	OPcache   uint64 `json:"opcache"`   // PHP's OPcache in RAM (ADR-0090), taken out of the shared memory
+	Shared    uint64 `json:"shared"`    // other shared memory and tmpfs: the unit's /tmp
 	Cache     uint64 `json:"cache"`     // active file cache
 	Kernel    uint64 `json:"kernel"`    // kernel memory and the rest
 }
@@ -129,6 +130,13 @@ type MemoryUnit struct {
 	Kind  MemoryUnitKind `json:"kind"`
 	Unit  string         `json:"unit"`
 	InUse uint64         `json:"inUse"`
+	// OPcacheMax is the size of the OPcache of a PHP unit's master
+	// (opcache.memory_consumption), 0 when it could not be read.
+	OPcacheMax uint64 `json:"opcacheMax,omitempty"`
+	// OPcacheCapped is set when the OPcache held more than the unit's
+	// shared memory, so part of it is charged elsewhere and OPcache shows
+	// only the unit's share.
+	OPcacheCapped bool `json:"opcacheCapped,omitempty"`
 }
 
 // MemoryRole is what a process does in its unit.
@@ -170,5 +178,6 @@ type SiteMemoryResponse struct {
 }
 
 // SiteMemory reads the cgroups of one site and the memory maps of its
-// processes (/proc/<pid>/smaps_rollup). It only reads.
+// processes (/proc/<pid>/smaps_rollup), and the OPcache segment of each
+// PHP master (/proc/<pid>/maps and map_files, ADR-0090). It only reads.
 var SiteMemory = agentrpc.Op[SiteMemoryRequest, SiteMemoryResponse]{Name: "sites.memory"}

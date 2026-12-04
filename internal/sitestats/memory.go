@@ -242,6 +242,10 @@ type Procs struct {
 	Root string // default /proc
 	HZ   int64  // clock ticks of /proc/<pid>/stat, default 100
 
+	// Allocated returns the bytes allocated to a file; nil stats it. Tests
+	// set it because the blocks of a file depend on the file system.
+	Allocated func(path string) (uint64, error)
+
 	boot time.Time
 }
 
@@ -414,20 +418,44 @@ func partsOf(p MemoryParts) agentapi.MemoryParts {
 	return agentapi.MemoryParts{Processes: p.Processes, Shared: p.Shared, Cache: p.Cache, Kernel: p.Kernel}
 }
 
+// addParts sums two splits of the answer.
+func addParts(a, b agentapi.MemoryParts) agentapi.MemoryParts {
+	return agentapi.MemoryParts{
+		Processes: a.Processes + b.Processes, OPcache: a.OPcache + b.OPcache, Shared: a.Shared + b.Shared,
+		Cache: a.Cache + b.Cache, Kernel: a.Kernel + b.Kernel,
+	}
+}
+
+// withOPcache takes the OPcache of a PHP unit's master out of the unit's
+// shared memory (ADR-0090). The OPcache pages are charged to the cgroup of
+// the worker that wrote them first, so they normally are part of the unit's
+// shmem; if not, only the unit's shmem moves and the unit says so.
+func withOPcache(u *agentapi.MemoryUnit, oc OPcache) {
+	u.OPcacheMax = oc.Max
+
+	used := oc.Used
+	if used > u.Shared {
+		used, u.OPcacheCapped = u.Shared, true
+	}
+
+	u.OPcache = used
+	u.Shared -= used
+}
+
 // SplitSiteMemory turns the units of a site into the agent's answer: the
 // sum, the units and the processes, the largest private memory first and
 // at most agentapi.MaxMemoryProcesses of them.
 func SplitSiteMemory(units []UnitMemory, procs *Procs, now time.Time) agentapi.SiteMemoryResponse {
 	out := agentapi.SiteMemoryResponse{At: now.UTC(), Units: make([]agentapi.MemoryUnit, 0, len(units)), ProcessList: []agentapi.MemoryProcess{}}
 
-	var sum MemoryParts
+	var sum agentapi.MemoryParts
 
 	for _, u := range units {
 		kind := kindOf(u.Name)
-		sum = sum.Add(u.Parts)
 		out.InUse += u.InUse
 		out.Reclaimable += u.Reclaimable
-		out.Units = append(out.Units, agentapi.MemoryUnit{MemoryParts: partsOf(u.Parts), Kind: kind, Unit: u.Name, InUse: u.InUse})
+		unit := agentapi.MemoryUnit{MemoryParts: partsOf(u.Parts), Kind: kind, Unit: u.Name, InUse: u.InUse}
+		opcacheRead := false
 
 		for _, pid := range u.PIDs {
 			p, ok := procs.Read(pid)
@@ -435,14 +463,27 @@ func SplitSiteMemory(units []UnitMemory, procs *Procs, now time.Time) agentapi.S
 				continue
 			}
 
+			role := roleOf(kind, p.Cmdline)
+
+			if role == agentapi.MemoryRoleMaster && !opcacheRead {
+				if oc, ok := procs.OPcache(pid); ok {
+					withOPcache(&unit, oc)
+
+					opcacheRead = true
+				}
+			}
+
 			out.ProcessList = append(out.ProcessList, agentapi.MemoryProcess{
-				PID: p.PID, Kind: kind, Role: roleOf(kind, p.Cmdline), Name: p.Name,
+				PID: p.PID, Kind: kind, Role: role, Name: p.Name,
 				Private: p.Private, Pss: p.Pss, Rss: p.Rss, Swap: p.Swap, StartedAt: p.Started,
 			})
 		}
+
+		sum = addParts(sum, unit.MemoryParts)
+		out.Units = append(out.Units, unit)
 	}
 
-	out.MemoryParts = partsOf(sum)
+	out.MemoryParts = sum
 
 	slices.SortStableFunc(out.ProcessList, func(a, b agentapi.MemoryProcess) int {
 		if a.Private != b.Private {
