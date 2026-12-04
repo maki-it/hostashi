@@ -3321,3 +3321,7 @@ html:has(.ui-files) {
     margin-top: 0;
   }
 }
+.ui-pick-chip > .ui-pick-parked {
+  flex: none;
+  color: var(--muted);
+}

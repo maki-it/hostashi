@@ -539,23 +539,14 @@ function CreateForm({ sites, parked, onCreated, onCancel }: CreateFormProps) {
           value={picked}
           onChange={setPicked}
           legend={t("users.invite.sites")}
-          hint={role === "agency" ? t("users.invite.sitesHint") + " " + t("users.invite.sitesAgencyHint") : t("users.invite.sitesHint")}
+          hint={role === "agency" ? t("users.invite.sitesHint") + " " + t("users.invite.sitesAgencyHint") + " " + t("users.invite.parkedHint") : t("users.invite.sitesHint")}
+          {...(role === "agency" && { parked: { domains: parked, value: pickedParked, onChange: setPickedParked } })}
         />
       ) : (
         <div className="ui-field">
           <span className="ui-field-label">{t("users.invite.sites")}</span>
           <p className="ui-hint ui-flush">{t("users.invite.reachesAll", { role: roleName(role), count: sites.length })}</p>
         </div>
-      )}
-      {role === "agency" && (
-        <SitePicker
-          kind="domains"
-          sites={parked}
-          value={pickedParked}
-          onChange={setPickedParked}
-          legend={t("users.invite.parked")}
-          hint={t("users.invite.parkedHint")}
-        />
       )}
       {error && <Notice tone="err" title={error} />}
       <div className="ui-row">
@@ -708,55 +699,6 @@ function MaxSitesCard({ account: a, held, busy, onSave }: { account: Account; he
   );
 }
 
-// ParkedCard picks the parked domains an agency owns (ADR-0088 addendum 1):
-// those without an agency and its own; a domain taken off goes back to the
-// server.
-function ParkedCard({ account: a, parked, busy, act }: { account: Account; parked: ParkedDomain[]; busy: boolean; act: (f: () => Promise<string>) => Promise<void> }) {
-  const { t } = useTranslation();
-  const [owned, setOwned] = useState<string[] | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    getOwnedParked(a.id)
-      .then(setOwned)
-      .catch((err: unknown) => setError(usersMessage(err)));
-  }, [a.id]);
-  const options = [...new Set([...parkedOf(parked, a.username), ...(owned ?? [])])].sort();
-  return (
-    <Card title={t("users.account.parked")}>
-      {error && <Notice tone="err" title={error} />}
-      {owned === null ? (
-        !error && <p aria-busy="true">{t("users.account.loadingParked")}</p>
-      ) : (
-        <form
-          className="ui-stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void act(async () => {
-              const d = await setOwnedParked(a.id, owned);
-              setOwned(d);
-              return d.length === 0 ? t("users.account.parkedNone", { name: a.username }) : t("users.account.parkedSaved", { name: a.username, domains: d.join(", ") });
-            });
-          }}
-        >
-          <SitePicker
-            kind="domains"
-            sites={options}
-            value={owned}
-            onChange={setOwned}
-            legend={t("users.account.parkedLegend", { name: a.username })}
-            hint={t("users.account.parkedHint", { name: a.username })}
-          />
-          <div className="ui-row">
-            <Button type="submit" variant="primary" disabled={busy}>
-              {t("users.account.saveParked")}
-            </Button>
-          </div>
-        </form>
-      )}
-    </Card>
-  );
-}
-
 // AccountView manages one account: its role, its sites, how it signs in,
 // and whether it exists at all.
 function AccountView({ account: a, policy, self, sites, parked, back, onChange, onLink, onDeleted }: ViewProps) {
@@ -768,12 +710,24 @@ function AccountView({ account: a, policy, self, sites, parked, back, onChange, 
   const [done, setDone] = useState("");
   const { t } = useTranslation();
 
+  // The parked domains an agency owns, picked in the same list as its sites
+  // (ADR-0088 addendum 1).
+  const [owned, setOwned] = useState<string[] | null>(null);
+
   useEffect(() => {
     if (self || !isGrantee(a.role)) return;
     getGrants(a.id)
       .then(setGrantsState)
       .catch((err: unknown) => setError(usersMessage(err)));
+    if (a.role !== "agency") return;
+    getOwnedParked(a.id)
+      .then(setOwned)
+      .catch((err: unknown) => setError(usersMessage(err)));
   }, [a.id, a.role, self]);
+
+  const agency = a.role === "agency";
+  // Offered: the parked domains without an agency and the agency's own.
+  const parkedOptions = [...new Set([...parkedOf(parked, a.username), ...(owned ?? [])])].sort();
 
   async function act(f: () => Promise<string>) {
     setBusy(true);
@@ -864,7 +818,7 @@ function AccountView({ account: a, policy, self, sites, parked, back, onChange, 
 
       {isGrantee(a.role) && (
         <Card title={t("users.account.sites")}>
-          {grants === null ? (
+          {grants === null || (agency && owned === null) ? (
             <p aria-busy="true">{t("users.account.loadingSites")}</p>
           ) : (
             <form
@@ -874,11 +828,25 @@ function AccountView({ account: a, policy, self, sites, parked, back, onChange, 
                 void act(async () => {
                   const g = await setGrants(a.id, grants);
                   setGrantsState(g);
-                  return g.length === 0 ? t("users.account.noneGranted") : t("users.account.granted", { sites: g.join(", ") });
+                  const msg = g.length === 0 ? t("users.account.noneGranted") : t("users.account.granted", { sites: g.join(", ") });
+                  if (!agency || owned === null) return msg;
+                  const d = await setOwnedParked(a.id, owned);
+                  setOwned(d);
+                  return msg + " " + (d.length === 0 ? t("users.account.parkedNone", { name: a.username }) : t("users.account.parkedSaved", { name: a.username, domains: d.join(", ") }));
                 });
               }}
             >
-              <SitePicker sites={sites} value={grants} onChange={setGrantsState} legend={t("users.account.sitesLegend", { name: a.username })} />
+              <SitePicker
+                sites={sites}
+                value={grants}
+                onChange={setGrantsState}
+                legend={t("users.account.sitesLegend", { name: a.username })}
+                {...(agency &&
+                  owned !== null && {
+                    hint: t("users.account.parkedHint", { name: a.username }),
+                    parked: { domains: parkedOptions, value: owned, onChange: setOwned },
+                  })}
+              />
               <div className="ui-row">
                 <Button type="submit" variant="primary" disabled={busy}>
                   {t("users.account.saveSites")}
@@ -902,8 +870,6 @@ function AccountView({ account: a, policy, self, sites, parked, back, onChange, 
           }
         />
       )}
-
-      {a.role === "agency" && <ParkedCard account={a} parked={parked} busy={busy} act={act} />}
 
       <Card title={t("users.account.signIn")}>
         <div className="ui-stack">

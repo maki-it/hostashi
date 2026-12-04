@@ -289,12 +289,14 @@ describe("Users", () => {
     render(<Harness initial="new=1" />);
     await user.type(await screen.findByLabelText("Username"), "ada");
     // Only agencies own parked domains.
-    expect(screen.queryByRole("group", { name: "Parked domains" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /free\.example/ })).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("Role"), "agency");
-    const group = screen.getByRole("group", { name: "Parked domains" });
+    // Parked domains share the list with the sites and are marked.
+    const group = screen.getByRole("group", { name: "Sites" });
+    expect(within(group).getByRole("checkbox", { name: "free.example Parked" })).toBeInTheDocument();
     // A domain of another agency is not offered.
-    expect(within(group).queryByRole("checkbox", { name: "taken.example" })).not.toBeInTheDocument();
-    await user.click(within(group).getByRole("checkbox", { name: "free.example" }));
+    expect(within(group).queryByRole("checkbox", { name: /taken\.example/ })).not.toBeInTheDocument();
+    await user.click(within(group).getByRole("checkbox", { name: /free\.example/ }));
     await user.click(screen.getByRole("button", { name: "Create invitation" }));
     expect(await screen.findByLabelText("Invitation link")).toBeInTheDocument();
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ username: "ada", role: "agency", parkedDomains: ["free.example"] });
@@ -305,23 +307,29 @@ describe("Users", () => {
     const ada = { ...uma, id: 3, username: "ada", role: "agency", maxSites: 0 };
     const calls = mockFetch({
       "GET /api/v1/users": { body: { users: [kim, ada] } },
-      "GET /api/v1/sites": { body: { sites: [] } },
+      "GET /api/v1/sites": { body: { sites: [{ name: "alpha" }] } },
       "GET /api/v1/users/policy": { body: { requireSecondFactor: false } },
       "GET /api/v1/parked-domains": { body: { parkedDomains: [parked("mine.example", "ada"), parked("free.example"), parked("taken.example", "bea")] } },
-      "GET /api/v1/users/3/grants": { body: { sites: [] } },
+      "GET /api/v1/users/3/grants": { body: { sites: ["alpha"] } },
+      "PUT /api/v1/users/3/grants": (b) => ({ body: b }),
       "GET /api/v1/users/3/parked-domains": { body: { parkedDomains: ["mine.example"] } },
       "PUT /api/v1/users/3/parked-domains": (b) => ({ body: b }),
     });
     render(<Harness initial="user=ada" />);
-    const group = await screen.findByRole("group", { name: "Parked domains ada owns" });
-    expect(within(group).getByRole("checkbox", { name: "mine.example" })).toBeChecked();
-    expect(within(group).getByRole("checkbox", { name: "free.example" })).not.toBeChecked();
-    expect(within(group).queryByRole("checkbox", { name: "taken.example" })).not.toBeInTheDocument();
-    await user.click(within(group).getByRole("checkbox", { name: "mine.example" }));
-    await user.click(within(group).getByRole("checkbox", { name: "free.example" }));
-    await user.click(screen.getByRole("button", { name: "Save parked domains" }));
-    expect(await screen.findByText("ada owns: free.example.")).toBeInTheDocument();
-    expect(calls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({ parkedDomains: ["free.example"] });
+    const group = await screen.findByRole("group", { name: "Sites ada may work on" });
+    expect(within(group).getByRole("checkbox", { name: "alpha" })).toBeChecked();
+    expect(within(group).getByRole("checkbox", { name: "mine.example Parked" })).toBeChecked();
+    expect(within(group).getByRole("checkbox", { name: "free.example Parked" })).not.toBeChecked();
+    expect(within(group).queryByRole("checkbox", { name: /taken\.example/ })).not.toBeInTheDocument();
+    await user.click(within(group).getByRole("checkbox", { name: /mine\.example/ }));
+    await user.click(within(group).getByRole("checkbox", { name: /free\.example/ }));
+    await user.click(screen.getByRole("button", { name: "Save sites" }));
+    expect(await screen.findByText(/ada owns: free\.example\./)).toBeInTheDocument();
+    const puts = calls.filter((c) => c.method === "PUT");
+    expect(puts.map((c) => [c.path, c.body])).toEqual([
+      ["/api/v1/users/3/grants", { sites: ["alpha"] }],
+      ["/api/v1/users/3/parked-domains", { parkedDomains: ["free.example"] }],
+    ]);
   });
 
   it("shows no actions for the own account", async () => {

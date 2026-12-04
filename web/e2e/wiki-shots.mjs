@@ -617,10 +617,10 @@ const shots = [
   {
     name: "user-agency-parked",
     hash: "#/users?user=pixelwerk",
-    ready: "text=/Save parked domains|Geparkte Domains speichern/",
+    ready: "text=/Parked|Geparkt/",
     answers: usersAnswers,
     act: async (page) => {
-      await page.getByRole("group", { name: /Parked domains pixelwerk owns|Geparkte Domains von pixelwerk/ }).evaluate((h) => {
+      await page.getByRole("group", { name: /Sites pixelwerk may work on|Sites, an denen pixelwerk arbeiten darf/ }).evaluate((h) => {
         h.style.scrollMarginTop = "120px";
         h.scrollIntoView({ block: "start" });
       });
@@ -631,11 +631,11 @@ const shots = [
     hash: "#/users?new=1",
     ready: "form",
     answers: usersAnswers,
-    height: 1500,
+    height: 1150,
     act: async (page) => {
       await page.getByLabel(/^(Username|Benutzername)$/).fill("brandhaus");
       await page.getByLabel(/^(Role|Rolle)$/).selectOption("agency");
-      await page.getByRole("checkbox", { name: "new-brand.example.net" }).check();
+      await page.getByRole("checkbox", { name: /new-brand\.example\.net/ }).check();
     },
   },
   { name: "user-manager", hash: "#/users?user=alex", ready: "text=/every site|jede Site/" },
