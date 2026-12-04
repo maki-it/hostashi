@@ -65,3 +65,26 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 ## Open questions for Kim
 
 None. Option B was chosen on 2026-12-04.
+
+## Addendum 1: a statistics page on hostashi.com (2026-12-04)
+
+**Status:** Accepted (Kim, 2026-12-05). Kim wants the counts shown as a graph on hostashi.com (2026-12-04). Kim decided that the page is not linked from the menu at first and that the path is protected with basic auth (2026-12-04).
+
+**Context**
+
+- The counts live only in `/var/lib/apt-stats/<site-user>.csv` on the maintainer's server (recommendation 3) [V: `tools/apt-stats/`].
+- hostashi.com is a static Zensical site deployed from the branch `website` with Git deploy; a deploy replaces the release directory, shared paths are symlinks into `<home>/.deploy/shared` that survive deploys [V: ADR-0062, ADR-0079].
+- A Hostashi site can protect only some path prefixes with basic auth in the panel (Access, "only these paths"); a prefix covers the path and everything below it, on every location of the site [V: ADR-0066].
+
+**Recommendation**
+
+1. **Data.** After appending the day, `apt-stats.sh` also writes `stats.json` from the whole CSV: one entry per day with `servers`, `installs`, `debs` (per version) and `apt` (per apt version). Only the numbers that are in the CSV, never an address. Written to a temporary file in the same directory and renamed, so the page never reads half a file.
+2. **Where it is served.** The JSON goes to a shared path of the hostashi.com site, `stats/data/stats.json`, so a deploy keeps it and nginx serves it as a static file without a snippet [A: Git deploy creates a nested shared path inside a directory of the build; else a snippet `location = /stats/data/stats.json { alias …; }` below the home]. The unit gets `ReadWritePaths=` for exactly that directory, so the root service can write nowhere else in the site's home, even if the site replaced a path component with a link [A: the bind mount pins the directory resolved at start].
+3. **Page.** `website/docs/stats.md` (hostashi.com/stats/), German and English like the privacy page: a line chart of active servers per day, bars of package downloads per day by version, and the apt versions of the latest day. Plain JavaScript and inline SVG in `website/docs/javascripts/stats.js`, loaded only by that page, no chart library, colours from the site's theme for light and dark. The page states that the numbers are estimates (recommendation 4). If the JSON is missing it says "no data yet".
+4. **Visibility.** Not in the navigation, `noindex`, not in the sitemap if Zensical allows it. Kim protects `/stats` with basic auth in the panel (Access, "only these paths"), which also covers the JSON. Linking it later is one line in `zensical.toml` and removing the protection.
+5. **Steps:** this addendum; `apt-stats.sh` writes the JSON (with test); the page (screenshots light and dark, desktop and phone first); README steps for the shared path, `ReadWritePaths=` and the access protection.
+
+**Consequences**
+
+- One more file written by root into a site's home, limited by `ReadWritePaths=`.
+- The counts are reachable by whoever has the basic auth password; nothing else changes for privacy.
