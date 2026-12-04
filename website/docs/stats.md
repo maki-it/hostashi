@@ -10,6 +10,11 @@ hide:
 
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 
+<div class="hs-stats__thanks" markdown>
+<p class="hs-stats__thanks-title">Thank you for running Hostashi.</p>
+<p>Every server counted here is one that someone trusts Hostashi with. That is what keeps this project going.</p>
+</div>
+
 # Installations
 
 Estimated from the requests to get.hostashi.com ([ADR-0091](https://github.com/maki-it/hostashi/blob/main/docs/adr/0091-counting-installations-from-apt-requests.md)). Every Hostashi server runs `apt update` once a day, so the number of addresses that fetched the package list on a day estimates the active servers. Servers behind one address count once, a server with changing addresses can count twice, and a server that was off is missing. No addresses are stored, only these counts.

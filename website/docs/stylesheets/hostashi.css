@@ -306,3 +306,12 @@ code, kbd, pre { font-family: var(--md-code-font-family); }
 .md-typeset details.hs-stats__days > summary { display: inline-block; position: relative; background: none; padding: 0.4rem 1.6rem 0.4rem 0; font-weight: 600; cursor: pointer; }
 .md-typeset details.hs-stats__days > summary::before { display: none; }
 .md-typeset details.hs-stats__days > summary::after { top: 0.45rem; right: 0; }
+.hs-stats__thanks {
+  margin: 0 0 1.5rem;
+  padding: 1rem 1.2rem;
+  border-radius: 0.5rem;
+  border-left: 0.25rem solid var(--hs-brand);
+  background: color-mix(in srgb, var(--hs-brand) 8%, transparent);
+}
+.md-typeset .hs-stats__thanks p { margin: 0; }
+.md-typeset .hs-stats__thanks .hs-stats__thanks-title { font-family: "Sora", system-ui, sans-serif; font-size: 1.1rem; font-weight: 600; margin-bottom: 0.3rem; }
