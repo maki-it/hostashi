@@ -89,8 +89,10 @@ func TestRestoreAfterRestart(t *testing.T) {
 	// Sampling goes on: the first reading is only the new base, the
 	// second adds a point to the restored ones.
 	m2.Sample(ctx)
+
 	now = now.Add(SampleEvery)
 	ag.stats = stats(busy+75, idle+225, 0, 32*1500)
+
 	m2.Sample(ctx)
 
 	if pts, _, _ := m2.Series(ctx, Range1h); len(pts) != 31 {
@@ -106,6 +108,7 @@ func TestRestoreAfterRestart(t *testing.T) {
 
 	// Points older than an hour are neither restored nor kept by Prune.
 	now = now.Add(time.Hour + time.Second)
+
 	m2.Prune(ctx)
 
 	m3 := &Monitor{Agent: ag, Store: st, SiteAgent: sa, SiteStore: st, Now: clock}

@@ -213,6 +213,7 @@ func (m *Monitor) SampleSites(ctx context.Context) {
 		}
 
 		s.ring[u.Name] = r
+
 		live = append(live, p)
 		flush5 = append(flush5, feedSite(s.b5, store.HostTier5m, p)...)
 		flush1 = append(flush1, feedSite(s.b1, store.HostTier1h, p)...)
