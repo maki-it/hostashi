@@ -35,7 +35,7 @@ Server settings are only for admins: users, firewall, backups, PHP and Node.js v
 
 A manager may do the "not allowed" column as well, except own nginx directives, which stay with admins.
 
-Users and agencies find the backups of their sites under **Hosting → Backups**: the snapshots, restoring one, and whether the site is backed up. The backup target and schedule stay with admins.
+Users and agencies find the backups of their sites under **Hosting → Backups**: the snapshots, restoring one, **Back up now** for one site (at most every 30 minutes), and whether the site is backed up. The backup state also shows in the site list and on the site's page. The backup target and schedule stay with admins. See [Back up one site now](Backups.md#back-up-one-site-now).
 
 ### What an agency may do
 
