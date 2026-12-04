@@ -498,6 +498,9 @@ type BackupItemResult struct {
 	Bytes      int64  `json:"bytes"`
 	Partial    bool   `json:"partial,omitempty"`
 	Error      string `json:"error,omitempty"`
+	// At is set when a backup of the site on demand saved the item after
+	// the run (ADR-0008 addendum 1); otherwise the run's Finished holds.
+	At time.Time `json:"at,omitzero"`
 }
 
 // BackupStatus is the result of the last run.

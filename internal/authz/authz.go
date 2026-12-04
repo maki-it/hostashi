@@ -273,6 +273,9 @@ var table = map[Action]Rule{
 	"databases:open":  ownSite("databases:write"),
 	"backups:read":    ownSite("backups:read"),
 	"backups:restore": ownSite("backups:restore"),
+	// A backup of one site on demand (ADR-0008 addendum 1); every role but
+	// admin waits 30 minutes between two of the same site.
+	"sites.backups:run": ownSite("backups:run"),
 	// The file manager writes as the site user (ADR-0040).
 	"files:read":  ownSite("files:read"),
 	"files:write": ownSite("files:write"),

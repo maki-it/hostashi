@@ -45,6 +45,7 @@ var scopeCatalog = map[string]ScopeInfo{
 	"dns_accounts:write":      {Description: "Add, change, check and remove DNS accounts (stores DNS provider credentials that can change DNS records)", HighRisk: true},
 	"backups:read":            {Description: "Read backup settings, status and snapshots"},
 	"backups:write":           {Description: "Change backup settings, confirm the target's host key, start a backup"},
+	"backups:run":             {Description: "Back up one site now"},
 	"audit:read":              {Description: "Read and export the audit log of the panel (every account, site, action and the IP addresses involved)"},
 	"doctor:read":             {Description: "Run the read-only checks of hostashi doctor and read their results"},
 	"services:read":           {Description: "Read the state and restarts of the server's services and the dashboard's CPU, memory, disk and network figures"},

@@ -135,6 +135,7 @@ var completionTree = &compNode{sub: cmds(
 		leaf("exclude", "leave a site out of the backups from the next run on"),
 		leaf("include", "back up an excluded site again"),
 		&compNode{name: "restore-run", hidden: true},
+		&compNode{name: "site-run", hidden: true},
 		&compNode{name: "test", hidden: true},
 		&compNode{name: "key", help: "the keys to keep outside the server", sub: cmds(leaf("show", "print the repository password and panel key"))},
 	)},

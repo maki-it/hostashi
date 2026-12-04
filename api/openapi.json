@@ -704,6 +704,10 @@
       "BackupItemResult": {
         "additionalProperties": false,
         "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
           "bytes": {
             "type": "integer"
           },
@@ -1022,6 +1026,52 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "BackupSiteRun": {
+        "additionalProperties": false,
+        "properties": {
+          "created": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "finished": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BackupItemResult"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "site": {
+            "type": "string"
+          },
+          "started": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "created",
+          "id",
+          "items",
+          "site",
+          "state"
+        ],
         "type": "object"
       },
       "BackupSnapshot": {
@@ -13537,6 +13587,59 @@
         "x-hostashi-action": "backups.server:write"
       }
     },
+    "/api/v1/backups/site-runs/{id}": {
+      "get": {
+        "operationId": "getSiteBackupRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupSiteRun"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "backups:read"
+            ]
+          }
+        ],
+        "summary": "State of a backup of one site",
+        "tags": [
+          "backups"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "backups:read"
+      }
+    },
     "/api/v1/backups/test": {
       "get": {
         "operationId": "getBackupTest",
@@ -21680,6 +21783,59 @@
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "sites.backups.exclusion:write"
+      }
+    },
+    "/api/v1/sites/{name}/backups/run": {
+      "post": {
+        "operationId": "runSiteBackup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupSiteRun"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "backups:run"
+            ]
+          }
+        ],
+        "summary": "Back up one site now: its files and databases",
+        "tags": [
+          "backups"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.backups:run"
       }
     },
     "/api/v1/sites/{name}/backups/{snapshot}/restore": {

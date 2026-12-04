@@ -51,6 +51,8 @@ export type ItemResult = {
   bytes: number;
   partial?: boolean;
   error?: string;
+  /** Set when a backup of the site on demand saved the item after the run (ADR-0008 addendum 1). */
+  at?: string;
 };
 
 export type Status = {
@@ -178,6 +180,19 @@ export type SiteBackupState = {
 export type SiteBackups = { snapshots: Snapshot[]; excluded?: Exclusion; state?: SiteBackupState };
 /** siteBackups is a site's snapshots, if the site is left out of the backups since when (ADR-0084), and its backup state. */
 export const siteBackups = (site: string) => request<SiteBackups>("GET", "/sites/" + encodeURIComponent(site) + "/backups");
+/** SiteRun is a backup of one site on demand (ADR-0008 addendum 1); states as a restore. */
+export type SiteRun = {
+  id: string;
+  site: string;
+  state: "queued" | "running" | "done" | "failed";
+  created: string;
+  started?: string;
+  finished?: string;
+  items: ItemResult[];
+  error?: string;
+};
+export const runSiteBackup = (site: string) => request<SiteRun>("POST", "/sites/" + encodeURIComponent(site) + "/backups/run");
+export const getSiteRun = (id: string) => request<SiteRun>("GET", "/backups/site-runs/" + id);
 export const startRestore = (site: string, snapshot: string) =>
   request<Restore>("POST", "/sites/" + encodeURIComponent(site) + "/backups/" + snapshot + "/restore");
 export const listDeleted = async () => (await request<{ sites: DeletedSite[] }>("GET", "/backups/deleted")).sites;

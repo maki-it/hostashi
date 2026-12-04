@@ -26,6 +26,9 @@ const (
 	// RestoreUnit is the template of one restore; the instance is the
 	// restore's id.
 	RestoreUnit = "hostashi-restore@"
+	// SiteRunUnit is the template of one backup of a site on demand
+	// (ADR-0008 addendum 1); the instance is the job's id.
+	SiteRunUnit = "hostashi-backup-site@"
 	// ImportUnit is the template of one CloudPanel import (ADR-0026); the
 	// instance is the import's id. It sits here because this package
 	// already starts the restore job the same way.
@@ -60,6 +63,16 @@ func (Units) StartRestore(ctx context.Context, id string) error {
 	}
 
 	return systemctl(ctx, "start", "--no-block", RestoreUnit+id+".service")
+}
+
+// StartSiteRun starts the backup of a site on demand, job id, in its own
+// unit and returns at once. The id has the same form as a restore id.
+func (Units) StartSiteRun(ctx context.Context, id string) error {
+	if !restoreIDRe.MatchString(id) {
+		return fmt.Errorf("%w: job id", ErrInvalid)
+	}
+
+	return systemctl(ctx, "start", "--no-block", SiteRunUnit+id+".service")
 }
 
 // StartImport starts CloudPanel import id in its own unit and returns at

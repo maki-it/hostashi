@@ -41,6 +41,9 @@ type Units interface {
 	DisableTimer(ctx context.Context) error
 	StartRestore(ctx context.Context, id string) error
 	StartTest(ctx context.Context) error
+	// StartSiteRun starts the backup of one site on demand (ADR-0008
+	// addendum 1).
+	StartSiteRun(ctx context.Context, id string) error
 }
 
 // Errors of the agent side.
