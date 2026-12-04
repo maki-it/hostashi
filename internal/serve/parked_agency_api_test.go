@@ -5,6 +5,7 @@ package serve
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"testing"
 )
 
@@ -73,6 +74,38 @@ func TestAgencyParkedDomains(t *testing.T) {
 
 	if got := list(c); len(got) != 3 || got["shop.example.com"] || got["kim.example.net"] {
 		t.Fatalf("admin list: %v", got)
+	}
+
+	// The parking page names only the agency's parked domains to it.
+	pages := func(cookie *http.Cookie) []string {
+		t.Helper()
+
+		rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/status-pages", cookie: cookie})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("pages: %d %s", rec.Code, rec.Body)
+		}
+
+		var out pageListJSON
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+
+		var all []string
+		for _, p := range out.Pages {
+			all = append(all, p.Parked...)
+		}
+
+		slices.Sort(all)
+
+		return all
+	}
+
+	if got := pages(ada); !slices.Equal(got, []string{"new.example.org", "shop.example.com"}) {
+		t.Fatalf("pages for the agency: %v", got)
+	}
+
+	if got := pages(c); len(got) != 3 {
+		t.Fatalf("pages for the admin: %v", got)
 	}
 
 	// The admin's parked domain does not exist for the agency.

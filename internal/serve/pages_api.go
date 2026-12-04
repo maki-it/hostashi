@@ -185,12 +185,68 @@ func readPart(p *multipart.Part) ([]byte, error) {
 	return b, nil
 }
 
+// pageUsers returns a filter for the sites and parked domains a page lists:
+// only those the principal reaches, so a page does not name other
+// accounts' sites or parked domains (ADR-0088 addendum 1).
+func (a authn) pageUsers(r *http.Request, p auth.Principal, svc *hosting.Service) (func(pageJSON) pageJSON, error) {
+	sees, err := a.siteFilter(r, p)
+	if err != nil {
+		return nil, err
+	}
+
+	var parked func(string) bool
+
+	switch owner := parkOwner(p); {
+	case p.SiteLimited():
+		// Parked domains belong to no site.
+		parked = func(string) bool { return false }
+	case owner != 0:
+		own, err := svc.ParkedDomainsOf(r.Context(), owner)
+		if err != nil {
+			return nil, err
+		}
+
+		mine := make(map[string]bool, len(own))
+		for _, x := range own {
+			mine[x.Domain] = true
+		}
+
+		parked = func(d string) bool { return mine[d] }
+	}
+
+	if sees == nil && parked == nil {
+		return func(j pageJSON) pageJSON { return j }, nil
+	}
+
+	keep := func(in []string, ok func(string) bool) []string {
+		if ok == nil {
+			return in
+		}
+
+		out := []string{}
+
+		for _, x := range in {
+			if ok(x) {
+				out = append(out, x)
+			}
+		}
+
+		return out
+	}
+
+	return func(j pageJSON) pageJSON {
+		j.Sites, j.Parked = keep(j.Sites, sees), keep(j.Parked, parked)
+
+		return j
+	}, nil
+}
+
 // registerPages adds the routes of the maintenance and parking pages and
 // of a site's maintenance (ADR-0027).
 func registerPages(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logger) {
 	mux.Op("GET /api/v1/status-pages", openapi.Operation{
 		ID: "listStatusPages", Tag: "pages", Summary: "List the maintenance and parking pages", Out: pageListJSON{},
-	}, a.allow("pages:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+	}, a.allow("pages:read", func(w http.ResponseWriter, r *http.Request, pr auth.Principal) {
 		pages, err := svc.Pages(r.Context())
 		if err != nil {
 			pageFail(log, w, err, "list pages")
@@ -198,9 +254,16 @@ func registerPages(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 			return
 		}
 
+		only, err := a.pageUsers(r, pr, svc)
+		if err != nil {
+			a.fail(w, err, "list pages")
+
+			return
+		}
+
 		out := make([]pageJSON, 0, len(pages))
 		for _, p := range pages {
-			out = append(out, toPageJSON(p))
+			out = append(out, only(toPageJSON(p)))
 		}
 
 		writeJSON(w, http.StatusOK, pageListJSON{Pages: out})
@@ -208,7 +271,7 @@ func registerPages(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 
 	mux.Op("GET /api/v1/status-pages/{id}", openapi.Operation{
 		ID: "getStatusPage", Tag: "pages", Summary: "Get a maintenance or parking page", Out: pageJSON{},
-	}, a.allow("pages:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+	}, a.allow("pages:read", func(w http.ResponseWriter, r *http.Request, pr auth.Principal) {
 		p, err := svc.Page(r.Context(), r.PathValue("id"))
 		if err != nil {
 			pageFail(log, w, err, "get page")
@@ -216,7 +279,14 @@ func registerPages(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 			return
 		}
 
-		writeJSON(w, http.StatusOK, toPageJSON(p))
+		only, err := a.pageUsers(r, pr, svc)
+		if err != nil {
+			a.fail(w, err, "get page")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, only(toPageJSON(p)))
 	}))
 
 	mux.Op("POST /api/v1/status-pages", openapi.Operation{

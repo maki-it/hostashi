@@ -149,6 +149,7 @@ Per-grant permissions, custom roles, agencies who create users or grant sites to
 - Migration `0085`, store (`Parked.Owner`, owner on insert and in `ParkSiteDomains`, kept by `ReinsertParked` and on updates; a write limited to an owner refuses a row of someone else in the same transaction).
 - authz: the three actions get the agency; the route matrix test covers an agency with its own, a foreign and a server-wide parked domain.
 - serve: every parked route checks the owner for agencies (one wrapper, also for the certificate routes); the list is filtered; the OpenAPI document gets the owner as `mine` (boolean) on a parked domain, so the panel can mark it without exposing other accounts' ids.
+- The status pages list names the sites and parked domains that use a page. For agencies and users it names only their granted sites and own parked domains; until now it named all of them to everyone [V: `registerPages`, found while doing this].
 - hosting: the claim check above, with tests for an agency's own, a foreign and a server-wide parked domain, and for admins and managers.
 - Panel: the "Parked domains" page and the "Delete and park domains" button for agencies; the overview hints about parked domains for its own. Screenshots first (German and English, light and dark).
 - Docs: the roles table and the parked-domains page say what an agency may do.
