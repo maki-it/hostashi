@@ -53,7 +53,7 @@ type Backups interface {
 	// Restore starts restoring a snapshot of a site into a new directory
 	// in the home of target (empty: the site itself); GetRestore reports
 	// how it goes.
-	Restore(ctx context.Context, site, snapshot, target string) (agentapi.BackupRestore, error)
+	Restore(ctx context.Context, req agentapi.BackupRestoreRequest) (agentapi.BackupRestore, error)
 	GetRestore(ctx context.Context, id string) (agentapi.BackupRestore, error)
 	// SiteRun starts a backup of one site on demand; GetSiteRun reports
 	// how it goes (ADR-0008 addendum 1).
@@ -61,7 +61,7 @@ type Backups interface {
 	GetSiteRun(ctx context.Context, id string) (agentapi.BackupSiteRun, error)
 	// Import reads a dump below a site's home into a database (the
 	// agent's db.import); ImportJob reports how it goes.
-	Import(ctx context.Context, database, path string) (agentapi.DBJob, error)
+	Import(ctx context.Context, database, path string, replace bool) (agentapi.DBJob, error)
 	ImportJob(ctx context.Context, id string) (agentapi.DBJob, error)
 }
 
@@ -152,8 +152,8 @@ func (b RPCBackups) Exclude(ctx context.Context, req agentapi.BackupExcludeReque
 }
 
 // Restore implements Backups.
-func (b RPCBackups) Restore(ctx context.Context, site, snapshot, target string) (agentapi.BackupRestore, error) {
-	return agentapi.BackupRestoreStart.Call(ctx, b.C, agentapi.BackupRestoreRequest{Site: site, Snapshot: snapshot, Target: target})
+func (b RPCBackups) Restore(ctx context.Context, req agentapi.BackupRestoreRequest) (agentapi.BackupRestore, error) {
+	return agentapi.BackupRestoreStart.Call(ctx, b.C, req)
 }
 
 // GetRestore implements Backups.
@@ -172,8 +172,8 @@ func (b RPCBackups) GetSiteRun(ctx context.Context, id string) (agentapi.BackupS
 }
 
 // Import implements Backups.
-func (b RPCBackups) Import(ctx context.Context, database, path string) (agentapi.DBJob, error) {
-	return agentapi.DBImport.Call(ctx, b.C, agentapi.DBDumpRequest{Database: database, Path: path})
+func (b RPCBackups) Import(ctx context.Context, database, path string, replace bool) (agentapi.DBJob, error) {
+	return agentapi.DBImport.Call(ctx, b.C, agentapi.DBDumpRequest{Database: database, Path: path, Replace: replace})
 }
 
 // ImportJob implements Backups.
@@ -301,6 +301,18 @@ type hostKeyRequest struct {
 
 type restoreImportRequest struct {
 	Database string `json:"database"`
+	// Replace imports over the live database the dump was taken of, after
+	// a restore in place (ADR-0008 addendum 1); the database is emptied
+	// first.
+	Replace bool `json:"replace,omitempty"`
+}
+
+// restoreRequest is the optional body of a restore: in place or not.
+type restoreRequest struct {
+	// Replace restores in place: a safety snapshot first, then the files
+	// replace the live home; a dump then goes over the live database with
+	// the import and replace (ADR-0008 addendum 1).
+	Replace bool `json:"replace,omitempty"`
 }
 
 func backupFail(log *slog.Logger, w http.ResponseWriter, err error, what string) {
@@ -1000,7 +1012,7 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 			target = ""
 		}
 
-		res, err := b.Restore(r.Context(), req.Site, req.Snapshot, target)
+		res, err := b.Restore(r.Context(), agentapi.BackupRestoreRequest{Site: req.Site, Snapshot: req.Snapshot, Target: target})
 		if err != nil {
 			backupFail(log, w, err, "start restore")
 
@@ -1023,12 +1035,18 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 	registerSiteRuns(mux, a, b, aud, log)
 
 	// A restore writes a new directory restore-<time> into the site's
-	// home and never touches live files; it is still high-risk, because
-	// it puts old data back into reach of the site.
+	// home; it is high-risk, because it puts old data back into reach of
+	// the site. With replace it replaces the live files after a safety
+	// snapshot (ADR-0008 addendum 1).
 	mux.Op("POST /api/v1/sites/{name}/backups/{snapshot}/restore", openapi.Operation{
-		ID: "restoreSiteBackup", Tag: "backups", Summary: "Restore a snapshot into a new directory of the site", Out: agentapi.BackupRestore{}, Status: http.StatusAccepted,
-	}, a.allow("backups:restore", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
-		req := agentapi.BackupRestoreRequest{Site: r.PathValue("name"), Snapshot: r.PathValue("snapshot")}
+		ID: "restoreSiteBackup", Tag: "backups", Summary: "Restore a snapshot into a new directory of the site, or in place", In: restoreRequest{}, Out: agentapi.BackupRestore{}, Status: http.StatusAccepted,
+	}, a.allow("backups:restore", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		var in restoreRequest
+		if r.ContentLength != 0 && !decodeJSON(w, r, &in) {
+			return
+		}
+
+		req := agentapi.BackupRestoreRequest{Site: r.PathValue("name"), Snapshot: r.PathValue("snapshot"), Replace: in.Replace}
 		if req.Validate() != nil {
 			writeError(w, http.StatusNotFound, "not_found", "no such snapshot or restore")
 
@@ -1050,14 +1068,32 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 			return
 		}
 
-		res, err := b.Restore(r.Context(), req.Site, req.Snapshot, "")
+		res, err := b.Restore(r.Context(), req)
 		if err != nil {
 			backupFail(log, w, err, "start restore")
 
 			return
 		}
 
-		log.InfoContext(r.Context(), "restore started", "id", res.ID, "site", res.Site, "snapshot", res.Snapshot, "dir", res.Dir)
+		if aud != nil {
+			uid := p.User.ID
+			mode := "copy"
+
+			if res.Replace {
+				mode = "replace"
+			}
+
+			detail := map[string]string{"snapshot": res.Snapshot, "kind": res.Kind, "mode": mode, "restore": res.ID}
+			if res.Database != "" {
+				detail["database"] = res.Database
+			}
+
+			if err := aud.Audit(r.Context(), &uid, "backup.restore", res.Site, detail); err != nil {
+				log.ErrorContext(r.Context(), "audit log", "action", "backup.restore", "err", err)
+			}
+		}
+
+		log.InfoContext(r.Context(), "restore started", "id", res.ID, "site", res.Site, "snapshot", res.Snapshot, "dir", res.Dir, "replace", res.Replace)
 		writeJSON(w, http.StatusAccepted, res)
 	}))
 
@@ -1123,7 +1159,15 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 			writeError(w, http.StatusNotFound, "not_found", "no such database of this site")
 
 			return
-		case target.CreatedAt.Before(res.Created.Truncate(time.Second)):
+		case in.Replace && (!res.Replace || res.SafetySnapshot == ""):
+			writeError(w, http.StatusConflict, "not_in_place", "only a restore in place, with its safety snapshot, goes over the live database")
+
+			return
+		case in.Replace && (target.Name != res.Database || target.Server != store.LocalDBServer):
+			writeError(w, http.StatusConflict, "wrong_database", "a restore in place goes only over the database the dump was taken of, on this server")
+
+			return
+		case !in.Replace && target.CreatedAt.Before(res.Created.Truncate(time.Second)):
 			writeError(w, http.StatusConflict, "database_not_new", "import into a database created after the restore, never over existing data")
 
 			return
@@ -1159,7 +1203,7 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 
 			return
 		default:
-			job, err = b.Import(r.Context(), target.Name, res.Dir+"/"+file)
+			job, err = b.Import(r.Context(), target.Name, res.Dir+"/"+file, in.Replace)
 			if err != nil {
 				backupFail(log, w, err, "import restored dump")
 
@@ -1167,7 +1211,16 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 			}
 		}
 
-		log.InfoContext(r.Context(), "restored dump import started", "restore", res.ID, "database", target.Name, "job", job.ID)
+		if in.Replace && aud != nil {
+			uid := p.User.ID
+			detail := map[string]string{"restore": res.ID, "database": target.Name, "safetySnapshot": res.SafetySnapshot}
+
+			if err := aud.Audit(r.Context(), &uid, "backup.restore.database", res.Site, detail); err != nil {
+				log.ErrorContext(r.Context(), "audit log", "action", "backup.restore.database", "err", err)
+			}
+		}
+
+		log.InfoContext(r.Context(), "restored dump import started", "restore", res.ID, "database", target.Name, "job", job.ID, "replace", in.Replace)
 		writeJSON(w, http.StatusAccepted, job)
 	}))
 

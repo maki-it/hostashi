@@ -319,3 +319,42 @@ func TestDumpsDisabled(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+// An import that replaces the database empties it first: dropped and
+// created again, before the job user is made (ADR-0008 addendum 1).
+func TestImportReplacing(t *testing.T) {
+	e := newDumpEnv(t)
+
+	if err := os.WriteFile(filepath.Join(e.home, "a.sql"), []byte("CREATE TABLE t (i int);"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	j, err := e.m.StartImportReplacing("shop_wp", "a.sql", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if j = e.finish(t, j); j.State != agentapi.JobDone || e.tools.imported != "CREATE TABLE t (i int);" {
+		t.Fatalf("%+v imported %q", j, e.tools.imported)
+	}
+
+	if len(e.db.stmts) < 3 || e.db.stmts[0] != "DROP DATABASE IF EXISTS `shop_wp`" || e.db.stmts[1] != "CREATE DATABASE `shop_wp` CHARACTER SET utf8mb4" || !strings.HasPrefix(e.db.stmts[2], "CREATE USER ") {
+		t.Fatalf("statements:\n%s", strings.Join(e.db.stmts, "\n"))
+	}
+
+	// A plain import never drops anything.
+	e.db.stmts = nil
+
+	j, err = e.m.StartImport("shop_wp", "a.sql", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	e.finish(t, j)
+
+	for _, s := range e.db.stmts {
+		if strings.Contains(s, "DROP DATABASE") {
+			t.Fatalf("plain import dropped the database: %v", e.db.stmts)
+		}
+	}
+}

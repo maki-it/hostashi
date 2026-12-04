@@ -36,6 +36,9 @@ var (
 	// the site's disk limits (ADR-0015). The restore runs as root, which
 	// the quota does not stop, so it is checked before.
 	ErrNoSpace = errors.New("backup: the snapshot does not fit under the site's disk limits")
+	// ErrReplaceExternal refuses a restore in place of a database on an
+	// external server (ADR-0008 addendum 1, question 3).
+	ErrReplaceExternal = errors.New("backup: a database on an external server is restored as a copy only")
 )
 
 // Space is what a site may still write under its disk limits.
@@ -114,9 +117,17 @@ func (a *Agent) StartRestore(ctx context.Context, site, snapshot string) (Restor
 // than site is allowed only when site no longer exists (ADR-0074): the
 // snapshot of a deleted site goes into a site the administrator picks.
 func (a *Agent) StartRestoreInto(ctx context.Context, site, snapshot, target string) (Restore, error) {
-	if err := (agentapi.BackupRestoreRequest{Site: site, Snapshot: snapshot, Target: target}).Validate(); err != nil {
+	return a.StartRestoreRequest(ctx, agentapi.BackupRestoreRequest{Site: site, Snapshot: snapshot, Target: target})
+}
+
+// StartRestoreRequest is StartRestoreInto with the whole request, also a
+// restore in place (ADR-0008 addendum 1).
+func (a *Agent) StartRestoreRequest(ctx context.Context, req agentapi.BackupRestoreRequest) (Restore, error) {
+	if err := req.Validate(); err != nil {
 		return Restore{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
+
+	site, snapshot, target := req.Site, req.Snapshot, req.Target
 
 	if target == "" {
 		target = site
@@ -149,6 +160,17 @@ func (a *Agent) StartRestoreInto(ctx context.Context, site, snapshot, target str
 
 	if snap == nil {
 		return Restore{}, ErrSnapshotNotFound
+	}
+
+	if req.Replace && snap.Kind == KindDB {
+		local, err := a.localDatabase(site, snap.Database)
+		if err != nil {
+			return Restore{}, err
+		}
+
+		if !local {
+			return Restore{}, ErrReplaceExternal
+		}
 	}
 
 	source := ""
@@ -210,7 +232,7 @@ func (a *Agent) StartRestoreInto(ctx context.Context, site, snapshot, target str
 	now := time.Now().UTC()
 	r := Restore{
 		ID: hex.EncodeToString(id), Site: target, Source: source, Snapshot: snapshot, Kind: snap.Kind, Database: snap.Database,
-		Dir: RestoreDirPrefix + now.Format("20060102-150405"), State: agentapi.RestoreQueued, Created: now,
+		Dir: RestoreDirPrefix + now.Format("20060102-150405"), State: agentapi.RestoreQueued, Created: now, Replace: req.Replace,
 	}
 
 	if err := writeJSON(a.statusDir(), restoreFile(r.ID), r); err != nil {
@@ -264,6 +286,27 @@ func (a *Agent) siteHome(site string) (string, error) {
 	}
 
 	return "", ErrSnapshotNotFound
+}
+
+// localDatabase reports whether database is one of the site's databases
+// on this server's MariaDB.
+func (a *Agent) localDatabase(site, database string) (bool, error) {
+	all, err := Sites(a.stateDir(), owner())
+	if err != nil {
+		return false, err
+	}
+
+	for _, s := range all {
+		if s.Name == site {
+			for _, d := range s.Databases {
+				if d == database {
+					return true, nil
+				}
+			}
+		}
+	}
+
+	return false, nil
 }
 
 // restores reads every restore record, newest first.

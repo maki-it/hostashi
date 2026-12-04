@@ -2,7 +2,10 @@
 # One restore (ADR-0008, recommendation 7), started by the agent as
 # hostashi-restore@<id>.service. It reads one snapshot from the repository
 # and writes it into a new directory restore-<time> in the site's home,
-# owned by the site user. Live files are never written.
+# owned by the site user. A restore in place (ADR-0008 addendum 1) first
+# saves the site's home or database as a safety snapshot, and for files then
+# swaps the live entries of the home for the restored ones by renames inside
+# the home; a dump is imported over the live database by the agent after.
 #
 # Root is needed to read the secrets, to create the directory in a home
 # that is the site user's and to hand the files over to that user. The
@@ -16,7 +19,7 @@
 [Unit]
 Description=Hostashi restore %i
 Documentation=https://github.com/maki-it/hostashi
-After=network-online.target hostashi-agent.service
+After=network-online.target mariadb.service hostashi-agent.service
 Wants=network-online.target
 
 [Service]

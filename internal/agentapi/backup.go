@@ -690,6 +690,11 @@ type BackupRestoreRequest struct {
 	Site     string `json:"site"`
 	Snapshot string `json:"snapshot"` // the full 64-digit id
 	Target   string `json:"target,omitempty"`
+	// Replace restores in place (ADR-0008 addendum 1): a safety snapshot
+	// first, then files replace the live home, apart from the paths in
+	// RestoreKeptDirs; a dump is only extracted, and the panel imports it
+	// over the live database afterwards. Not for a deleted site's snapshot.
+	Replace bool `json:"replace,omitempty"`
 }
 
 // Validate checks the site names and the id's form.
@@ -708,8 +713,31 @@ func (r BackupRestoreRequest) Validate() error {
 		return errors.New("snapshot: must be the full id of 64 hex digits")
 	}
 
+	if r.Replace && r.Target != "" && r.Target != r.Site {
+		return errors.New("replace: only into the snapshot's own site")
+	}
+
 	return nil
 }
+
+// RestoreKeptDirs are the entries of a home that a restore in place leaves
+// as they are (ADR-0008 addendum 1): the site's SSH keys and the PHP
+// sessions, besides earlier restores (RestoreDirPrefix). Of the Git deploy
+// folder, RestoreKeptDeployDirs stay the live ones; the releases come from
+// the snapshot.
+var (
+	RestoreKeptDirs       = []string{".ssh", ".sessions"}
+	RestoreKeptDeployDirs = []string{DeployCacheDir, DeployResultsDir}
+)
+
+// ReplaceExternalMessage is the fixed message of a refused restore in
+// place of a database on an external server.
+const ReplaceExternalMessage = "a database on an external server is restored as a copy only"
+
+// RestoreSafetyTag marks the snapshot a restore in place takes before it
+// replaces anything. As an extra tag it puts the snapshot into a retention
+// group of its own, so a later backup on the same day cannot push it out.
+const RestoreSafetyTag = "reason:pre-restore"
 
 // States of a restore.
 const (
@@ -734,13 +762,17 @@ type BackupRestore struct {
 	// DumpFile is the name of a database dump in Dir once the restore
 	// ran: <database>.sql or, for PostgreSQL, <database>.dump. Empty for
 	// files and for restores made before it was recorded.
-	DumpFile string    `json:"dumpFile,omitempty"`
-	State    string    `json:"state"`
-	Created  time.Time `json:"created"`
-	Started  time.Time `json:"started,omitzero"`
-	Finished time.Time `json:"finished,omitzero"`
-	Files    int64     `json:"files"`
-	Bytes    int64     `json:"bytes"`
+	DumpFile string `json:"dumpFile,omitempty"`
+	// Replace: a restore in place; SafetySnapshot is the id of the
+	// snapshot taken before (ADR-0008 addendum 1).
+	Replace        bool      `json:"replace,omitempty"`
+	SafetySnapshot string    `json:"safetySnapshot,omitempty"`
+	State          string    `json:"state"`
+	Created        time.Time `json:"created"`
+	Started        time.Time `json:"started,omitzero"`
+	Finished       time.Time `json:"finished,omitzero"`
+	Files          int64     `json:"files"`
+	Bytes          int64     `json:"bytes"`
 	// Skipped counts entries a site directory cannot hold, such as device
 	// files; they are left out.
 	Skipped int64  `json:"skipped,omitempty"`
