@@ -79,7 +79,7 @@ Options **A, A, A** (restic source decided by Kim, 2026-11-19: the distribution'
 
 ## Addendum 1: site owners back up and restore their own sites (2026-12-04)
 
-**Status:** Proposed. Kim wants users to create backups of their sites and to restore them, and to see the backup state of their sites in the site list and on the site page (Kim, 2026-12-04). Kim decided that a restore may also replace the live site, with a safety backup before it (Kim, 2026-12-04, decision card).
+**Status:** Accepted (Kim, 2026-12-04, decision card, with the recommendations of the three questions). Kim wants users to create backups of their sites and to restore them, and to see the backup state of their sites in the site list and on the site page (Kim, 2026-12-04). Kim decided that a restore may also replace the live site, with a safety backup before it (Kim, 2026-12-04, decision card).
 
 **Context**
 
@@ -128,6 +128,6 @@ Options **A, A, A** (restic source decided by Kim, 2026-11-19: the distribution'
 
 **Open questions for Kim**
 
-1. Is 30 minutes per site between manual backups right for users and agencies, and should managers have the limit too? Recommendation: 30 minutes, for everyone except admins.
-2. Should the safety snapshot be optional ("I have my own backup")? Recommendation: no, always.
-3. Restore in place for databases on external servers (ADR-0041/0051) later? Recommendation: later, copy restore for them until someone needs it.
+1. ~~Is 30 minutes per site between manual backups right, and for whom?~~ Decided by Kim (2026-12-04): 30 minutes, for every role except admins.
+2. ~~Should the safety snapshot be optional?~~ Decided by Kim (2026-12-04): no, always.
+3. ~~Restore in place for databases on external servers?~~ Decided by Kim (2026-12-04): later; copy restore for them until then.
