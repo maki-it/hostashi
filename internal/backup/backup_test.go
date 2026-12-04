@@ -895,9 +895,13 @@ func TestRunParallelStopsOnCancel(t *testing.T) {
 	repo := &fakeRepo{hold: 20 * time.Millisecond}
 	r := &Runner{Repo: repo, Settings: settingsWithTarget(), Parallel: 2}
 
+	// The timer starts after the sites exist: creating 20 temporary
+	// directories can take longer than 30 ms on a busy runner, and then
+	// the run was canceled before its first item.
+	items := Plan(manySites(t, 20), nil)
+
 	time.AfterFunc(30*time.Millisecond, cancel)
 
-	items := Plan(manySites(t, 20), nil)
 	st := r.Run(ctx, items)
 
 	if st.OK || st.Error == "" {
