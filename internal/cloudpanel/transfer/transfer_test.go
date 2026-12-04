@@ -264,8 +264,162 @@ func other(fi fs.FileInfo) fs.FileInfo {
 
 	st2 := *st
 	st2.UID++
+	st2.GID++
 
 	return ownerInfo{fi, &st2}
+}
+
+// siteGID stands in for the site's group, so the test does not depend on
+// the group it runs in (group 0 never counts).
+const siteGID = 4242
+
+// regroup reports an entry in the site's group, owned by the site user or,
+// with mate, by another user: a file a site's extra SSH user uploaded on
+// CloudPanel.
+func regroup(fi fs.FileInfo, mate bool) fs.FileInfo {
+	st, ok := fi.Sys().(*sftp.FileStat)
+	if !ok {
+		panic("no sftp attributes")
+	}
+
+	st2 := *st
+	st2.GID = siteGID
+
+	if mate {
+		st2.UID++
+	}
+
+	return ownerInfo{fi, &st2}
+}
+
+// mates serves the root in the site's group and every entry below it as a
+// group mate's.
+type mates struct{ Remote }
+
+func (m mates) Lstat(p string) (fs.FileInfo, error) {
+	fi, err := m.Remote.Lstat(p)
+	if err != nil {
+		return nil, err
+	}
+
+	return regroup(fi, false), nil
+}
+
+func (m mates) ReadDir(p string) ([]fs.FileInfo, error) {
+	list, err := m.Remote.ReadDir(p)
+	for i, fi := range list {
+		list[i] = regroup(fi, true)
+	}
+
+	return list, err
+}
+
+type mateFile struct{ File }
+
+func (f mateFile) Stat() (fs.FileInfo, error) {
+	fi, err := f.File.Stat()
+	if err != nil {
+		return nil, err
+	}
+
+	return regroup(fi, true), nil
+}
+
+func (m mates) Open(p string) (File, error) {
+	file, err := m.Remote.Open(p)
+	if err != nil {
+		return file, err
+	}
+
+	return mateFile{file}, nil
+}
+
+func TestGroupMateFilesCopied(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+
+	write(t, filepath.Join(src, "index.html"), "i", 0o660)
+	write(t, filepath.Join(src, "assets/app.css"), "a", 0o640)
+	write(t, filepath.Join(src, "private"), "p", 0o600) // the group cannot read it
+	write(t, filepath.Join(src, "closed/x"), "x", 0o644)
+	write(t, filepath.Join(src, "listonly/y"), "y", 0o644)
+	must(t, os.Chmod(filepath.Join(src, "assets"), 0o770))
+	must(t, os.Chmod(filepath.Join(src, "closed"), 0o700))   // the group cannot enter it
+	must(t, os.Chmod(filepath.Join(src, "listonly"), 0o740)) // read but no search
+	t.Cleanup(func() {
+		_ = os.Chmod(filepath.Join(src, "closed"), 0o755)
+		_ = os.Chmod(filepath.Join(src, "listonly"), 0o755)
+	})
+
+	st := run(t, mates{remote(t)}, src, dst)
+	if st.Files != 2 || st.Dirs != 1 || st.Skipped != 3 {
+		t.Fatalf("%+v", st)
+	}
+
+	if got := read(t, filepath.Join(dst, "index.html")); got != "i" {
+		t.Fatalf("index.html = %q", got)
+	}
+
+	if got := read(t, filepath.Join(dst, "assets/app.css")); got != "a" {
+		t.Fatalf("assets/app.css = %q", got)
+	}
+
+	for _, n := range []string{"private", "closed", "listonly"} {
+		if _, err := os.Lstat(filepath.Join(dst, n)); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("%s copied: %v", n, err)
+		}
+	}
+}
+
+// statInfo is a bare entry with a mode and, unless nil, SFTP attributes.
+type statInfo struct {
+	mode fs.FileMode
+	st   *sftp.FileStat
+}
+
+func (s statInfo) Name() string       { return "x" }
+func (s statInfo) Size() int64        { return 0 }
+func (s statInfo) Mode() fs.FileMode  { return s.mode }
+func (s statInfo) ModTime() time.Time { return time.Time{} }
+func (s statInfo) IsDir() bool        { return s.mode.IsDir() }
+
+func (s statInfo) Sys() any {
+	if s.st == nil {
+		return nil
+	}
+
+	return s.st
+}
+
+func TestOwnerAllows(t *testing.T) {
+	site := owner{uid: 1001, gid: 1001}
+	info := func(uid, gid uint32, mode fs.FileMode) fs.FileInfo {
+		return statInfo{mode, &sftp.FileStat{UID: uid, GID: gid}}
+	}
+
+	cases := []struct {
+		name string
+		o    owner
+		fi   fs.FileInfo
+		want bool
+	}{
+		{"site user, private", site, info(1001, 1001, 0o600), true},
+		{"site user, other group", site, info(1001, 0, 0o600), true},
+		{"group mate, group read", site, info(1002, 1001, 0o640), true},
+		{"group mate, no group read", site, info(1002, 1001, 0o604), false},
+		{"group mate dir, read and search", site, info(1002, 1001, fs.ModeDir|0o750), true},
+		{"group mate dir, no search", site, info(1002, 1001, fs.ModeDir|0o740), false},
+		{"other user and group", site, info(1002, 1002, 0o644), false},
+		{"root file, other group", site, info(0, 0, 0o644), false},
+		{"root file, site group", site, info(0, 1001, 0o640), true},
+		{"site in group 0", owner{uid: 1001, gid: 0}, info(1002, 0, 0o644), false},
+		{"no attributes", site, statInfo{0o644, nil}, false},
+	}
+
+	for _, tc := range cases {
+		if got := tc.o.allows(tc.fi); got != tc.want {
+			t.Errorf("%s: allows = %v, want %v", tc.name, got, tc.want)
+		}
+	}
 }
 
 func (f foreign) ReadDir(p string) ([]fs.FileInfo, error) {
