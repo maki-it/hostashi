@@ -37,6 +37,20 @@ if ( ! class_exists( 'Hostashi_Page_Cache' ) ) {
 			add_action( 'customize_save_after', array( __CLASS__, 'mark' ) );
 			add_action( 'switch_theme', array( __CLASS__, 'mark' ) );
 			add_action( 'upgrader_process_complete', array( __CLASS__, 'mark' ) );
+			// Plugins and themes change what every page shows.
+			add_action( 'activated_plugin', array( __CLASS__, 'mark' ) );
+			add_action( 'deactivated_plugin', array( __CLASS__, 'mark' ) );
+			add_action( 'deleted_plugin', array( __CLASS__, 'mark' ) );
+			add_action( 'deleted_theme', array( __CLASS__, 'mark' ) );
+			// The file editor saves through Ajax, or through a form
+			// without JavaScript.
+			add_action( 'wp_ajax_edit-theme-plugin-file', array( __CLASS__, 'mark' ), 0 );
+			add_action( 'load-plugin-editor.php', array( __CLASS__, 'mark_post' ) );
+			add_action( 'load-theme-editor.php', array( __CLASS__, 'mark_post' ) );
+			// Settings pages: site title, reading, permalinks, and the
+			// settings of plugins that use options.php.
+			add_action( 'load-options.php', array( __CLASS__, 'mark_post' ) );
+			add_action( 'load-options-permalink.php', array( __CLASS__, 'mark_post' ) );
 			add_action( 'shutdown', array( __CLASS__, 'signal' ) );
 		}
 
@@ -59,6 +73,13 @@ if ( ! class_exists( 'Hostashi_Page_Cache' ) ) {
 
 		public static function mark() {
 			self::$changed = true;
+		}
+
+		// Only a sent form saves; opening the page changes nothing.
+		public static function mark_post() {
+			if ( isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] ) {
+				self::mark();
+			}
 		}
 
 		// Once per request, at its end.

@@ -24,6 +24,18 @@ func TestMUPlugin(t *testing.T) {
 		t.Fatal("license header missing")
 	}
 
+	// Kim (2026-12-04): plugin and theme changes empty the cache too.
+	for _, hook := range []string{
+		"transition_post_status", "switch_theme", "customize_save_after", "upgrader_process_complete",
+		"activated_plugin", "deactivated_plugin", "deleted_plugin", "deleted_theme",
+		"wp_ajax_edit-theme-plugin-file", "load-plugin-editor.php", "load-theme-editor.php",
+		"load-options.php", "load-options-permalink.php",
+	} {
+		if !bytes.Contains(got, []byte("add_action( '"+hook+"',")) {
+			t.Errorf("hook %s missing", hook)
+		}
+	}
+
 	for _, h := range []string{"", "home/blog", "/home/blog/", "/home/it's", `/home/a\b`, "/home/a\nb"} {
 		if _, err := MUPlugin(h); err == nil {
 			t.Errorf("home %q accepted", h)
