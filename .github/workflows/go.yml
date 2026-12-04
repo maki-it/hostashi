@@ -32,6 +32,7 @@ jobs:
       go: ${{ steps.filter.outputs.go }}
       installer: ${{ steps.filter.outputs.installer }}
       package: ${{ steps.filter.outputs.package }}
+      aptstats: ${{ steps.filter.outputs.aptstats }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,6 +48,7 @@ jobs:
             echo "go=true" >> "$GITHUB_OUTPUT"
             echo "installer=true" >> "$GITHUB_OUTPUT"
             echo "package=true" >> "$GITHUB_OUTPUT"
+            echo "aptstats=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # Markdown files never affect Go code, tests or the installer.
@@ -56,6 +58,23 @@ jobs:
           echo "go=$(match '(\.go$|^go\.(mod|sum)$|^\.golangci\.yml$|^(api|cmd|internal|packaging)/|^\.github/workflows/go\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "installer=$(match '(^go\.(mod|sum)$|^(api|cmd|internal|packaging)/|^\.github/workflows/go\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "package=$(match '(^\.goreleaser\.yaml$|^go\.(mod|sum)$|^(api|cmd|internal|packaging|web|tools/release-key|tools/runtimepins)/|^\.github/workflows/go\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "aptstats=$(match '(^tools/apt-stats/|^\.github/workflows/go\.yml$)')" >> "$GITHUB_OUTPUT"
+
+  # The installation counter of get.hostashi.com (ADR-0091); runs on the
+  # maintainer's server, not part of the package.
+  apt-stats:
+    needs: changes
+    if: needs.changes.outputs.aptstats == 'true'
+    name: apt-stats script
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: shellcheck
+        run: shellcheck -x tools/apt-stats/apt-stats.sh tools/apt-stats/test.sh
+      - name: Test
+        run: tools/apt-stats/test.sh
 
   test:
     needs: changes
