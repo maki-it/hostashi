@@ -13,6 +13,13 @@
 # DAY is YYYY-MM-DD in the server's time zone, default yesterday. A day that
 # is already in the CSV is not added again.
 #
+# After that it writes the whole CSV as JSON next to it (CSV_FILE with .json
+# instead of .csv, mode 0644) for the statistics page (ADR-0091 addendum 1):
+#   {"generated": "2026-12-05T00:30:00+01:00", "days": [{"day": "2026-12-04",
+#    "servers": 4, "installs": 1, "debs": {"1.25.0": 2}, "apt": {"3.0.3": 2}}]}
+# The file is written to a temporary name and renamed, so a reader never
+# sees half of it. apt-stats-publish.sh copies it into the site.
+#
 # Columns, all counts, never an address:
 #   day        the day
 #   servers    distinct client addresses with a GET of
@@ -39,8 +46,36 @@ shopt -s nullglob
 logs=("$LOG_DIR"/access.log*)
 [ ${#logs[@]} -gt 0 ] || { echo "apt-stats: no access.log in $LOG_DIR" >&2; exit 66; }
 
+# write_json turns the CSV into JSON. Keys and numbers are checked again,
+# so a hand-edited line cannot break the page.
+write_json() {
+  local json=${CSV%.csv}.json tmp
+  tmp=$(mktemp "$json.XXXXXX")
+  LC_ALL=C awk -F, -v generated="$(date --iso-8601=seconds)" '
+    function pairs(s,   n, i, a, kv, out, k) {
+      out = ""; k = 0
+      n = split(s, a, " ")
+      for (i = 1; i <= n; i++) {
+        if (split(a[i], kv, "=") != 2 || kv[1] !~ /^[0-9A-Za-z.~+-]+$/ || kv[2] !~ /^[0-9]+$/) continue
+        out = out (k++ ? ", " : "") "\"" kv[1] "\": " kv[2]
+      }
+      return "{" out "}"
+    }
+    BEGIN { printf "{\"generated\": \"%s\", \"days\": [", generated }
+    NR == 1 { next }
+    $1 !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/ || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ { next }
+    {
+      printf "%s\n  {\"day\": \"%s\", \"servers\": %d, \"installs\": %d, \"debs\": %s, \"apt\": %s}", (n++ ? "," : ""), $1, $2, $3, pairs($4), pairs($5)
+    }
+    END { print "\n]}" }
+  ' "$CSV" >"$tmp" || { rm -f "$tmp"; return 1; }
+  chmod 0644 "$tmp"
+  mv -f "$tmp" "$json"
+}
+
 if [ -f "$CSV" ] && cut -d, -f1 "$CSV" | grep -x "$DAY" >/dev/null; then
   echo "apt-stats: $DAY is already in $CSV"
+  write_json
   exit 0
 fi
 
@@ -85,4 +120,5 @@ if [ ! -s "$CSV" ]; then
   echo "day,servers,installs,debs,apt" >"$CSV"
 fi
 echo "$line" >>"$CSV"
+write_json
 echo "apt-stats: $line"
