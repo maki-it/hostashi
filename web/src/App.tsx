@@ -181,7 +181,7 @@ export function App() {
         {show("system") && <System />}
         {show("pools") && <Pools />}
         {show("firewall") && <Firewall query={route.query} onQuery={replaceQuery} />}
-        {show("parked") && <Parked query={route.query} onQuery={replaceQuery} />}
+        {show("parked") && <Parked query={route.query} onQuery={replaceQuery} agency={user.role === "agency"} />}
         {show("pages") && <Pages query={route.query} onQuery={replaceQuery} />}
         {show("users") && <Users me={user.username} query={route.query} onQuery={replaceQuery} />}
         {show("mail") && <Mail />}

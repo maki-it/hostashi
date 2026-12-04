@@ -166,12 +166,12 @@ func TestPanelDomainReserved(t *testing.T) {
 		t.Fatalf("domains changed: %+v %v", site, err)
 	}
 
-	if _, err := s.SetParked(ctx, 1, "cp.example.com", "", false); !errors.Is(err, ErrDomainReserved) {
+	if _, err := s.SetParked(ctx, 1, 0, "cp.example.com", "", false); !errors.Is(err, ErrDomainReserved) {
 		t.Fatalf("park the panel's name: %v", err)
 	}
 
 	// Other names of the same zone are fine.
-	if _, err := s.SetParked(ctx, 1, "www.cp.example.com", "", false); err != nil {
+	if _, err := s.SetParked(ctx, 1, 0, "www.cp.example.com", "", false); err != nil {
 		t.Fatal(err)
 	}
 }

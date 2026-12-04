@@ -46,6 +46,8 @@ export const groupLabel = (id: GroupID | null): string => (id ? i18n.t(`shell.na
 
 const all = ["admin", "manager", "agency", "user"] as const;
 const staff = ["admin", "manager"] as const;
+// Agencies reach their own parked domains (ADR-0088 addendum 1).
+const agencies = ["admin", "manager", "agency"] as const;
 const admin = ["admin"] as const;
 
 // The sidebar (ADR-0037) and the roles that see each page (ADR-0035, ADR-0088). The
@@ -57,7 +59,7 @@ export const navGroups: readonly NavGroup[] = [
     items: [
       { page: "sites", icon: Globe, roles: all },
       { page: "databases", icon: Database, roles: all },
-      { page: "parked", icon: Signpost, roles: staff },
+      { page: "parked", icon: Signpost, roles: agencies },
       { page: "pages", icon: Browser, roles: staff },
       { page: "limits", icon: Gauge, roles: staff },
       { page: "profiles", icon: Stack, roles: admin },

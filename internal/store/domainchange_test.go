@@ -44,7 +44,7 @@ func TestRedirectDomains(t *testing.T) {
 		t.Fatalf("take redirect domain: %v", err)
 	}
 
-	if _, _, err := s.PutParked(ctx, "old.example.com", 0, false, now); !errors.Is(err, ErrDomainTaken) {
+	if _, _, err := s.PutParked(ctx, "old.example.com", 0, 0, false, now); !errors.Is(err, ErrDomainTaken) {
 		t.Fatalf("park redirect domain: %v", err)
 	}
 
@@ -109,7 +109,7 @@ func TestDomainChange(t *testing.T) {
 		t.Fatalf("second change: %v", err)
 	}
 
-	if _, _, err := s.PutParked(ctx, "new.example.com", 0, false, now); !errors.Is(err, ErrDomainPending) {
+	if _, _, err := s.PutParked(ctx, "new.example.com", 0, 0, false, now); !errors.Is(err, ErrDomainPending) {
 		t.Fatalf("park pending name: %v", err)
 	}
 

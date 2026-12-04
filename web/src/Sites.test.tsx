@@ -1065,12 +1065,13 @@ describe("SitePage", () => {
     expect(screen.queryByText("Danger zone")).toBeNull();
   });
 
-  it("lets an agency change domains, disable and delete its site, but not park its domains", async () => {
+  it("lets an agency change domains, disable, delete and park its site", async () => {
     mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [blog] } } });
     const { unmount } = render(<PageHarness role="agency" />);
     expect(await screen.findByRole("button", { name: "Delete" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Disable site" })).toBeInTheDocument();
-    expect(screen.queryByText(/park/i)).toBeNull();
+    // Its parked domains are its own (ADR-0088 addendum 1).
+    expect(screen.getByRole("button", { name: "Delete and park domains" })).toBeInTheDocument();
     unmount();
 
     render(<PageHarness tab="domains" role="agency" />);

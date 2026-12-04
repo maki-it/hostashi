@@ -6226,6 +6226,9 @@
           "domain": {
             "type": "string"
           },
+          "mine": {
+            "type": "boolean"
+          },
           "page": {
             "type": "string"
           },
@@ -6240,6 +6243,7 @@
         "required": [
           "createdAt",
           "domain",
+          "mine",
           "page",
           "tls",
           "updatedAt"

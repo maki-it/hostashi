@@ -17,11 +17,11 @@ func TestParkedDomainWithHTTPS(t *testing.T) {
 	s, ag, st := newService(t)
 	ctx := t.Context()
 
-	if _, err := s.SetParked(ctx, 1, "soon.example.net", "", true); !errors.Is(err, ErrNoTLS) {
+	if _, err := s.SetParked(ctx, 1, 0, "soon.example.net", "", true); !errors.Is(err, ErrNoTLS) {
 		t.Fatalf("https without issuer: %v", err)
 	}
 
-	p, err := s.SetParked(ctx, 1, "Soon.Example.NET", "", false)
+	p, err := s.SetParked(ctx, 1, 0, "Soon.Example.NET", "", false)
 	if err != nil || p.Domain != "soon.example.net" || p.TLS {
 		t.Fatalf("%+v %v", p, err)
 	}
@@ -34,7 +34,7 @@ func TestParkedDomainWithHTTPS(t *testing.T) {
 	s.now = func() time.Time { return time.Unix(0, 0).Add(1000 * 24 * time.Hour) }
 	s.EnableTLS(&fakeIssuer{validDays: 1090})
 
-	if _, err := s.SetParked(ctx, 1, "soon.example.net", "", true); err != nil {
+	if _, err := s.SetParked(ctx, 1, 0, "soon.example.net", "", true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -59,7 +59,7 @@ func TestParkedDomainWithHTTPS(t *testing.T) {
 	}
 
 	// A site's domain cannot be parked.
-	if _, err := s.SetParked(ctx, 1, "soon.example.net", "", false); !errors.Is(err, ErrDomainTaken) {
+	if _, err := s.SetParked(ctx, 1, 0, "soon.example.net", "", false); !errors.Is(err, ErrDomainTaken) {
 		t.Fatalf("site domain: %v", err)
 	}
 
@@ -83,17 +83,17 @@ func TestParkedDomainPagesAndFailures(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := s.SetParked(ctx, 1, "a.example.net", maint.ID, false); !errors.Is(err, ErrInvalid) {
+	if _, err := s.SetParked(ctx, 1, 0, "a.example.net", maint.ID, false); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("maintenance page: %v", err)
 	}
 
 	for _, bad := range []string{"localhost", "a.example.net;", "1.2.3.4"} {
-		if _, err := s.SetParked(ctx, 1, bad, "", false); !errors.Is(err, ErrInvalid) {
+		if _, err := s.SetParked(ctx, 1, 0, bad, "", false); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%q: %v", bad, err)
 		}
 	}
 
-	if _, err := s.SetParked(ctx, 1, "a.example.net", park.ID, false); err != nil {
+	if _, err := s.SetParked(ctx, 1, 0, "a.example.net", park.ID, false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -113,7 +113,7 @@ func TestParkedDomainPagesAndFailures(t *testing.T) {
 	// The agent refuses: nothing changes.
 	ag.webErr = &agentrpc.Error{Code: agentrpc.CodeInternal, Message: "nginx down"}
 
-	if _, err := s.SetParked(ctx, 1, "b.example.net", "", false); err == nil {
+	if _, err := s.SetParked(ctx, 1, 0, "b.example.net", "", false); err == nil {
 		t.Fatal("park succeeded although the agent refused")
 	}
 
@@ -121,7 +121,7 @@ func TestParkedDomainPagesAndFailures(t *testing.T) {
 		t.Fatalf("failed park stored: %v", err)
 	}
 
-	if err := s.DeleteParked(ctx, 1, "a.example.net"); err == nil {
+	if err := s.DeleteParked(ctx, 1, 0, "a.example.net"); err == nil {
 		t.Fatal("delete succeeded although the agent refused")
 	}
 
@@ -131,11 +131,11 @@ func TestParkedDomainPagesAndFailures(t *testing.T) {
 
 	ag.webErr = nil
 
-	if err := s.DeleteParked(ctx, 1, "a.example.net"); err != nil || len(ag.web.Parked) != 0 {
+	if err := s.DeleteParked(ctx, 1, 0, "a.example.net"); err != nil || len(ag.web.Parked) != 0 {
 		t.Fatalf("%v %+v", err, ag.web.Parked)
 	}
 
-	if err := s.DeleteParked(ctx, 1, "a.example.net"); !errors.Is(err, ErrParkedNotFound) {
+	if err := s.DeleteParked(ctx, 1, 0, "a.example.net"); !errors.Is(err, ErrParkedNotFound) {
 		t.Fatalf("delete twice: %v", err)
 	}
 }
@@ -149,7 +149,7 @@ func TestFailedSiteChangesParkAgain(t *testing.T) {
 	s.now = func() time.Time { return time.Unix(0, 0).Add(1000 * 24 * time.Hour) }
 	s.EnableTLS(&fakeIssuer{validDays: 1090})
 
-	if _, err := s.SetParked(ctx, 1, "soon.example.net", "", true); err != nil {
+	if _, err := s.SetParked(ctx, 1, 0, "soon.example.net", "", true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -502,4 +502,106 @@ func TestDeleteAndParkWithoutHTTPS(t *testing.T) {
 func parkClock(s *Service) {
 	now := time.Unix(0, 0).Add(1000 * 24 * time.Hour)
 	s.now = func() time.Time { return now }
+}
+
+// TestAgencyParkedDomains checks parked domains of an agency (ADR-0088
+// addendum 1): it parks its own, changes and removes only those, and takes
+// only those into a site; admins and managers take any.
+func TestAgencyParkedDomains(t *testing.T) {
+	s, _, st := newService(t)
+	ctx := t.Context()
+
+	ids := map[string]int64{}
+
+	for _, u := range []struct{ name, role string }{{"agency", "agency"}, {"other", "agency"}, {"mgr", "manager"}, {"cust", "user"}} {
+		if err := st.RawExec(ctx, `INSERT INTO users (username, role) VALUES (?, ?)`, u.name, u.role); err != nil {
+			t.Fatal(err)
+		}
+
+		x, err := st.UserByUsername(ctx, u.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		ids[u.name] = x.ID
+	}
+
+	agency := ids["agency"]
+
+	// A site of the agency, deleted and parked by it.
+	if _, err := s.Create(ctx, agency, CreateRequest{Name: "shop", Domains: []string{"shop.example.com", "old.example.com"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.DeleteAndPark(ctx, agency, "shop", ParkRequest{Domains: []string{"shop.example.com", "old.example.com"}, Confirm: "shop", Owner: agency}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.SetParked(ctx, agency, agency, "new.example.com", "", false); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.SetParked(ctx, 1, 0, "kim.example.net", "", false); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.SetParked(ctx, ids["other"], ids["other"], "other.example.net", "", false); err != nil {
+		t.Fatal(err)
+	}
+
+	mine, err := s.ParkedDomainsOf(ctx, agency)
+	if err != nil || len(mine) != 3 {
+		t.Fatalf("own: %+v %v", mine, err)
+	}
+
+	// Others' parked domains do not exist for the agency.
+	for _, d := range []string{"kim.example.net", "other.example.net"} {
+		if _, err := s.SetParked(ctx, agency, agency, d, "", false); !errors.Is(err, ErrParkedNotFound) {
+			t.Errorf("change %s: %v", d, err)
+		}
+
+		if err := s.DeleteParked(ctx, agency, agency, d); !errors.Is(err, ErrParkedNotFound) {
+			t.Errorf("remove %s: %v", d, err)
+		}
+
+		if _, err := s.Create(ctx, agency, CreateRequest{Name: "grab", Domains: []string{d}}); !errors.Is(err, ErrDomainTaken) {
+			t.Errorf("site with %s: %v", d, err)
+		}
+	}
+
+	// Nor can a user take a parked domain, not even the agency's.
+	if _, err := s.Create(ctx, ids["cust"], CreateRequest{Name: "grab", Domains: []string{"new.example.com"}}); !errors.Is(err, ErrDomainTaken) {
+		t.Errorf("user: %v", err)
+	}
+
+	// An existing site of the agency cannot take one either.
+	if _, err := s.Create(ctx, agency, CreateRequest{Name: "blog", Domains: []string{"blog.example.com"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.SetDomains(ctx, agency, "blog", []string{"blog.example.com", "kim.example.net"}); !errors.Is(err, ErrDomainTaken) {
+		t.Errorf("add server-wide domain: %v", err)
+	}
+
+	// Its own: a domain goes to an existing site, another becomes a site.
+	if _, err := s.SetDomains(ctx, agency, "blog", []string{"blog.example.com", "old.example.com"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.Create(ctx, agency, CreateRequest{Name: "shop2", Domains: []string{"shop.example.com"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.DeleteParked(ctx, agency, agency, "new.example.com"); err != nil {
+		t.Fatal(err)
+	}
+
+	if mine, _ := s.ParkedDomainsOf(ctx, agency); len(mine) != 0 {
+		t.Fatalf("left: %+v", mine)
+	}
+
+	// A manager takes a parked domain of anyone.
+	if _, err := s.Create(ctx, ids["mgr"], CreateRequest{Name: "kim", Domains: []string{"kim.example.net", "other.example.net"}}); err != nil {
+		t.Fatal(err)
+	}
 }

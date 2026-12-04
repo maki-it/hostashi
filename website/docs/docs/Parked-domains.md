@@ -9,9 +9,17 @@ A parked domain is a domain without a site. The web server answers every request
 
 A domain is either parked or belongs to a site, never both.
 
+## Parked domains of an agency
+
+An agency sees only its own parked domains: those it parked itself, directly or by deleting one of its sites. It changes, removes and turns into a site only those. The other parked domains of the server do not show up for it, and it cannot add them to its sites; that answers "domain taken". Admins and managers see every parked domain, and a domain an agency parked stays the agency's when they change it. If the agency's account is removed, its parked domains stay parked and belong to the server.
+
+An agency chooses from the server's parking pages but cannot add its own; the admin manages them under **Maintenance pages**.
+
+![The parked domains of an agency](images/parked-agency.png)
+
 ## Park a domain
 
-**For:** admins and managers.
+**For:** admins, managers and agencies.
 { .hs-for }
 
 1. Open **Parked domains** and choose **Park a domain**.
@@ -21,7 +29,7 @@ The built-in parking page is used unless you choose one of your own under **Main
 
 ## Make a site of a parked domain
 
-**For:** admins and managers.
+**For:** admins, managers and agencies.
 { .hs-for }
 
 1. Open **Parked domains**. In the domain's row, choose the globe button **Make a site**, or open the domain and use **Make a site** there.
@@ -32,7 +40,7 @@ The parking page ends when the site is live. The site gets its own certificate; 
 
 ## Delete a site and park its domains
 
-**For:** admins and managers.
+**For:** admins, managers and agencies.
 { .hs-for }
 
 This deletes the site with its files, databases, cron jobs and SSH logins, like **Delete**, and parks the domains you choose in the same step, so they keep answering.
@@ -48,6 +56,6 @@ If deleting stops halfway, for example because the server could not remove the s
 
 ## API
 
-- `GET /api/v1/parked-domains`, `GET`/`PUT`/`DELETE /api/v1/parked-domains/{domain}`
+- `GET /api/v1/parked-domains`, `GET`/`PUT`/`DELETE /api/v1/parked-domains/{domain}`. For an agency, the list holds its own domains only (`"mine": true`), and any other domain answers `404`. A token limited to some sites cannot reach parked domains.
 - Make a site: `POST /api/v1/sites` with the parked domain in `domains`.
 - Delete and park: `POST /api/v1/sites/{name}/park` with `{"domains": ["example.com"], "page": "", "tls": true, "confirm": "<name>"}`. A token needs the scopes `sites:delete` and `sites.maintenance:write`.

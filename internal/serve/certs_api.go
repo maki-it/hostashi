@@ -73,6 +73,9 @@ type certTarget struct {
 	// a value of the JSON the change routes answer with.
 	tag, noun string
 	out       any
+	// guard replaces authn.allow, for targets with a check of their own
+	// (parked domains of an agency, ADR-0088 addendum 1).
+	guard func(authz.Action, func(http.ResponseWriter, *http.Request, auth.Principal)) http.HandlerFunc
 }
 
 type csrJSON struct {
@@ -108,7 +111,12 @@ func (t certTarget) op(verb, what, summary string, in, out any) openapi.Operatio
 
 // registerCertRoutes adds the certificate routes below prefix (ADR-0039).
 func registerCertRoutes(mux *routeMux, a authn, prefix string, readAction, writeAction authz.Action, t certTarget, log *slog.Logger) {
-	mux.Op("GET "+prefix+"/certificate", t.op("get", "Certificate", "Get the live certificate and a pending CSR", nil, certInfoJSON{}), a.allow(readAction, func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+	allow := a.allow
+	if t.guard != nil {
+		allow = t.guard
+	}
+
+	mux.Op("GET "+prefix+"/certificate", t.op("get", "Certificate", "Get the live certificate and a pending CSR", nil, certInfoJSON{}), allow(readAction, func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
 		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
 		defer cancel()
 
@@ -124,7 +132,7 @@ func registerCertRoutes(mux *routeMux, a authn, prefix string, readAction, write
 
 	// Uploads an own certificate. Without "key", the key of the last CSR
 	// is used. The key is passed to the agent and not kept by the panel.
-	mux.Op("PUT "+prefix+"/certificate", t.op("upload", "Certificate", "Upload an own certificate", certUploadRequest{}, t.out), a.allow(writeAction, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	mux.Op("PUT "+prefix+"/certificate", t.op("upload", "Certificate", "Upload an own certificate", certUploadRequest{}, t.out), allow(writeAction, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 		var in certUploadRequest
 		if !decodeJSONLimit(w, r, &in, maxCertBody) {
 			return
@@ -157,7 +165,7 @@ func registerCertRoutes(mux *routeMux, a authn, prefix string, readAction, write
 
 	if t.del != nil {
 		// Only with HTTPS off: nothing serves HTTPS without a certificate.
-		mux.Op("DELETE "+prefix+"/certificate", t.op("delete", "Certificate", "Remove the own certificate (HTTPS off only)", nil, t.out), a.allow(writeAction, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		mux.Op("DELETE "+prefix+"/certificate", t.op("delete", "Certificate", "Remove the own certificate (HTTPS off only)", nil, t.out), allow(writeAction, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 			ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
 			defer cancel()
 
@@ -173,7 +181,7 @@ func registerCertRoutes(mux *routeMux, a authn, prefix string, readAction, write
 	}
 
 	// Creates a key on the server and returns a CSR for the names.
-	mux.Op("POST "+prefix+"/csr", t.op("create", "CSR", "Create a key and a certificate signing request", nil, csrJSON{}), a.allow(writeAction, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	mux.Op("POST "+prefix+"/csr", t.op("create", "CSR", "Create a key and a certificate signing request", nil, csrJSON{}), allow(writeAction, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
 		defer cancel()
 
@@ -187,7 +195,7 @@ func registerCertRoutes(mux *routeMux, a authn, prefix string, readAction, write
 		writeJSON(w, http.StatusOK, csrJSON{CSR: csr})
 	}))
 
-	mux.Op("PUT "+prefix+"/source", t.op("set", "TLSSource", "Choose Let's Encrypt or an own certificate", certSourceRequest{}, t.out), a.allow(writeAction, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	mux.Op("PUT "+prefix+"/source", t.op("set", "TLSSource", "Choose Let's Encrypt or an own certificate", certSourceRequest{}, t.out), allow(writeAction, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 		var in certSourceRequest
 		if !decodeJSON(w, r, &in) {
 			return
@@ -204,7 +212,7 @@ func registerCertRoutes(mux *routeMux, a authn, prefix string, readAction, write
 	}))
 
 	if t.challenge != nil {
-		mux.Op("PUT "+prefix+"/challenge", t.op("set", "TLSChallenge", "Choose HTTP-01 or DNS-01 for Let's Encrypt", certChallengeRequest{}, t.out), a.allow(t.challengeAction, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		mux.Op("PUT "+prefix+"/challenge", t.op("set", "TLSChallenge", "Choose HTTP-01 or DNS-01 for Let's Encrypt", certChallengeRequest{}, t.out), allow(t.challengeAction, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 			var in certChallengeRequest
 			if !decodeJSON(w, r, &in) {
 				return
@@ -227,7 +235,7 @@ func registerCertRoutes(mux *routeMux, a authn, prefix string, readAction, write
 
 	// Asks for a new Let's Encrypt certificate now; it comes in the
 	// background like the first one.
-	mux.Op("POST "+prefix+"/renew", t.op("renew", "Certificate", "Ask for a new Let's Encrypt certificate now", nil, t.out), a.allow(writeAction, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	mux.Op("POST "+prefix+"/renew", t.op("renew", "Certificate", "Ask for a new Let's Encrypt certificate now", nil, t.out), allow(writeAction, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 		out, err := t.renew(r.Context(), r, p.User.ID)
 		if err != nil {
 			t.fail(log, w, err, "renew certificate")
@@ -278,12 +286,14 @@ func registerCerts(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 	}, log)
 
 	park := func(r *http.Request) string { return r.PathValue("domain") }
-	parkOut := func(p store.Parked, err error) (any, error) {
-		if err != nil {
-			return nil, err
-		}
+	parkOut := func(actor int64) func(p store.Parked, err error) (any, error) {
+		return func(p store.Parked, err error) (any, error) {
+			if err != nil {
+				return nil, err
+			}
 
-		return toParkedJSON(svc, p), nil
+			return toParkedJSON(svc, p, actor), nil
+		}
 	}
 
 	registerCertRoutes(mux, a, "/api/v1/parked-domains/{domain}/tls", "parked:read", "parked:write", certTarget{
@@ -291,21 +301,24 @@ func registerCerts(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 			return svc.ParkedCertDetails(ctx, park(r))
 		},
 		upload: func(ctx context.Context, r *http.Request, actor int64, in hosting.CertUpload) (any, error) {
-			return parkOut(svc.UploadParkedCert(ctx, actor, park(r), in))
+			return parkOut(actor)(svc.UploadParkedCert(ctx, actor, park(r), in))
 		},
 		csr: func(ctx context.Context, r *http.Request, actor int64) (string, error) {
 			return svc.ParkedCertCSR(ctx, actor, park(r))
 		},
 		source: func(ctx context.Context, r *http.Request, actor int64, src string) (any, error) {
-			return parkOut(svc.SetParkedTLSSource(ctx, actor, park(r), src))
+			return parkOut(actor)(svc.SetParkedTLSSource(ctx, actor, park(r), src))
 		},
 		renew: func(ctx context.Context, r *http.Request, actor int64) (any, error) {
-			return parkOut(svc.RenewParkedNow(ctx, actor, park(r)))
+			return parkOut(actor)(svc.RenewParkedNow(ctx, actor, park(r)))
 		},
 		del: func(ctx context.Context, r *http.Request, actor int64) (any, error) {
-			return parkOut(svc.DeleteParkedCert(ctx, actor, park(r)))
+			return parkOut(actor)(svc.DeleteParkedCert(ctx, actor, park(r)))
 		},
 		fail: pageFail, tag: "parked", noun: "Parked", out: parkedJSON{},
+		guard: func(action authz.Action, h func(http.ResponseWriter, *http.Request, auth.Principal)) http.HandlerFunc {
+			return a.allowParked(action, svc, log, h)
+		},
 	}, log)
 
 	panelOut := func(p hosting.PanelTLS, err error) (any, error) {

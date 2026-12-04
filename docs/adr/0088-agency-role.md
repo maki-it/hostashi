@@ -1,6 +1,6 @@
 # ADR-0088 An agency role between user and manager
 
-**Status:** Accepted (Kim, 2026-12-02). **Date drafted:** 2026-12-02. **Decides:** Kim. **Related:** ADR-0010 (v1 scope, no reseller), ADR-0018 (API, token scopes), ADR-0029 (custom nginx snippets), ADR-0033 (hardening), ADR-0035 (users and roles), ADR-0048 (parked domains), ADR-0062 (Git deploy), ADR-0064 (malware scan), ADR-0070 (staging clones), ADR-0074 (backups of deleted sites), ADR-0076 (DNS-01), ADR-0084 (excluding a site from backups).
+**Status:** Accepted (Kim, 2026-12-02); addendum 1 Accepted (Kim, 2026-12-04). **Date drafted:** 2026-12-02. **Decides:** Kim. **Related:** ADR-0010 (v1 scope, no reseller), ADR-0018 (API, token scopes), ADR-0029 (custom nginx snippets), ADR-0033 (hardening), ADR-0035 (users and roles), ADR-0048 (parked domains), ADR-0062 (Git deploy), ADR-0064 (malware scan), ADR-0070 (staging clones), ADR-0074 (backups of deleted sites), ADR-0076 (DNS-01), ADR-0084 (excluding a site from backups).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
@@ -121,3 +121,40 @@ Per-grant permissions, custom roles, agencies who create users or grant sites to
 2. May an agency create sites (which would then be granted to it automatically)? **Decided (Kim, 2026-12-02): yes, up to a maximum number of sites per account that an admin sets.**
 3. May an agency delete its granted sites? **Decided (Kim, 2026-12-02): yes**; the deleted site's backups stay for Kim (ADR-0074).
 4. May an agency (and a manager) exclude its granted sites from backups (ADR-0084)? **Decided (Kim, 2026-12-02): yes**; the exclusion shows on the site and on the admins' backup page, and lands in the audit log.
+
+## Addendum 1: agencies park their own domains (2026-12-04)
+
+**Status:** Accepted (Kim, 2026-12-04). Kim wants agencies to park their sites' domains and to make a parked domain a site again (Kim, 2026-12-04).
+
+**Context**
+
+- Today parking is a manager right: `parked:read`, `parked:write` and `sites:park` are for admins and managers only, because parked domains are server-wide [V: `internal/authz/authz.go`, table above]. An agency who deletes a customer's site cannot keep its domains answering with a parking page, and cannot turn them back into a site later.
+- A parked domain has no owner: `parked_domains` has no user column [V: migration `0014`]. Every parked domain looks the same to the panel.
+- Adding a domain to a site silently ends its parking [V: `store.insertDomains`]. An agency may add domains to its sites (`sites.domains:write`) and create sites (`sites:create`), so today it can already take over any parked domain of the server, including one Kim parked for a customer of their own [V: no parked check in `hosting.Create` or `hosting.ChangeDomains`]. That is a gap independent of this request.
+
+**Decision**
+
+- **Owner of a parked domain.** Migration `0085` adds `parked_domains.owner INTEGER REFERENCES users (id) ON DELETE SET NULL`. NULL means server-wide, as every parked domain today. A domain an agency parks belongs to that agency; a domain an admin or manager parks is server-wide, also when they park a site that is granted to an agency. If the agency account is removed, its parked domains become server-wide. Admins and managers can change an agency's parked domain like any other; it stays the agency's.
+- **What an agency may do with parked domains**, through the existing routes and actions (`parked:read`, `parked:write`, `sites:park` become agency actions too):
+  - "Delete and park domains" on its granted sites (ADR-0048), with the same checks and dialog as for a manager. The parked domains belong to it.
+  - Park a free domain directly. It may already add any free domain to its sites (risk above), so this claims nothing new; the domain belongs to it.
+  - See, change (page, HTTPS, own certificate) and remove only its own parked domains. Every other parked domain does not exist for it: lists leave it out, a request for it answers `404`, as for sites without a grant.
+  - "Make a site" from its own parked domain: the new-site form as today, within its maximum number of sites. The parking ends in the same transaction that adds the domain to the site, as today, and comes back if the site does not come up (ADR-0048).
+- **Closing the gap.** An agency (and a user) may add a parked domain to a site, new or existing, only if the parked domain is its own. A server-wide or another agency's parked domain answers `409 domain_taken`, as a domain of another site does. The check runs in `hosting.Create` and `hosting.ChangeDomains` for the actor, so every way in (panel, API, MCP, clone) goes through it. Admins and managers keep taking any parked domain.
+- **Tokens.** A token limited to some sites still cannot park or see parked domains (they belong to no site), as today. An agency's token without a site list may, within its scopes.
+- **Unchanged:** the parking pages are chosen from the server's pages, which every role may read already (`pages:read`); uploading pages stays with managers. Notifications, audit log entries (`parked.*`, `site.park`) and certificate renewal work as before.
+
+**Consequences**
+
+- Migration `0085`, store (`Parked.Owner`, owner on insert and in `ParkSiteDomains`, kept by `ReinsertParked` and on updates; a write limited to an owner refuses a row of someone else in the same transaction).
+- authz: the three actions get the agency; the route matrix test covers an agency with its own, a foreign and a server-wide parked domain.
+- serve: every parked route checks the owner for agencies (one wrapper, also for the certificate routes); the list is filtered; the OpenAPI document gets the owner as `mine` (boolean) on a parked domain, so the panel can mark it without exposing other accounts' ids.
+- The status pages list names the sites and parked domains that use a page. For agencies and users it names only their granted sites and own parked domains; until now it named all of them to everyone [V: `registerPages`, found while doing this].
+- hosting: the claim check above, with tests for an agency's own, a foreign and a server-wide parked domain, and for admins and managers.
+- Panel: the "Parked domains" page and the "Delete and park domains" button for agencies; the overview hints about parked domains for its own. Screenshots first (German and English, light and dark).
+- Docs: the roles table and the parked-domains page say what an agency may do.
+
+**Risks**
+
+- An agency still claims free names it may not own, now also as parked domains; same risk as in "Risks to name openly" above.
+- Existing parked domains stay server-wide; an agency does not get back domains it cannot see. Kim can hand one over only by unparking it and letting the agency park it again [A: rare enough not to need an "assign owner" control now].

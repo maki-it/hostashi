@@ -109,6 +109,15 @@ func (s *Service) ChangeDomains(ctx context.Context, actor int64, name string, r
 		return store.Site{}, nil, err
 	}
 
+	parked, err := s.parkedAmong(ctx, all)
+	if err != nil {
+		return store.Site{}, nil, err
+	}
+
+	if err := s.checkParkedClaim(ctx, actor, parked); err != nil {
+		return store.Site{}, nil, err
+	}
+
 	if site.State != store.SiteActive {
 		return store.Site{}, nil, ErrState
 	}

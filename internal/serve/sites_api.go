@@ -1052,7 +1052,7 @@ func registerSites(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 	mux.Op("POST /api/v1/sites/{name}/park", openapi.Operation{
 		ID: "deleteAndParkSite", Tag: "sites", Summary: "Delete a site and park its chosen domains", In: siteParkRequest{},
 	}, a.allow("sites:park", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
-		// Parked domains are server-wide: a token limited to some sites
+		// Parked domains belong to no site: a token limited to some sites
 		// may not make them.
 		if !alsoAllowed(w, p, "parked:write") {
 			return
@@ -1066,7 +1066,8 @@ func registerSites(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
 		defer cancel()
 
-		req := hosting.ParkRequest{Domains: in.Domains, Page: in.Page, TLS: in.TLS == nil || *in.TLS, Confirm: in.Confirm}
+		// An agency's parked domains belong to it (ADR-0088 addendum 1).
+		req := hosting.ParkRequest{Domains: in.Domains, Page: in.Page, TLS: in.TLS == nil || *in.TLS, Confirm: in.Confirm, Owner: parkOwner(p)}
 		if err := svc.DeleteAndPark(ctx, p.User.ID, r.PathValue("name"), req); err != nil {
 			pageFail(log, w, err, "delete and park site")
 

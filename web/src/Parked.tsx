@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { ArrowLeft, Globe, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { CertificateCard } from "./Certificate";
 import i18n from "./i18n";
@@ -32,7 +32,12 @@ type QueryProps = {
   query?: URLSearchParams;
   /** Replaces the query in the address without a new history entry. */
   onQuery?: (q: URLSearchParams) => void;
+  /** An agency sees its own parked domains only (ADR-0088 addendum 1). */
+  agency?: boolean;
 };
+
+// Whether an agency looks at the page: it cannot manage the parking pages.
+const AgencyView = createContext(false);
 
 const parkedHash = (q?: Record<string, string>) => formatHash({ page: "parked", ...(q ? { query: new URLSearchParams(q) } : {}) });
 
@@ -48,7 +53,16 @@ function httpsOf(t: ParkedTLS): HTTPS {
 
 // Parked lists the parked domains and parks new ones. A parked domain shows
 // a parking page on every path; it is dropped when a site takes the domain.
-export function Parked({ query = new URLSearchParams(), onQuery = () => undefined }: QueryProps) {
+export function Parked({ agency = false, ...props }: QueryProps) {
+  return (
+    <AgencyView.Provider value={agency}>
+      <ParkedView {...props} />
+    </AgencyView.Provider>
+  );
+}
+
+function ParkedView({ query = new URLSearchParams(), onQuery = () => undefined }: QueryProps) {
+  const agency = useContext(AgencyView);
   const { t } = useTranslation();
   const [parked, setList] = useState<ParkedDomain[] | null>(null);
   const [pages, setPages] = useState<StatusPage[]>([]);
@@ -282,7 +296,7 @@ export function Parked({ query = new URLSearchParams(), onQuery = () => undefine
     <>
       <PageHead
         title={t("parked.title")}
-        description={t("parked.description")}
+        description={t(agency ? "parked.agencyDescription" : "parked.description")}
         actions={
           <a className="ui-btn ui-btn-primary" href={parkedHash({ new: "1" })}>
             <Plus size={16} aria-hidden="true" />
@@ -342,9 +356,10 @@ function TLSNotice({ tls }: { tls: ParkedTLS }) {
 
 function PageSelect({ pages, value, onChange }: { pages: StatusPage[]; value: string; onChange: (v: string) => void }) {
   const { t } = useTranslation();
+  const agency = useContext(AgencyView);
   return (
     <div className="ui-narrow">
-      <Field label={t("parked.form.page")} hint={t("parked.form.pageHint")}>
+      <Field label={t("parked.form.page")} hint={t(agency ? "parked.form.pageHintAgency" : "parked.form.pageHint")}>
         <select className="ui-select" value={value} onChange={(e) => onChange(e.target.value)}>
           {pages.map((p) => (
             <option key={p.id} value={p.id}>

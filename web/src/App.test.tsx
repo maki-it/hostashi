@@ -451,14 +451,14 @@ describe("Roles", () => {
     expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Overview", "Sites", "Databases", "Backups"]);
   });
 
-  it("shows an agency the pages of a user, and no server page", async () => {
+  it("shows an agency the pages of a user and its parked domains, and no server page", async () => {
     const calls = mockFetch({
       ...noSetup,
       "GET /api/v1/auth/me": { body: { username: "ada", role: "agency", secondFactor: true, secondFactorRequired: true, siteQuota: { held: 0, max: 2 } } },
     });
     render(<App />);
     const nav = await screen.findByRole("navigation", { name: "Main" });
-    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Overview", "Sites", "Databases", "Backups"]);
+    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Overview", "Sites", "Databases", "Parked domains", "Backups"]);
     // Backups sits with the sites, not under Server.
     expect(within(nav).queryByText("Server")).toBeNull();
     expect(calls.some((c) => c.path === "/api/v1/backups")).toBe(false);
