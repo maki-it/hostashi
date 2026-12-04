@@ -3,7 +3,8 @@
 // Package servermon is the panel's side of service management and the
 // server dashboard (ADR-0052). It polls the agent's host.stats every
 // SampleEvery and services.status every ServicesEvery, keeps the 15 s tier
-// of the ring buffer in memory and the 5 min and 1 h tiers in SQLite, and
+// of the ring buffer in memory (and a copy in SQLite that a restart reads
+// back, ADR-0052 addendum 3) and the 5 min and 1 h tiers in SQLite, and
 // turns changes of the units into service events.
 package servermon
 
@@ -46,6 +47,9 @@ type Store interface {
 	PutHostSample(ctx context.Context, tier int, h store.HostSample) error
 	HostSamples(ctx context.Context, tier int, since time.Time) ([]store.HostSample, error)
 	PruneHostSamples(ctx context.Context, tier int, before time.Time) error
+	PutHostLiveSample(ctx context.Context, h store.HostSample) error
+	HostLiveSamples(ctx context.Context, since time.Time) ([]store.HostSample, error)
+	PruneLiveSamples(ctx context.Context, before time.Time) error
 }
 
 // CrashWindow is the span over which ServicePoll.Crashes counts crash
@@ -118,6 +122,7 @@ func (m *Monitor) log() *slog.Logger {
 
 // Run polls until ctx ends.
 func (m *Monitor) Run(ctx context.Context) {
+	m.Restore(ctx)
 	m.Sample(ctx)
 	m.SampleSites(ctx)
 	m.PollServices(ctx)
@@ -160,6 +165,12 @@ func (m *Monitor) Prune(ctx context.Context) {
 
 	if err := m.Store.PruneHostSamples(ctx, store.HostTier1h, now.Add(-Keep1h)); err != nil {
 		m.log().WarnContext(ctx, "servermon: prune samples", "err", err)
+	}
+
+	// One table for the server and the sites; a little more than the hour
+	// stays until the next prune, Restore and Series cut it to the hour.
+	if err := m.Store.PruneLiveSamples(ctx, now.Add(-time.Hour)); err != nil {
+		m.log().WarnContext(ctx, "servermon: prune live samples", "err", err)
 	}
 
 	m.pruneSites(ctx, now)

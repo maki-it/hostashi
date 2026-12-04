@@ -23,6 +23,8 @@ type SiteStore interface {
 	SiteSamples(ctx context.Context, tier int, site string, since time.Time) ([]store.SiteSample, error)
 	SiteTotals(ctx context.Context, tier int, since time.Time) ([]store.SiteTotal, error)
 	PruneSiteSamples(ctx context.Context, tier int, before time.Time) error
+	PutSiteLiveSamples(ctx context.Context, samples []store.SiteSample) error
+	SiteLiveSamples(ctx context.Context, since time.Time) (map[string][]store.SiteSample, error)
 }
 
 // sites holds the per-site tiers; the zero value is ready.
@@ -188,7 +190,7 @@ func (m *Monitor) SampleSites(ctx context.Context) {
 
 	cur := make(map[string]agentapi.SiteUsage, len(res.Sites))
 
-	var flush5, flush1 []store.SiteSample
+	var flush5, flush1, live []store.SiteSample
 
 	for _, u := range res.Sites {
 		cur[u.Name] = u
@@ -211,6 +213,8 @@ func (m *Monitor) SampleSites(ctx context.Context) {
 		}
 
 		s.ring[u.Name] = r
+
+		live = append(live, p)
 		flush5 = append(flush5, feedSite(s.b5, store.HostTier5m, p)...)
 		flush1 = append(flush1, feedSite(s.b1, store.HostTier1h, p)...)
 	}
@@ -226,6 +230,10 @@ func (m *Monitor) SampleSites(ctx context.Context) {
 
 	s.prev, s.prevAt = cur, at
 	m.mu.Unlock()
+
+	if err := m.SiteStore.PutSiteLiveSamples(ctx, live); err != nil {
+		m.log().WarnContext(ctx, "servermon: store site live samples", "err", err)
+	}
 
 	if err := m.SiteStore.PutSiteSamples(ctx, store.HostTier5m, flush5); err != nil {
 		m.log().WarnContext(ctx, "servermon: store site samples", "tier", store.HostTier5m, "err", err)

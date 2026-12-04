@@ -140,3 +140,25 @@ None left.
 - About 150 bytes more JSON per host row with two disks [E]; well under 1 MB in 30 days.
 - A pool on LVM or RAID is counted on its `dm-*` or `md*` device, which is what the file system sees. Partitions count their own I/O; on old kernels their busy time may be missing [A].
 - Tests: parsing `/proc/diskstats` (old and new field counts, broken lines), the device lookup with LVM and btrfs, rates with counter resets, tier averages and peaks, and the store round trip including old rows.
+
+## Addendum 3: keep the last hour across panel restarts
+
+**Status:** Accepted (Kim, 2026-12-04, decision card in the project thread). **Decides:** Kim. **Related:** ADR-0063 (resource usage per site, same 15 s tier), Addendum 1.
+
+### Context
+
+- The 15 s tier, which the 1 h charts of the dashboard and of each site and the 1 h ranking of sites show, lives in memory only [V: `internal/servermon`, `ring`]. Every panel restart (upgrade, reboot, crash) empties it, and the 1 h range says "No data yet" until new points come in, while 24 h still has data [V: Kim's screenshot after the upgrade to 1.23 on web3, 2026-12-04].
+- Options were: (a) fill the 1 h range from the 5 min tier after a restart (no new storage, but 5 min points in a 15 s chart, and the charts space points evenly by index, so the time axis would be skewed [V: `web/src/ui/Chart.tsx`]); (b) write the ring to disk only when the panel stops (loses the hour on a crash, and the panel does not wait for the monitor on shutdown [V: `internal/serve`]); (c) write every 15 s point to SQLite as well and read the last hour back at start.
+
+### Decision
+
+- Option (c). Migration 0086 adds `host_live_samples` (one row per point) and `site_live_samples` (one row per site and point, deleted with the site). A row holds the point as JSON in the shape of the API, so the 15 s tier needs no column list of its own.
+- The panel writes each new point right after it enters the ring; the sites of one sample go in one transaction. At start the monitor reads the last hour back into the rings before the first sample, and feeds the points into the open 5 min and 1 h buckets too, so the first stored point after a restart averages its whole step.
+- The hourly prune drops points older than one hour.
+- The ring in memory stays the source of the 1 h range; SQLite is only read at start.
+
+### Consequences
+
+- One more write every 15 s for the server and one transaction of N rows for N sites [E: about 200 bytes per row]. At most about two hours stay in the tables between prunes: about 500 host rows and 500 rows per site [E].
+- The gap of the restart itself stays a gap: the first reading after the start is only the base for the next rate.
+- Tests: store round trip of both tables (replace on the same time, NaN, unknown and deleted sites, prune) and a restart test in `internal/servermon` (same points, ranking and open buckets after a new monitor starts on the same database; nothing older than an hour comes back; a read error leaves an empty ring).
