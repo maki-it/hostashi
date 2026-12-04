@@ -53,9 +53,12 @@
     "foot": "↑ ↓ move · Enter opens · Esc closes",
     "groups": {
       "sites": "Sites",
+      "parked": "Parked domains",
       "sections": "Site sections",
       "pages": "Pages"
     },
+    "parkedDetail": "Parked domain",
+    "parkedWords": "parked domain parking",
     "accountDetail": "Password, two-factor, colours, language",
     "accountWords": "account password two-factor totp colours language api",
     "runtimeWords": "versions"
