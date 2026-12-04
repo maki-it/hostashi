@@ -88,7 +88,8 @@ export const fixed = (n: number, digits: number) => formatNumber(n, { minimumFra
 // is inUse.
 export type MemoryParts = {
   processes: number; // anonymous memory of the processes: what PHP or the app allocated
-  shared: number; // shared memory and tmpfs: OPcache and the site's /tmp
+  opcache: number; // PHP's OPcache in RAM (ADR-0090)
+  shared: number; // other shared memory and tmpfs: the site's /tmp
   cache: number; // active file cache: site files read recently
   kernel: number; // kernel memory charged to the site
 };
@@ -99,6 +100,8 @@ export type MemoryUnit = MemoryParts & {
   kind: MemoryUnitKind;
   unit: string; // the systemd unit or slice, for example hostashi-php-8.4@shop.service
   inUse: number;
+  opcacheMax?: number; // size of the OPcache of a PHP unit, absent when unknown
+  opcacheCapped?: boolean; // part of the OPcache is charged elsewhere
 };
 
 export type MemoryProcess = {
