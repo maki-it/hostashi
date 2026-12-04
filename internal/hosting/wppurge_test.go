@@ -234,6 +234,7 @@ func TestRefreshPurgePlugins(t *testing.T) {
 
 	// Up to date: nothing starts.
 	task.starts = nil
+
 	s.refreshPurgePlugins(ctx)
 
 	if len(task.starts) != 0 {
@@ -243,9 +244,11 @@ func TestRefreshPurgePlugins(t *testing.T) {
 	// An older plugin is replaced on both WordPress sites, not on the
 	// one with PHP rules.
 	wp.purge = "changed"
+
 	s.refreshPurgePlugins(ctx)
 
 	var got []string
+
 	for _, r := range task.starts {
 		if r.Kind != agentapi.WPTaskPurgeOn {
 			t.Fatalf("kind: %+v", r)
