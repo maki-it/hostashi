@@ -68,7 +68,7 @@ None. Option B was chosen on 2026-12-04.
 
 ## Addendum 1: a statistics page on hostashi.com (2026-12-04)
 
-**Status:** Proposed. Kim wants the counts shown as a graph on hostashi.com (2026-12-04). Kim decided that the page is not linked from the menu at first and that the path is protected with basic auth (2026-12-04).
+**Status:** Accepted (Kim, 2026-12-05). Kim wants the counts shown as a graph on hostashi.com (2026-12-04). Kim decided that the page is not linked from the menu at first and that the path is protected with basic auth (2026-12-04).
 
 **Context**
 
