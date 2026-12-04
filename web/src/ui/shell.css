@@ -350,11 +350,14 @@ a.app-user-name[aria-current="page"] {
 }
 .app-docs {
   display: inline-flex;
-  margin-left: auto;
   align-items: center;
   gap: 6px;
   font-family: var(--font-body);
   font-size: 12px;
+}
+/* Beside the version the docs sit on the right; alone they start on the left. */
+.app-docs:not(:first-child) {
+  margin-left: auto;
 }
 .app-version a:hover {
   color: var(--side-fg);
