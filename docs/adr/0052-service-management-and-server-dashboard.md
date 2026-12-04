@@ -143,7 +143,7 @@ None left.
 
 ## Addendum 3: keep the last hour across panel restarts
 
-**Status:** Proposed. **Decides:** Kim. **Related:** ADR-0063 (resource usage per site, same 15 s tier), Addendum 1.
+**Status:** Accepted (Kim, 2026-12-04, decision card in the project thread). **Decides:** Kim. **Related:** ADR-0063 (resource usage per site, same 15 s tier), Addendum 1.
 
 ### Context
 
