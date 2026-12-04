@@ -5092,6 +5092,17 @@
           "kind": {
             "type": "string"
           },
+          "opcache": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "opcacheCapped": {
+            "type": "boolean"
+          },
+          "opcacheMax": {
+            "minimum": 0,
+            "type": "integer"
+          },
           "processes": {
             "minimum": 0,
             "type": "integer"
@@ -5109,6 +5120,7 @@
           "inUse",
           "kernel",
           "kind",
+          "opcache",
           "processes",
           "shared",
           "unit"
@@ -8861,6 +8873,10 @@
           "limit": {
             "type": "integer"
           },
+          "opcache": {
+            "minimum": 0,
+            "type": "integer"
+          },
           "processList": {
             "items": {
               "$ref": "#/components/schemas/MemoryProcess"
@@ -8904,6 +8920,7 @@
           "inUse",
           "kernel",
           "limit",
+          "opcache",
           "processList",
           "processes",
           "reclaimable",
