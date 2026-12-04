@@ -39,7 +39,9 @@ export function SitePicker({ sites, value, onChange, legend, hint, disabled = fa
   const k = kind === "domains" ? "users.domainPicker" : "users.picker";
   const [query, setQuery] = useState("");
   const hintId = useId();
-  const many = sites.length > searchFrom;
+  // Parked domains always get the full layout, so that both pickers on the
+  // invite form look alike.
+  const many = kind === "domains" ? sites.length > 0 : sites.length > searchFrom;
   const shown = many ? matchSites(sites, query) : [...sites];
   const picked = new Set(value);
   const set = (next: Set<string>) => onChange(sites.filter((s) => next.has(s)));

@@ -631,7 +631,7 @@ const shots = [
     hash: "#/users?new=1",
     ready: "form",
     answers: usersAnswers,
-    height: 1300,
+    height: 1500,
     act: async (page) => {
       await page.getByLabel(/^(Username|Benutzername)$/).fill("brandhaus");
       await page.getByLabel(/^(Role|Rolle)$/).selectOption("agency");
