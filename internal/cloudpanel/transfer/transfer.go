@@ -106,9 +106,12 @@ type Stats struct {
 var ErrUnsafe = errors.New("transfer: unsafe remote tree")
 
 // Copy mirrors the remote directory src into the open directory dst. Every
-// entry must belong to the owner of src on the old server; anything else
-// (a file of another user, a symlink swapped in for a file, a device, a FIFO
-// or a socket) is skipped and listed in Stats.
+// entry must belong to the owner of src on the old server, or carry the
+// group of src and be readable by that group: CloudPanel gives a site's
+// extra SSH users the site user's group, so what they upload belongs to
+// them but stays the site's. Anything else (a file of another user, a
+// symlink swapped in for a file, a device, a FIFO or a socket) is skipped
+// and listed in Stats.
 func Copy(ctx context.Context, r Remote, src string, dst int, lim Limits) (Stats, error) {
 	if lim.MaxEntries <= 0 {
 		lim.MaxEntries = DefaultMaxEntries
@@ -166,7 +169,7 @@ type copier struct {
 	ctx     context.Context //nolint:containedctx // one run, one context
 	cancel  context.CancelFunc
 	r       Remote
-	owner   uint32
+	owner   owner
 	lim     Limits
 	entries int           // walk only
 	last    time.Time     // of the last progress report, walk only
@@ -290,8 +293,8 @@ func (c *copier) dir(rpath, rel string, fd, depth int) error {
 func (c *copier) entry(rpath, rel string, parent int, fi fs.FileInfo, depth int, wg *sync.WaitGroup) error {
 	name := path.Base(rel)
 
-	if uid, ok := ownerOf(fi); !ok || uid != c.owner {
-		c.skip(rel, "not owned by the site user")
+	if !c.owner.allows(fi) {
+		c.skip(rel, "not owned by the site user or readable by its group")
 
 		return nil
 	}
@@ -418,7 +421,7 @@ func (c *copier) fetch(rpath, rel string, parent int, fi fs.FileInfo) error {
 		return fmt.Errorf("stat %s: %w", rpath, err)
 	}
 
-	if uid, ok := ownerOf(ofi); !ok || uid != c.owner || !ofi.Mode().IsRegular() {
+	if !c.owner.allows(ofi) || !ofi.Mode().IsRegular() {
 		c.skip(rel, "changed into another user's file or a non-file while it was read")
 
 		return nil
@@ -616,15 +619,50 @@ func readNames(fd int) ([]string, error) {
 	return f.Readdirnames(-1)
 }
 
+// owner is the site's user and group on the old server: the owner and
+// group of the source directory.
+type owner struct{ uid, gid uint32 }
+
 // ownerOf returns the owner of a remote entry. SFTP attributes carry the
-// numeric uid; a server that does not send it gives no owner.
-func ownerOf(fi fs.FileInfo) (uint32, bool) {
+// numeric uid and gid; a server that does not send them gives no owner.
+func ownerOf(fi fs.FileInfo) (owner, bool) {
 	st, ok := fi.Sys().(*sftp.FileStat)
 	if !ok {
-		return 0, false
+		return owner{}, false
 	}
 
-	return st.UID, true
+	return owner{st.UID, st.GID}, true
+}
+
+// allows reports whether an entry is the site's: owned by the site user,
+// or owned by someone else with the site's group and readable by that
+// group (a directory also searchable). The second case is what a site's
+// extra SSH user uploads on CloudPanel.
+//
+// The group rule cannot reach another user's private file: only root or a
+// member of the site's group can give a file that group, and a file the
+// group cannot read is still skipped, so nothing is copied that the site's
+// group could not read on the old server already. Group 0 never counts.
+func (o owner) allows(fi fs.FileInfo) bool {
+	e, ok := ownerOf(fi)
+	if !ok {
+		return false
+	}
+
+	if e.uid == o.uid {
+		return true
+	}
+
+	if o.gid == 0 || e.gid != o.gid {
+		return false
+	}
+
+	need := fs.FileMode(0o040)
+	if fi.IsDir() {
+		need |= 0o010
+	}
+
+	return fi.Mode().Perm()&need == need
 }
 
 // perm keeps the permission bits only: setuid, setgid and sticky are
