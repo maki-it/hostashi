@@ -81,12 +81,12 @@ func TestStartSiteRunFailedDoesNotCount(t *testing.T) {
 func TestStartSiteRunRefuses(t *testing.T) {
 	ctx := context.Background()
 
-	a, units := newAgent(t)
+	a, _ := newAgent(t)
 	if _, err := a.StartSiteRun(ctx, agentapi.BackupSiteRunRequest{Site: "blog"}); !errors.Is(err, ErrNotReady) {
 		t.Errorf("not ready: %v", err)
 	}
 
-	a, units = readyAgent(t)
+	a, units := readyAgent(t)
 
 	for name, req := range map[string]agentapi.BackupSiteRunRequest{
 		"bad name":     {Site: "../etc"},

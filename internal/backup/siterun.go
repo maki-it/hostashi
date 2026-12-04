@@ -369,7 +369,7 @@ func entriesOf(snaps []resticctl.Snapshot) []SnapshotEntry { return entries(snap
 // status of the last run, in place of that run's results for the site, so
 // every view of the site shows its newest backup. The run's own times stay.
 func mergeSiteItems(dir, site string, items []ItemResult, at time.Time) error {
-	st, err := ReadStatus(dir, 0)
+	st, err := ReadStatus(dir, owner())
 	if err != nil {
 		return err
 	}

@@ -893,8 +893,9 @@ func TestSiteBackupRunOverHTTP(t *testing.T) {
 		t.Errorf("second job at once: %d %s", rec.Code, rec.Body)
 	}
 
-	secret := "sftp u1@u1.your-storagebox.de: connection refused"
 	finish(job.ID, agentapi.RestoreDone, "")
+
+	secret := "sftp u1@u1.your-storagebox.de: connection refused"
 
 	// The user waits; the admin does not.
 	rec = run(gina, "blog")
