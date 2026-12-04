@@ -22,6 +22,12 @@
 # waits until the artifact is listed before it deploys. The artifact name
 # carries the attempt of the build job, so re-running all jobs does not leave
 # two artifacts with the same name (deploy-pages refuses that).
+#
+# The same tree, without the hostashi packages, is force-pushed as a single
+# commit to the orphan branch "get" (ADR-0091). A static Hostashi site on the
+# maintainer's server deploys that branch and redirects the packages to the
+# release assets, which are the same files; GitHub Pages stays deployed as
+# the fallback. This workflow knows nothing about that server.
 name: Pages
 
 on:
@@ -126,10 +132,37 @@ jobs:
           cp web/public/favicon.svg site/favicon.svg
           mkdir site/fonts
           cp website/docs/assets/fonts/*.woff2 website/docs/assets/fonts/LICENSE.txt site/fonts/
+      - name: The hostashi packages are the release assets (ADR-0091)
+        # The get branch leaves them out and its server redirects to
+        # releases/download/v<version>/<file>, so each one must be there
+        # byte for byte.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for f in site/apt/pool/main/h/hostashi/hostashi_*.deb; do
+            name=${f##*/}
+            [[ "$name" =~ ^hostashi_([0-9]+\.[0-9]+\.[0-9]+)_(amd64|arm64)\.deb$ ]] || { echo "::error::unexpected package $name"; exit 1; }
+            want=$(sha256sum "$f" | cut -d' ' -f1)
+            got=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v${BASH_REMATCH[1]}" \
+              --jq ".assets[] | select(.name == \"$name\") | .digest // empty")
+            [ "$got" = "sha256:$want" ] || { echo "::error::$name differs from the asset of v${BASH_REMATCH[1]} (${got:-missing})"; exit 1; }
+          done
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           name: ${{ steps.name.outputs.artifact }}
           path: site
+      - name: Tree for the get branch (without the hostashi packages)
+        run: |
+          set -euo pipefail
+          cp -a site "$RUNNER_TEMP/get"
+          rm -f "$RUNNER_TEMP"/get/apt/pool/main/h/hostashi/hostashi_*.deb
+          tar -C "$RUNNER_TEMP/get" -czf "$RUNNER_TEMP/get.tar.gz" .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: get-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/get.tar.gz
+          retention-days: 1
 
   deploy:
     name: get.hostashi.com
@@ -160,3 +193,36 @@ jobs:
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         with:
           artifact_name: ${{ needs.build.outputs.artifact }}
+
+  get-branch:
+    name: Push the get branch
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      # Pushes the branch "get" only.
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: get-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+      - name: Push to the get branch
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/get"
+          tar -xzf "$RUNNER_TEMP/get.tar.gz" -C "$RUNNER_TEMP/get" --no-same-owner --no-same-permissions
+          cd "$RUNNER_TEMP/get"
+          [ -f install.sh ] && [ -f apt/dists/stable/InRelease ] || { echo "::error::get tree incomplete"; exit 1; }
+          if [ -n "$(find . -name 'hostashi_*.deb' -print -quit)" ]; then echo "::error::hostashi packages in the get tree"; exit 1; fi
+          git init -q -b get
+          git add -A
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "get.hostashi.com from $REPO@$SHA"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c http.extraheader="$auth" push -q --force "https://github.com/$REPO.git" get:get
+          echo "published the get tree of $SHA to the branch get ($(du -sh . | cut -f1))" | tee -a "$GITHUB_STEP_SUMMARY"
