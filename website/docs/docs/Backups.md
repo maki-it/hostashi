@@ -9,7 +9,7 @@ tags:
 **For:** panel admins.
 { .hs-for }
 
-Hostashi backs up every site's files and every database once a day with restic, encrypted, to an SFTP server or to S3-compatible object storage. Restores never touch the live site.
+Hostashi backs up every site's files and every database once a day with restic, encrypted, to an SFTP server or to S3-compatible object storage. A restore goes into a new folder next to the live site, unless you choose to replace the live site; Hostashi then backs up the current state first.
 
 Any SSH server that offers SFTP and accepts key login works: a Hetzner Storage Box, a NAS, or another Linux server. The account only needs write access to the backup directory; it does not need a shell. For object storage, see [S3 object storage](#s3-object-storage).
 
@@ -117,13 +117,29 @@ Once a month Hostashi reads part of the stored data back and checks it, a differ
 ## Restore files
 
 1. Under **Snapshots**, choose the site. **Size** shows how large the files or the dump were when the backup ran; snapshots share unchanged data, so they take far less space in the repository together.
-2. Pick a snapshot and choose restore.
+2. Pick a snapshot and choose **Restore**, then **As a copy**.
 3. Hostashi writes it into a new folder `restore-<time>` in the site's home. Nothing in the live site changes.
 4. Copy what you need from there into place, with [SFTP](SSH-and-SFTP.md) or the [file manager](File-manager.md), and delete the folder afterwards. It counts against the site's disk limit.
 
+## Replace the live site
+
+To go back to a snapshot completely, choose **Restore**, then **Replace the live site**, and type the site's name.
+
+![Restore with the choice to replace the live site](images/backups-restore-in-place-user.png)
+
+1. Hostashi first backs up the current state of what it replaces: the site's files, or the one database. This **Safety backup** is marked in the snapshot list, so you can go back to it the same way. If it fails, nothing is replaced.
+2. For files, the home of the site then holds exactly the files of the snapshot. Files created since then are gone. `.ssh` and the PHP sessions stay as they are, and for [Git deploy](Git-deploy.md) the Git cache and the deploy results stay too. If a move fails, the old files come back.
+3. For a database, the database is emptied and the dump is loaded into it. Changes since the snapshot are gone.
+
+A database on an [external server](Databases.md#external-database-servers) can only be restored as a copy. A replaced site's files may need **Reset file permissions** on the site's **Files** tab, for example after a restore of an old snapshot.
+
+![The live files are replaced; the safety backup is in the list](images/backups-restore-in-place-done-user.png)
+
+Users, agencies and managers can replace their own sites as well. Each restore and each database replaced is in the [audit log](Audit-log.md).
+
 ## Restore a database
 
-Each database has its own snapshots in the same list. Restoring one writes its dump (`<database>.sql`, or `.dump` for PostgreSQL) into a `restore-<time>` folder of the site. The panel then offers **Import into a new database**: the dump goes into a new database, and the old one stays as it is. Check the new database, then point the site's configuration to it.
+Each database has its own snapshots in the same list. Restoring one writes its dump (`<database>.sql`, or `.dump` for PostgreSQL) into a `restore-<time>` folder of the site. With **As a copy**, the panel then offers **Import into a new database**: the dump goes into a new database, and the old one stays as it is. To load it over the live database instead, see [Replace the live site](#replace-the-live-site). Check the new database, then point the site's configuration to it.
 
 You can also import the dump into an existing database yourself, see [Databases](Databases.md).
 
