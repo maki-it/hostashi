@@ -129,7 +129,7 @@ func BackupSkips(home, dir string, maxPaths int) ([]string, error) {
 
 	all, err := releases(root)
 	if err != nil {
-		return out, nil //nolint:nilerr // keep the releases, see above
+		return out, nil // keep the releases, see above
 	}
 
 	var skip []string
