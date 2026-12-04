@@ -38,7 +38,7 @@ A run saves one site after the other. From 51 sites on it saves two at the same 
 
 Under **Snapshots**, choose a site and select **Back up now** next to it. Hostashi saves the files and databases of that site only, in addition to the scheduled backups; the new snapshots appear in the list when it is done. It never runs at the same time as a scheduled backup, and only one site is backed up this way at a time on the server. Sites with disabled backups do not offer it.
 
-Users, agencies and managers can back up their own sites this way, at most once every 30 minutes per site; admins have no such wait. If the backup fails, they only see that it failed: the reason can name the backup target, so it is on the admin's backups page.
+Users, agencies and managers can back up their own sites this way, at most once every 30 minutes per site; admins have no such wait. If the backup fails, they only see that it failed: the reason can name the backup target, so it is on the admin's backups page. Admins get the usual **Backup failed** mail for it.
 
 ![Back up now for one site](images/backups-site-run-user.png)
 
