@@ -134,8 +134,19 @@ func (w *Watcher) notify(ctx context.Context, ev Event) {
 }
 
 // backupEvent reports a finished run that failed or saved only part.
+// A failed backup of one site on demand (ADR-0008 addendum 1) merges
+// its items into the status with their own time; the latest failed one
+// then counts as the end of the run, so it is reported once on its own.
 func (w *Watcher) backupEvent(s agentapi.BackupStatus) (Event, bool) {
-	if s.Running || s.Finished.IsZero() || w.Now().Sub(s.Finished) > recent {
+	finished := s.Finished
+
+	for _, it := range s.Items {
+		if (it.Error != "" || it.Partial) && it.At.After(finished) {
+			finished = it.At
+		}
+	}
+
+	if s.Running || s.Finished.IsZero() || w.Now().Sub(finished) > recent {
 		return Event{}, false
 	}
 
@@ -170,8 +181,8 @@ func (w *Watcher) backupEvent(s agentapi.BackupStatus) (Event, bool) {
 		return Event{}, false
 	}
 
-	lines := []string{"the backup that finished on " + when(s.Finished) + " did not save everything."}
-	de := []string{"das Backup, das am " + wann(s.Finished) + " fertig wurde, hat nicht alles gesichert."}
+	lines := []string{"the backup that finished on " + when(finished) + " did not save everything."}
+	de := []string{"das Backup, das am " + wann(finished) + " fertig wurde, hat nicht alles gesichert."}
 
 	if s.Error != "" {
 		lines = append(lines, "Error: "+firstLine(s.Error))
@@ -195,7 +206,7 @@ func (w *Watcher) backupEvent(s agentapi.BackupStatus) (Event, bool) {
 
 	return Event{
 		Category: Backups,
-		Key:      "backup-failed:" + strconv.FormatInt(s.Finished.Unix(), 10),
+		Key:      "backup-failed:" + strconv.FormatInt(finished.Unix(), 10),
 		Window:   longWindow,
 		Fragment: "backups",
 		Mail: mail.OpsEvent{
