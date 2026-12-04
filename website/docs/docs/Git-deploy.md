@@ -85,6 +85,14 @@ The first deploy of a site that already has files moves them into the release `0
 
 **Roll back to this release** on an earlier successful deploy switches the site back to its release, without building again. The rollback is a run of its own in the list. Only releases that are still kept can be a target.
 
+## Backups
+
+The daily backup saves what a deploy cannot bring back: the shared files (`.deploy/shared`, for example `.env` and uploads), the live release, the release `0-initial` with the files from before the first deploy, the rest of the home and the site's databases. Older releases and the Git cache (`.deploy/repo`) are left out. The snapshot still holds the link to the live release and the result of each release with its commit.
+
+To bring a site back, restore its files and databases as usual, then deploy the commit you need again. A restored folder has the live release, so its files are complete on their own.
+
+The backup learns the deploy folder from the last deploy or rollback. Until a site's first deploy after the update to this version, its backup still saves all releases.
+
 ## Deploy on every push (webhook)
 
 With the webhook on, a push to the branch deploys the site. Click **Turn webhook on**: the panel shows the payload URL and a secret, once.
