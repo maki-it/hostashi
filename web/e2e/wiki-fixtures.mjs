@@ -299,19 +299,25 @@ const at = (d, h, m) => new Date(Date.UTC(2026, 10, 22 - d, h, m)).toISOString()
 
 const deploys = {
   app: [
-    { id: 14, number: 5, release: "14", releaseNumber: 5, kind: "deploy", source: "webhook", commit: "9b1e4c7a2f6d3e8b5a0c1d2e3f4a5b6c7d8e9f01", author: "Alex", message: "Show the order date in the list", state: "succeeded", error: "", createdAt: at(0, 9, 41), startedAt: at(0, 9, 41), finishedAt: at(0, 9, 43) },
-    { id: 13, number: 4, release: "13", releaseNumber: 4, kind: "deploy", source: "webhook", commit: "4d2a9e1c7b3f5a8e6d0c2b4a6e8f1a3c5e7b9d02", author: "Alex", message: "Update dependencies", state: "failed", error: "a step of the deploy failed", createdAt: at(1, 16, 5), startedAt: at(1, 16, 5), finishedAt: at(1, 16, 7) },
-    { id: 12, number: 3, release: "12", releaseNumber: 3, kind: "deploy", source: "panel", commit: "e7c3b1a9d5f2e8c4a6b0d2f4e6a8c1b3d5f7e9a3", author: "Kim", message: "New start page", state: "succeeded", error: "", createdAt: at(4, 11, 20), startedAt: at(4, 11, 20), finishedAt: at(4, 11, 22) },
-    { id: 11, number: 2, release: "11", releaseNumber: 2, kind: "deploy", source: "api", commit: "1a3c5e7b9d2f4a6c8e0b2d4f6a8c0e2b4d6f8a04", author: "Kim", message: "First version", state: "succeeded", error: "", createdAt: at(9, 8, 2), startedAt: at(9, 8, 2), finishedAt: at(9, 8, 5) },
+    { id: 34, number: 24, release: "34", releaseNumber: 24, kind: "deploy", source: "webhook", commit: "9b1e4c7a2f6d3e8b5a0c1d2e3f4a5b6c7d8e9f01", author: "Alex", message: "Show the order date in the list", state: "succeeded", error: "", createdAt: at(0, 9, 41), startedAt: at(0, 9, 41), finishedAt: at(0, 9, 43) },
+    { id: 33, number: 23, release: "33", releaseNumber: 23, kind: "deploy", source: "webhook", commit: "4d2a9e1c7b3f5a8e6d0c2b4a6e8f1a3c5e7b9d02", author: "Alex", message: "Update dependencies", state: "failed", error: "a step of the deploy failed", createdAt: at(1, 16, 5), startedAt: at(1, 16, 5), finishedAt: at(1, 16, 7) },
+    { id: 32, number: 22, release: "32", releaseNumber: 22, kind: "deploy", source: "panel", commit: "e7c3b1a9d5f2e8c4a6b0d2f4e6a8c1b3d5f7e9a3", author: "Kim", message: "New start page", state: "succeeded", error: "", createdAt: at(4, 11, 20), startedAt: at(4, 11, 20), finishedAt: at(4, 11, 22) },
+    { id: 31, number: 21, release: "31", releaseNumber: 21, kind: "deploy", source: "api", commit: "1a3c5e7b9d2f4a6c8e0b2d4f6a8c0e2b4d6f8a04", author: "Kim", message: "First version", state: "succeeded", error: "", createdAt: at(9, 8, 2), startedAt: at(9, 8, 2), finishedAt: at(9, 8, 5) },
     // Cleaned up: more releases than the site keeps.
-    { id: 10, number: 1, release: "10", releaseNumber: 1, kind: "deploy", source: "api", commit: "c5e7b9d2f4a6c8e0b2d4f6a8c0e2b4d6f8a01a35", author: "Kim", message: "Prototype", state: "succeeded", error: "", createdAt: at(12, 14, 30), startedAt: at(12, 14, 30), finishedAt: at(12, 14, 33), releaseRemoved: true },
+    { id: 30, number: 20, release: "30", releaseNumber: 20, kind: "deploy", source: "api", commit: "c5e7b9d2f4a6c8e0b2d4f6a8c0e2b4d6f8a01a35", author: "Kim", message: "Prototype", state: "succeeded", error: "", createdAt: at(12, 14, 30), startedAt: at(12, 14, 30), finishedAt: at(12, 14, 33), releaseRemoved: true },
+    // A long history: the card lists the newest five and opens older ones on request.
+    ...Array.from({ length: 19 }, (_, i) => {
+      const n = 19 - i;
+      const day = 13 + i * 2;
+      return { id: n, number: n, release: String(n), releaseNumber: n, kind: "deploy", source: "webhook", commit: n.toString(16).padStart(2, "0").repeat(20), author: "Alex", message: "Change " + n, state: "succeeded", error: "", createdAt: at(day, 10, 0), startedAt: at(day, 10, 0), finishedAt: at(day, 10, 2), releaseRemoved: true };
+    }),
   ],
 };
 
 const deployLogText = [
   "Fetching main from git@github.com:example/app.git",
   "Commit 9b1e4c7 by Alex: Show the order date in the list",
-  "Wrote 214 files to .deploy/releases/14",
+  "Wrote 214 files to .deploy/releases/34",
   "Linked shared paths: .env uploads",
   "$ npm ci",
   "added 312 packages in 9s",

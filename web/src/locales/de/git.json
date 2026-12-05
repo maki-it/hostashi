@@ -39,7 +39,11 @@
     "emptyLog": "Das Log ist leer.",
     "seconds": "{{s}} s",
     "minutes": "{{m}} min",
-    "minutesSeconds": "{{m}} min {{s}} s"
+    "minutesSeconds": "{{m}} min {{s}} s",
+    "shown": "{{shown}} von {{count}} Läufen",
+    "more_one": "{{count}} älteren Lauf zeigen",
+    "more_other": "{{count}} ältere Läufe zeigen",
+    "fewer": "Weniger zeigen"
   },
   "repo": {
     "title": "Repository",

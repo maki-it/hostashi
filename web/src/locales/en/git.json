@@ -39,7 +39,11 @@
     "emptyLog": "The log is empty.",
     "seconds": "{{s}} s",
     "minutes": "{{m}} min",
-    "minutesSeconds": "{{m}} min {{s}} s"
+    "minutesSeconds": "{{m}} min {{s}} s",
+    "shown": "Showing {{shown}} of {{count}} runs",
+    "more_one": "Show {{count}} older run",
+    "more_other": "Show {{count}} older runs",
+    "fewer": "Show fewer"
   },
   "repo": {
     "title": "Repository",

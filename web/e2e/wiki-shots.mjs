@@ -620,14 +620,14 @@ const shots = [
       await page.getByRole("heading", { name: "Change type" }).evaluate((h) => h.scrollIntoView({ block: "start" }));
     },
   },
-  { name: "site-git", hash: "#/sites/app/git", ready: "text=Deploy now", full: true },
+  { name: "site-git", hash: "#/sites/app/git", ready: "text=/Deploy now|Jetzt deployen/", full: true },
   {
     name: "site-git-log",
     hash: "#/sites/app/git",
     ready: "text=Deploy now",
     act: async (page) => {
       await page.getByRole("button", { name: "Show log" }).first().click();
-      await page.getByLabel("Log of deploy 14").waitFor();
+      await page.getByLabel("Log of deploy 24").waitFor();
     },
   },
   { name: "site-git-setup", hash: "#/sites/docs/git", ready: "form", full: true },
