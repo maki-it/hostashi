@@ -30,7 +30,7 @@ Open **Server → Health**. It runs the same checks as `hostashi doctor` and sho
 
 ## 4. Set up backups
 
-Open **Server → Backups** and enter where backups go: any SFTP server, for example a Hetzner Storage Box, a NAS or another Linux server. Then print the backup keys once on the server and store them outside it:
+Open **Server → Backups** and enter where backups go: any SFTP server, for example a Hetzner Storage Box, a NAS or another Linux server, or S3-compatible storage. See [Backups](Backups.md). Then print the backup keys once on the server and store them outside it:
 
 ```sh
 sudo hostashi backup key show
@@ -49,3 +49,7 @@ Under **Administration → Users** you invite more people with the role `admin`,
 ## 7. Choose your language
 
 The panel speaks English and German. Under **Your account → Appearance → Language**, pick **English**, **Deutsch** or **Follow the browser**. The setting belongs to your account, so it applies in every browser you log in with. The login and setup pages follow the browser; the language menu below the login form switches them, and the browser remembers that choice. An account set to *Follow the browser* takes it over after login, an account set to English or German keeps its own. Emails use the same setting; with *Follow the browser* they are in English. See [Email notifications](Email-notifications.md#language).
+
+## 8. Find things fast
+
+Press `Ctrl`+`K` (`Cmd`+`K` on a Mac), or click the **Search** button, and type part of a name. The search finds your sites, the sections of each site (such as its PHP or Cron tab), parked domains and the pages of the panel, only those your role may open. The English page names work in German too. Use the arrow keys and `Enter` to open a result, `Esc` to close.
