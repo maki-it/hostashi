@@ -17,8 +17,14 @@ import (
 // a jail's settings.
 
 // Fail2banJails are the jails the installer sets up (ADR-0021), in the
-// order the panel shows them. No other jail name reaches fail2ban-client.
-var Fail2banJails = []string{"sshd", "hostashi-panel", "hostashi-site-auth", "recidive"}
+// order the panel shows them, and the WordPress login jail the agent writes
+// (ADR-0021 addendum 1). No other jail name reaches fail2ban-client.
+var Fail2banJails = []string{"sshd", "hostashi-panel", "hostashi-site-auth", Fail2banWPLoginJail, "recidive"}
+
+// Fail2banWPLoginJail exists only while a site rate-limits wp-login.php
+// (ADR-0021 addendum 1); without such a site it is left out of the status
+// instead of being reported as not running.
+const Fail2banWPLoginJail = "hostashi-wp-login"
 
 // Fail2banBan is one banned address.
 type Fail2banBan struct {

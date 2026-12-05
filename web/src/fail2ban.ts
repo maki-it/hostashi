@@ -52,6 +52,7 @@ export const jailLabels: Record<string, string> = {
   sshd: "SSH logins",
   "hostashi-panel": "Panel logins",
   "hostashi-site-auth": "Password-protected sites",
+  "hostashi-wp-login": "WordPress logins",
   recidive: "Repeat offenders",
 };
 

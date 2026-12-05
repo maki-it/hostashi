@@ -96,14 +96,14 @@ var builtins = []Profile{
 		Name: WordPress, Title: "WordPress", Type: "php", MinPHP: "7.4", Hardening: wordPressRules, PageCache: agentapi.PageCacheWordPress,
 		Checklist: []string{
 			"xmlrpc.php is blocked; allow it in the hardening settings if an app or plugin needs it.",
-			"wp-login.php is rate limited per address.",
+			"wp-login.php is rate limited per address; 10 failed logins in 10 minutes block the address for an hour.",
 		},
 	},
 	{
 		Name: WooCommerce, Title: "WooCommerce", Type: "php", MinPHP: "7.4", Hardening: wordPressRules, PageCache: agentapi.PageCacheWooCommerce,
 		Checklist: []string{
 			"xmlrpc.php is blocked; allow it in the hardening settings if an app or plugin needs it.",
-			"wp-login.php is rate limited per address.",
+			"wp-login.php is rate limited per address; 10 failed logins in 10 minutes block the address for an hour.",
 		},
 	},
 	{

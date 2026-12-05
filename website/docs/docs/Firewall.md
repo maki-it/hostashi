@@ -42,11 +42,13 @@ Without a confirmation the rules roll back after the time shown on the page. The
 
 ## Blocked after failed logins
 
-Independent of these rules, fail2ban blocks addresses for a while after repeated failed SSH or panel logins, and after repeated wrong passwords on a site with [access protection](Access-protection.md). An address that is blocked again and again is blocked from everything, SSH included, for a week.
+Independent of these rules, fail2ban blocks addresses for a while after repeated failed SSH or panel logins, after repeated wrong passwords on a site with [access protection](Access-protection.md), and after 10 failed WordPress logins within 10 minutes on a site whose hardening rate-limits `wp-login.php` (the WordPress and WooCommerce [application profiles](Application-profiles.md) do). An address that is blocked again and again is blocked from everything, SSH included, for a week.
+
+A block applies to the whole server: a blocked address reaches none of its sites for an hour, not only the WordPress login. To keep a site out of the WordPress login check, remove `wp-login.php` from its rate limited files on the site's **Security › Hardening** tab.
 
 For IPv6, fail2ban blocks the whole /64 network of the address, because one connection usually has a /64 of its own and an attacker can pick a new address in it for every attempt. When the /64 also holds an address of this server (a network shared with other customers), only the single address is blocked. Unblocking an address lifts the block of its /64.
 
-The tab **Blocked addresses** on the Firewall page shows each blocked address, why it was blocked, since when and until when, and how many failed logins each kind of protection has counted. Filter the list by **Block type** (SSH logins, panel logins, password-protected sites, repeat offenders) and by IP address: a part such as `203.0.113.`, a full address, or a range such as `203.0.113.0/24` or `2001:db8::/32`. The list shows 50 addresses per page, newest first, so it stays quick with thousands of blocked addresses. When a customer or you were locked out by mistake, choose **Unblock** next to the address and confirm. The address is unblocked everywhere at once; new failed logins block it again. Every unblock is in the audit log.
+The tab **Blocked addresses** on the Firewall page shows each blocked address, why it was blocked, since when and until when, and how many failed logins each kind of protection has counted. Filter the list by **Block type** (SSH logins, panel logins, password-protected sites, WordPress logins, repeat offenders; WordPress logins only while a site needs it) and by IP address: a part such as `203.0.113.`, a full address, or a range such as `203.0.113.0/24` or `2001:db8::/32`. The list shows 50 addresses per page, newest first, so it stays quick with thousands of blocked addresses. When a customer or you were locked out by mistake, choose **Unblock** next to the address and confirm. The address is unblocked everywhere at once; new failed logins block it again. Every unblock is in the audit log.
 
 ![Blocked addresses on the Firewall page](images/firewall-bans.png)
 

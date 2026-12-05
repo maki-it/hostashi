@@ -125,7 +125,11 @@ func TestStatus(t *testing.T) {
 			"get sshd banip --with-time":     "",
 			"get recidive banip --with-time": "\n",
 		},
-		err: map[string]error{"status hostashi-panel": errors.New("f2bctl: fail2ban-client status exited 255: Sorry but the jail 'hostashi-panel' does not exist")},
+		err: map[string]error{
+			"status hostashi-panel": errors.New("f2bctl: fail2ban-client status exited 255: Sorry but the jail 'hostashi-panel' does not exist"),
+			// No site needs the WordPress login jail.
+			"status hostashi-wp-login": errors.New("f2bctl: fail2ban-client status exited 255: Sorry but the jail 'hostashi-wp-login' does not exist"),
+		},
 	}
 	c := &Controller{Run: f.run, Location: time.UTC}
 
@@ -139,7 +143,9 @@ func TestStatus(t *testing.T) {
 		names = append(names, j.Name)
 	}
 
-	if !slices.Equal(names, agentapi.Fail2banJails) {
+	// A missing WordPress login jail is left out, a missing installer jail
+	// is reported as not running.
+	if !slices.Equal(names, []string{"sshd", "hostashi-panel", "hostashi-site-auth", "recidive"}) {
 		t.Errorf("jails %v", names)
 	}
 
@@ -193,6 +199,7 @@ func TestStatusCacheAndTruncated(t *testing.T) {
 		out: map[string]string{
 			"ping":        "pong",
 			"status sshd": sshdStatusOut, "status hostashi-panel": sshdStatusOut, "status hostashi-site-auth": statusOut, "status recidive": sshdStatusOut,
+			"status hostashi-wp-login":                 sshdStatusOut,
 			"get hostashi-site-auth banip --with-time": bansOut,
 		},
 		err: map[string]error{"get hostashi-site-auth banip --with-time": ErrTruncated},
@@ -222,6 +229,7 @@ func TestStatusCacheAndTruncated(t *testing.T) {
 	f.out["set hostashi-panel unbanip 203.0.113.7"] = "0"
 	f.out["set hostashi-site-auth unbanip 203.0.113.7"] = "1"
 	f.out["set recidive unbanip 203.0.113.7"] = "0"
+	f.out["set hostashi-wp-login unbanip 203.0.113.7"] = "0"
 
 	if _, err := c.Unban(context.Background(), agentapi.Fail2banUnbanRequest{Address: "203.0.113.7"}); err != nil {
 		t.Fatal(err)
@@ -357,7 +365,10 @@ func TestUnban(t *testing.T) {
 			"set hostashi-site-auth unbanip 203.0.113.7": "1\n",
 			"set recidive unbanip 203.0.113.7":           "1\n",
 		},
-		err: map[string]error{"set hostashi-panel unbanip 203.0.113.7": errors.New("Sorry but the jail 'hostashi-panel' does not exist")},
+		err: map[string]error{
+			"set hostashi-panel unbanip 203.0.113.7":    errors.New("Sorry but the jail 'hostashi-panel' does not exist"),
+			"set hostashi-wp-login unbanip 203.0.113.7": errors.New("Sorry but the jail 'hostashi-wp-login' does not exist"),
+		},
 	}
 	c := &Controller{Run: f.run}
 
@@ -384,5 +395,26 @@ func TestUnban(t *testing.T) {
 
 	if _, err := c.Unban(context.Background(), agentapi.Fail2banUnbanRequest{Address: "203.0.113.7"}); err == nil {
 		t.Error("odd answer accepted")
+	}
+}
+
+func TestStatusWPLoginJail(t *testing.T) {
+	// With a WordPress site the jail runs and its bans count like others.
+	wp := strings.Replace(statusOut, "hostashi-site-auth", "hostashi-wp-login", 1)
+	f := &fake{out: map[string]string{
+		"ping":        "pong",
+		"status sshd": sshdStatusOut, "status hostashi-panel": sshdStatusOut, "status hostashi-site-auth": sshdStatusOut, "status recidive": sshdStatusOut,
+		"status hostashi-wp-login":                wp,
+		"get hostashi-wp-login banip --with-time": bansOut,
+	}}
+	c := &Controller{Run: f.run, Location: time.UTC}
+
+	st, err := c.Status(context.Background(), agentapi.Fail2banStatusRequest{Jail: agentapi.Fail2banWPLoginJail})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(st.Jails) != len(agentapi.Fail2banJails) || st.Jails[3].Name != agentapi.Fail2banWPLoginJail || !st.Jails[3].Running || st.Total != 2 {
+		t.Errorf("status %+v", st)
 	}
 }

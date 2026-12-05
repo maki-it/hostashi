@@ -827,6 +827,8 @@ step "fail2ban reads the panel's failed logins"
 for j in sshd hostashi-panel hostashi-site-auth recidive; do
   x fail2ban-client status "$j" >/dev/null || fail "fail2ban jail $j is not running"
 done
+# No site rate-limits wp-login.php yet, so there is no WordPress login jail.
+x test ! -e /etc/fail2ban/jail.d/hostashi-wp-login.local || fail "WordPress login jail without a WordPress site"
 expect_mode /etc/fail2ban/jail.d/hostashi.conf "644 root:root"
 expect_mode /etc/fail2ban/filter.d/hostashi-panel.conf "644 root:root"
 expect_mode /etc/fail2ban/fail2ban.d/hostashi.conf "644 root:root"
@@ -1398,6 +1400,44 @@ code=$(x curl -sS -o /dev/null -w '%{http_code}' -b /tmp/wpq.jar -c /tmp/wpq.jar
 [ "$code" = 302 ] || fail "admin login with the generated password answered $code"
 x grep -q wordpress_logged_in /tmp/wpq.jar || fail "admin login set no session cookie"
 x rm -f /tmp/wpq.jar
+# The WordPress login jail (ADR-0021 addendum 1): the agent wrote it for
+# the site's access log, the installer's filter counts failed logins
+# (200) and never the correct one above (302).
+expect_mode /etc/fail2ban/filter.d/hostashi-wp-login.conf "644 root:root"
+expect_mode /etc/fail2ban/jail.d/hostashi-wp-login.local "644 root:root"
+x grep -q '/var/log/nginx/sites/wpq/access.log' /etc/fail2ban/jail.d/hostashi-wp-login.local || fail "jail without the site's log: $(x cat /etc/fail2ban/jail.d/hostashi-wp-login.local)"
+for _ in $(seq 20); do x fail2ban-client status hostashi-wp-login >/dev/null 2>&1 && break; sleep 0.5; done
+x fail2ban-client status hostashi-wp-login >/dev/null || fail "jail hostashi-wp-login is not running"
+x fail2ban-client set hostashi-wp-login ignoreself false >/dev/null
+x fail2ban-client set hostashi-wp-login delignoreip 127.0.0.0/8 >/dev/null
+x fail2ban-client set hostashi-wp-login bantime 60 >/dev/null
+f2b_wp_restore() {
+  x fail2ban-client set hostashi-wp-login unbanip 127.0.0.1 >/dev/null 2>&1 || true
+  x fail2ban-client reload hostashi-wp-login >/dev/null 2>&1 || true
+}
+for _ in $(seq 10); do
+  code=$(x curl -sS -o /dev/null -w '%{http_code}' -H 'Host: wpq.example.com' \
+    --data-urlencode log=kim --data-urlencode pwd=wrong-password http://127.0.0.1/wp-login.php || true)
+  # WordPress shows the form again (200), or the rate limit (12 a minute,
+  # burst 10) answers 429 after the requests above; the jail counts both.
+  case "$code" in 200 | 429) ;; *) f2b_wp_restore; fail "failed WordPress login answered $code";; esac
+done
+f2b=$(x fail2ban-regex /var/log/nginx/sites/wpq/access.log hostashi-wp-login)
+grep -Eq '^Lines: [0-9]+ lines, 0 ignored, 10 matched' <<<"$f2b" || { f2b_wp_restore; fail "filter does not count exactly the failed logins: $(grep -E '^Lines: ' <<<"$f2b")"; }
+for _ in $(seq 30); do x fail2ban-client status hostashi-wp-login | grep 'Banned IP list:.*127\.0\.0\.1' >/dev/null && break; sleep 1; done
+f2b=$(x fail2ban-client status hostashi-wp-login)
+grep -q 'Banned IP list:.*127\.0\.0\.1' <<<"$f2b" || { f2b_wp_restore; fail "WordPress login jail did not ban: $f2b"; }
+[ "$(api GET '/api/v1/firewall/bans?jail=hostashi-wp-login')" = 200 ] || { f2b_wp_restore; fail "WordPress login bans through the panel: $(x cat /tmp/api.out)"; }
+x cat /tmp/api.out | python3 -c 'import json,sys
+r = json.load(sys.stdin)
+j = {x["name"]: x for x in r["jails"]}["hostashi-wp-login"]
+assert j["running"] and j["totalFailed"] >= 10, j
+assert r["total"] == 1 and r["addresses"][0]["address"] == "127.0.0.1", r' || { f2b_wp_restore; fail "panel does not show the WordPress login ban: $(x cat /tmp/api.out)"; }
+[ "$(api DELETE /api/v1/firewall/bans/127.0.0.1)" = 200 ] || { f2b_wp_restore; fail "unblock through the panel: $(x cat /tmp/api.out)"; }
+x grep -q '"hostashi-wp-login"' /tmp/api.out || { f2b_wp_restore; fail "unblock did not name the jail: $(x cat /tmp/api.out)"; }
+f2b_wp_restore
+x fail2ban-client get hostashi-wp-login ignoreself | grep -x True >/dev/null || fail "WordPress login jail does not ignore own addresses again"
+unset f2b
 # The profile's hardening: xmlrpc.php blocked, no PHP in uploads.
 code=$(x curl -sS -o /dev/null -w '%{http_code}' -H 'Host: wpq.example.com' http://127.0.0.1/xmlrpc.php)
 [ "$code" = 404 ] || fail "xmlrpc.php answered $code"
@@ -1806,6 +1846,8 @@ x grep -q '"state":"none"' /tmp/api.out || fail "deleted WordPress still reporte
 x grep -q '"empty":true' /tmp/api.out || fail "empty document root not seen: $(x cat /tmp/api.out)"
 [ "$(api DELETE /api/v1/databases/wpq_wp2)" = 204 ] || fail "delete WordPress database: $(x cat /tmp/api.out)"
 [ "$(api DELETE /api/v1/sites/wpq)" = 204 ] || fail "delete site wpq: $(x cat /tmp/api.out)"
+# The last site with wp-login.php rate limited took the jail with it.
+x test ! -e /etc/fail2ban/jail.d/hostashi-wp-login.local || fail "WordPress login jail left without WordPress sites: $(x cat /etc/fail2ban/jail.d/hostashi-wp-login.local)"
 unset wppass
 
 step "a second storage pool on its own volume (ADR-0016, spike S9)"

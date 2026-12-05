@@ -15432,7 +15432,7 @@
         "operationId": "getFirewallBans",
         "parameters": [
           {
-            "description": "only addresses this jail blocks: sshd, hostashi-panel, hostashi-site-auth or recidive",
+            "description": "only addresses this jail blocks: sshd, hostashi-panel, hostashi-site-auth, hostashi-wp-login or recidive",
             "in": "query",
             "name": "jail",
             "required": false,
