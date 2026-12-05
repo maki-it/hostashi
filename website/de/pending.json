@@ -19,7 +19,6 @@
   "docs/Git-deploy.md",
   "docs/Limits.md",
   "docs/Metrics.md",
-  "docs/Moving-a-site.md",
   "docs/Object-cache.md",
   "docs/PHP-on-demand.md",
   "docs/PHP-settings.md",
@@ -33,12 +32,9 @@
   "docs/Security-headers.md",
   "docs/Services-and-dashboard.md",
   "docs/Site-logs.md",
-  "docs/Site-types.md",
   "docs/Site-usage.md",
-  "docs/Staging-and-copies.md",
   "docs/System-settings.md",
   "docs/Troubleshooting.md",
   "docs/Users-and-roles.md",
-  "docs/Virus-scan.md",
-  "docs/WordPress.md"
+  "docs/Virus-scan.md"
 ]
