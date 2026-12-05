@@ -19,18 +19,20 @@ Hostashi is a product of [Maki IT](https://maki-it.de/).
 ## What it does
 
 - **Sites:** PHP (several versions side by side), Node.js, Python, static, reverse proxy and redirect sites on nginx, plus app sites that run a program of their own behind nginx. A site's type and its domain can be changed later, with redirect domains and a choice between `www` and the bare domain. Sites that run code get their own Linux user, SSH/SFTP access, cron jobs, resource limits, usage graphs and logs; Node.js, Python and app sites also get environment variables.
-- **Deploy and files:** deploy from a Git repository, with a web file manager and a button to reset file permissions.
-- **Performance:** FastCGI page cache and a Valkey object cache per site, PHP settings per site.
-- **HTTPS and access:** Let's Encrypt certificates for every domain, or your own certificate; HSTS, security headers, password protection (basic auth) and IP rules per site; the visitor's real address behind a proxy or CDN.
+- **WordPress:** install it in one step, update core, plugins and themes from the panel with a database dump before each update, run WP-Cron as a real cron job, and move a site to a new domain with the URLs in the database replaced.
+- **Deploy and files:** deploy from a Git repository with atomic releases and rollback, copy a site to staging and back, move a site to another storage pool, with a web file manager and a button to reset file permissions.
+- **Performance:** FastCGI page cache and a Valkey object cache per site, PHP settings per site, and PHP that starts only on demand for quiet sites. Each site shows what its memory is made of.
+- **HTTPS and access:** Let's Encrypt certificates for every domain, wildcard certificates through your DNS provider, or your own certificate; HSTS, security headers, password protection (basic auth) and IP rules per site; the visitor's real address behind a proxy or CDN.
 - **Databases:** MariaDB on the server, plus external MariaDB, MySQL and PostgreSQL servers; size and connection limits, import, export and a web database tool.
-- **Backups:** restic backups, up to hourly, of files and databases to any SFTP server (for example a Hetzner Storage Box), with restore from the panel.
-- **Server:** storage pools on extra volumes, firewall that rolls back unconfirmed changes, fail2ban, virus scan, services and dashboard, time zone and host name, e-mail notifications, audit log.
-- **Users and roles:** admin, manager and user, with a second factor (TOTP or passkeys), and API tokens with an IP allowlist.
+- **Backups:** restic backups, up to hourly, of files and databases to any SFTP server (for example a Hetzner Storage Box) or S3-compatible storage. Restore from the panel, also in place after a safety snapshot; users and agencies back up and restore their own sites. Backups of deleted sites stay until you remove them.
+- **Server:** storage pools on extra volumes, firewall that rolls back unconfirmed changes, fail2ban with a WordPress login jail and a never-block list, virus scan, services and dashboard, time zone and host name, e-mail notifications, audit log.
+- **Monitoring:** a health page and `hostashi doctor`, Prometheus metrics and a Checkmk local check.
+- **Users and roles:** admin, manager, agency and user, with a second factor (TOTP or passkeys), and API tokens with an IP allowlist. An agency manages the sites and parked domains it is given and sees only those.
 - **Languages:** the panel and its e-mails in English and German, chosen per account.
 - **Import from CloudPanel:** scan the old server, plan, transfer sites and databases, sync once more before you move DNS.
-- **API and command line:** a REST API under `/api/v1` described in [`api/openapi.json`](api/openapi.json). The `hostashi` command uses the same API after `hostashi login` and can run every API operation.
+- **API and command line:** a REST API under `/api/v1` described in [`api/openapi.json`](api/openapi.json). The `hostashi` command uses the same API after `hostashi login` and can run every API operation. AI assistants can read the server and make a few reversible changes through the built-in MCP server.
 
-Not in scope for 1.0: mail server, DNS server, billing, resellers and more than one server.
+Not in scope: mail server, DNS server, billing, resellers and more than one server.
 
 ## Install
 
