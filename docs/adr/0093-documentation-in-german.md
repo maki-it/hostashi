@@ -8,7 +8,7 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 
 - Kim wants the user documentation in German as well (2026-12-05) [V: Kim, thread].
 - ADR-0012 makes public documentation English. The panel and its emails have been English and German since ADR-0071, with a glossary and du-form in `web/src/locales/README.md` [V].
-- `hostashi.com` is one Zensical project in `website/`: the start page `index.md` (template `overrides/home.html`), the privacy page (already German and English on one page), 48 user documentation pages in `docs/docs/` (about 43,000 words with the API pages) and the API reference in `docs/docs/api/`, which `website/tools/api_reference.py` generates from `api/openapi.json` [V: `website/`, 2026-12-05].
+- `hostashi.com` is one Zensical project in `website/`: the start page `index.md` (template `overrides/home.html`), the privacy page (already German and English on one page), 50 user documentation pages in `docs/docs/` (about 43,000 words with the API pages) and the API reference in `docs/docs/api/`, which `website/tools/api_reference.py` generates from `api/openapi.json` [V: `website/`, 2026-12-05].
 - Zensical 0.1.5 is the newest release [V: PyPI, 2026-12-05]. A Zensical project has exactly one language (`theme.language`); there is no built-in build of several languages from one project. A language selector in the header lists sites given in `extra.alternate` (`name`, `link`, `lang`) [V: zensical.org/docs/setup/language, 2026-12-05].
 - When the user picks a language, the theme's script loads the other site's `sitemap.xml` and opens the page with the same path there, if it exists; otherwise the other site's start page [V: `zensical_ui` bundle of 0.1.5, functions around `sitemap.xml` and `link[rel=alternate][hreflang]`].
 - The panel links to the documentation from two places (`DOCS_URL` in `web/src/Shell.tsx`, `metricsDocsUrl` in `web/src/metrics.ts`) and from a few Go files [V: grep, 2026-12-05].
@@ -43,7 +43,7 @@ ADR-0012 changes to: public documentation and the website are English and German
 | **A. Required in the same PR** | Both languages are always equally current; matches the rule for panel texts (ADR-0071) | Every docs change costs a translation |
 | B. English fallback | Feature PRs are never held up | German pages silently go stale; someone has to catch up |
 
-**Recommendation: A** [A: docs PRs are written by Claude threads, so the translation costs little there].
+**A**, chosen by Kim (thread, 2026-12-05). Docs PRs are mostly written by Claude threads, so the translation costs little there [A].
 
 - Every German page names the English source it was translated from in its front matter: `source_hash:` with the first 12 hex digits of the SHA-256 of the English file.
 - `website/tools/translation_check.py` runs in `docs.yml` and fails when an English page has no German page, a German page has no English page, or a `source_hash` does not match. Its message names the pages and prints the new hash. A typo fix that does not change the meaning only needs the hash updated.
