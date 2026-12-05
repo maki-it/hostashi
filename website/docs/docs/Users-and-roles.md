@@ -72,11 +72,17 @@ Admins see the server instead: health, backups, storage pools, server load and a
 3. Optionally an email address: the link is sent there if [email is set up](Email-notifications.md), and the address becomes the account's once the link is used.
 4. Copy the **invitation link** and send it. It works once, within 24 hours. The new person sets their own password and, for admins, managers and agencies, a second factor.
 
-For the roles `user` and `agency`, choose which sites the account gets on the account's page. You can change that at any time.
+For the roles `user` and `agency`, pick the sites the account gets under **Sites** in the same form. You can change them later on the account's page.
 
 For an agency the same list also holds the parked domains without an agency, marked **Parked**, both while inviting it and later on the account's page. The ones you pick belong to the agency from then on; one you take off the list goes back to the server. What an agency does with its parked domains is under [Parked domains](Parked-domains.md).
 
 ![Picking the parked domains of a new agency](images/user-invite-agency.png)
+
+### When the link was not used
+
+The **Users** list shows each account's email address, marked when it is not confirmed yet, and when it last logged in. An account whose invitation is still open is **Invited**; its link may have run out.
+
+Choose **Invite again** next to it, or open the account. With an email address, **Send new invitation** mails a new link there; leave the address empty and **Make new invitation link** only shows the link. The old link stops working. An account that has already set its password cannot be invited again: use **Reset password and second factor** instead, see [below](#when-someone-is-locked-out).
 
 ## Second factor
 

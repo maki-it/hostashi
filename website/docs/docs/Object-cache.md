@@ -32,7 +32,7 @@ define( 'WP_REDIS_PATH', '/run/hostashi-valkey/<site>/valkey.sock' );
 define( 'WP_REDIS_PREFIX', '<site>' );
 ```
 
-Then the plugin puts its drop-in `wp-content/object-cache.php` in place. When you switch the cache off, the panel removes the drop-in and deactivates the plugin. The plugin and the lines in `wp-config.php` stay, so switching the cache on again is quick. The plugin updates like every other plugin, also through the [WordPress overview](Application-profiles.md#wordpress-overview).
+Then the plugin puts its drop-in `wp-content/object-cache.php` in place. When you switch the cache off, the panel removes the drop-in and deactivates the plugin. The plugin and the lines in `wp-config.php` stay, so switching the cache on again is quick. The plugin updates like every other plugin, also through the [WordPress overview](WordPress.md#wordpress-overview).
 
 If `wp-content/object-cache.php` belongs to another plugin, such as another cache plugin, the panel leaves it alone and does not connect WordPress. Remove that plugin's object cache first if you want to use the site's own cache. A drop-in of *Redis Object Cache* that points somewhere else, as after a move from another server, is pointed at the site's socket.
 

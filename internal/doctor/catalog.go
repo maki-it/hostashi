@@ -204,15 +204,15 @@ var texts = map[string]text{
 	"nginx.busy.hint":   {"Run hostashi doctor again in a moment.", "Führ hostashi doctor gleich noch einmal aus."},
 	"nginx.error":       {"cannot read the web state: {{error}}", "der Web-Zustand kann nicht gelesen werden: {{error}}"},
 	"nginx.none":        {"no configuration has been applied yet", "es wurde noch keine Konfiguration angewendet"},
-	"nginx.none.hint":   {"Run hostashi web sync, or save a site in the panel.", "Führ hostashi web sync aus oder speichere eine Site im Panel."},
+	"nginx.none.hint":   {"Run hostashi api system sync-web, or save a site in the panel.", "Führ hostashi api system sync-web aus oder speichere eine Site im Panel."},
 	"nginx.down":        {"nginx does not answer: {{error}}", "nginx antwortet nicht: {{error}}"},
 	"nginx.down.hint":   {"Check: systemctl status nginx, journalctl -u nginx.", "Prüf: systemctl status nginx, journalctl -u nginx."},
 	"nginx.behind":      {"nginx serves generation {{live}}, the current one is {{current}}", "nginx liefert Generation {{live}} aus, aktuell ist {{current}}"},
-	"nginx.behind.hint": {"nginx did not load the current configuration. Run hostashi web sync.", "nginx hat die aktuelle Konfiguration nicht geladen. Führ hostashi web sync aus."},
+	"nginx.behind.hint": {"nginx did not load the current configuration. Run hostashi api system sync-web.", "nginx hat die aktuelle Konfiguration nicht geladen. Führ hostashi api system sync-web aus."},
 	"nginx.drift":       {"files of the configuration were changed by hand: {{files}}", "Dateien der Konfiguration wurden von Hand geändert: {{files}}"},
 	"nginx.drift.hint":  {"The next change replaces them. Use the panel's nginx snippets for your own settings.", "Die nächste Änderung ersetzt sie. Nimm für eigene Einstellungen die nginx-Snippets im Panel."},
 	"nginx.unconfirmed": {"generation {{current}} was never confirmed", "Generation {{current}} wurde nie bestätigt"},
-	"websync.hint":      {"Run hostashi web sync.", "Führ hostashi web sync aus."},
+	"websync.hint":      {"Run hostashi api system sync-web.", "Führ hostashi api system sync-web aus."},
 	"nginx.ok":          {"nginx serves generation {{live}}", "nginx liefert Generation {{live}} aus"},
 
 	// service.mariadb (internal/agent)
@@ -250,12 +250,12 @@ var texts = map[string]text{
 	// system.pagecache, site.pagecache (internal/agent)
 	"pagecache.ok":           {"the page cache directory is in order", "das Verzeichnis des Seiten-Caches ist in Ordnung"},
 	"pagecache.error":        {"page cache directory: {{error}}", "Verzeichnis des Seiten-Caches: {{error}}"},
-	"pagecache.error.hint":   {"Run hostashi web sync; it recreates the directory.", "Führ hostashi web sync aus, dann wird das Verzeichnis neu angelegt."},
+	"pagecache.error.hint":   {"Run hostashi api system sync-web; it recreates the directory.", "Führ hostashi api system sync-web aus, dann wird das Verzeichnis neu angelegt."},
 	"pagecache.noquota":      {"cached pages do not count against the disk limit: the file system has no project quota", "zwischengespeicherte Seiten zählen nicht zum Speicherlimit: Das Dateisystem hat kein Project Quota"},
 	"pagecache.noquota.hint": {"Only the cache size limits it.", "Nur die Cache-Größe begrenzt sie."},
 	"pagecache.pool":         {"pool {{pool}}: {{error}}", "Pool {{pool}}: {{error}}"},
 	"pagecache.orphan":       {"pool {{pool}} holds a page cache directory of {{site}}, which has no page cache", "Pool {{pool}} enthält ein Seiten-Cache-Verzeichnis von {{site}}, die keinen Seiten-Cache hat"},
-	"pagecache.orphan.hint":  {"Run hostashi web sync; it removes the directory.", "Führ hostashi web sync aus, dann wird das Verzeichnis entfernt."},
+	"pagecache.orphan.hint":  {"Run hostashi api system sync-web; it removes the directory.", "Führ hostashi api system sync-web aus, dann wird das Verzeichnis entfernt."},
 
 	// panel.tls (internal/hosting)
 	"paneltls.error":     {"cannot read the state of the panel's certificate", "der Zustand des Panel-Zertifikats kann nicht gelesen werden"},

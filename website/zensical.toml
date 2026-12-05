@@ -38,6 +38,9 @@ nav = [
       { "Staging and copies" = "docs/Staging-and-copies.md" },
       { "Moving a site to another pool" = "docs/Moving-a-site.md" },
     ] },
+    { "Applications" = [
+      { "WordPress" = "docs/WordPress.md" },
+    ] },
     { "Domains" = [
       { "Domains and HTTPS" = "docs/Domains-and-HTTPS.md" },
       { "DNS accounts" = "docs/DNS-accounts.md" },
@@ -52,6 +55,7 @@ nav = [
     { "Runtime and performance" = [
       { "PHP settings" = "docs/PHP-settings.md" },
       { "PHP on demand" = "docs/PHP-on-demand.md" },
+      { "Page cache" = "docs/Page-cache.md" },
       { "Object cache" = "docs/Object-cache.md" },
       { "Cron jobs" = "docs/Cron-jobs.md" },
       { "Limits" = "docs/Limits.md" },
@@ -147,6 +151,7 @@ nav = [
       { "Ports and files" = "docs/Ports-and-files.md" },
     ] },
     { "Troubleshooting" = [
+      { "Troubleshooting" = "docs/Troubleshooting.md" },
       { "Recovery" = "docs/Recovery.md" },
     ] },
     { "Maintainers" = [
