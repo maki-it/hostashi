@@ -84,6 +84,7 @@ Full drafts for the decisions that need the project owner's input. The overview 
 | [0088](0088-agency-role.md) | An agency role between user and manager | Accepted (Addendum 1 too) |
 | [0090](0090-opcache-in-the-memory-breakdown.md) | OPcache in the memory breakdown of a site | Accepted |
 | [0091](0091-counting-installations-from-apt-requests.md) | Counting Hostashi installations from apt requests | Accepted |
+| [0092](0092-block-page-for-web-jails.md) | A page for addresses blocked by the web jails | Proposed |
 
 Only the project owner sets a status to `Accepted`.
 
