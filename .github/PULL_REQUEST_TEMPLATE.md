@@ -18,8 +18,9 @@
 - [ ] Tests cover the change, including error cases.
 - [ ] Changed API routes: `api/openapi.json` is regenerated.
 - [ ] New UI texts are in English and German (`web/src/locales/`).
+- [ ] Changed docs pages are changed in German too (`website/de/`, ADR-0093).
 - [ ] The PR title follows Conventional Commits (`feat:`, `fix:`, `docs:` …) and the PR has a `Kind/*` label.
-- [ ] Commit messages and public text are in English, commits are signed off (DCO).
+- [ ] Commit messages are in English, commits are signed off (DCO).
 
 ## Related
 

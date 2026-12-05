@@ -4,3 +4,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://hostashi.com/sitemap.xml
+Sitemap: https://hostashi.com/de/sitemap.xml

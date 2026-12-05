@@ -75,6 +75,8 @@ jobs:
           persist-credentials: false
       - name: Generate the API reference (its overview page links the generated pages)
         run: python3 website/tools/api_reference.py
+      - name: Put the German site sources together (pending pages link the English text)
+        run: python3 website/tools/de_site.py prepare
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           # Links to files of this repository are checked against the
@@ -82,7 +84,8 @@ jobs:
           args: >-
             --config .lychee.toml --no-progress
             --remap '^https://github\.com/maki-it/hostashi/blob/main/(.+)$ file://${{ github.workspace }}/$1'
-            '*.md' 'docs/**/*.md' '.github/**/*.md' 'website/**/*.md'
+            --exclude-path 'website/de/'
+            '*.md' 'docs/**/*.md' '.github/**/*.md' 'website/**/*.md' 'website/.de-build/**/*.md'
           fail: true
 
   # The website and user documentation (ADR-0079). Strict mode fails on
@@ -105,16 +108,25 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes --no-deps -r website/requirements.txt
       - name: Generate the API reference from api/openapi.json
         run: python3 website/tools/api_reference.py
+      - name: Test the German site tool
+        run: python3 -m unittest website/tools/de_site_test.py
+      - name: Check the German translation (ADR-0093)
+        run: python3 website/tools/de_site.py check
       - name: Build
         working-directory: website
         run: '"$RUNNER_TEMP/venv/bin/zensical" build --strict'
+      - name: Build the German site into site/de (ADR-0093)
+        working-directory: website
+        run: |
+          python3 tools/de_site.py prepare
+          "$RUNNER_TEMP/venv/bin/zensical" build --strict -f zensical.de.toml
       - name: Add Expires to security.txt and check it (RFC 9116)
         run: python3 website/tools/security_txt.py website/site/.well-known/security.txt
       - name: Check the output
         working-directory: website
         run: |
           set -euo pipefail
-          [ -f site/index.html ] && [ -f site/docs/Install/index.html ] && [ -f site/.well-known/security.txt ] || { echo "::error::pages missing in the build"; exit 1; }
+          [ -f site/index.html ] && [ -f site/docs/Install/index.html ] && [ -f site/de/index.html ] && [ -f site/de/docs/Install/index.html ] && [ -f site/.well-known/security.txt ] || { echo "::error::pages missing in the build"; exit 1; }
           if [ -n "$(find site -type l -print -quit)" ]; then echo "::error::links in the build"; exit 1; fi
           if grep -rlE 'fonts\.(googleapis|gstatic)\.com' site >/dev/null; then echo "::error::the build loads Google Fonts"; exit 1; fi
           du -sh site
