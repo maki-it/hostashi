@@ -670,7 +670,10 @@ func linkShared(release, sharedDir string, shared []string) error {
 		return nil
 	}
 
-	if err := os.MkdirAll(sharedDir, 0o750); err != nil {
+	// The web server serves shared files (uploads, generated data) through
+	// the links in the release, so it needs the search bit on the way, like
+	// on the deploy base; it still cannot list the directory.
+	if err := mkdirBase(sharedDir); err != nil {
 		return fmt.Errorf("gitsync: shared: %w", err)
 	}
 
@@ -701,7 +704,11 @@ func linkOne(rel, sh *os.Root, release, sharedDir, p string) error {
 			return fmt.Errorf("gitsync: shared %s: %w", p, err)
 		}
 
-		if err := sh.MkdirAll(dir, 0o750); err != nil {
+		if err := sh.MkdirAll(dir, 0o755); err != nil {
+			return fmt.Errorf("gitsync: shared %s: %w", p, err)
+		}
+
+		if err := searchable(sh, dir); err != nil {
 			return fmt.Errorf("gitsync: shared %s: %w", p, err)
 		}
 	}
@@ -724,6 +731,33 @@ func linkOne(rel, sh *os.Root, release, sharedDir, p string) error {
 	// The link is absolute: the release moves under its own name only.
 	if err := rel.Symlink(path.Join(sharedDir, p), p); err != nil {
 		return fmt.Errorf("gitsync: shared %s: %w", p, err)
+	}
+
+	return nil
+}
+
+// searchable gives each directory from the top of root down to dir the
+// search bit for others, which directories made by an older version (0750)
+// lack, so the web server reaches a shared path below them.
+func searchable(root *os.Root, dir string) error {
+	parts := strings.Split(dir, "/")
+	for i := range parts {
+		d := strings.Join(parts[:i+1], "/")
+
+		fi, err := root.Lstat(d)
+		if err != nil {
+			return err
+		}
+
+		if !fi.IsDir() {
+			return fmt.Errorf("%s is not a directory", d)
+		}
+
+		if perm := fi.Mode().Perm(); perm&0o001 == 0 {
+			if err := root.Chmod(d, perm|0o001); err != nil {
+				return err
+			}
+		}
 	}
 
 	return nil

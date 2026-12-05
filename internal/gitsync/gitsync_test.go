@@ -520,3 +520,42 @@ func TestCacheObjects(t *testing.T) {
 		t.Fatalf("cache with a broken index removed: %v", err)
 	}
 }
+
+// The web server reaches shared files through the links in the release as
+// "other", so every directory on the way needs the search bit, also those
+// that an older version made 0750.
+func TestLinkSharedSearchable(t *testing.T) {
+	base := t.TempDir()
+	release, shared := filepath.Join(base, "release"), filepath.Join(base, "shared")
+
+	for _, d := range []string{release, filepath.Join(shared, "storage")} {
+		if err := os.MkdirAll(d, 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, d := range []string{shared, filepath.Join(shared, "storage")} {
+		if err := os.Chmod(d, 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := linkShared(release, shared, []string{"storage/uploads", "stats/data", ".env"}); err != nil {
+		t.Fatal(err)
+	}
+
+	for dir, want := range map[string]os.FileMode{
+		shared:                           0o751,
+		filepath.Join(shared, "storage"): 0o751,
+		filepath.Join(shared, "stats"):   0o755,
+	} {
+		fi, err := os.Stat(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got := fi.Mode().Perm(); got != want {
+			t.Fatalf("%s is %o, want %o", dir, got, want)
+		}
+	}
+}
