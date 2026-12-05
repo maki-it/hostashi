@@ -28,6 +28,10 @@ log() { printf '%s - - [%s +0100] "%s HTTP/1.1" %s 123 "-" "%s"\n' "$@"; }
   log 192.0.2.8 "03/Dec/2026:09:00:00" "HEAD /apt/dists/stable/InRelease" 200 "curl/8.0"
   log 192.0.2.7 "03/Dec/2026:09:00:00" "GET /apt/dists/runtimes/InRelease" 200 "$deb"
   log 192.0.2.6 "03/Dec/2026:09:00:00" "GET /apt/dists/stable/Release" 200 "$deb"
+  # Hostashi's CI.
+  log 203.0.113.9 "03/Dec/2026:09:00:00" "GET /apt/dists/stable/InRelease" 200 "Debian APT-HTTP/1.3 (3.0.4) hostashi-ci"
+  log 203.0.113.9 "03/Dec/2026:09:00:01" "GET /install.sh" 200 "curl/8.14.1 hostashi-ci"
+  log 203.0.113.9 "03/Dec/2026:09:00:02" "GET /apt/pool/main/h/hostashi/hostashi_1.25.0_amd64.deb" 302 "Debian APT-HTTP/1.3 (3.0.4) hostashi-ci"
 } | gzip >"$work/logs/access.log.2.gz"
 
 {

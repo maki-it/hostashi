@@ -75,6 +75,8 @@ day,servers,installs,debs,apt
 - `debs`: package downloads per version (new installs and upgrades). GitHub's download count of the release assets is a second source.
 - `apt`: servers per apt version, a rough split by distribution.
 
+Requests whose User-Agent contains `hostashi-ci` come from the release upgrade test in CI and do not count.
+
 The CSV never holds an address. The access log keeps them for the log retention of the server.
 
 The JSON holds the same numbers per day, with `debs` and `apt` as objects (`{"1.25.0": 2}`), plus `today`, the current day so far, which grows until midnight. Lines of the CSV that do not have the expected form are left out.
