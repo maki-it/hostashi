@@ -116,11 +116,17 @@ export function GitSettings({ site, canEdit }: Props) {
   );
 }
 
+// The deploys card lists the newest runs only; older ones (the server keeps
+// up to 100) open on request, so many deploys don't make the page long.
+const DEPLOYS_SHOWN = 5;
+const DEPLOYS_MORE = 10;
+
 function DeploysCard({ site, git, deploys, onChange }: { site: Site; git: GitSetting; deploys: Deploy[]; onChange: () => Promise<void> }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<number | null>(null);
+  const [shown, setShown] = useState(DEPLOYS_SHOWN);
 
   const active = deploys.some((d) => d.state === "queued" || d.state === "running");
   const live = liveRelease(deploys);
@@ -159,7 +165,7 @@ function DeploysCard({ site, git, deploys, onChange }: { site: Site; git: GitSet
           <p className="ui-hint ui-flush">{t("git.deploys.none")}</p>
         ) : (
           <ul className="ui-plain-list ui-stack" aria-label={t("git.deploys.list", { site: site.name })}>
-            {deploys.map((d) => (
+            {deploys.slice(0, shown).map((d) => (
               <DeployRow
                 key={d.id}
                 site={site}
@@ -174,6 +180,15 @@ function DeploysCard({ site, git, deploys, onChange }: { site: Site; git: GitSet
               />
             ))}
           </ul>
+        )}
+        {deploys.length > DEPLOYS_SHOWN && (
+          <div className="ui-row">
+            <span className="ui-hint">{t("git.deploys.shown", { shown: Math.min(shown, deploys.length), count: deploys.length })}</span>
+            {shown < deploys.length && (
+              <Button onClick={() => setShown(shown + DEPLOYS_MORE)}>{t("git.deploys.more", { count: Math.min(DEPLOYS_MORE, deploys.length - shown) })}</Button>
+            )}
+            {shown > DEPLOYS_SHOWN && <Button onClick={() => setShown(DEPLOYS_SHOWN)}>{t("git.deploys.fewer")}</Button>}
+          </div>
         )}
       </div>
     </Card>

@@ -278,6 +278,48 @@ describe("GitSettings", () => {
     expect(list.getByText(/^Rollback to an older release/)).toBeInTheDocument();
   });
 
+  it("lists the newest runs and opens older ones on request", async () => {
+    const ready = { ...sshGit, hostKey: "ssh-ed25519 AAAAhost", hostKeyFingerprint: "SHA256:abc" };
+    const runs = Array.from({ length: 18 }, (_, i) => run(18 - i, { state: i < 2 ? "failed" : "succeeded" }));
+    mockFetch({
+      ["GET " + base + "/git"]: { body: ready },
+      ["GET " + base + "/deploys"]: { body: runs },
+    });
+    render(<GitSettings site={site} canEdit={false} />);
+    const user = userEvent.setup();
+
+    const list = await screen.findByLabelText("Deploys of blog");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(5);
+    // The live release is the newest successful run, also past the first five.
+    expect(within(list).getByText("Live")).toBeInTheDocument();
+    expect(screen.getByText("Showing 5 of 18 runs")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show fewer" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Show 10 older runs" }));
+    expect(within(list).getAllByRole("listitem")).toHaveLength(15);
+    await user.click(screen.getByRole("button", { name: "Show 3 older runs" }));
+    expect(within(list).getAllByRole("listitem")).toHaveLength(18);
+    expect(screen.getByText("Showing 18 of 18 runs")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /older run/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Show fewer" }));
+    expect(within(list).getAllByRole("listitem")).toHaveLength(5);
+  });
+
+  it("shows no paging for a short history", async () => {
+    const ready = { ...sshGit, hostKey: "ssh-ed25519 AAAAhost", hostKeyFingerprint: "SHA256:abc" };
+    mockFetch({
+      ["GET " + base + "/git"]: { body: ready },
+      ["GET " + base + "/deploys"]: { body: [run(5), run(4), run(3), run(2), run(1)] },
+    });
+    render(<GitSettings site={site} canEdit={false} />);
+
+    const list = await screen.findByLabelText("Deploys of blog");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(5);
+    expect(screen.queryByText(/^Showing/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /older run/ })).not.toBeInTheDocument();
+  });
+
   it("shows the webhook secret once", async () => {
     mockFetch({
       ["GET " + base + "/git"]: { body: { ...sshGit, auth: "none", url: "https://github.com/acme/blog.git" } },
