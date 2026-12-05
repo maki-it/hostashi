@@ -71,7 +71,7 @@ No open questions remain.
 
 ## Addendum 1: WordPress login jail (Kim's request, 2026-12-05)
 
-**Status:** Proposed. **Date drafted:** 2026-12-05. **Decides:** Kim. **Related:** ADR-0017 Addendum 1 (hardening, rate limited files), ADR-0046 (page cache), ADR-0059 (real client IP), ADR-0078 (bans in the panel, never-block list), ADR-0085 (PHP on demand).
+**Status:** Accepted (Kim, 2026-12-05). **Date drafted:** 2026-12-05. **Decides:** Kim. **Related:** ADR-0017 Addendum 1 (hardening, rate limited files), ADR-0046 (page cache), ADR-0059 (real client IP), ADR-0078 (bans in the panel, never-block list), ADR-0085 (PHP on demand).
 
 **Context.**
 
@@ -94,7 +94,7 @@ Kim's monitoring also requests `/` every 5 minutes on some sites [V: logs]. That
 | C. A stricter nginx rate limit for `wp-login.php` (for example 2 per minute) | No fail2ban change | Guessers at one request every few minutes still pass, and so PHP still wakes up; a stricter limit hurts real users who mistype |
 | D. Leave it | Nothing to build | Pools stay awake; password guessing continues unthrottled below 12 per minute |
 
-**Recommendation: A, on by default.**
+**Decision: A, on by default.**
 
 - **Filter** `hostashi-wp-login`, installed by the installer under `/etc/fail2ban/filter.d/`: a `POST` to `wp-login.php` (also in a subdirectory, with or without query string) answered with **200** (failed login) or **429** (rate limit hit). The pattern is anchored at the start of the line on `$remote_addr`, which visitors cannot set; nginx escapes `"` in the request line, so a crafted URL cannot end the quoted field early [U: nginx log escaping]. Tests run `fail2ban-regex` against good, bad and crafted lines in the installer test.
 - **Jail** `hostashi-wp-login`, written by the agent to `/etc/fail2ban/jail.d/hostashi-wp-login.local`: `port = http,https`, `findtime = 10m`, `maxretry = 10`, `bantime` from `[DEFAULT]` (1 hour), `logpath` = the access logs of the active sites whose effective hardening has `wp-login.php` in its rate limited files, sorted. Repeat offenders go to `recidive` as today. Without such a site the file is removed, because fail2ban refuses a jail without log files [U].
