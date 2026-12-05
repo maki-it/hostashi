@@ -80,8 +80,12 @@ health() {
   return 1
 }
 
+# Mark this test's requests, so the installation count of get.hostashi.com
+# leaves them out (ADR-0091, tools/apt-stats).
+x bash -c 'printf "%s\n" "Acquire::http::User-Agent \"Debian APT-HTTP/1.3 hostashi-ci\";" "Acquire::https::User-Agent \"Debian APT-HTTP/1.3 hostashi-ci\";" >/etc/apt/apt.conf.d/99hostashi-ci'
+
 step "install the latest stable release from $URL"
-x curl -fsSL -o /root/install.sh "$URL/install.sh" || fail "download install.sh"
+x curl -fsSL -A "curl hostashi-ci" -o /root/install.sh "$URL/install.sh" || fail "download install.sh"
 x bash /root/install.sh --yes --no-firewall >/tmp/release-install.log 2>&1 || {
   tail -n 40 /tmp/release-install.log >&2
   x tail -n 60 /var/log/hostashi-install.log >&2 || true

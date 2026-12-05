@@ -23,6 +23,9 @@
 # The file is written to a temporary name and renamed, so a reader never
 # sees half of it. apt-stats-publish.sh copies it into the site.
 #
+# Requests whose User-Agent contains "hostashi-ci" are Hostashi's own CI
+# and do not count.
+#
 # Columns, all counts, never an address:
 #   day        the day
 #   servers    distinct client addresses with a GET of
@@ -96,13 +99,14 @@ count() {
   # is the sixth field when splitting on double quotes.
   index($4, stamp) != 1 { next }
   $6 != "\"GET" { next }
+  # Hostashi'"'"'s own CI marks its requests (release-upgrade-test.sh).
+  { split($0, q, "\""); if (index(q[6], "hostashi-ci")) next }
   {
     path = $7; status = $9
     sub(/\?.*/, "", path)
     if (path == "/apt/dists/stable/InRelease" && (status == 200 || status == 304)) {
       if (!($1 in seen)) {
         seen[$1] = 1; servers++
-        split($0, q, "\"")
         ua = q[6]; v = "other"
         if (match(ua, /^Debian APT-HTTP\/[0-9.]+ \([0-9][0-9A-Za-z.~+-]*\)/)) {
           v = substr(ua, RSTART, RLENGTH); sub(/^[^(]*\(/, "", v); sub(/\)$/, "", v)
