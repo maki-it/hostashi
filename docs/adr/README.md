@@ -85,6 +85,7 @@ Full drafts for the decisions that need the project owner's input. The overview 
 | [0090](0090-opcache-in-the-memory-breakdown.md) | OPcache in the memory breakdown of a site | Accepted |
 | [0091](0091-counting-installations-from-apt-requests.md) | Counting Hostashi installations from apt requests | Accepted |
 | [0092](0092-block-page-for-web-jails.md) | A page for addresses blocked by the web jails | Rejected |
+| [0093](0093-documentation-in-german.md) | The documentation and website in German | Accepted |
 
 Only the project owner sets a status to `Accepted`.
 
