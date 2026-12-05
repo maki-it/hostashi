@@ -1,8 +1,16 @@
 # ADR-0092 A page for addresses blocked by the web jails
 
-**Status:** Proposed. **Date drafted:** 2026-12-05. **Decides:** Kim. **Related:** ADR-0005 (nginx), ADR-0021 and its addendum 1 (fail2ban, WordPress login jail), ADR-0027 and ADR-0047 (stored pages), ADR-0059 (real client IP), ADR-0066 (site passwords, jail `hostashi-site-auth`), ADR-0078 (bans in the panel, never-block list).
+**Status:** Rejected (Kim, 2026-12-05). **Date drafted:** 2026-12-05. **Decides:** Kim. **Related:** ADR-0005 (nginx), ADR-0021 and its addendum 1 (fail2ban, WordPress login jail), ADR-0027 and ADR-0047 (stored pages), ADR-0059 (real client IP), ADR-0066 (site passwords, jail `hostashi-site-auth`), ADR-0078 (bans in the panel, never-block list).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
+
+## Decision
+
+**Rejected (Kim, 2026-12-05): option D, the web jails keep blocking in nftables.** A block page is a convenience for a rare case: a real visitor needs 10 failed logins in 10 minutes, and unblocking and the never-block list (ADR-0078) already cover it. Option A would add a second way of blocking, nginx reloads, a delay of up to 15 seconds and blocked bots that reach nginx again, which fits badly with "security before features" and boring tech. The gap behind CDNs is real but limited to customer sites behind one, where the CDN already filters bots; the user documentation names it, and a new ADR can take it up when a customer is affected.
+
+Correction to the draft below: showing the address or the end of the block would not need the agent to render pages per address; the value of nginx's `geo` list can carry it into the page through `sub_filter`. The recommendation would have been to show the address and say "about an hour" instead of the end time, because the time tells an attacker when to resume and `recidive` can extend the block.
+
+The text below is the draft as proposed.
 
 ## Context
 
