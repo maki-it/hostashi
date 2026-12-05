@@ -68,3 +68,44 @@ Decided (Kim, 2026-11-18): per-site nginx logs live under `/var/log/nginx/sites/
 Decided (Kim, 2026-11-18): the agent talks to fail2ban through `fail2ban-client`, as a second `os/exec` exception next to `internal/sysuser`, with fixed arguments and no shell. The socket protocol is not used. Kim also confirmed fail2ban over an own ban engine in Hostashi, because that engine would parse attacker-controlled logs as root and rebuild fail2ban.
 
 No open questions remain.
+
+## Addendum 1: WordPress login jail (Kim's request, 2026-12-05)
+
+**Status:** Proposed. **Date drafted:** 2026-12-05. **Decides:** Kim. **Related:** ADR-0017 Addendum 1 (hardening, rate limited files), ADR-0046 (page cache), ADR-0059 (real client IP), ADR-0078 (bans in the panel, never-block list), ADR-0085 (PHP on demand).
+
+**Context.**
+
+- PHP pools started on demand stop after 15 minutes without a worker or CPU time [V: `internal/agent/phpidle.go`]. On Kim's server they rarely do [V: Kim, 2026-12-05].
+- The access logs of 2026-12-05 (17:00 to 19:00 local time) show why. Page requests of crawlers mostly hit the page cache and never reach PHP [V: sites with the cache on]. What reaches PHP every few minutes are `POST /wp-login.php` requests of password guessers, which bypass the cache: one address sent 5 attempts every 3.5 minutes to one site, another one attempt every 4 minutes to a second site, a third site saw the same pattern [V: site access logs]. Each of them alone keeps the pool awake.
+- The WordPress profile limits `wp-login.php` to 12 requests per minute and address, burst 10 [V: `internal/agentapi/hardening.go`, `internal/profile/profile.go`]. Slow guessing stays far below that, by design of the guessers [A].
+- WordPress answers a failed login with 200 and the login form again, a successful one with a 302 redirect [U: WordPress core behaviour, matches the logs: only 200 answers from the guessers]. `xmlrpc.php` is already blocked by the WordPress profile and never reaches PHP [V: `internal/profile/profile.go`].
+- This ADR foresaw per-site jails such as a WordPress login jail, off by default because of shared addresses [V: Recommendation above]. None exists yet; the installer ships `sshd`, `hostashi-panel`, `hostashi-site-auth` and `recidive` [V: `packaging/fail2ban/hostashi.conf`].
+- Per-site access logs exist under `/var/log/nginx/sites/<site>/access.log`, owned by root [V: `internal/agent/agent.go` `SiteLogDir`, `internal/web/nginx.go`]. `$remote_addr` is the real client address behind trusted proxies (ADR-0059), and trusted proxies are in fail2ban's `ignoreip` [V: `internal/f2bproxies`].
+- The agent already writes a fail2ban file from `web.apply` and reloads fail2ban over D-Bus when it changed, without `os/exec` [V: `internal/f2bproxies`, `internal/agent/agent.go`].
+
+Kim's monitoring also requests `/` every 5 minutes on some sites [V: logs]. That is not part of this addendum: pointing the check at a static file solves it without code.
+
+**Options.**
+
+| Option | Pro | Contra |
+|---|---|---|
+| **A. A jail `hostashi-wp-login` for the sites whose hardening rate-limits `wp-login.php`; the agent writes its log paths from `web.apply`** | Stops slow guessing that the rate limit lets through; follows the hardening setting each site already has (WordPress and WooCommerce profiles have it, a custom profile or site can drop it); new and deleted sites are picked up with the next apply; no new setting, migration, agent operation or `os/exec` exception | A shared address (office, carrier NAT) with 10 failed logins in 10 minutes cannot reach any site on the server over HTTP(S) for an hour; one more file the agent writes |
+| B. The same jail in the installer's static file, with a glob over all site logs | Simplest | fail2ban expands the glob only when it starts or reloads [U], so new sites are not covered until the next reload; watches sites that have no WordPress; no way to switch it off per site |
+| C. A stricter nginx rate limit for `wp-login.php` (for example 2 per minute) | No fail2ban change | Guessers at one request every few minutes still pass, and so PHP still wakes up; a stricter limit hurts real users who mistype |
+| D. Leave it | Nothing to build | Pools stay awake; password guessing continues unthrottled below 12 per minute |
+
+**Recommendation: A, on by default.**
+
+- **Filter** `hostashi-wp-login`, installed by the installer under `/etc/fail2ban/filter.d/`: a `POST` to `wp-login.php` (also in a subdirectory, with or without query string) answered with **200** (failed login) or **429** (rate limit hit). The pattern is anchored at the start of the line on `$remote_addr`, which visitors cannot set; nginx escapes `"` in the request line, so a crafted URL cannot end the quoted field early [U: nginx log escaping]. Tests run `fail2ban-regex` against good, bad and crafted lines in the installer test.
+- **Jail** `hostashi-wp-login`, written by the agent to `/etc/fail2ban/jail.d/hostashi-wp-login.local`: `port = http,https`, `findtime = 10m`, `maxretry = 10`, `bantime` from `[DEFAULT]` (1 hour), `logpath` = the access logs of the active sites whose effective hardening has `wp-login.php` in its rate limited files, sorted. Repeat offenders go to `recidive` as today. Without such a site the file is removed, because fail2ban refuses a jail without log files [U].
+- **Agent.** `web.apply` already knows every site and its hardening; it writes the file after nginx and reloads fail2ban only when the file changed, the same way as the `ignoreip` file. A failed reload is logged and does not fail the apply.
+- **Panel.** No new switch. The jail appears in the list of blocked addresses (ADR-0078) like the others, so unblocking and the never-block list cover it. The WordPress profile's hint "wp-login.php is rate limited per address." becomes "… rate limited per address; 10 failed logins in 10 minutes block the address for an hour.".
+- **Switching it off** for one site: remove `wp-login.php` from its rate limited files. For the server: an own `jail.d` file with `enabled = false`, as this ADR already says for thresholds.
+
+**Consequences.**
+
+- Guessers that use one address stop after at most 10 attempts; on the sites seen on 2026-12-05 that is within about 7 to 40 minutes [E: from the observed rates]. Pools started on demand can then go idle, unless real visitors, cache misses or `wp-cron.php` keep them busy [A]. Guessers that rotate addresses are not stopped, only slowed.
+- **Shared addresses.** A blocked address cannot open any site on the server over HTTP(S) for an hour, not only the WordPress login. 10 failed logins in 10 minutes from a real user are rare [A]. Mitigation: the never-block list and unblock in the panel (ADR-0078).
+- **Login plugins.** A plugin with a second login step (for example two-factor) may answer the first step of a correct login with 200 [U]. That counts as one attempt per login and stays far below 10 in 10 minutes for real users [A].
+- **Behind a CDN without the real-IP setting,** `$remote_addr` is the CDN's address. If it is a trusted proxy it is ignored and the jail does nothing for that site; otherwise the CDN could be blocked. The real-IP setting (ADR-0059) is the fix, as for `hostashi-site-auth`.
+- No migration, no new agent operation, no new `os/exec` exception, no new API route. Work: one PR (filter in the installer, agent file, tests, profile hint, docs) [E].
