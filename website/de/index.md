@@ -44,37 +44,37 @@ sudo bash install.sh --yes --panel-domain panel.example.com
 
 <section class="hs-band" markdown>
 
-## Alles, was eine Site braucht, und nichts darüber hinaus
+## Alles, was eine Site braucht, und nichts darüber hinaus {#everything-a-site-needs-nothing-it-does-not}
 
 <div class="hs-grid" markdown>
 
 <div class="hs-card" markdown>
-### Jede Art von Site
+### Jede Art von Site {#every-kind-of-site}
 PHP in mehreren Versionen nebeneinander, Node.js, Python, statische Sites, Reverse Proxies, Weiterleitungen und eigene Apps. WordPress in einem Schritt.
 </div>
 
 <div class="hs-card" markdown>
-### HTTPS ohne Nachdenken
+### HTTPS ohne Nachdenken {#https-without-thinking}
 Let's Encrypt für jede Domain, Wildcard-Zertifikate über deinen DNS-Anbieter oder ein eigenes Zertifikat. HSTS und Sicherheits-Header pro Site.
 </div>
 
 <div class="hs-card" markdown>
-### Datenbanken
+### Datenbanken {#databases}
 MariaDB auf dem Server, dazu externe MariaDB-, MySQL- und PostgreSQL-Server. Größenlimits, Import, Export und ein Datenbank-Tool im Browser.
 </div>
 
 <div class="hs-card" markdown>
-### Backups, die sich wiederherstellen lassen
+### Backups, die sich wiederherstellen lassen {#backups-you-can-restore}
 Verschlüsselte restic-Backups von Dateien und Datenbanken auf jeden SFTP-Server oder S3-kompatiblen Speicher, bis zu stündlich. Wiederherstellen im Panel, auch an Ort und Stelle; Backups gelöschter Sites bleiben, bis du sie entfernst.
 </div>
 
 <div class="hs-card" markdown>
-### Git-Deploy und Staging
+### Git-Deploy und Staging {#git-deploy-and-staging}
 Deploy per Push mit Webhook, Build-Befehle, atomare Releases und Rollback. Kopiere eine Site ins Staging und zurück.
 </div>
 
 <div class="hs-card" markdown>
-### Von Anfang an abgesichert
+### Von Anfang an abgesichert {#locked-down-by-default}
 Jede Site läuft als eigener Linux-Benutzer mit Limits. Firewall, fail2ban, Virenscan, Passkeys und TOTP, Rollen und ein Audit-Log.
 </div>
 
@@ -86,7 +86,7 @@ Jede Site läuft als eigener Linux-Benutzer mit Limits. Firewall, fail2ban, Vire
 
 <div class="hs-feature__text" markdown>
 
-## Aus Git deployen, mit einem Klick zurück
+## Aus Git deployen, mit einem Klick zurück {#deploy-from-git-roll-back-in-a-click}
 
 Verbinde ein Repository von GitHub, GitLab, Gitea, Forgejo oder Bitbucket. Jeder Deploy baut in einem neuen Release-Verzeichnis und geht erst live, wenn der Build klappt. Die letzten Releases bleiben, zurück geht es mit einem Klick.
 
@@ -104,7 +104,7 @@ Verbinde ein Repository von GitHub, GitLab, Gitea, Forgejo oder Bitbucket. Jeder
 
 <div class="hs-feature__text" markdown>
 
-## Backups, die laufen, während du schläfst
+## Backups, die laufen, während du schläfst {#backups-that-run-while-you-sleep}
 
 Wähle einen Zeitplan und wie viele tägliche, wöchentliche und monatliche Snapshots bleiben sollen. restic verschlüsselt jeden Snapshot, und das Panel warnt dich, wenn ein Backup überfällig ist.
 
@@ -122,7 +122,7 @@ Wähle einen Zeitplan und wie viele tägliche, wöchentliche und monatliche Snap
 
 <div class="hs-feature__text" markdown>
 
-## Sieh, wer anklopft, und lass die Richtigen rein
+## Sieh, wer anklopft, und lass die Richtigen rein {#see-who-knocks-and-let-the-right-ones-in}
 
 Die Firewall nimmt Änderungen zurück, die du nicht bestätigst, so kannst du dich nicht aussperren. fail2ban-Sperren stehen im Panel, und du kannst eine Sperre ohne Shell aufheben.
 
@@ -140,7 +140,7 @@ Die Firewall nimmt Änderungen zurück, die du nicht bestätigst, so kannst du d
 
 <div markdown>
 
-## Gemacht für
+## Gemacht für {#made-for}
 
 - Agenturen und Freelancer, die die Sites ihrer Kunden auf eigenen Servern hosten.
 - Admins, die ein Panel wollen, das sie lesen, prüfen und ändern können.
@@ -150,7 +150,7 @@ Die Firewall nimmt Änderungen zurück, die du nicht bestätigst, so kannst du d
 
 <div markdown>
 
-## Nicht gemacht für
+## Nicht gemacht für {#not-made-for}
 
 - Mail- oder DNS-Server: Nutze einen Mail-Anbieter und das DNS deines Registrars.
 - Abrechnung, Reseller oder viele Server aus einem Panel.
@@ -162,7 +162,7 @@ Die Firewall nimmt Änderungen zurück, die du nicht bestätigst, so kannst du d
 
 <section class="hs-cta" markdown>
 
-## Probier es auf einem frischen Server aus
+## Probier es auf einem frischen Server aus {#try-it-on-a-fresh-server}
 
 Ein Skript installiert alles, und das Panel begrüßt dich mit einer Einrichtungsseite.
 

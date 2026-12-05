@@ -1,7 +1,7 @@
 {
   // Lint the planning docs and repository-level Markdown files.
   "globs": ["*.md", "docs/**/*.md", ".github/**/*.md", "website/**/*.md"],
-  "ignores": ["node_modules/**", "website/docs/docs/api/[!i]*.md"],
+  "ignores": ["node_modules/**", "website/.de-build/**", "website/docs/docs/api/[!i]*.md"],
   "config": {
     "default": true,
     // Planning docs use long prose lines and tables.

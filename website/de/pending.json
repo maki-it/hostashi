@@ -16,9 +16,7 @@
   "docs/Email-notifications.md",
   "docs/File-manager.md",
   "docs/Firewall.md",
-  "docs/First-steps.md",
   "docs/Git-deploy.md",
-  "docs/Install.md",
   "docs/Limits.md",
   "docs/Metrics.md",
   "docs/Moving-a-site.md",
@@ -37,13 +35,10 @@
   "docs/Site-logs.md",
   "docs/Site-types.md",
   "docs/Site-usage.md",
-  "docs/Sites.md",
   "docs/Staging-and-copies.md",
   "docs/System-settings.md",
   "docs/Troubleshooting.md",
   "docs/Users-and-roles.md",
   "docs/Virus-scan.md",
-  "docs/WordPress.md",
-  "docs/index.md",
-  "docs/tags.md"
+  "docs/WordPress.md"
 ]

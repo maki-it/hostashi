@@ -12,7 +12,10 @@ the language selector stays on the same page.
 check fails when an English page has no German page and is not listed in
 de/pending.json, when a German page has no English page, or when the
 "source_hash" in a German page's front matter is not the hash of its
-English page. The message prints the expected hash.
+English page (the message prints the expected hash), or when a German
+page's headings (h2 to h6) do not carry the anchors of the English
+headings in the same order: '## Voraussetzungen {#requirements}'. Links
+with an anchor and the language selector then work in both languages.
 
 prepare writes website/zensical.de.toml from website/zensical.toml and
 de/nav.toml (German titles) and puts the German sources together in
@@ -31,6 +34,7 @@ import re
 import shutil
 import sys
 import tomllib
+import unicodedata
 from pathlib import Path
 
 WEBSITE = Path(__file__).resolve().parent.parent
@@ -93,6 +97,50 @@ def front_matter(path: Path) -> dict[str, str]:
     return out
 
 
+HEADING = re.compile(r"^(#{2,6})\s+(.*?)\s*$")
+EXPLICIT_ID = re.compile(r"\s*\{[^}]*#([\w-]+)[^}]*\}\s*$")
+
+
+def slugify(text: str) -> str:
+    """Python-Markdown's toc slug, as Zensical uses it."""
+    text = re.sub(r"`([^`]*)`", r"\1", text)
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    text = re.sub(r"[^\w\s-]", "", text).strip().lower()
+    return re.sub(r"[-\s]+", "-", text)
+
+
+def headings(path: Path) -> list[tuple[str, str | None]]:
+    """(text, explicit id or None) of the h2 to h6 headings outside code blocks."""
+    out, fence = [], None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^\s*(`{3,}|~{3,})", line)
+        if m:
+            if fence is None:
+                fence = m.group(1)[0]
+            elif m.group(1)[0] == fence:
+                fence = None
+            continue
+        if fence:
+            continue
+        h = HEADING.match(line)
+        if h:
+            text = h.group(2)
+            e = EXPLICIT_ID.search(text)
+            out.append((text, e.group(1) if e else None))
+    return out
+
+
+def english_ids(path: Path) -> list[str]:
+    ids, seen = [], {}
+    for text, explicit in headings(path):
+        slug = explicit or slugify(text)
+        n = seen.get(slug, 0)
+        seen[slug] = n + 1
+        ids.append(slug if n == 0 else f"{slug}_{n}")
+    return ids
+
+
 def pending() -> list[str]:
     return json.loads((DE / "pending.json").read_text(encoding="utf-8"))
 
@@ -118,6 +166,14 @@ def check() -> list[str]:
                     f"de/{page}: translated from another version of docs/{page} "
                     f"(source_hash {got or 'missing'}). Update the German text, "
                     f"then set source_hash: {want}"
+                )
+            de_ids = [i for _, i in headings(DE / page)]
+            en_ids = english_ids(EN / page)
+            if de_ids != en_ids:
+                errors.append(
+                    f"de/{page}: the headings must match docs/{page}, each with the "
+                    f"English anchor, such as '## Titel {{#{en_ids[0] if en_ids else 'id'}}}'. "
+                    f"Expected {en_ids}, found {de_ids}"
                 )
         elif page not in todo:
             errors.append(f"docs/{page} has no German version: add de/{page} (ADR-0093)")
