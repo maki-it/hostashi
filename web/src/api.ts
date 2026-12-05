@@ -45,6 +45,20 @@ async function toApiError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, code, message, raw);
 }
 
+// The panel learns of an expired or revoked session from the first API
+// call that the server refuses with 401 unauthenticated. The app listens
+// and shows the login page in place of the error; the address keeps its
+// hash, so the same page opens again after logging in.
+type SessionListener = () => void;
+const sessionListeners = new Set<SessionListener>();
+
+export function onSessionExpired(fn: SessionListener): () => void {
+  sessionListeners.add(fn);
+  return () => {
+    sessionListeners.delete(fn);
+  };
+}
+
 export async function request<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
   const init: RequestInit = {
     method,
@@ -62,7 +76,12 @@ export async function request<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DEL
     init.body = JSON.stringify(body);
   }
   const res = await fetch("/api/v1" + path, init);
-  if (!res.ok) throw await toApiError(res);
+  if (!res.ok) {
+    const err = await toApiError(res);
+    // GET /auth/me is the session check itself: its caller decides.
+    if (err.status === 401 && err.code === "unauthenticated" && path !== "/auth/me") for (const fn of sessionListeners) fn();
+    throw err;
+  }
   // 204, and a 202 that only says "started", come without a body.
   const text = await res.text();
   if (text.trim() === "") return undefined as T;

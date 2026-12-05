@@ -846,4 +846,54 @@ describe("Invitation link", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("invalid, used or expired");
     window.location.hash = "";
   });
+
+  it("shows the login page when the session ends and returns to the same page after login", async () => {
+    const user = userEvent.setup();
+    window.location.hash = "#/sites";
+    let session = true;
+    const unauthenticated = err(401, "unauthenticated", "not logged in");
+    mockFetch({
+      ...noSetup,
+      "GET /api/v1/auth/me": () => (session ? { body: { username: "uma", role: "user" } } : unauthenticated),
+      "GET /api/v1/sites": () => (session ? { body: { sites: [] } } : unauthenticated),
+      "GET /api/v1/sites/blog": unauthenticated,
+      "POST /api/v1/auth/login": () => {
+        session = true;
+        return { body: { username: "uma", role: "user" } };
+      },
+    });
+    session = false;
+    render(<App />);
+    // The session check already says logged out: the login page, the hash kept.
+    expect(await screen.findByLabelText("Username")).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/sites");
+    await fillLogin(user, "uma");
+    expect(await screen.findByRole("heading", { name: "Sites", level: 1 })).toBeInTheDocument();
+
+    // The session ends while the page is open: the next refused call leads
+    // to the login page instead of a "Not logged in." error.
+    session = false;
+    window.location.hash = "#/sites/blog";
+    expect(await screen.findByLabelText("Username")).toBeInTheDocument();
+    expect(screen.queryByText("Not logged in.")).toBeNull();
+    expect(window.location.hash).toBe("#/sites/blog");
+    session = true;
+    window.location.hash = "#/sites";
+    await fillLogin(user, "uma");
+    expect(await screen.findByRole("heading", { name: "Sites", level: 1 })).toBeInTheDocument();
+    window.location.hash = "";
+  });
+
+  it("does not leave the page for other refusals", async () => {
+    window.location.hash = "#/sites";
+    mockFetch({
+      ...noSetup,
+      "GET /api/v1/auth/me": { body: { username: "uma", role: "user" } },
+      "GET /api/v1/sites": err(401, "totp_required", "a one-time code is required"),
+    });
+    render(<App />);
+    expect(await screen.findByText("A one-time code is required.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Username")).toBeNull();
+    window.location.hash = "";
+  });
 });

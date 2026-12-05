@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Account } from "./Account";
 import { ConfirmEmail } from "./ConfirmEmail";
+import { onSessionExpired } from "./api";
 import { currentUser, needsSecondFactor, setupRequired, type User } from "./auth";
 import { Audit } from "./Audit";
 import { Backups } from "./Backups";
@@ -116,6 +117,11 @@ export function App() {
   useEffect(() => {
     void boot();
   }, [boot]);
+
+  // A session that ends while the panel is open (expired, revoked, logged
+  // out in another tab) leads to the login page, not to an error on the
+  // current page. The hash stays, so login returns to the same page.
+  useEffect(() => onSessionExpired(() => setView((v) => (v.kind === "home" ? { kind: "login" } : v))), []);
 
   // The account's colour scheme applies once logged in; before that, and
   // after logout, the panel follows the system (ADR-0037).
