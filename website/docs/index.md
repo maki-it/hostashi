@@ -64,7 +64,7 @@ MariaDB on the server, plus external MariaDB, MySQL and PostgreSQL servers. Size
 
 <div class="hs-card" markdown>
 ### Backups you can restore
-Encrypted restic backups of files and databases to any SFTP server, up to hourly. Restore from the panel; backups of deleted sites stay until you remove them.
+Encrypted restic backups of files and databases to any SFTP server or S3-compatible storage, up to hourly. Restore from the panel, also in place; backups of deleted sites stay until you remove them.
 </div>
 
 <div class="hs-card" markdown>
