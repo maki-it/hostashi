@@ -92,6 +92,20 @@ class CheckTest(unittest.TestCase):
         self.assertIn("is not an English page", "\n".join(de_site.check()))
 
 
+class HeadingsTest(CheckTest):
+    def test_headings_need_english_anchors(self):
+        self.write_en("docs/Sites.md", "# Sites\n\n## Create a site\n\n```sh\n## not a heading\n```\n\n### `upgrade` and more\n")
+        self.write_de("index.md", "# Start\n")
+        self.write_de("docs/Sites.md", "# Sites\n\n## Site anlegen\n\n### `upgrade` und mehr\n")
+        self.assertIn("Expected ['create-a-site', 'upgrade-and-more']", "\n".join(de_site.check()))
+        self.write_de("docs/Sites.md", "# Sites\n\n## Site anlegen {#create-a-site}\n\n### `upgrade` und mehr {#upgrade-and-more}\n")
+        self.assertEqual(de_site.check(), [])
+
+    def test_duplicate_and_explicit_english_ids(self):
+        self.write_en("docs/Sites.md", "# Sites\n\n## Notes\n\n## Notes\n\n## Language {#lang}\n")
+        self.assertEqual(de_site.english_ids(self.en / "docs/Sites.md"), ["notes", "notes_1", "lang"])
+
+
 class HelpersTest(unittest.TestCase):
     def test_pending_note_below_heading(self):
         out = de_site.with_pending_note("---\ntitle: x\n---\n\n# Sites\n\nText.\n")
