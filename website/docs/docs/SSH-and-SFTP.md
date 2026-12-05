@@ -55,7 +55,7 @@ wp plugin list
 wp core update
 ```
 
-It is the WP-CLI release that Hostashi installs WordPress with. The server gets it with the first WordPress install from the panel, see [Install WordPress](Application-profiles.md#install-wordpress); until then `wp` says so. A server admin can also install it with `systemctl start hostashi-wpcli-install.service`. `wp` refuses to run as root, because WP-CLI runs the site's own code; as root, use `runuser -u <site> -- wp …`.
+It is the WP-CLI release that Hostashi installs WordPress with. The server gets it with the first WordPress install from the panel, see [Install WordPress](WordPress.md#install-wordpress); until then `wp` says so. A server admin can also install it with `systemctl start hostashi-wpcli-install.service`. `wp` refuses to run as root, because WP-CLI runs the site's own code; as root, use `runuser -u <site> -- wp …`.
 
 ## Remove a key
 

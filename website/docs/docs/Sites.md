@@ -45,23 +45,22 @@ Upload your files with SFTP ([SSH and SFTP](SSH-and-SFTP.md)) or the [file manag
 
 ## The tabs of a site
 
-| Tab | What you do there |
-|-----|-------------------|
-| Overview | state, display name, [copy and staging](Staging-and-copies.md), [move to another pool](Moving-a-site.md), availability (enable, disable), delete |
-| Domains & HTTPS | domains, certificate, HSTS, [security headers](Security-headers.md), [real IP](Real-visitor-address.md) |
-| Access | [IP rules and password protection](Access-protection.md) |
-| Web | web root folder, single-page app fallback, asset caching; the app, proxy or redirect settings; search engines (noindex); [changing the type](Site-types.md#change-the-type) |
-| Files | the [file manager](File-manager.md) |
-| Git | [deploys from a Git repository](Git-deploy.md), rollbacks and the webhook |
-| PHP | PHP version and [settings](PHP-settings.md) |
-| Cache | the page cache and the [object cache](Object-cache.md) (PHP sites) |
-| Cron | scheduled jobs |
-| SSH & SFTP | keys for logging in as the site's user |
-| Limits | CPU, memory, processes and disk |
-| Logs | the site's [web server and PHP logs](Site-logs.md) |
-| nginx | own nginx directives (admins only) |
+The tabs are grouped in the bar at the top of the site.
 
-Tabs that do not apply to a site's type are not shown.
+| Group › tab | What you do there |
+|-------------|-------------------|
+| **Overview** | state, display name, last [backup](Backups.md), [copy and staging](Staging-and-copies.md), [move to another pool](Moving-a-site.md), availability (enable, disable), delete |
+| **Domains & HTTPS** › Domains, HTTPS | [domains, certificate and HSTS](Domains-and-HTTPS.md) |
+| **App** › Web | web root folder, single-page app fallback, asset caching; the app, proxy or redirect settings; search engines (noindex); [changing the type](Site-types.md#change-the-type) |
+| **App** › PHP | PHP version, [settings](PHP-settings.md) and [PHP on demand](PHP-on-demand.md) |
+| **App** › WordPress | [install, update and move WordPress](WordPress.md) |
+| **App** › Cache | the [page cache](Page-cache.md) and the [object cache](Object-cache.md) |
+| **App** › Cron | [scheduled jobs](Cron-jobs.md) |
+| **Files** › File manager, Git deploy | the [file manager](File-manager.md); [deploys from a Git repository](Git-deploy.md), rollbacks and the webhook |
+| **Security** › Access, Hardening, Security headers, Virus scan, SSH & SFTP | [IP rules and password protection](Access-protection.md), [hardening rules](Application-profiles.md), [security headers](Security-headers.md), [virus scan](Virus-scan.md), [keys for logging in as the site's user](SSH-and-SFTP.md) |
+| **Operations** › Usage, Services, Limits, Logs, Real IP, nginx | [CPU, memory, disk and traffic](Site-usage.md), the site's services (admins), [limits](Limits.md), [logs](Site-logs.md), the [visitor's real address](Real-visitor-address.md), own nginx directives (admins) |
+
+Tabs that do not apply to a site's type are not shown: PHP, WordPress and Cache only on sites with PHP, WordPress only when the web root is empty or holds WordPress.
 
 ## Rename a site
 
