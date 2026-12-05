@@ -1,8 +1,6 @@
 [
   "docs/AI-assistants.md",
   "docs/API-tokens.md",
-  "docs/Access-protection.md",
-  "docs/Application-profiles.md",
   "docs/Audit-log.md",
   "docs/Backups.md",
   "docs/Checkmk.md",
@@ -13,17 +11,10 @@
   "docs/Email-notifications.md",
   "docs/Firewall.md",
   "docs/Metrics.md",
-  "docs/Object-cache.md",
-  "docs/Page-cache.md",
   "docs/Ports-and-files.md",
-  "docs/Real-visitor-address.md",
   "docs/Recovery.md",
-  "docs/Security-headers.md",
   "docs/Services-and-dashboard.md",
-  "docs/Site-logs.md",
-  "docs/Site-usage.md",
   "docs/System-settings.md",
   "docs/Troubleshooting.md",
-  "docs/Users-and-roles.md",
-  "docs/Virus-scan.md"
+  "docs/Users-and-roles.md"
 ]
