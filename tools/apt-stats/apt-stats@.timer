@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 [Unit]
-Description=Count Hostashi installations from the get site %i once a day
+Description=Count Hostashi installations from the get site %i every hour
 
 [Timer]
-OnCalendar=*-*-* 00:30
-RandomizedDelaySec=10min
+# The first run after midnight adds yesterday to the CSV; every run counts
+# the current day so far for the statistics page.
+OnCalendar=*-*-* *:05
 Persistent=true
 
 [Install]

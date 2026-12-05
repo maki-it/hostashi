@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Counts yesterday's Hostashi installations from the access log of the
+# Counts Hostashi installations every hour from the access log of the
 # get.hostashi.com site (ADR-0091). The instance is the site's system user:
 #   systemctl enable --now apt-stats@<site-user>.timer
 # Reads /var/log/nginx/sites/<site-user>, writes /var/lib/apt-stats/<site-user>.csv

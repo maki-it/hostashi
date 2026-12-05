@@ -42,14 +42,19 @@ log() { printf '%s - - [%s +0100] "%s HTTP/1.1" %s 123 "-" "%s"\n' "$@"; }
   # Day 2.
   log 192.0.2.1 "04/Dec/2026:06:00:00" "GET /apt/dists/stable/InRelease" 304 "$deb"
 } >"$work/logs/access.log.1"
-log 192.0.2.2 "04/Dec/2026:07:00:00" "GET /apt/dists/stable/InRelease" 200 "$ubu" >"$work/logs/access.log"
+{
+  log 192.0.2.2 "04/Dec/2026:07:00:00" "GET /apt/dists/stable/InRelease" 200 "$ubu"
+  # Day 3 so far.
+  log 192.0.2.5 "05/Dec/2026:06:00:00" "GET /apt/dists/stable/InRelease" 200 "$deb"
+  log 192.0.2.5 "05/Dec/2026:06:00:10" "GET /apt/pool/main/h/hostashi/hostashi_1.25.0_amd64.deb" 302 "$deb"
+} >"$work/logs/access.log"
 
 csv=$work/out/stats.csv
 mkdir "$work/out"
-"$here/apt-stats.sh" "$work/logs" "$csv" 2026-12-03 >/dev/null
-"$here/apt-stats.sh" "$work/logs" "$csv" 2026-12-04 >/dev/null
+"$here/apt-stats.sh" "$work/logs" "$csv" 2026-12-03 2026-12-05 >/dev/null
+"$here/apt-stats.sh" "$work/logs" "$csv" 2026-12-04 2026-12-05 >/dev/null
 # The same day again changes nothing.
-"$here/apt-stats.sh" "$work/logs" "$csv" 2026-12-04 >/dev/null
+"$here/apt-stats.sh" "$work/logs" "$csv" 2026-12-04 2026-12-05 >/dev/null
 
 want='day,servers,installs,debs,apt
 2026-12-03,4,1,1.24.0=1 1.25.0=2,3.0.3=2 3.1.11=1 other=1
@@ -64,11 +69,12 @@ if grep -E '192\.0\.2|2001:db8' "$csv" >/dev/null; then fail "an address in the 
 # The JSON next to the CSV, with a line that does not belong there.
 json=$work/out/stats.json
 echo 'x,"<b>",1,a=b,' >>"$csv"
-"$here/apt-stats.sh" "$work/logs" "$csv" 2026-12-04 >/dev/null
+"$here/apt-stats.sh" "$work/logs" "$csv" 2026-12-04 2026-12-05 >/dev/null
 got=$(sed 1d "$json")
 want='  {"day": "2026-12-03", "servers": 4, "installs": 1, "debs": {"1.24.0": 1, "1.25.0": 2}, "apt": {"3.0.3": 2, "3.1.11": 1, "other": 1}},
   {"day": "2026-12-04", "servers": 2, "installs": 0, "debs": {}, "apt": {"3.0.3": 1, "3.1.11": 1}}
-]}'
+],
+"today": {"day": "2026-12-05", "servers": 1, "installs": 0, "debs": {"1.25.0": 1}, "apt": {"3.0.3": 1}}}'
 [ "$got" = "$want" ] || fail "unexpected JSON:
 $got
 want:
@@ -76,6 +82,10 @@ $want"
 head -1 "$json" | grep -E '^\{"generated": "[0-9]{4}-[0-9]{2}-[0-9]{2}T[^"]+", "days": \[$' >/dev/null || fail "unexpected JSON head: $(head -1 "$json")"
 if command -v python3 >/dev/null; then python3 -I -c 'import json,sys; json.load(open(sys.argv[1]))' "$json" || fail "JSON does not parse"; fi
 [ "$(stat -c %a "$json")" = 644 ] || fail "JSON mode $(stat -c %a "$json")"
+# A TODAY that is already in the CSV is not counted again.
+"$here/apt-stats.sh" "$work/logs" "$csv" 2026-12-04 2026-12-04 >/dev/null
+if grep '"today"' "$json" >/dev/null; then fail "today although the day is in the CSV"; fi
+"$here/apt-stats.sh" "$work/logs" "$csv" 2026-12-04 2026-12-05 >/dev/null
 leftover=("$work"/out/stats.json.*)
 [ ! -e "${leftover[0]}" ] || fail "temporary file left: ${leftover[*]}"
 
@@ -89,6 +99,7 @@ leftover=("$work"/site/stats/data/.stats.json.*)
 
 # Bad input.
 if "$here/apt-stats.sh" "$work/logs" "$csv" 3.12.2026 >/dev/null 2>&1; then fail "accepted a bad day"; fi
+if "$here/apt-stats.sh" "$work/logs" "$csv" 2026-12-04 today >/dev/null 2>&1; then fail "accepted a bad today"; fi
 if "$here/apt-stats.sh" "$work/nope" "$csv" 2026-12-03 >/dev/null 2>&1; then fail "accepted a missing directory"; fi
 mkdir "$work/empty"
 if "$here/apt-stats.sh" "$work/empty" "$csv" 2026-12-03 >/dev/null 2>&1; then fail "accepted a directory without logs"; fi

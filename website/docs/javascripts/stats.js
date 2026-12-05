@@ -5,7 +5,8 @@
 // SVG. No chart library, nothing loaded from another host.
 //
 // stats.json: {"generated": "...", "days": [{"day": "YYYY-MM-DD",
-//   "servers": n, "installs": n, "debs": {"1.25.0": n}, "apt": {"3.0.3": n}}]}
+//   "servers": n, "installs": n, "debs": {"1.25.0": n}, "apt": {"3.0.3": n}}],
+//   "today": {same fields, the current day so far, optional}}
 (function () {
   "use strict";
 
@@ -82,8 +83,12 @@
       el("text", { x: g.x0 - 6, y: y + 4, "text-anchor": "end", class: "hs-stats__tick" }, svg).textContent = Math.round(v);
     }
     if (days.length) {
-      el("text", { x: g.x(0), y: H - 6, "text-anchor": "start", class: "hs-stats__tick" }, svg).textContent = shortDay(days[0].day);
-      el("text", { x: g.x(days.length - 1), y: H - 6, "text-anchor": "end", class: "hs-stats__tick" }, svg).textContent = shortDay(days[days.length - 1].day);
+      if (days.length === 1) {
+        el("text", { x: g.x(0), y: H - 6, "text-anchor": "middle", class: "hs-stats__tick" }, svg).textContent = shortDay(days[0].day);
+      } else {
+        el("text", { x: g.x(0), y: H - 6, "text-anchor": "start", class: "hs-stats__tick" }, svg).textContent = shortDay(days[0].day);
+        el("text", { x: g.x(days.length - 1), y: H - 6, "text-anchor": "end", class: "hs-stats__tick" }, svg).textContent = shortDay(days[days.length - 1].day);
+      }
     }
     return g;
   }
@@ -111,15 +116,31 @@
     });
   }
 
-  function serversChart(box, days) {
-    var max = niceMax(Math.max.apply(null, days.map(function (d) { return d.servers; })));
-    var g = frame(box, days, max, "Active servers per day");
+  // The line ends at the last full day; the current day so far follows as a
+  // dashed segment to a hollow dot, because it grows until midnight.
+  function serversChart(box, days, today) {
+    var slots = today ? days.concat([today]) : days;
+    var max = niceMax(Math.max.apply(null, slots.map(function (d) { return d.servers; }).concat([1])));
+    var g = frame(box, slots, max, "Active servers per day");
     var color = slot(SLOTS[0]);
-    var pts = days.map(function (d, i) { return g.x(i) + "," + g.y(d.servers); }).join(" ");
-    el("polyline", { points: pts, fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, g.svg);
-    var last = days[days.length - 1];
-    el("circle", { cx: g.x(days.length - 1), cy: g.y(last.servers), r: 4, fill: color, class: "hs-stats__dot" }, g.svg);
-    hover(g, days, function (d) { return [d.servers + " servers", d.installs + " install script downloads"]; }, true);
+    if (days.length) {
+      var pts = days.map(function (d, i) { return g.x(i) + "," + g.y(d.servers); }).join(" ");
+      el("polyline", { points: pts, fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, g.svg);
+      var last = days[days.length - 1];
+      el("circle", { cx: g.x(days.length - 1), cy: g.y(last.servers), r: 4, fill: color, class: "hs-stats__dot" }, g.svg);
+    }
+    if (today) {
+      var i = slots.length - 1;
+      if (days.length) {
+        el("line", { x1: g.x(i - 1), y1: g.y(days[days.length - 1].servers), x2: g.x(i), y2: g.y(today.servers), stroke: color, "stroke-width": 2, "stroke-dasharray": "4 4", "stroke-linecap": "round" }, g.svg);
+      }
+      el("circle", { cx: g.x(i), cy: g.y(today.servers), r: 4, fill: "var(--md-default-bg-color)", stroke: color, "stroke-width": 2, class: "hs-stats__dot" }, g.svg);
+    }
+    hover(g, slots, function (d) {
+      var lines = [d.servers + " servers", d.installs + " install script downloads"];
+      if (d === today) lines.unshift("So far today, still rising");
+      return lines;
+    }, true);
   }
 
   function debsChart(box, days) {
@@ -161,17 +182,21 @@
     }, false);
   }
 
-  function tiles(box, days) {
-    var last = days[days.length - 1];
-    var week = days.slice(-7);
-    var month = days.slice(-30);
-    var avg = Math.round(week.reduce(function (a, d) { return a + d.servers; }, 0) / week.length);
-    var items = [
-      [last.servers, "Active servers on " + last.day],
-      [avg, "Average of the last " + week.length + " days"],
-      [month.reduce(function (a, d) { return a + d.installs; }, 0), "Install script downloads, last " + month.length + " days"],
-      [month.reduce(function (a, d) { return a + sum(d.debs); }, 0), "Package downloads, last " + month.length + " days"],
-    ];
+  function tiles(box, days, today) {
+    var items = [];
+    if (today) items.push([today.servers, "Servers so far today, rising until midnight"]);
+    if (days.length) {
+      var last = days[days.length - 1];
+      var week = days.slice(-7);
+      var month = days.slice(-30);
+      var avg = Math.round(week.reduce(function (a, d) { return a + d.servers; }, 0) / week.length);
+      items.push(
+        [last.servers, "Active servers on " + last.day],
+        [avg, "Average of the last " + week.length + " days"],
+        [month.reduce(function (a, d) { return a + d.installs; }, 0), "Install script downloads, last " + month.length + " days"],
+        [month.reduce(function (a, d) { return a + sum(d.debs); }, 0), "Package downloads, last " + month.length + " days"]
+      );
+    }
     var row = html("div", "hs-stats__tiles", undefined, box);
     items.forEach(function (it) {
       var t = html("div", "hs-stats__tile", undefined, row);
@@ -215,16 +240,21 @@
 
   function render(box, data) {
     var days = (data.days || []).slice(-DAYS);
+    var today = data.today && data.today.day ? data.today : null;
     box.textContent = "";
-    if (!days.length) {
-      html("p", "hs-stats__state", "No data yet. The first numbers appear the day after the counter starts.", box);
+    if (!days.length && !today) {
+      html("p", "hs-stats__state", "No data yet. The first numbers appear within the hour after the counter starts.", box);
       return;
     }
-    tiles(box, days);
-    serversChart(box, days);
-    debsChart(box, days);
-    aptTable(box, days);
-    dayTable(box, days);
+    tiles(box, days, today);
+    serversChart(box, days, today);
+    if (!days.length) {
+      html("p", "hs-stats__state", "The first full day appears after midnight.", box);
+    } else {
+      debsChart(box, days);
+      aptTable(box, days);
+      dayTable(box, days);
+    }
     if (data.generated) html("p", "hs-stats__note", "Updated " + data.generated + ".", box);
   }
 
