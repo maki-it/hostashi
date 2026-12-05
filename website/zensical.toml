@@ -19,7 +19,7 @@ exclude_docs = """
 """
 copyright = 'Hostashi is a product of <a href="https://maki-it.de/">Maki IT</a> · Text licensed under CC-BY-4.0 · © 2026 Maki IT · <a href="https://maki-it.de/impressum/">Impressum</a> · <a href="/privacy/">Datenschutz / Privacy</a>'
 extra_css = ["stylesheets/hostashi.css"]
-extra_javascript = ["javascripts/lightbox.js"]
+extra_javascript = ["javascripts/lightbox.js", "javascripts/language.js"]
 nav = [
   { "Home" = "index.md" },
   { "Getting started" = [
@@ -241,6 +241,18 @@ minify_js = true
 minify_css = true
 minify_inline_js = true
 minify_inline_css = true
+
+# Language selector (ADR-0093). The German site is built from de/ by
+# tools/de_site.py; the selector opens the same page in the other language.
+[[project.extra.alternate]]
+name = "English"
+link = "/"
+lang = "en"
+
+[[project.extra.alternate]]
+name = "Deutsch"
+link = "/de/"
+lang = "de"
 
 [[project.extra.social]]
 icon = "fontawesome/brands/github"

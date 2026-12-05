@@ -33,3 +33,6 @@
 !/website/docs/docs/api/index.md
 __pycache__/
 web/*.tsbuildinfo
+# German website sources and config, put together by website/tools/de_site.py prepare (ADR-0093)
+/website/.de-build/
+/website/zensical.de.toml

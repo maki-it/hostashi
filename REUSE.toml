@@ -39,6 +39,7 @@ path = [
   "web/public/**",
   "web/src/locales/*/*.json",
   "web/src/locales/pending.json",
+  "website/de/pending.json",
   "internal/statuspage/builtin/*.html",
   "internal/firewall/testdata/*.nft",
   "packaging/keyring/*.asc",

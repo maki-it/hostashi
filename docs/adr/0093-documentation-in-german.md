@@ -58,3 +58,9 @@ ADR-0012 changes to: public documentation and the website are English and German
 - The build takes about twice as long [E: the English build takes under a minute].
 - The first translation is about 40,000 words. It goes page group by page group (start page and getting started, sites, server) after the English review of 2026-12-05 has landed [E: 4–5 PRs].
 - Rough order: (1) this ADR, (2) German project, checks and the start page, (3) to (5) the page groups, (6) panel links [E: 6 PRs].
+
+## Implementation notes
+
+- The theme's own language selector cannot keep the page when one language is served from the site root: its handler finds the English site as a prefix of every address and falls back to the start page [V: local test with Zensical 0.1.5, 2026-12-05]. `website/docs/javascripts/language.js` does it instead: it swaps the `/de/` prefix, checks that the page exists and otherwise opens the other language's start page.
+- The German configuration is generated: `website/tools/de_site.py prepare` writes `zensical.de.toml` from `zensical.toml` and `website/de/nav.toml` (German titles, fails on a missing one), so theme settings cannot drift and both navigations always list the same pages.
+- Only for the first translation, `website/de/pending.json` lists the English pages not translated yet. The German site shows them in English with a note, and the check accepts them. The list only shrinks; once it is empty, every docs PR carries both languages.
