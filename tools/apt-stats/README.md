@@ -7,8 +7,8 @@ How get.hostashi.com is served from a Hostashi site and how installations are co
 - `.github/workflows/pages.yml` deploys get.hostashi.com to GitHub Pages as before and force-pushes the same tree without the `hostashi_*.deb` packages to the branch `get`.
 - A static Hostashi site for `get.hostashi.com` deploys the branch `get` with Git deploy, started by a repository webhook (as hostashi.com does with `website`).
 - The site redirects the hostashi packages to the release assets, which are the same files (the Pages workflow checks this).
-- `apt-stats@<site-user>.timer` counts the previous day once a day and appends a line to `/var/lib/apt-stats/<site-user>.csv`; it also writes the whole CSV as `/var/lib/apt-stats/<site-user>.json`.
-- `apt-stats-publish@<website-user>.timer` copies that JSON into the hostashi.com site as `stats/data/stats.json`, for the page hostashi.com/stats/ ([ADR-0091 addendum 1](../../docs/adr/0091-counting-installations-from-apt-requests.md#addendum-1-a-statistics-page-on-hostashicom-2026-12-04)). It runs as the site's user, so root never writes into a site's home.
+- `apt-stats@<site-user>.timer` runs every hour at :05. The first run after midnight appends the previous day to `/var/lib/apt-stats/<site-user>.csv`; every run writes the whole CSV plus the current day so far (`today`, never in the CSV) as `/var/lib/apt-stats/<site-user>.json`.
+- `apt-stats-publish@<website-user>.timer` (every hour at :10) copies that JSON into the hostashi.com site as `stats/data/stats.json`, for the page hostashi.com/stats/ ([ADR-0091 addendum 1](../../docs/adr/0091-counting-installations-from-apt-requests.md#addendum-1-a-statistics-page-on-hostashicom-2026-12-04)). It runs as the site's user, so root never writes into a site's home.
 
 ## Setup on the server
 
@@ -77,6 +77,6 @@ day,servers,installs,debs,apt
 
 The CSV never holds an address. The access log keeps them for the log retention of the server.
 
-The JSON holds the same numbers per day, with `debs` and `apt` as objects (`{"1.25.0": 2}`); lines of the CSV that do not have the expected form are left out.
+The JSON holds the same numbers per day, with `debs` and `apt` as objects (`{"1.25.0": 2}`), plus `today`, the current day so far, which grows until midnight. Lines of the CSV that do not have the expected form are left out.
 
 Test: `tools/apt-stats/test.sh`.

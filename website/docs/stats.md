@@ -17,7 +17,7 @@ hide:
 
 # Installations
 
-Estimated from the requests to get.hostashi.com ([ADR-0091](https://github.com/maki-it/hostashi/blob/main/docs/adr/0091-counting-installations-from-apt-requests.md)). Every Hostashi server runs `apt update` once a day, so the number of addresses that fetched the package list on a day estimates the active servers. Servers behind one address count once, a server with changing addresses can count twice, and a server that was off is missing. No addresses are stored, only these counts.
+Estimated from the requests to get.hostashi.com ([ADR-0091](https://github.com/maki-it/hostashi/blob/main/docs/adr/0091-counting-installations-from-apt-requests.md)). Every Hostashi server runs `apt update` once a day, so the number of addresses that fetched the package list on a day estimates the active servers. Servers behind one address count once, a server with changing addresses can count twice, and a server that was off is missing. The numbers are updated every hour; today's value grows until midnight. No addresses are stored, only these counts.
 
 <div id="hs-stats" class="hs-stats" data-src="data/stats.json" markdown>
 <p class="hs-stats__state">Loading…</p>

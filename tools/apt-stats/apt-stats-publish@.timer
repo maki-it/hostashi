@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 [Unit]
-Description=Publish the Hostashi installation counts to the site %i once a day
+Description=Publish the Hostashi installation counts to the site %i every hour
 
 [Timer]
-# After apt-stats@.timer (00:30 plus at most 10 minutes).
-OnCalendar=*-*-* 01:00
+# Five minutes after apt-stats@.timer.
+OnCalendar=*-*-* *:10
 Persistent=true
 
 [Install]

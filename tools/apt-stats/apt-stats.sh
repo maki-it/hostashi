@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Counts Hostashi installations from the access log of get.hostashi.com
-# (ADR-0091) and appends one line per day to a CSV file. Runs once a day as
+# (ADR-0091) and appends one line per day to a CSV file. Runs every hour as
 # root on the maintainer's server (apt-stats.timer), because the site logs
 # are root:root 0750 (ADR-0053).
 #
-#   apt-stats.sh LOG_DIR CSV_FILE [DAY]
+#   apt-stats.sh LOG_DIR CSV_FILE [DAY [TODAY]]
 #
 # LOG_DIR is the site's nginx log directory (/var/log/nginx/sites/<user>);
 # every access.log* in it is read, gzip or not, and only lines of DAY count.
@@ -16,7 +16,10 @@
 # After that it writes the whole CSV as JSON next to it (CSV_FILE with .json
 # instead of .csv, mode 0644) for the statistics page (ADR-0091 addendum 1):
 #   {"generated": "2026-12-05T00:30:00+01:00", "days": [{"day": "2026-12-04",
-#    "servers": 4, "installs": 1, "debs": {"1.25.0": 2}, "apt": {"3.0.3": 2}}]}
+#    "servers": 4, "installs": 1, "debs": {"1.25.0": 2}, "apt": {"3.0.3": 2}}],
+#    "today": {"day": "2026-12-05", ...}}
+# "today" counts TODAY (default the current day) so far; it only grows during
+# the day and never goes into the CSV.
 # The file is written to a temporary name and renamed, so a reader never
 # sees half of it. apt-stats-publish.sh copies it into the site.
 #
@@ -33,15 +36,16 @@
 # (hostashi_realip adds proxy=...).
 set -euo pipefail
 
-LOG_DIR=${1:?usage: apt-stats.sh LOG_DIR CSV_FILE [DAY]}
-CSV=${2:?usage: apt-stats.sh LOG_DIR CSV_FILE [DAY]}
+usage='usage: apt-stats.sh LOG_DIR CSV_FILE [DAY [TODAY]]'
+LOG_DIR=${1:?$usage}
+CSV=${2:?$usage}
 DAY=${3:-$(date -d yesterday +%F)}
+TODAY=${4:-$(date +%F)}
 
-[[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "apt-stats: DAY must be YYYY-MM-DD" >&2; exit 64; }
+for d in "$DAY" "$TODAY"; do
+  [[ "$d" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "apt-stats: DAY and TODAY must be YYYY-MM-DD" >&2; exit 64; }
+done
 [ -d "$LOG_DIR" ] || { echo "apt-stats: no directory $LOG_DIR" >&2; exit 66; }
-# nginx writes $time_local as 04/Dec/2026:23:51:08 +0100.
-stamp=$(LC_ALL=C date -d "$DAY" +%d/%b/%Y)
-
 shopt -s nullglob
 logs=("$LOG_DIR"/access.log*)
 [ ${#logs[@]} -gt 0 ] || { echo "apt-stats: no access.log in $LOG_DIR" >&2; exit 66; }
@@ -51,7 +55,7 @@ logs=("$LOG_DIR"/access.log*)
 write_json() {
   local json=${CSV%.csv}.json tmp
   tmp=$(mktemp "$json.XXXXXX")
-  LC_ALL=C awk -F, -v generated="$(date --iso-8601=seconds)" '
+  LC_ALL=C awk -F, -v generated="$(date --iso-8601=seconds)" -v today="$1" '
     function pairs(s,   n, i, a, kv, out, k) {
       out = ""; k = 0
       n = split(s, a, " ")
@@ -61,25 +65,33 @@ write_json() {
       }
       return "{" out "}"
     }
+    function entry(f1, f2, f3, f4, f5) {
+      if (f1 !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/ || f2 !~ /^[0-9]+$/ || f3 !~ /^[0-9]+$/) return ""
+      return sprintf("{\"day\": \"%s\", \"servers\": %d, \"installs\": %d, \"debs\": %s, \"apt\": %s}", f1, f2, f3, pairs(f4), pairs(f5))
+    }
     BEGIN { printf "{\"generated\": \"%s\", \"days\": [", generated }
     NR == 1 { next }
-    $1 !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/ || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ { next }
     {
-      printf "%s\n  {\"day\": \"%s\", \"servers\": %d, \"installs\": %d, \"debs\": %s, \"apt\": %s}", (n++ ? "," : ""), $1, $2, $3, pairs($4), pairs($5)
+      e = entry($1, $2, $3, $4, $5)
+      if (e != "") printf "%s\n  %s", (n++ ? "," : ""), e
     }
-    END { print "\n]}" }
+    END {
+      printf "\n]"
+      split(today, t, ",")
+      e = entry(t[1], t[2], t[3], t[4], t[5])
+      if (e != "") printf ",\n\"today\": %s", e
+      print "}"
+    }
   ' "$CSV" >"$tmp" || { rm -f "$tmp"; return 1; }
   chmod 0644 "$tmp"
   mv -f "$tmp" "$json"
 }
 
-if [ -f "$CSV" ] && cut -d, -f1 "$CSV" | grep -x "$DAY" >/dev/null; then
-  echo "apt-stats: $DAY is already in $CSV"
-  write_json
-  exit 0
-fi
-
-line=$(zcat -f -- "${logs[@]}" | LC_ALL=C awk -v stamp="[$stamp:" -v day="$DAY" '
+count() {
+  local stamp
+  # nginx writes $time_local as 04/Dec/2026:23:51:08 +0100.
+  stamp=$(LC_ALL=C date -d "$1" +%d/%b/%Y)
+  zcat -f -- "${logs[@]}" | LC_ALL=C awk -v stamp="[$stamp:" -v day="$1" '
   # $1 address, $4 [time, $6 "METHOD, $7 path, $9 status; the user agent
   # is the sixth field when splitting on double quotes.
   index($4, stamp) != 1 { next }
@@ -114,11 +126,26 @@ line=$(zcat -f -- "${logs[@]}" | LC_ALL=C awk -v stamp="[$stamp:" -v day="$DAY" 
     return s
   }
   END { printf "%s,%d,%d,%s,%s\n", day, servers, installs, join(debs), join(apt) }
-')
+'
+}
 
-if [ ! -s "$CSV" ]; then
-  echo "day,servers,installs,debs,apt" >"$CSV"
+# in_csv reports whether a day is already in the CSV.
+in_csv() { [ -f "$CSV" ] && cut -d, -f1 "$CSV" | grep -x "$1" >/dev/null; }
+
+if in_csv "$DAY"; then
+  echo "apt-stats: $DAY is already in $CSV"
+else
+  line=$(count "$DAY")
+  if [ ! -s "$CSV" ]; then
+    echo "day,servers,installs,debs,apt" >"$CSV"
+  fi
+  echo "$line" >>"$CSV"
+  echo "apt-stats: $line"
 fi
-echo "$line" >>"$CSV"
-write_json
-echo "apt-stats: $line"
+
+today=""
+if ! in_csv "$TODAY"; then
+  today=$(count "$TODAY")
+  echo "apt-stats: so far $today"
+fi
+write_json "$today"
