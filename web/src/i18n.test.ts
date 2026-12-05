@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "./api";
 import { message } from "./auth";
 import { compare, formatBytes, formatCount, formatDate, formatDateTime, formatNumber, formatRelative } from "./format";
-import i18n, { apiErrorText, resolveLanguage, setLanguage } from "./i18n";
+import i18n, { apiErrorText, docsUrl, resolveLanguage, setLanguage } from "./i18n";
 
 describe("resolveLanguage", () => {
   it("keeps a fixed language", () => {
@@ -31,6 +31,17 @@ describe("setLanguage", () => {
     setLanguage("en");
     expect(i18n.t("shell.logout")).toBe("Log out");
     expect(document.documentElement.lang).toBe("en");
+  });
+});
+
+describe("docsUrl", () => {
+  it("links the documentation in the language shown", () => {
+    expect(docsUrl()).toBe("https://hostashi.com/docs/");
+    expect(docsUrl("Metrics/")).toBe("https://hostashi.com/docs/Metrics/");
+    setLanguage("de");
+    expect(docsUrl()).toBe("https://hostashi.com/de/docs/");
+    expect(docsUrl("Metrics/")).toBe("https://hostashi.com/de/docs/Metrics/");
+    setLanguage("en");
   });
 });
 
