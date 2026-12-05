@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { getMetricsSetting, metricsDocsUrl, metricsUrl, setMetricsSetting } from "./metrics";
+import { docsUrl } from "./i18n";
+import { getMetricsSetting, metricsUrl, setMetricsSetting } from "./metrics";
 import { formatHash } from "./routes";
 import { serviceMessage } from "./services";
 import { Badge, Card, CopyValue, Notice, Switch } from "./ui";
@@ -67,7 +68,7 @@ export function MetricsCard({ origin = window.location.origin }: { origin?: stri
         <p className="ui-hint">
           <Trans
             i18nKey="metrics.more"
-            components={{ code: <code />, a: <a href={metricsDocsUrl} target="_blank" rel="noopener noreferrer" /> }}
+            components={{ code: <code />, a: <a href={docsUrl("Metrics/")} target="_blank" rel="noopener noreferrer" /> }}
           />
         </p>
         {error && <Notice tone="err" title={error} />}

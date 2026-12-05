@@ -4,7 +4,7 @@ import { BookOpen, CaretDown, CaretRight, List, MagnifyingGlass, Moon, SignOut, 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { logout, type User } from "./auth";
-import i18n from "./i18n";
+import i18n, { docsUrl } from "./i18n";
 import { groupLabel, navFor, navItem, pageLabel } from "./nav";
 import { runtimes } from "./Runtimes";
 import { siteGroups } from "./SiteNav";
@@ -107,9 +107,6 @@ export function pageTitle(route: Route, host: string): string {
   parts.push(host || "Hostashi");
   return parts.join(" · ");
 }
-
-// The user documentation is not versioned: one site for every release.
-export const DOCS_URL = "https://hostashi.com/docs/";
 
 /**
  * The frame around every page once a user is logged in (ADR-0037): a
@@ -344,7 +341,7 @@ export function Shell({ user, route, onLogout, onScheme, children }: ShellProps)
                 {versionLabel(version)}
               </a>
             )}
-            <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="app-docs">
+            <a href={docsUrl()} target="_blank" rel="noopener noreferrer" className="app-docs">
               <BookOpen size={14} aria-hidden="true" />
               {t("shell.docs")}
             </a>

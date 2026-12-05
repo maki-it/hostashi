@@ -97,6 +97,15 @@ document.documentElement.lang = i18n.language;
 /** currentLang is the language shown now. */
 export const currentLang = (): Lang => (isLang(i18n.language) ? i18n.language : "en");
 
+/**
+ * docsUrl links a page of the public documentation in the language shown now:
+ * German under hostashi.com/de/docs (ADR-0093), English under hostashi.com/docs.
+ * page is the path below docs/, such as "Metrics/". The documentation is not
+ * versioned: one site for every release.
+ */
+export const docsUrl = (page = ""): string =>
+  `https://hostashi.com/${currentLang() === "de" ? "de/" : ""}docs/${page}`;
+
 /** setLanguage shows the panel in the language of a setting and returns it. */
 export function setLanguage(setting: Language): Lang {
   const lang = resolveLanguage(setting);
