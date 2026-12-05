@@ -1048,6 +1048,7 @@ F2B_FILES=(
   "fail2ban-hostashi.conf:/etc/fail2ban/fail2ban.d/hostashi.conf"
   "hostashi.conf:/etc/fail2ban/jail.d/hostashi.conf"
   "hostashi-panel.conf:/etc/fail2ban/filter.d/hostashi-panel.conf"
+  "hostashi-wp-login.conf:/etc/fail2ban/filter.d/hostashi-wp-login.conf"
   "hostashi-nftables.conf:/etc/fail2ban/action.d/hostashi-nftables.conf"
 )
 F2B_JAILS=(sshd hostashi-panel hostashi-site-auth recidive)

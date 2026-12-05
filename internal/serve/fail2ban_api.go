@@ -107,7 +107,7 @@ func toFail2banJSON(st agentapi.Fail2banStatus, page, perPage int) fail2banJSON 
 }
 
 var fail2banQuery = []openapi.Param{
-	{Name: "jail", Description: "only addresses this jail blocks: sshd, hostashi-panel, hostashi-site-auth or recidive"},
+	{Name: "jail", Description: "only addresses this jail blocks: sshd, hostashi-panel, hostashi-site-auth, hostashi-wp-login or recidive"},
 	{Name: "address", Description: "only addresses that contain this text, equal this address, or lie in this range such as 203.0.113.0/24"},
 	{Name: "page", Type: "integer", Description: "page number, from 1"},
 	{Name: "perPage", Type: "integer", Description: "addresses per page, 1 to 100, default 50"},

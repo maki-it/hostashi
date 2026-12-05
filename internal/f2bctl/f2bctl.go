@@ -130,6 +130,10 @@ func (c *Controller) read(ctx context.Context) (*snapshot, error) {
 	for _, name := range agentapi.Fail2banJails {
 		j, bans, truncated, err := c.jail(ctx, name)
 		if errors.Is(err, errNoJail) {
+			if name == agentapi.Fail2banWPLoginJail {
+				continue // no site needs it (ADR-0021 addendum 1)
+			}
+
 			snap.jails = append(snap.jails, agentapi.Fail2banJail{Name: name})
 
 			continue

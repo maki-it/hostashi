@@ -34,6 +34,7 @@ import (
 	"github.com/maki-it/hostashi/internal/deployunit"
 	"github.com/maki-it/hostashi/internal/f2bctl"
 	"github.com/maki-it/hostashi/internal/f2bproxies"
+	"github.com/maki-it/hostashi/internal/f2bwplogin"
 	"github.com/maki-it/hostashi/internal/filesunit"
 	"github.com/maki-it/hostashi/internal/firewall"
 	"github.com/maki-it/hostashi/internal/hoststats"
@@ -166,6 +167,10 @@ type Config struct {
 	// fail2ban's bans; nil leaves fail2ban alone. Run sets it when
 	// fail2ban's jail.d directory exists.
 	ProxyIgnore *f2bproxies.File
+	// WPLoginJail is fail2ban's WordPress login jail (ADR-0021 addendum
+	// 1); nil leaves it alone. Run sets it when fail2ban's jail.d
+	// directory exists.
+	WPLoginJail *f2bwplogin.File
 	// AuthFiles writes the sites' password files (ADR-0066); nil refuses
 	// sites with password protection. Run sets it with the nginx workers'
 	// group.
@@ -349,7 +354,7 @@ func NewServer(cfg Config, serveUID uint32) *agentrpc.Server {
 			log = slog.New(slog.DiscardHandler)
 		}
 
-		h = &siteOps{m: cfg.Sites, backup: cfg.Backup, web: cfg.Web, php: cfg.PHP, certs: cfg.Certs, db: cfg.DB, pages: cfg.Pages, cron: cfg.Cron, ssh: cfg.SSH, quota: cfg.Quota, slices: cfg.Slices, phpi: cfg.PHPInstall, cache: cfg.PageCache, purge: cfg.PurgeUnits, objc: cfg.ObjectCache, apps: cfg.Apps, deploy: cfg.Deploy, wp: cfg.WordPress, wptask: cfg.WordPressTasks, scan: cfg.Scan, engine: cfg.Engine, realtime: cfg.Realtime, host: cfg.Host, files: cfg.Files, logs: cfg.Logs, logrotate: cfg.LogRotate, f2b: cfg.ProxyIgnore, auth: cfg.AuthFiles, log: log}
+		h = &siteOps{m: cfg.Sites, backup: cfg.Backup, web: cfg.Web, php: cfg.PHP, certs: cfg.Certs, db: cfg.DB, pages: cfg.Pages, cron: cfg.Cron, ssh: cfg.SSH, quota: cfg.Quota, slices: cfg.Slices, phpi: cfg.PHPInstall, cache: cfg.PageCache, purge: cfg.PurgeUnits, objc: cfg.ObjectCache, apps: cfg.Apps, deploy: cfg.Deploy, wp: cfg.WordPress, wptask: cfg.WordPressTasks, scan: cfg.Scan, engine: cfg.Engine, realtime: cfg.Realtime, host: cfg.Host, files: cfg.Files, logs: cfg.Logs, logrotate: cfg.LogRotate, f2b: cfg.ProxyIgnore, wplogin: cfg.WPLoginJail, auth: cfg.AuthFiles, log: log}
 		h.acl = cfg.panelACL
 
 		if cfg.PHP != nil && cfg.PHP.Hidden == nil {
@@ -455,6 +460,8 @@ type siteOps struct {
 	logrotate string
 	// f2b is fail2ban's never-ban file of trusted proxies (ADR-0059).
 	f2b *f2bproxies.File
+	// wplogin writes fail2ban's WordPress login jail (ADR-0021 addendum 1).
+	wplogin *f2bwplogin.File
 	// auth writes the sites' password files (ADR-0066).
 	auth *web.AuthFiles
 	log  *slog.Logger
@@ -916,6 +923,7 @@ func (h *siteOps) webApply(ctx context.Context, _ agentrpc.Caller, req agentapi.
 
 	h.pruneParkCerts(ctx, d)
 	h.syncProxyIgnore(ctx, d, req.NeverBan)
+	h.syncWPLoginJail(ctx, d)
 
 	return agentapi.WebApplyResponse{Generation: res.Generation, Changed: res.Changed}, nil
 }
@@ -1776,6 +1784,15 @@ func Run(ctx context.Context, cfg Config) error {
 		}
 	}
 
+	if cfg.WPLoginJail == nil {
+		if fi, err := os.Stat(filepath.Dir(f2bwplogin.DefaultPath)); err == nil && fi.IsDir() {
+			svc := cfg.Services
+			cfg.WPLoginJail = &f2bwplogin.File{Path: f2bwplogin.DefaultPath, Reload: func(ctx context.Context) error {
+				return svc.Action(ctx, "fail2ban.service", agentapi.ServiceReload)
+			}}
+		}
+	}
+
 	if cfg.Host == nil {
 		cfg.Host = hoststats.Reader{}
 	}
@@ -1905,6 +1922,18 @@ func Run(ctx context.Context, cfg Config) error {
 			}
 		} else if cfg.Log != nil {
 			cfg.Log.InfoContext(ctx, "web server on generation", "generation", res.Generation)
+		}
+	}
+
+	// The WordPress login jail follows the recovered sites at once, so an
+	// update brings it without waiting for the next web.apply (ADR-0021
+	// addendum 1). Only logged on failure, like web.apply does.
+	if cfg.Web != nil && cfg.WPLoginJail != nil {
+		if d, ok, err := cfg.Web.Current(); err == nil && ok {
+			// Before the socket opens, so no web.apply runs at the same time.
+			if _, err := cfg.WPLoginJail.Sync(ctx, wpLoginLogs(d, cfg.Web.Driver.SiteLogDir)); err != nil && cfg.Log != nil {
+				cfg.Log.ErrorContext(ctx, "fail2ban WordPress login jail", "err", err)
+			}
 		}
 	}
 

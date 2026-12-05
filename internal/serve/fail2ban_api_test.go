@@ -81,11 +81,11 @@ func TestFail2banAPI(t *testing.T) {
 	rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/firewall/bans", cookie: c})
 
 	var got fail2banJSON
-	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil || len(got.Jails) != 4 {
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil || len(got.Jails) != len(agentapi.Fail2banJails) {
 		t.Fatalf("status: %d %s", rec.Code, rec.Body)
 	}
 
-	if got.Jails[0].Running || !got.Jails[2].Running || got.Jails[3].CurrentlyBanned != 2 || got.Total != 2 || got.Page != 1 || got.PerPage != 50 || len(got.Addresses) != 2 {
+	if got.Jails[0].Running || !got.Jails[2].Running || got.Jails[4].CurrentlyBanned != 2 || got.Total != 2 || got.Page != 1 || got.PerPage != 50 || len(got.Addresses) != 2 {
 		t.Errorf("status: %+v", got)
 	}
 

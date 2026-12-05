@@ -20,7 +20,7 @@ An application profile tells the panel what runs on a static or PHP site, such a
 |---------|-----------|--------|-----------------------------------------|
 | Static site | – | `htdocs` | none |
 | Generic PHP | any | `htdocs` | none |
-| WordPress | 7.4 | `htdocs` | no PHP in `wp-content/uploads`, `xmlrpc.php` and `readme.html` blocked, `wp-login.php` rate limited |
+| WordPress | 7.4 | `htdocs` | no PHP in `wp-content/uploads`, `xmlrpc.php` and `readme.html` blocked, `wp-login.php` rate limited and watched by fail2ban ([Firewall](Firewall.md#blocked-after-failed-logins)) |
 | WooCommerce | 7.4 | `htdocs` | as WordPress |
 | Laravel | 8.2 | `htdocs/public` | none |
 | Symfony | 8.2 | `htdocs/public` | none |
