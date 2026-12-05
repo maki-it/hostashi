@@ -1,20 +1,6 @@
 [
-  "docs/AI-assistants.md",
-  "docs/API-tokens.md",
-  "docs/Audit-log.md",
-  "docs/Backups.md",
-  "docs/Checkmk.md",
-  "docs/CloudPanel-import.md",
   "docs/Command-line.md",
-  "docs/Database-limits.md",
-  "docs/Databases.md",
-  "docs/Email-notifications.md",
-  "docs/Firewall.md",
-  "docs/Metrics.md",
   "docs/Ports-and-files.md",
   "docs/Recovery.md",
-  "docs/Services-and-dashboard.md",
-  "docs/System-settings.md",
-  "docs/Troubleshooting.md",
-  "docs/Users-and-roles.md"
+  "docs/Troubleshooting.md"
 ]
