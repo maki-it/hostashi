@@ -22,7 +22,7 @@ A cron job runs a command on a schedule, as the site's Linux user, inside the si
 
 The list shows the last and the next run of each job and how the last run ended.
 
-A job marked **WordPress** is the one the panel keeps for the scheduled events of a WordPress site. It can be run and paused here; switch it on or off in the site's **WordPress** tab, see [Scheduled events](Application-profiles.md#scheduled-events-a-cron-job-instead-of-wp-cron).
+A job marked **WordPress** is the one the panel keeps for the scheduled events of a WordPress site. It can be run and paused here; switch it on or off in the site's **WordPress** tab, see [Scheduled events](WordPress.md#scheduled-events-a-cron-job-instead-of-wp-cron).
 
 ## See the output of a run
 
