@@ -1,6 +1,6 @@
 # ADR-0093 The documentation and website in German
 
-**Status:** Proposed. **Date drafted:** 2026-12-05. **Decides:** Kim. **Related:** ADR-0012 (language of code and documentation, changed in part by this ADR), ADR-0071 (panel in English and German), ADR-0079 (website and documentation with Zensical).
+**Status:** Accepted (Kim, 2026-12-05). **Date drafted:** 2026-12-05. **Decides:** Kim. **Related:** ADR-0012 (language of code and documentation, changed in part by this ADR), ADR-0071 (panel in English and German), ADR-0079 (website and documentation with Zensical).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
