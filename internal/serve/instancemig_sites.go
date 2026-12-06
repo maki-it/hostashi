@@ -23,8 +23,8 @@ const (
 )
 
 // errStepsNotDue: the steps after the import run between the import of
-// the panel state and the final sync.
-var errStepsNotDue = errors.New("the steps after the import run between the import of the panel state and the final sync")
+// the panel state and the close.
+var errStepsNotDue = errors.New("no step of the migration waits to run: the steps run between the import of the panel state and the close")
 
 // InstanceSites builds the imported sites on this server
 // (hosting.Service).
@@ -134,7 +134,16 @@ func (m RPCInstanceMigration) stepsDue(row store.InstanceMigration) bool {
 		return false
 	}
 
-	return row.State == store.InstanceImported || (row.State == store.InstanceSitesReady && m.Files != nil)
+	switch row.State {
+	case store.InstanceImported:
+		return true
+	case store.InstanceSitesReady:
+		return m.Files != nil
+	case store.InstanceCopied:
+		return m.Files != nil && m.finalDue()
+	}
+
+	return false
 }
 
 // startSteps runs the steps the migration row is due for, one after the
@@ -156,8 +165,12 @@ func (m RPCInstanceMigration) runStep(ctx context.Context) bool {
 	}
 
 	name, next, step := instanceStepSites, store.InstanceSitesReady, m.buildSites
-	if row.State == store.InstanceSitesReady {
+
+	switch row.State {
+	case store.InstanceSitesReady:
 		name, next, step = instanceStepFiles, store.InstanceCopied, m.copyFiles
+	case store.InstanceCopied:
+		name, next, step = instanceStepFinal, store.InstanceCopied, m.runFinal
 	}
 
 	err = step(ctx, m.Runner.begin(name))

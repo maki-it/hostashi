@@ -91,6 +91,8 @@ type InstanceImportStatus struct {
 	// Run is the step after the import that runs, or ran last since the
 	// panel started.
 	Run *InstanceRunProgress `json:"run,omitempty"`
+	// Final is the final sync, once every site was copied once.
+	Final *InstanceFinalStatus `json:"final,omitempty"`
 }
 
 // rpcImportJobs is InstanceImportJobs over the agent socket.
@@ -232,6 +234,15 @@ func (m RPCInstanceMigration) ImportStatus(ctx context.Context) (InstanceImportS
 		if p := m.Runner.snapshot(); p.Step != "" {
 			out.Run = &p
 		}
+	}
+
+	if st.Role == store.InstanceTarget && st.State == store.InstanceCopied {
+		f, err := m.finalStatus(ctx)
+		if err != nil {
+			return InstanceImportStatus{}, err
+		}
+
+		out.Final = f
 	}
 
 	job, err := m.jobs().ImportJob(ctx)

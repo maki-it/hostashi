@@ -98,9 +98,29 @@ func (s *siteCopy) fail(why string) {
 // not copied again, but its users and dumps are taken again; one whose
 // copy failed is tried once more per run.
 func (m RPCInstanceMigration) copyFiles(ctx context.Context, progress hosting.MaterializeProgress) error {
-	sites, err := m.copyPlan(ctx)
+	_, err := m.copySites(ctx, progress, nil, time.Time{})
+
+	return err
+}
+
+// copySites is copyFiles for the sites only names, all when nil; a copy
+// created before since does not count, so each of them is copied anew
+// (the final sync). It returns the sites with their outcome.
+func (m RPCInstanceMigration) copySites(ctx context.Context, progress hosting.MaterializeProgress, only map[string]bool, since time.Time) ([]*siteCopy, error) {
+	plan, err := m.copyPlan(ctx)
 	if err != nil {
-		return err
+		return nil, err
+	}
+
+	sites := plan
+	if only != nil {
+		sites = []*siteCopy{}
+
+		for _, s := range plan {
+			if only[s.site] {
+				sites = append(sites, s)
+			}
+		}
 	}
 
 	last := ""
@@ -108,13 +128,13 @@ func (m RPCInstanceMigration) copyFiles(ctx context.Context, progress hosting.Ma
 	for {
 		copies, err := m.Files.Copies(ctx)
 		if err != nil {
-			return err
+			return sites, err
 		}
 
 		newest := map[string]agentapi.CloudPanelImport{}
 
 		for _, c := range copies {
-			if _, ok := newest[c.Site]; c.Home && !ok {
+			if _, ok := newest[c.Site]; c.Home && !ok && !c.Created.Before(since) {
 				newest[c.Site] = c
 			}
 		}
@@ -165,12 +185,12 @@ func (m RPCInstanceMigration) copyFiles(ctx context.Context, progress hosting.Ma
 		progress(done, len(sites), last)
 
 		if active == 0 {
-			return copyFailures(sites)
+			return sites, copyFailures(sites)
 		}
 
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return sites, ctx.Err()
 		case <-time.After(m.Runner.poll()):
 		}
 	}

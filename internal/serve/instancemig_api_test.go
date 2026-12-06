@@ -149,6 +149,10 @@ func (l *localInstanceMigration) Resume(ctx context.Context) (InstanceImportStat
 	return l.rpc().Resume(ctx)
 }
 
+func (l *localInstanceMigration) StartFinal(ctx context.Context, sites []string) (InstanceImportStatus, error) {
+	return l.rpc().StartFinal(ctx, sites)
+}
+
 func newLocalInstanceMigration(t *testing.T, db *store.Store) *localInstanceMigration {
 	t.Helper()
 

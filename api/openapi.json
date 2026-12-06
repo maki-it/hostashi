@@ -4590,6 +4590,54 @@
         ],
         "type": "object"
       },
+      "InstanceFinalRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "sites": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "InstanceFinalStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "pending": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "synced": {
+            "additionalProperties": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pending",
+          "synced",
+          "total"
+        ],
+        "type": "object"
+      },
       "InstanceGrant": {
         "additionalProperties": false,
         "properties": {
@@ -4705,6 +4753,16 @@
           },
           "error": {
             "type": "string"
+          },
+          "final": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstanceFinalStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "job": {
             "anyOf": [
@@ -18431,6 +18489,59 @@
           }
         ],
         "summary": "Replace this panel's state with the old server's; all sessions end",
+        "tags": [
+          "migrations"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "migrations:write"
+      }
+    },
+    "/api/v1/migrations/instance/import/final": {
+      "post": {
+        "operationId": "startInstanceFinalSync",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstanceFinalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceImportStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "migrations:write"
+            ]
+          }
+        ],
+        "summary": "Copy the files and databases of some sites, or all, once more: the final sync after the old server shows their maintenance page",
         "tags": [
           "migrations"
         ],
