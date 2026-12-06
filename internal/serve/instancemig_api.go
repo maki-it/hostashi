@@ -5,10 +5,12 @@ package serve
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
@@ -51,6 +53,9 @@ type InstanceMigration interface {
 	ApplyImport(ctx context.Context) (InstanceImportStatus, error)
 	// Resume starts the steps after the import again where they stopped.
 	Resume(ctx context.Context) (InstanceImportStatus, error)
+	// StartFinal copies sites, or every site when empty, once more: the
+	// final sync (ADR-0094 Addendum 1).
+	StartFinal(ctx context.Context, sites []string) (InstanceImportStatus, error)
 }
 
 // RPCInstanceMigration talks to the agent and writes the export with the
@@ -239,6 +244,12 @@ func instanceFail(log *slog.Logger, w http.ResponseWriter, err error, what strin
 		writeError(w, http.StatusConflict, "already_imported", err.Error())
 	case errors.Is(err, store.ErrInstanceNotEmpty):
 		writeError(w, http.StatusConflict, "target_not_empty", "this panel already has sites; an instance is only imported into a new, empty server")
+	case errors.Is(err, errFinalSite):
+		writeError(w, http.StatusUnprocessableEntity, "invalid_argument", err.Error())
+	case errors.Is(err, errFinalNotDue):
+		writeError(w, http.StatusConflict, "final_not_due", err.Error())
+	case errors.Is(err, errFinalRunning):
+		writeError(w, http.StatusConflict, "busy", err.Error())
 	case errors.Is(err, errStepsNotDue):
 		writeError(w, http.StatusConflict, "steps_not_due", err.Error())
 	case errors.Is(err, errImportNotDone):
@@ -545,4 +556,37 @@ func registerInstanceImport(mux *routeMux, a authn, m InstanceMigration, audit f
 
 		status(w, st, err, "resume instance import")
 	}))
+
+	mux.Op("POST "+imp+"/final", openapi.Operation{
+		ID: "startInstanceFinalSync", Tag: "migrations",
+		Summary: "Copy the files and databases of some sites, or all, once more: the final sync after the old server shows their maintenance page",
+		In:      instanceFinalRequest{},
+		Out:     InstanceImportStatus{},
+	}, a.allow("migrations:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		var in instanceFinalRequest
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+
+		if len(in.Sites) > maxFinalSites {
+			writeError(w, http.StatusUnprocessableEntity, "invalid_argument", fmt.Sprintf("at most %d sites at once", maxFinalSites))
+
+			return
+		}
+
+		st, err := m.StartFinal(r.Context(), in.Sites)
+		if err == nil {
+			audit(r, p.User.ID, "instance.import.final", strings.Join(in.Sites, ","))
+		}
+
+		status(w, st, err, "start final sync")
+	}))
+}
+
+// maxFinalSites bounds the sites of one final sync request.
+const maxFinalSites = 5000
+
+// instanceFinalRequest names the sites of a final sync; none means all.
+type instanceFinalRequest struct {
+	Sites []string `json:"sites,omitempty"`
 }
