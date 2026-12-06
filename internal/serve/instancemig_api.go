@@ -60,6 +60,8 @@ type RPCInstanceMigration struct {
 	Panel     InstancePanel
 	ImportDir string
 	Jobs      InstanceImportJobs
+	// Certs takes the old server's certificates over after the import.
+	Certs InstanceCerts
 }
 
 // Grant implements InstanceMigration.

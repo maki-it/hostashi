@@ -4511,6 +4511,54 @@
         ],
         "type": "object"
       },
+      "InstanceCertFailed": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "name"
+        ],
+        "type": "object"
+      },
+      "InstanceCertsResult": {
+        "additionalProperties": false,
+        "properties": {
+          "adopted": {
+            "type": "integer"
+          },
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/InstanceCertFailed"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "adopted",
+          "failed",
+          "missing"
+        ],
+        "type": "object"
+      },
       "InstanceGrant": {
         "additionalProperties": false,
         "properties": {
@@ -4567,6 +4615,9 @@
           "bytes": {
             "type": "integer"
           },
+          "certs": {
+            "type": "integer"
+          },
           "created": {
             "format": "date-time",
             "type": "string"
@@ -4604,6 +4655,19 @@
       "InstanceImportStatus": {
         "additionalProperties": false,
         "properties": {
+          "certs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstanceCertsResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
           "job": {
             "anyOf": [
               {

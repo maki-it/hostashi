@@ -8,6 +8,7 @@ import (
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
+	"github.com/maki-it/hostashi/internal/certs"
 	"github.com/maki-it/hostashi/internal/cpsource"
 	"github.com/maki-it/hostashi/internal/instancemig"
 	"github.com/maki-it/hostashi/internal/migratekey"
@@ -113,8 +114,19 @@ func instanceSourceInfo(in agentapi.CloudPanelSourceInfo, err error) (agentapi.I
 
 // registerInstanceImport serves instance.import.* (ADR-0094) on the new
 // server: start the job that fetches the old panel's state and seals its
-// secrets again, and read its record.
-func registerInstanceImport(s *agentrpc.Server, imp *instancemig.ImportAgent) {
+// secrets again, and read its record; and instance.certs.adopt, which
+// makes the certificate pairs the job fetched live.
+func registerInstanceImport(s *agentrpc.Server, imp *instancemig.ImportAgent, st *certs.Store) {
+	agentrpc.Handle(s, agentapi.InstanceCertsAdopt, func(_ context.Context, _ agentrpc.Caller, req agentapi.InstanceCertsAdoptRequest) (agentapi.InstanceCertsAdopted, error) {
+		if imp == nil || st == nil {
+			return agentapi.InstanceCertsAdopted{}, errNoInstanceMigration
+		}
+
+		r, err := imp.AdoptCerts(st, req.Names)
+
+		return r, mapInstanceImportError(err)
+	})
+
 	agentrpc.Handle(s, agentapi.InstanceImportStart, func(ctx context.Context, _ agentrpc.Caller, _ agentapi.InstanceImportStartRequest) (agentapi.InstanceImport, error) {
 		if imp == nil {
 			return agentapi.InstanceImport{}, errNoInstanceMigration
@@ -146,6 +158,8 @@ func mapInstanceImportError(err error) error {
 		return &agentrpc.Error{Code: agentrpc.CodeConflict, Message: "an import is in progress"}
 	case errors.Is(err, instancemig.ErrNotFound):
 		return &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "no import has run yet"}
+	case errors.Is(err, instancemig.ErrNoCerts):
+		return &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "no certificates fetched from the old server wait"}
 	default:
 		return err
 	}

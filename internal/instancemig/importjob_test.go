@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -195,7 +196,7 @@ func newImportEnv(t *testing.T) *importEnv {
 
 			return nil
 		},
-		RemoteExportDir: exp, RemoteKey: filepath.Join(oldDir, "secret.key"),
+		RemoteExportDir: exp, RemoteKey: filepath.Join(oldDir, "secret.key"), RemoteCerts: filepath.Join(oldDir, "tls"),
 	}
 
 	return e
@@ -226,8 +227,20 @@ func TestRunImport(t *testing.T) {
 		t.Fatalf("second start while queued: %v", err)
 	}
 
+	k, c := pair(t, "shop.example.com", time.Now().Add(time.Hour))
+	writeOld(t, e.cfg.RemoteCerts, "shop", map[string][]byte{pairKey: k, pairCert: c})
+
 	if err := RunImport(ctx, e.cfg); err != nil {
 		t.Fatal(err)
+	}
+
+	fi, err := os.Stat(filepath.Join(e.cfg.Dir, certsDir, "shop", pairKey))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if st, ok := fi.Sys().(*syscall.Stat_t); !ok || st.Uid != 0 {
+		t.Fatalf("certificate key not root's: %v", fi.Sys())
 	}
 
 	if len(e.dropped) != 2 || e.dropped[0] != panelUID || e.dropped[1] != panelUID {
@@ -239,7 +252,7 @@ func TestRunImport(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if r.State != agentapi.ImportDone || r.Step != agentapi.InstanceStepSeal || r.Sealed != 1 || r.Bytes == 0 || r.Bytes != r.Size || r.Error != "" {
+	if r.State != agentapi.ImportDone || r.Step != agentapi.InstanceStepSeal || r.Sealed != 1 || r.Bytes == 0 || r.Bytes != r.Size || r.Error != "" || r.Certs != 1 {
 		t.Fatalf("record %+v", r)
 	}
 
@@ -332,7 +345,7 @@ func TestRunImportFailures(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			step: agentapi.InstanceStepConnect, want: "import directory",
+			step: agentapi.InstanceStepCerts, want: "import directory",
 		},
 		"key of root": {
 			change: func(t *testing.T, e *importEnv) {
