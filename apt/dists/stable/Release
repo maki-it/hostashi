@@ -1,0 +1,36 @@
+Architectures: amd64 arm64
+Codename: stable
+Components: main
+Date: Sun, 06 Dec 2026 14:01:50 +0000
+Description: Hostashi hosting control panel
+Label: Hostashi
+Origin: Hostashi
+Suite: stable
+MD5Sum:
+ 987e3f3562274f5a37af8b72e2690c76             6317 main/binary-amd64/Packages
+ 2807e4152d41cb054336dc7020344c2e             1631 main/binary-amd64/Packages.gz
+ c06780931c37fddf9ec29f9749bcecc2             1608 main/binary-amd64/Packages.xz
+ 03dcd5278098ab55b8f29e8148493455             6317 main/binary-arm64/Packages
+ db4c33c64005ce3a42b97622cba2d48f             1632 main/binary-arm64/Packages.gz
+ 44d15c53079a6463a64c0bcee14058d7             1612 main/binary-arm64/Packages.xz
+SHA1:
+ 901f7746b904ec5bd054968afc0b7108267e384e             6317 main/binary-amd64/Packages
+ 5dba6ac80517b444cc010d4847abce00d94e6d28             1631 main/binary-amd64/Packages.gz
+ 0f013f0b2b087606cf7399834cd82492f4121289             1608 main/binary-amd64/Packages.xz
+ 86b99c6626aa5ce99f58eed4ed106670675a872c             6317 main/binary-arm64/Packages
+ 4f7350b9b5b925116e4c64d3f32732efff902516             1632 main/binary-arm64/Packages.gz
+ 3bf1eaea99923be3957a05f418c11a13c51da945             1612 main/binary-arm64/Packages.xz
+SHA256:
+ 92d6a68d0165c2b2ae951b7ff8c7978b1ae3ec56c0694f063fa336de91180210             6317 main/binary-amd64/Packages
+ e34828f668589c5cd39b778be6ee6a5416b916a62c187eca302dc5df2801e89d             1631 main/binary-amd64/Packages.gz
+ 46a170e034a3ca189bbe7c42c2176260295035fa9c93656fc0ca550837d05933             1608 main/binary-amd64/Packages.xz
+ 7be9b34f790e0d3d430d240b9d6c5a951e2e525a888359b87b6528718ef851e3             6317 main/binary-arm64/Packages
+ 4285689cdc064226d96e788a3351b29070e0ecd82d47fd818513bab120d9cc5b             1632 main/binary-arm64/Packages.gz
+ 223d29d5c1cec0f4df7f5b4600c698381771c722c873f31a38b77220bc174d88             1612 main/binary-arm64/Packages.xz
+SHA512:
+ 06528ce193d2154b4c516a591c15cca12521cc08bd4e4ceb8bf8686e5d36c5b11218124f173a06bfeb342c60847b0723092d4b69748a85984f182dfd221e2e24             6317 main/binary-amd64/Packages
+ 341fd3b8e83f9947decdffc24aff9ab7ade731247535512497dbd6c6cccb25038b22bdff69f9838c343d39f12f2e686d0f7432c0c38588b50f7b885872ce2b29             1631 main/binary-amd64/Packages.gz
+ 94bd227f083e6b36cc21c3205be35c68ebaac62ac801610fa57064d714fc37e4757afc34254e3ec934187f251a320424be09230162d6acd5d86a358f52ff733f             1608 main/binary-amd64/Packages.xz
+ 420695060a1d13f03f934fa1d1ea7984c61621c408dca4bd4066e36609c714bc637635dc5d63e6fb0a7ba1d2c0aaeaac6cb6dda6297a46b478eec9a9f5232f6a             6317 main/binary-arm64/Packages
+ ce3cc052a2bee811406dc259f9340693979018e7e3847dea5215bf7069f737efd62a2c93f92bdd6c495a902b3679dcb71feeda0e5b1e69709cc3bfda7a50b055             1632 main/binary-arm64/Packages.gz
+ c908b1a21530084c85d71f3fc81e597a109600e06e475585a245e4c59731b9807e5587f639d999120331741ebc16d3319b55dc8db74c42ef997ddff992264ef7             1612 main/binary-arm64/Packages.xz
