@@ -16,6 +16,15 @@ const (
 	InstanceTarget = "target"
 )
 
+// States of the new server (ADR-0094). Between InstanceImported and
+// InstanceClosed the new server holds the old server's sites while DNS
+// still points to the old one.
+const (
+	InstanceImporting = "importing"
+	InstanceImported  = "imported"
+	InstanceClosed    = "closed"
+)
+
 // InstanceMigration is this server's state of moving an instance, one row
 // at most (migration 0087). Actor is a name: the import replaces the
 // accounts, and the row survives it.
@@ -75,4 +84,22 @@ func (s *Store) DeleteInstanceMigrationState(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// InstanceHeld reports whether this server is the new server of an
+// instance migration that imported the old panel and is not closed yet
+// (ADR-0094). Until then the old server is the live one: the new one
+// requests no certificates, runs no cron jobs and sends no operations
+// emails. An import that never got applied holds nothing.
+func (s *Store) InstanceHeld(ctx context.Context) (bool, error) {
+	m, err := s.InstanceMigrationState(ctx)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, err
+	}
+
+	return m.Role == InstanceTarget && m.State != InstanceImporting && m.State != InstanceClosed, nil
 }

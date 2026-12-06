@@ -691,7 +691,7 @@ func Run(ctx context.Context, cfg Config) error {
 
 	// Operations emails (ADR-0044) for the accounts that switched them on.
 	notifier := &notify.Notifier{
-		St: st, Outbox: outbox, Host: panelHost(cfg.PublicURL), Log: cfg.Log,
+		St: st, Outbox: outbox, Host: panelHost(cfg.PublicURL), Log: cfg.Log, Held: st.InstanceHeld,
 		Link: func(f string) string { return panelLink(cfg.PublicURL, f) },
 	}
 	watcher := &notify.Watcher{

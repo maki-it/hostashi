@@ -20,8 +20,8 @@ import (
 
 // States of the new server in migration 0087's row.
 const (
-	instanceImporting = "importing"
-	instanceImported  = "imported"
+	instanceImporting = store.InstanceImporting
+	instanceImported  = store.InstanceImported
 )
 
 // Errors of the import on the new server.

@@ -56,3 +56,31 @@ func TestInstanceMigrationState(t *testing.T) {
 		t.Fatalf("after delete: %v", err)
 	}
 }
+
+func TestInstanceHeld(t *testing.T) {
+	ctx := t.Context()
+	s := open(t, dbPath(t))
+
+	if held, err := s.InstanceHeld(ctx); err != nil || held {
+		t.Fatalf("no row: %v %v", held, err)
+	}
+
+	for _, c := range []struct {
+		role, state string
+		held        bool
+	}{
+		{InstanceTarget, InstanceImporting, false},
+		{InstanceTarget, InstanceImported, true},
+		{InstanceTarget, "synced", true},
+		{InstanceTarget, InstanceClosed, false},
+		{InstanceSource, "frozen", false},
+	} {
+		if err := s.SetInstanceMigrationState(ctx, InstanceMigration{Role: c.role, State: c.state}, time.Unix(2_000_000, 0)); err != nil {
+			t.Fatal(err)
+		}
+
+		if held, err := s.InstanceHeld(ctx); err != nil || held != c.held {
+			t.Errorf("%s/%s: held %v, %v", c.role, c.state, held, err)
+		}
+	}
+}

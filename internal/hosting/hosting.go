@@ -162,6 +162,10 @@ var (
 	// ErrProxyPrivate: the proxy target lies in a private network, which
 	// only admins and managers may set.
 	ErrProxyPrivate = errors.New("hosting: a proxy target in a private network needs an admin or manager")
+	// ErrInstanceHeld: this is the new server of an instance migration
+	// that is not closed yet; the old server requests the certificates
+	// until then (ADR-0094).
+	ErrInstanceHeld = errors.New("hosting: certificates are requested only after the instance migration is closed")
 )
 
 // Service manages sites. Changes are serialized: each one ends with the
