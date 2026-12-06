@@ -3,7 +3,7 @@ description: "Welche Verschlüsselung Hostashi für HTTPS, SSH, Backups und gesp
 tags:
   - Sicherheit
   - Server-Admin
-source_hash: 9f2c749361fb
+source_hash: d5823c7d50fa
 ---
 
 # Verschlüsselung und Post-Quanten {#encryption-and-post-quantum}
@@ -17,15 +17,15 @@ Diese Seite erklärt, was das für „jetzt mitschneiden, später entschlüsseln
 
 Jede Zeile sagt, woher wir es wissen:
 
-- **Geprüft:** im Hostashi-Code oder in den Paketversionen der Distribution nachgelesen (Dezember 2026).
+- **Geprüft:** im Hostashi-Code oder in den Paketversionen der Distribution nachgelesen oder an einem laufenden Hostashi-Server mit Debian 13 gemessen (Dezember 2026).
 - **Annahme:** folgt aus den Voreinstellungen der Upstream-Projekte, nicht gemessen.
 
 ## Überblick {#summary}
 
 | Verbindung oder Daten | Gegen Quantenrechner geschützt? | Woher wir es wissen |
 |---|---|---|
-| HTTPS zu Sites und zum Panel (nginx) | Ja, hybrid mit X25519MLKEM768, wenn der Browser es kann | Geprüft (Version und Konfiguration), Annahme (nicht gemessen) |
-| SSH und SFTP auf den Server | Ja, hybrid mit mlkem768x25519-sha256, wenn der Client es kann | Geprüft (Version), Annahme (nicht gemessen) |
+| HTTPS zu Sites und zum Panel (nginx) | Ja, hybrid mit X25519MLKEM768, wenn der Browser es kann | Geprüft (gemessen) |
+| SSH und SFTP auf den Server | Ja, hybrid mit mlkem768x25519-sha256, wenn der Client es kann | Geprüft (gemessen) |
 | Backups auf SFTP (restic) | Ja, hybrider Schlüsseltausch (OpenSSH-Client) | Geprüft (Version) |
 | Backups auf S3, ausgehende Mails, externe Datenbanken | Ja, wenn die Gegenseite X25519MLKEM768 kann | Geprüft (Go-Voreinstellung, nichts festgelegt) |
 | Git-Deploy, Instanz-Migration, CloudPanel-Import (SSH) | Ja, wenn der andere Server mlkem768x25519-sha256 kann | Geprüft (Go-Voreinstellung, nichts festgelegt) |
@@ -37,6 +37,7 @@ Jede Zeile sagt, woher wir es wissen:
 Sites und Panel liefert nginx aus der Distribution aus, und nginx nutzt das OpenSSL der Distribution. Hostashi setzt `ssl_protocols` und `ssl_ciphers` (Letzteres wirkt nur bei TLS 1.2), aber kein `ssl_ecdh_curve` und kein `ssl_conf_command Groups`. Es gelten also die Standardgruppen von OpenSSL.
 
 - **Geprüft:** Debian 13 liefert OpenSSL 3.5 (3.5.9 im Dezember 2026), Ubuntu 26.04 liefert OpenSSL 3.5.5. OpenSSL 3.5 bietet standardmäßig X25519MLKEM768 zuerst an.
+- **Geprüft:** Ein laufender Hostashi-Server mit Debian 13 handelte für das Panel TLS 1.3 mit X25519MLKEM768 aus (Dezember 2026).
 - **Annahme:** HTTP/3 (QUIC) nutzt dieselben Gruppen, weil nginx dieselben OpenSSL-Einstellungen an QUIC weitergibt.
 - Browser ohne ML-KEM fallen auf X25519 zurück, das ist klassisch. Aktuelle Versionen von Chrome, Edge, Firefox und Safari können ML-KEM.
 - OpenSSL 3.5 vor 3.5.6 hatte einen Fehler (CVE-2026-2673), durch den die hybride Gruppe übersprungen werden konnte, aber nur, wenn die Gruppenliste das Schlüsselwort `DEFAULT` nutzt. Hostashi setzt keine Gruppenliste, und die Distributionen liefern behobene Versionen.
@@ -54,6 +55,7 @@ Die Ausgabe sollte `X25519MLKEM768` nennen. Auf dem Server zeigt `openssl versio
 Hostashi legt zwei Dateien in `/etc/ssh/sshd_config.d/` ab (siehe [SSH und SFTP](SSH-and-SFTP.md)). Sie schränken ein, was Site-Benutzer dürfen, und ändern `KexAlgorithms`, `Ciphers` und `MACs` nicht.
 
 - **Geprüft:** Debian 13 liefert OpenSSH 10.0, Ubuntu 26.04 liefert OpenSSH 10.2. Seit OpenSSH 10.0 ist mlkem768x25519-sha256 der Standard-Schlüsseltausch.
+- **Geprüft:** Ein SSH-Login auf einen laufenden Hostashi-Server mit Debian 13 nutzte mlkem768x25519-sha256 (Dezember 2026).
 - **Annahme:** Clients mit OpenSSH 9.9 oder neuer (und andere Clients mit ML-KEM) nutzen es. Ältere Clients fallen auf sntrup761x25519 zurück (auch Post-Quanten, ab OpenSSH 9.0) oder auf curve25519 (klassisch).
 
 Selbst prüfen:

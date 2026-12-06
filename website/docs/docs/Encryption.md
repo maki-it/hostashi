@@ -16,15 +16,15 @@ This page says what that means for "harvest now, decrypt later": someone records
 
 Each line says how we know it:
 
-- **Checked:** read in the Hostashi code or in the package versions of the distribution (December 2026).
+- **Checked:** read in the Hostashi code or in the package versions of the distribution, or measured against a live Hostashi server on Debian 13 (December 2026).
 - **Assumption:** follows from upstream defaults, not measured.
 
 ## Summary
 
 | Connection or data | Protected against quantum computers? | How we know |
 |---|---|---|
-| HTTPS to sites and to the panel (nginx) | Yes, hybrid X25519MLKEM768 when the browser supports it | Checked (version and config), assumption (not measured) |
-| SSH and SFTP into the server | Yes, hybrid mlkem768x25519-sha256 when the client supports it | Checked (version), assumption (not measured) |
+| HTTPS to sites and to the panel (nginx) | Yes, hybrid X25519MLKEM768 when the browser supports it | Checked (measured) |
+| SSH and SFTP into the server | Yes, hybrid mlkem768x25519-sha256 when the client supports it | Checked (measured) |
 | Backups to SFTP (restic) | Yes, hybrid key exchange (OpenSSH client) | Checked (version) |
 | Backups to S3, outgoing mail, external databases | Yes, if the other side supports X25519MLKEM768 | Checked (Go default, no pinning) |
 | Git deploy, instance migration, CloudPanel import (SSH) | Yes, if the other server supports mlkem768x25519-sha256 | Checked (Go default, no pinning) |
@@ -36,6 +36,7 @@ Each line says how we know it:
 Sites and the panel are served by nginx from the distribution, which uses the distribution's OpenSSL. Hostashi sets `ssl_protocols` and `ssl_ciphers` (the latter only affects TLS 1.2) but no `ssl_ecdh_curve` and no `ssl_conf_command Groups`, so OpenSSL's default groups apply.
 
 - **Checked:** Debian 13 ships OpenSSL 3.5 (3.5.9 in December 2026), Ubuntu 26.04 ships OpenSSL 3.5.5. OpenSSL 3.5 offers X25519MLKEM768 first by default.
+- **Checked:** a live Hostashi server on Debian 13 negotiated TLS 1.3 with X25519MLKEM768 for the panel (December 2026).
 - **Assumption:** HTTP/3 (QUIC) uses the same groups, as nginx hands the same OpenSSL settings to QUIC.
 - Browsers that do not support ML-KEM yet fall back to X25519, which is classical. Current Chrome, Edge, Firefox and Safari support it.
 - OpenSSL 3.5 before 3.5.6 had a bug (CVE-2026-2673) that could skip the hybrid group, but only when the group list uses the `DEFAULT` keyword. Hostashi does not set a group list, and the distributions ship fixed versions.
@@ -53,6 +54,7 @@ The output should name `X25519MLKEM768`. On the server, `openssl version` shows 
 Hostashi adds two drop-in files to `/etc/ssh/sshd_config.d/` (see [SSH and SFTP](SSH-and-SFTP.md)). They limit what site users may do and do not touch `KexAlgorithms`, `Ciphers` or `MACs`.
 
 - **Checked:** Debian 13 ships OpenSSH 10.0, Ubuntu 26.04 ships OpenSSH 10.2. Since OpenSSH 10.0, mlkem768x25519-sha256 is the default key exchange.
+- **Checked:** an SSH login to a live Hostashi server on Debian 13 used mlkem768x25519-sha256 (December 2026).
 - **Assumption:** clients with OpenSSH 9.9 or later (and other clients that support ML-KEM) use it; older clients fall back to sntrup761x25519 (also post-quantum, OpenSSH 9.0 and later) or to curve25519 (classical).
 
 Check it yourself:
