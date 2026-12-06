@@ -17,6 +17,7 @@ import (
 	"github.com/maki-it/hostashi/internal/backup"
 	"github.com/maki-it/hostashi/internal/instancemig"
 	"github.com/maki-it/hostashi/internal/openapi"
+	"github.com/maki-it/hostashi/internal/store"
 )
 
 // InstanceMigration is both sides of moving a whole instance to a new
@@ -36,6 +37,12 @@ type InstanceMigration interface {
 	SetSource(ctx context.Context, req agentapi.InstanceSourceSetRequest) (agentapi.InstanceSourceInfo, error)
 	SetSourceHostKey(ctx context.Context, key string) (agentapi.InstanceSourceInfo, error)
 	DeleteSource(ctx context.Context) (agentapi.InstanceSourceInfo, error)
+
+	// StartImport, ImportStatus and ApplyImport bring the old panel's
+	// state to the new server; actor is the name the migration row keeps.
+	StartImport(ctx context.Context, actor string) (InstanceImportStatus, error)
+	ImportStatus(ctx context.Context) (InstanceImportStatus, error)
+	ApplyImport(ctx context.Context) (InstanceImportStatus, error)
 }
 
 // RPCInstanceMigration talks to the agent and writes the export with the
@@ -47,6 +54,12 @@ type RPCInstanceMigration struct {
 	DB      instancemig.Source
 	Dir     string
 	Version string
+	// Panel is the panel database on the new server; ImportDir the
+	// directory the import job fills (agentapi.InstanceImportDir on a
+	// server). Jobs replaces the agent calls of the import (tests).
+	Panel     InstancePanel
+	ImportDir string
+	Jobs      InstanceImportJobs
 }
 
 // Grant implements InstanceMigration.
@@ -133,6 +146,18 @@ func instanceFail(log *slog.Logger, w http.ResponseWriter, err error, what strin
 		writeError(w, http.StatusUnprocessableEntity, "invalid_argument", ae.Message)
 	case errors.As(err, &ae) && ae.Code == agentrpc.CodePrecondition:
 		writeError(w, http.StatusConflict, "no_source", ae.Message)
+	case errors.As(err, &ae) && ae.Code == agentrpc.CodeConflict:
+		writeError(w, http.StatusConflict, "busy", ae.Message)
+	case errors.Is(err, errInstanceImported):
+		writeError(w, http.StatusConflict, "already_imported", err.Error())
+	case errors.Is(err, store.ErrInstanceNotEmpty):
+		writeError(w, http.StatusConflict, "target_not_empty", "this panel already has sites; an instance is only imported into a new, empty server")
+	case errors.Is(err, errImportNotDone):
+		writeError(w, http.StatusConflict, "import_not_done", err.Error())
+	case errors.Is(err, errPreflight):
+		writeError(w, http.StatusConflict, "preflight", err.Error())
+	case errors.Is(err, store.ErrInstanceSnapshot):
+		writeError(w, http.StatusUnprocessableEntity, "bad_snapshot", err.Error())
 	default:
 		siteFail(log, w, err, what)
 	}
@@ -305,5 +330,53 @@ func registerInstanceMigration(mux *routeMux, a authn, m InstanceMigration, aud 
 		}
 
 		reply(w, info, err, "delete instance source")
+	}))
+
+	registerInstanceImport(mux, a, m, audit, log)
+}
+
+// registerInstanceImport adds the new server's import routes (ADR-0094).
+func registerInstanceImport(mux *routeMux, a authn, m InstanceMigration, audit func(*http.Request, int64, string, string), log *slog.Logger) {
+	const imp = "/api/v1/migrations/instance/import"
+
+	status := func(w http.ResponseWriter, st InstanceImportStatus, err error, what string) {
+		if err != nil {
+			instanceFail(log, w, err, what)
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, st)
+	}
+
+	mux.Op("GET "+imp, openapi.Operation{
+		ID: "getInstanceImport", Tag: "migrations", Summary: "Get the import of the old server's panel state", Out: InstanceImportStatus{},
+	}, a.allow("migrations:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+		st, err := m.ImportStatus(r.Context())
+		status(w, st, err, "read instance import")
+	}))
+
+	mux.Op("POST "+imp, openapi.Operation{
+		ID: "startInstanceImport", Tag: "migrations", Summary: "Fetch the old server's panel state and seal its secrets again", Out: InstanceImportStatus{},
+	}, a.allow("migrations:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		st, err := m.StartImport(r.Context(), p.User.Username)
+		if err == nil {
+			audit(r, p.User.ID, "instance.import.start", "")
+		}
+
+		status(w, st, err, "start instance import")
+	}))
+
+	// The entry is written before the import: the import keeps this
+	// panel's own entries and puts them after the old server's log.
+	mux.Op("POST "+imp+"/apply", openapi.Operation{
+		ID: "applyInstanceImport", Tag: "migrations",
+		Summary: "Replace this panel's state with the old server's; all sessions end",
+		Out:     InstanceImportStatus{},
+	}, a.allow("migrations:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		audit(r, p.User.ID, "instance.import.apply", "")
+
+		st, err := m.ApplyImport(r.Context())
+		status(w, st, err, "apply instance import")
 	}))
 }

@@ -14,6 +14,11 @@ type InstanceTable struct {
 	// Move: the rows are copied to the new server. Otherwise they stay on
 	// the old one.
 	Move bool
+	// Keep: the rows stay on the old server, and the panel that imports
+	// keeps its own rows of the table instead of emptying it. For this
+	// server's own state of the migration; such a table must not point at
+	// rows that the import replaces.
+	Keep bool
 	// Why is the reason, for reviewers of a new migration.
 	Why string
 }
@@ -87,6 +92,9 @@ var InstanceTables = map[string]InstanceTable{
 	"db_remote_tools":       {Why: "short-lived database tool accounts"},
 	"db_tool_sessions":      {Why: "short-lived database tool sessions"},
 	"mail_outbox":           {Why: "mail queued on the old server is sent there"},
+
+	// Each server's own state of the migration.
+	"instance_migration": {Keep: true, Why: "this server's state of the migration, kept by the import"},
 }
 
 // TableNames returns the names of the tables of the database, sorted,

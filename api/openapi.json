@@ -4561,6 +4561,87 @@
         },
         "type": "object"
       },
+      "InstanceImport": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "type": "integer"
+          },
+          "created": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "finished": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sealed": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "started": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "step": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "created",
+          "state"
+        ],
+        "type": "object"
+      },
+      "InstanceImportStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstanceImport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "manifest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Manifest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "problems"
+        ],
+        "type": "object"
+      },
       "InstanceMigrationGrant": {
         "additionalProperties": false,
         "properties": {
@@ -7469,6 +7550,21 @@
         "required": [
           "expires",
           "url"
+        ],
+        "type": "object"
+      },
+      "Problem": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
         ],
         "type": "object"
       },
@@ -18052,6 +18148,133 @@
           }
         ],
         "summary": "Let a new Hostashi server read this one for a limited time",
+        "tags": [
+          "migrations"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "migrations:write"
+      }
+    },
+    "/api/v1/migrations/instance/import": {
+      "get": {
+        "operationId": "getInstanceImport",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceImportStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "migrations:read"
+            ]
+          }
+        ],
+        "summary": "Get the import of the old server's panel state",
+        "tags": [
+          "migrations"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "migrations:read"
+      },
+      "post": {
+        "operationId": "startInstanceImport",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceImportStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "migrations:write"
+            ]
+          }
+        ],
+        "summary": "Fetch the old server's panel state and seal its secrets again",
+        "tags": [
+          "migrations"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "migrations:write"
+      }
+    },
+    "/api/v1/migrations/instance/import/apply": {
+      "post": {
+        "operationId": "applyInstanceImport",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceImportStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "migrations:write"
+            ]
+          }
+        ],
+        "summary": "Replace this panel's state with the old server's; all sessions end",
         "tags": [
           "migrations"
         ],
