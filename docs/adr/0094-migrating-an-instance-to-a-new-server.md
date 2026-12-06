@@ -58,7 +58,8 @@ The rule: **move intent, not generated files.** The new server rebuilds nginx, P
 | Does not move | Why |
 |---------------|-----|
 | `/etc/hostashi/secret.key` | Server identity. The import job reads the old key over SFTP into memory only, opens each sealed value and seals it again with the new server's key; the old key is never written on the new server |
-| SSH host keys, machine ID, host name, IP addresses, `/etc/hostashi/hostashi.env` | Server identity; the new server keeps its own |
+| SSH host keys, machine ID, host name, IP addresses | Server identity; the new server keeps its own |
+| `/etc/hostashi/hostashi.env` as a file | It holds only the installer's options (listen address, public panel URL, panel port, database tool port) and the installer rewrites it on every run [V: `env_file` in `packaging/install.sh`], so a copied file would be overwritten at the next update. The export carries the values instead; the pre-flight check compares them and tells the admin to re-run the installer with the same panel domain if they differ, since passkeys depend on it |
 | Metrics, samples, service events, scan history, job records (imports, clones, moves, deploy logs) | History of the old machine, large and not meaningful on new hardware [A]; the old server's last state is in its backups |
 | Pending invitations, sessions, short-lived database tool sessions | Expire anyway; users log in again |
 | Installed runtimes (PHP, Node.js, Python versions, ClamAV) | Installed on the new server by its own installer in a pre-flight step from the list the export names |
