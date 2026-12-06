@@ -8,6 +8,7 @@ import (
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
+	"github.com/maki-it/hostashi/internal/backup"
 	"github.com/maki-it/hostashi/internal/certs"
 	"github.com/maki-it/hostashi/internal/cpimport"
 	"github.com/maki-it/hostashi/internal/cpsource"
@@ -118,7 +119,34 @@ func instanceSourceInfo(in agentapi.CloudPanelSourceInfo, err error) (agentapi.I
 // server: start the job that fetches the old panel's state and seals its
 // secrets again, and read its record; and instance.certs.adopt, which
 // makes the certificate pairs the job fetched live.
-func registerInstanceImport(s *agentrpc.Server, imp *instancemig.ImportAgent, st *certs.Store) {
+func registerInstanceImport(s *agentrpc.Server, imp *instancemig.ImportAgent, st *certs.Store, b *backup.Agent) {
+	agentrpc.Handle(s, agentapi.InstanceBackupAdopt, func(ctx context.Context, _ agentrpc.Caller, _ agentapi.InstanceBackupAdoptRequest) (agentapi.BackupInfo, error) {
+		if imp == nil || b == nil {
+			return agentapi.BackupInfo{}, errNoInstanceMigration
+		}
+
+		var info agentapi.BackupInfo
+
+		err := imp.AdoptBackup(func(dir string) error {
+			var err error
+
+			info, err = b.Adopt(ctx, dir)
+
+			return err
+		})
+
+		switch {
+		case errors.Is(err, backup.ErrConfigured):
+			return agentapi.BackupInfo{}, &agentrpc.Error{Code: agentrpc.CodeConflict, Message: "this server has a backup target of its own; the old server's configuration is kept apart"}
+		case errors.Is(err, backup.ErrInvalid):
+			return agentapi.BackupInfo{}, &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: "the old server's backup settings do not pass the checks of this version"}
+		case err != nil:
+			return agentapi.BackupInfo{}, mapInstanceImportError(err)
+		}
+
+		return info, nil
+	})
+
 	agentrpc.Handle(s, agentapi.InstanceCertsAdopt, func(_ context.Context, _ agentrpc.Caller, req agentapi.InstanceCertsAdoptRequest) (agentapi.InstanceCertsAdopted, error) {
 		if imp == nil || st == nil {
 			return agentapi.InstanceCertsAdopted{}, errNoInstanceMigration
@@ -160,6 +188,8 @@ func mapInstanceImportError(err error) error {
 		return &agentrpc.Error{Code: agentrpc.CodeConflict, Message: "an import is in progress"}
 	case errors.Is(err, instancemig.ErrNotFound):
 		return &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "no import has run yet"}
+	case errors.Is(err, instancemig.ErrNoBackup):
+		return &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "no backup configuration fetched from the old server waits"}
 	case errors.Is(err, instancemig.ErrNoCerts):
 		return &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "no certificates fetched from the old server wait"}
 	default:

@@ -4643,6 +4643,9 @@
       "InstanceImport": {
         "additionalProperties": false,
         "properties": {
+          "backup": {
+            "type": "boolean"
+          },
           "bytes": {
             "type": "integer"
           },

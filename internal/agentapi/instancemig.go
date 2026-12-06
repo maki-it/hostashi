@@ -233,6 +233,7 @@ const InstanceImportDir = "/var/lib/hostashi/instance-import"
 const (
 	InstanceStepConnect  = "connect"
 	InstanceStepCerts    = "certs"
+	InstanceStepBackup   = "backup"
 	InstanceStepKey      = "key"
 	InstanceStepManifest = "manifest"
 	InstanceStepSnapshot = "snapshot"
@@ -268,7 +269,21 @@ type InstanceImport struct {
 	Size     int64     `json:"size,omitempty"`
 	Sealed   int       `json:"sealed,omitempty"`
 	Certs    int       `json:"certs,omitempty"`
+	// Backup: the old server's backup configuration was fetched; it
+	// applies when the migration is closed.
+	Backup bool `json:"backup,omitempty"`
 }
+
+// InstanceBackupAdoptRequest makes the backup configuration fetched from
+// the old server this server's (ADR-0094), when the migration is closed.
+type InstanceBackupAdoptRequest struct{}
+
+// Validate implements agentrpc.Request.
+func (InstanceBackupAdoptRequest) Validate() error { return nil }
+
+// InstanceBackupAdopt answers ErrNotFound when no fetched configuration
+// waits, and ErrConflict when this server has a backup target of its own.
+var InstanceBackupAdopt = agentrpc.Op[InstanceBackupAdoptRequest, BackupInfo]{Name: "instance.backup.adopt"}
 
 // Operations of the import job (ADR-0094). Get answers ErrNotFound before
 // the first start.

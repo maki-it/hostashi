@@ -149,9 +149,9 @@ type ImportConfig struct {
 	// Drop gives up root after connecting; nil drops to the owner of
 	// KeyPath, the panel user.
 	Drop func(uid, gid int) error
-	// RemoteExportDir, RemoteKey and RemoteCerts replace the old server's
-	// paths (tests).
-	RemoteExportDir, RemoteKey, RemoteCerts string
+	// RemoteExportDir, RemoteKey, RemoteCerts and RemoteBackup replace the
+	// old server's paths (tests).
+	RemoteExportDir, RemoteKey, RemoteCerts, RemoteBackup string
 }
 
 // RunImport is hostashi instance import-run, started by the agent in
@@ -299,8 +299,20 @@ func (j *job) run(ctx context.Context) error {
 		return err
 	}
 
+	j.step(agentapi.InstanceStepBackup)
+
+	remoteBackup := RemoteBackupDir
+	if cfg.RemoteBackup != "" {
+		remoteBackup = cfg.RemoteBackup
+	}
+
+	fetched, err := fetchBackup(ctx, c, remoteBackup, filepath.Join(cfg.Dir, backupDir))
+	if err != nil {
+		return err
+	}
+
 	j.mu.Lock()
-	j.r.Certs = certs
+	j.r.Certs, j.r.Backup = certs, fetched
 	j.mu.Unlock()
 
 	drop := cfg.Drop
