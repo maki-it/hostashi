@@ -79,7 +79,7 @@ Accepting this ADR settles the recommendation. Question 2 is still open and is n
 
 ## Addendum 1: rotate an API token (2026-12-06)
 
-**Status:** Proposed (drafted 2026-12-06). Kim wants to rotate an existing or expired token with a button, and to adjust its scopes while doing so (Kim, thread, 2026-12-06). Kim decided that the old secret stops working at once, with no grace period (Kim, 2026-12-06, decision card).
+**Status:** Accepted (Kim, 2026-12-06, decision card). Kim wants to rotate an existing or expired token with a button, and to adjust its scopes while doing so (Kim, thread, 2026-12-06). Kim decided that the old secret stops working at once, with no grace period (Kim, 2026-12-06, decision card).
 
 **Context**
 
@@ -95,7 +95,7 @@ Accepting this ADR settles the recommendation. Question 2 is still open and is n
 | B. Grace period (for example 24 h) | The old hash stays valid until a deadline. | Lets jobs switch without an outage, but needs a second hash and deadline per token (a migration), and a leaked secret stays usable during the grace period. |
 | C. Rotation creates a new token and revokes the old one | Two rows, new id. | Same effect for the secret, but the id changes, and the audit trail and the "last used" view split over two entries. |
 
-**Decision (recommended)**
+**Decision**
 
 Option A.
 
