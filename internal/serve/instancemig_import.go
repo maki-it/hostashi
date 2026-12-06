@@ -51,6 +51,12 @@ type InstanceImportJobs interface {
 	// Offers returns the storage pools and the installed PHP versions.
 	Offers(ctx context.Context) (pools, php []string, err error)
 	AdoptCerts(ctx context.Context, names []string) (agentapi.InstanceCertsAdopted, error)
+	// AdoptBackup, RemoveDumps and DeleteSource are the close: the old
+	// server's backup target becomes this one's, the copies' dumps go,
+	// and so do the key and address of the old server.
+	AdoptBackup(ctx context.Context) (agentapi.BackupInfo, error)
+	RemoveDumps(ctx context.Context, site string) error
+	DeleteSource(ctx context.Context) (agentapi.InstanceSourceInfo, error)
 }
 
 // InstanceCerts is the certificate state of the imported panel
@@ -93,6 +99,9 @@ type InstanceImportStatus struct {
 	Run *InstanceRunProgress `json:"run,omitempty"`
 	// Final is the final sync, once every site was copied once.
 	Final *InstanceFinalStatus `json:"final,omitempty"`
+	// Warnings are set in the answer of the close: what it could not
+	// tidy up after the new server took over.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // rpcImportJobs is InstanceImportJobs over the agent socket.

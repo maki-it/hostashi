@@ -47,9 +47,20 @@ type localInstanceMigration struct {
 
 // fakeInstanceSites stands for building the imported sites.
 type fakeInstanceSites struct {
-	mu   sync.Mutex
-	runs int
-	err  error
+	mu      sync.Mutex
+	runs    int
+	err     error
+	crons   int
+	cronErr error
+}
+
+func (f *fakeInstanceSites) SyncCron(context.Context) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.crons++
+
+	return f.cronErr
 }
 
 func (f *fakeInstanceSites) MaterializeImported(_ context.Context, progress hosting.MaterializeProgress) error {
@@ -90,6 +101,12 @@ type fakeImportJobs struct {
 	adoptErr error
 	asked    []string
 	mu       sync.Mutex
+	// The close: how often the backup was adopted, its error, and what
+	// was removed.
+	backups       int
+	backupErr     error
+	dumpsRemoved  []string
+	sourceDeleted bool
 }
 
 // AdoptCerts answers once, like the agent, which removes what it took.
@@ -133,6 +150,40 @@ func (f *fakeImportJobs) Offers(context.Context) ([]string, []string, error) {
 	return f.pools, f.php, nil
 }
 
+func (f *fakeImportJobs) AdoptBackup(context.Context) (agentapi.BackupInfo, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.backups++
+
+	if f.backupErr != nil {
+		return agentapi.BackupInfo{}, f.backupErr
+	}
+
+	return agentapi.BackupInfo{}, nil
+}
+
+func (f *fakeImportJobs) RemoveDumps(_ context.Context, site string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.dumpsRemoved = append(f.dumpsRemoved, site)
+
+	return nil
+}
+
+func (f *fakeImportJobs) DeleteSource(ctx context.Context) (agentapi.InstanceSourceInfo, error) {
+	f.mu.Lock()
+	f.sourceDeleted = true
+	f.mu.Unlock()
+
+	if f.l == nil {
+		return agentapi.InstanceSourceInfo{}, nil
+	}
+
+	return f.l.DeleteSource(ctx)
+}
+
 func (l *localInstanceMigration) StartImport(ctx context.Context, actor string) (InstanceImportStatus, error) {
 	return l.rpc().StartImport(ctx, actor)
 }
@@ -147,6 +198,10 @@ func (l *localInstanceMigration) ApplyImport(ctx context.Context) (InstanceImpor
 
 func (l *localInstanceMigration) Resume(ctx context.Context) (InstanceImportStatus, error) {
 	return l.rpc().Resume(ctx)
+}
+
+func (l *localInstanceMigration) CloseImport(ctx context.Context) (InstanceImportStatus, error) {
+	return l.rpc().CloseImport(ctx)
 }
 
 func (l *localInstanceMigration) StartFinal(ctx context.Context, sites []string) (InstanceImportStatus, error) {

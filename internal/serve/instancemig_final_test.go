@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/store"
 )
 
@@ -207,5 +208,84 @@ func TestInstanceFinalSyncOverHTTP(t *testing.T) {
 
 	if rec := e.do(t, reqOpts{method: "POST", path: final, cookie: c, body: `{"sites":"alpha"}`}); rec.Code != http.StatusBadRequest {
 		t.Fatalf("bad body: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/migrations/instance/import/close", cookie: c}); rec.Code != http.StatusConflict ||
+		!strings.Contains(rec.Body.String(), `"close_not_due"`) {
+		t.Fatalf("close before the first pass: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestInstanceClose(t *testing.T) {
+	f := &fakeInstanceFiles{}
+	m := finalMigration(t, f, "alpha", "bravo")
+	jobs, _ := m.Jobs.(*fakeImportJobs)
+	sites, _ := m.Sites.(*fakeInstanceSites)
+	db, _ := m.Panel.(*store.Store)
+
+	// Before the final sync of every site.
+	if _, err := m.CloseImport(t.Context()); !errors.Is(err, errNotSynced) || !strings.Contains(err.Error(), "2 of 2 (alpha, bravo)") {
+		t.Fatalf("nothing synced: %v", err)
+	}
+
+	if _, err := m.StartFinal(t.Context(), []string{"alpha"}); err != nil {
+		t.Fatal(err)
+	}
+
+	m.Runner.wg.Wait()
+
+	if _, err := m.CloseImport(t.Context()); !errors.Is(err, errNotSynced) || !strings.Contains(err.Error(), "1 of 2 (bravo)") {
+		t.Fatalf("bravo not synced: %v", err)
+	}
+
+	if _, err := m.StartFinal(t.Context(), []string{"bravo"}); err != nil {
+		t.Fatal(err)
+	}
+
+	m.Runner.wg.Wait()
+
+	// A backup target of this server's own keeps the migration open.
+	jobs.backupErr = &agentrpc.Error{Code: agentrpc.CodeConflict, Message: "this server has a backup target of its own"}
+
+	if _, err := m.CloseImport(t.Context()); err == nil || !strings.Contains(err.Error(), "backup target of its own") {
+		t.Fatalf("own backup: %v", err)
+	}
+
+	if held, err := db.InstanceHeld(t.Context()); err != nil || !held {
+		t.Fatalf("held after a refused close: %v %v", held, err)
+	}
+
+	// Nothing fetched is fine; a failed cron sync is a warning.
+	jobs.backupErr = &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "no fetched backup configuration waits"}
+	sites.cronErr = errors.New("agent busy")
+
+	st, err := m.CloseImport(t.Context())
+	if err != nil || st.State != store.InstanceClosed || st.Final != nil || len(st.Warnings) != 1 || !strings.HasPrefix(st.Warnings[0], "cron jobs: agent busy") {
+		t.Fatalf("close: %+v %v", st, err)
+	}
+
+	if held, err := db.InstanceHeld(t.Context()); err != nil || held {
+		t.Fatalf("held after the close: %v %v", held, err)
+	}
+
+	if sites.crons != 1 || !slices.Equal(jobs.dumpsRemoved, []string{"alpha", "bravo"}) || !jobs.sourceDeleted || jobs.backups != 2 {
+		t.Fatalf("close did: crons %d, dumps %v, source %v, backups %d", sites.crons, jobs.dumpsRemoved, jobs.sourceDeleted, jobs.backups)
+	}
+
+	if _, err := m.readFinal(); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := m.copyPlan(t.Context()); err == nil {
+		t.Fatal("the manifest is still there")
+	}
+
+	// Closed is closed.
+	if _, err := m.CloseImport(t.Context()); !errors.Is(err, errCloseNotDue) {
+		t.Fatalf("close again: %v", err)
+	}
+
+	if _, err := m.StartFinal(t.Context(), nil); !errors.Is(err, errFinalNotDue) {
+		t.Fatalf("final after close: %v", err)
 	}
 }

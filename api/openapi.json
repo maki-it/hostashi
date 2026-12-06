@@ -4805,6 +4805,15 @@
           },
           "state": {
             "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -18489,6 +18498,49 @@
           }
         ],
         "summary": "Replace this panel's state with the old server's; all sessions end",
+        "tags": [
+          "migrations"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "migrations:write"
+      }
+    },
+    "/api/v1/migrations/instance/import/close": {
+      "post": {
+        "operationId": "closeInstanceImport",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceImportStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "migrations:write"
+            ]
+          }
+        ],
+        "summary": "Close the migration on this server after the final sync: take the backup target over and start certificates, cron jobs and emails",
         "tags": [
           "migrations"
         ],

@@ -56,6 +56,8 @@ type InstanceMigration interface {
 	// StartFinal copies sites, or every site when empty, once more: the
 	// final sync (ADR-0094 Addendum 1).
 	StartFinal(ctx context.Context, sites []string) (InstanceImportStatus, error)
+	// CloseImport ends the migration on this server: it takes over.
+	CloseImport(ctx context.Context) (InstanceImportStatus, error)
 }
 
 // RPCInstanceMigration talks to the agent and writes the export with the
@@ -244,6 +246,10 @@ func instanceFail(log *slog.Logger, w http.ResponseWriter, err error, what strin
 		writeError(w, http.StatusConflict, "already_imported", err.Error())
 	case errors.Is(err, store.ErrInstanceNotEmpty):
 		writeError(w, http.StatusConflict, "target_not_empty", "this panel already has sites; an instance is only imported into a new, empty server")
+	case errors.Is(err, errCloseNotDue):
+		writeError(w, http.StatusConflict, "close_not_due", err.Error())
+	case errors.Is(err, errNotSynced):
+		writeError(w, http.StatusConflict, "final_sync_missing", err.Error())
 	case errors.Is(err, errFinalSite):
 		writeError(w, http.StatusUnprocessableEntity, "invalid_argument", err.Error())
 	case errors.Is(err, errFinalNotDue):
@@ -580,6 +586,34 @@ func registerInstanceImport(mux *routeMux, a authn, m InstanceMigration, audit f
 		}
 
 		status(w, st, err, "start final sync")
+	}))
+
+	registerInstanceClose(mux, a, m, audit, log)
+}
+
+// registerInstanceClose adds the close of the new server's side.
+func registerInstanceClose(mux *routeMux, a authn, m InstanceMigration, audit func(*http.Request, int64, string, string), log *slog.Logger) {
+	mux.Op("POST /api/v1/migrations/instance/import/close", openapi.Operation{
+		ID: "closeInstanceImport", Tag: "migrations",
+		Summary: "Close the migration on this server after the final sync: take the backup target over and start certificates, cron jobs and emails",
+		Out:     InstanceImportStatus{},
+	}, a.allow("migrations:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		st, err := m.CloseImport(r.Context())
+		if err == nil {
+			audit(r, p.User.ID, "instance.import.close", "")
+
+			for _, warn := range st.Warnings {
+				log.WarnContext(r.Context(), "instance migration close", "warning", warn)
+			}
+		}
+
+		if err != nil {
+			instanceFail(log, w, err, "close instance migration")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, st)
 	}))
 }
 
