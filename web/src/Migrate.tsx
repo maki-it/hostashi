@@ -23,6 +23,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { ApiError } from "./api";
 import i18n from "./i18n";
 import { Cutover } from "./Cutover";
+import { InstanceMigration } from "./InstanceMigration";
 import { Leftovers, leftoversChanged, WPConfigForm } from "./ImportFinish";
 import { SnippetField } from "./Snippets";
 import {
@@ -117,6 +118,8 @@ import {
   RelTime,
   RowActions,
   Table,
+  tabPanelProps,
+  Tabs,
   type Column,
   type Sort,
   type Tone,
@@ -172,12 +175,45 @@ export function Migrate({
       .catch((err: unknown) => setError(migrationMessage(err)));
   }, []);
 
-  const head = (
-    <PageHead
-      title={t("migrate.title")}
-      description={t("migrate.description")}
+  // Two tabs (ADR-0094): the CloudPanel import and moving a whole Hostashi
+  // instance. The tab is part of the address (?tab=instance).
+  const tab = query.get("tab") === "instance" ? "instance" : "cloudpanel";
+  const tabs = (
+    <Tabs
+      label={t("migrate.tabs.label")}
+      tabs={[
+        { id: "cloudpanel", label: t("migrate.tabs.cloudpanel") },
+        { id: "instance", label: t("instance.tab") },
+      ]}
+      active={tab}
+      onChange={(id) => {
+        const next = new URLSearchParams();
+        if (id === "instance") next.set("tab", id);
+        onQuery(next);
+      }}
+      idPrefix="migrate"
     />
   );
+  const head = (
+    <>
+      <PageHead
+        title={t("migrate.title")}
+        description={tab === "instance" ? t("migrate.instanceDescription") : t("migrate.description")}
+      />
+      {tabs}
+    </>
+  );
+
+  if (tab === "instance") {
+    return (
+      <>
+        {head}
+        <div {...tabPanelProps("migrate", tab)} className="ui-stack">
+          <InstanceMigration />
+        </div>
+      </>
+    );
+  }
 
   if (!source) {
     return (
@@ -208,15 +244,17 @@ export function Migrate({
   return (
     <>
       {head}
-      <SourceCard info={source} onChange={setInfo} />
-      {source.source && <HostKeyCard info={source} onChange={setInfo} />}
-      {source.source && <DumpUserCard info={source} onChange={setInfo} />}
-      <ReportsCard
-        ready={source.ready}
-        onOpen={(id) => {
-          window.location.hash = importHash({ report: id });
-        }}
-      />
+      <div {...tabPanelProps("migrate", tab)} className="ui-stack">
+        <SourceCard info={source} onChange={setInfo} />
+        {source.source && <HostKeyCard info={source} onChange={setInfo} />}
+        {source.source && <DumpUserCard info={source} onChange={setInfo} />}
+        <ReportsCard
+          ready={source.ready}
+          onOpen={(id) => {
+            window.location.hash = importHash({ report: id });
+          }}
+        />
+      </div>
     </>
   );
 }

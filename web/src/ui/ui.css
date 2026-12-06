@@ -2115,6 +2115,11 @@ html:has(.ui-files) {
   outline-offset: 1px;
 }
 
+/* Which side of an instance migration this panel is (ADR-0094) */
+.ui-side-pick .ui-seg {
+  align-self: center;
+}
+
 /* A log file (ADR-0053): monospace, newest line at the bottom */
 .ui-log-tools {
   align-items: flex-end;

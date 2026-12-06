@@ -15,6 +15,7 @@ import errors from "./errors.json";
 import files from "./files.json";
 import git from "./git.json";
 import hardening from "./hardening.json";
+import instance from "./instance.json";
 import limits from "./limits.json";
 import logs from "./logs.json";
 import mail from "./mail.json";
@@ -40,7 +41,7 @@ import ui from "./ui.json";
 import usage from "./usage.json";
 import users from "./users.json";
 
-const en = { account, audit, auth, backups, certificate, common, cron, databases, dnsAccounts, errors, files, git, hardening, limits, logs, mail, malware, metrics, migrate, overview, pages, parked, permissions, profiles, realIp, server, shell, siteAccess, siteApp, siteDomains, siteHeaders, sites, ssh, tokens, ui, usage, users };
+const en = { account, audit, auth, backups, certificate, common, cron, databases, dnsAccounts, errors, files, git, hardening, instance, limits, logs, mail, malware, metrics, migrate, overview, pages, parked, permissions, profiles, realIp, server, shell, siteAccess, siteApp, siteDomains, siteHeaders, sites, ssh, tokens, ui, usage, users };
 
 export type Catalog = typeof en;
 
