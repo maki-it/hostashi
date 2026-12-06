@@ -9,6 +9,7 @@ import (
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/certs"
+	"github.com/maki-it/hostashi/internal/cpimport"
 	"github.com/maki-it/hostashi/internal/cpsource"
 	"github.com/maki-it/hostashi/internal/instancemig"
 	"github.com/maki-it/hostashi/internal/migratekey"
@@ -163,4 +164,33 @@ func mapInstanceImportError(err error) error {
 	default:
 		return err
 	}
+}
+
+// instanceFilesKeep keeps a record per site and run: the first copy and
+// the final sync of up to 2000 sites.
+const instanceFilesKeep = 4096
+
+// registerInstanceFiles serves instance.files.* (ADR-0094) on the new
+// server: copy a site's whole home from the old server, and list the
+// copies.
+func registerInstanceFiles(s *agentrpc.Server, imp *cpimport.Agent) {
+	agentrpc.Handle(s, agentapi.InstanceFilesStart, func(ctx context.Context, _ agentrpc.Caller, req agentapi.InstanceFilesRequest) (agentapi.CloudPanelImport, error) {
+		if imp == nil {
+			return agentapi.CloudPanelImport{}, errNoInstanceMigration
+		}
+
+		r, err := imp.StartHome(ctx, req.Site, req.Home)
+
+		return r, mapImportError(err)
+	})
+
+	agentrpc.Handle(s, agentapi.InstanceFilesList, func(_ context.Context, _ agentrpc.Caller, _ agentapi.InstanceFilesListRequest) (agentapi.InstanceFilesCopies, error) {
+		if imp == nil {
+			return agentapi.InstanceFilesCopies{}, errNoInstanceMigration
+		}
+
+		list, err := imp.List("")
+
+		return agentapi.InstanceFilesCopies{Copies: list}, mapImportError(err)
+	})
 }

@@ -652,7 +652,7 @@ func Run(ctx context.Context, cfg Config) error {
 	instance := RPCInstanceMigration{
 		C: client, DB: st, Dir: InstanceExportDir(cfg.DBPath), Version: cfg.Version,
 		Panel: st, ImportDir: InstanceImportDir(cfg.DBPath), Certs: deps.Sites,
-		Sites: deps.Sites, Runner: &InstanceRunner{Ctx: ctx, Log: cfg.Log},
+		Sites: deps.Sites, Files: RPCInstanceFiles{C: client}, Runner: &InstanceRunner{Ctx: ctx, Log: cfg.Log},
 	}
 	deps.InstanceMigration = instance
 
@@ -793,7 +793,7 @@ func Run(ctx context.Context, cfg Config) error {
 
 	// A migration that stopped while it built the imported sites goes on
 	// (ADR-0094).
-	instance.ResumeSites(ctx)
+	instance.ResumeSteps(ctx)
 
 	h := Handler(cfg, deps)
 	srv := newServer(h)

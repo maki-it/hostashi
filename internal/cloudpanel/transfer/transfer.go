@@ -30,6 +30,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -73,6 +74,9 @@ type Limits struct {
 	// Workers is how many files are fetched at the same time (default
 	// DefaultWorkers).
 	Workers int
+	// Keep names entries directly below the target that the run leaves
+	// alone on both sides: not copied from the old tree, not removed here.
+	Keep []string
 }
 
 // Defaults. web2's largest site has a few hundred thousand files [E].
@@ -268,6 +272,10 @@ func (c *copier) dir(rpath, rel string, fd, depth int) error {
 		// A skipped entry keeps whatever is here locally under that name.
 		keep[name] = true
 
+		if rel == "" && slices.Contains(c.lim.Keep, name) {
+			continue
+		}
+
 		c.entries++
 		if c.entries > c.lim.MaxEntries {
 			return fmt.Errorf("%w: more than %d entries", ErrUnsafe, c.lim.MaxEntries)
@@ -282,6 +290,12 @@ func (c *copier) dir(rpath, rel string, fd, depth int) error {
 
 	wg.Wait()
 	c.tick() // the files of this directory have landed
+
+	if rel == "" {
+		for _, name := range c.lim.Keep {
+			keep[name] = true
+		}
+	}
 
 	if err := c.ctx.Err(); err != nil {
 		return err

@@ -41,6 +41,7 @@ type localInstanceMigration struct {
 	jobs   *fakeImportJobs
 	certs  *fakeInstanceCerts
 	sites  *fakeInstanceSites
+	files  *fakeInstanceFiles
 	runner *InstanceRunner
 }
 
@@ -144,8 +145,8 @@ func (l *localInstanceMigration) ApplyImport(ctx context.Context) (InstanceImpor
 	return l.rpc().ApplyImport(ctx)
 }
 
-func (l *localInstanceMigration) BuildSites(ctx context.Context) (InstanceImportStatus, error) {
-	return l.rpc().BuildSites(ctx)
+func (l *localInstanceMigration) Resume(ctx context.Context) (InstanceImportStatus, error) {
+	return l.rpc().Resume(ctx)
 }
 
 func newLocalInstanceMigration(t *testing.T, db *store.Store) *localInstanceMigration {
@@ -178,7 +179,8 @@ func newLocalInstanceMigration(t *testing.T, db *store.Store) *localInstanceMigr
 	l.jobs = &fakeImportJobs{l: l, pools: []string{"default"}, php: []string{"8.4"}}
 	l.certs = &fakeInstanceCerts{}
 	l.sites = &fakeInstanceSites{}
-	l.runner = &InstanceRunner{Ctx: t.Context()}
+	l.files = &fakeInstanceFiles{}
+	l.runner = &InstanceRunner{Ctx: t.Context(), Poll: time.Millisecond}
 	t.Cleanup(l.runner.wg.Wait)
 
 	return l
@@ -197,7 +199,10 @@ func (l *localInstanceMigration) Revoke(context.Context) (agentapi.InstanceMigra
 }
 
 func (l *localInstanceMigration) rpc() RPCInstanceMigration {
-	return RPCInstanceMigration{DB: l.db, Dir: l.dir, Version: "1.0.0-test", Panel: l.db, ImportDir: l.imp, Jobs: l.jobs, Certs: l.certs, Sites: l.sites, Runner: l.runner}
+	return RPCInstanceMigration{
+		DB: l.db, Dir: l.dir, Version: "1.0.0-test", Panel: l.db, ImportDir: l.imp, Jobs: l.jobs, Certs: l.certs, Sites: l.sites, Files: l.files, Runner: l.runner,
+		PoolPaths: func(context.Context) (map[string]string, error) { return map[string]string{"default": "/home"}, nil },
+	}
 }
 
 func (l *localInstanceMigration) Export(ctx context.Context) (instancemig.Manifest, error) {
@@ -351,7 +356,10 @@ func TestRPCInstanceMigrationExportFiles(t *testing.T) {
 
 	defer func() { _ = st.Close() }()
 
-	m := RPCInstanceMigration{DB: st, Dir: filepath.Join(t.TempDir(), "instance-export"), Version: "1.0.0"}
+	m := RPCInstanceMigration{
+		DB: st, Dir: filepath.Join(t.TempDir(), "instance-export"), Version: "1.0.0",
+		PoolPaths: func(context.Context) (map[string]string, error) { return map[string]string{"default": "/home"}, nil },
+	}
 
 	if _, err := m.Export(ctx); err != nil {
 		t.Fatal(err)
@@ -405,7 +413,7 @@ func prepareOldPanel(t *testing.T, l *localInstanceMigration, version string) {
 		t.Fatal(err)
 	}
 
-	if _, err := instancemig.Prepare(ctx, old, exp, version, time.Now()); err != nil {
+	if _, err := instancemig.Prepare(ctx, old, exp, version, map[string]string{"default": "/home"}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -526,26 +534,31 @@ func TestInstanceImportOverHTTP(t *testing.T) {
 		t.Fatalf("old account: %v", err)
 	}
 
-	for _, f := range importFiles {
+	for _, f := range snapshotFiles {
 		if _, err := os.Stat(filepath.Join(e.instance.imp, f)); !os.IsNotExist(err) {
 			t.Errorf("%s kept after the import: %v", f, err)
 		}
 	}
 
-	// The sites were built in the background.
+	if _, err := os.Stat(filepath.Join(e.instance.imp, instancemig.ManifestFile)); err != nil {
+		t.Errorf("manifest gone after the import: %v", err)
+	}
+
+	// The sites were built in the background, then their files copied
+	// (the old panel had none).
 	e.instance.runner.wg.Wait()
 
 	row, err := e.st.InstanceMigrationState(ctx)
-	if err != nil || row.Role != store.InstanceTarget || row.State != store.InstanceSitesReady || row.Peer != "203.0.113.7" || row.Actor != "kim" || row.Error != "" {
+	if err != nil || row.Role != store.InstanceTarget || row.State != store.InstanceCopied || row.Peer != "203.0.113.7" || row.Actor != "kim" || row.Error != "" {
 		t.Fatalf("row %+v %v", row, err)
 	}
 
-	if st, err := e.instance.ImportStatus(ctx); err != nil || st.Sites == nil || st.Sites.Running || st.Sites.Done != 1 || e.instance.sites.runs != 1 {
-		t.Fatalf("sites %+v %v", st.Sites, err)
+	if st, err := e.instance.ImportStatus(ctx); err != nil || st.Run == nil || st.Run.Running || st.Run.Step != instanceStepFiles || e.instance.sites.runs != 1 {
+		t.Fatalf("run %+v %v", st.Run, err)
 	}
 
-	if _, err := e.instance.BuildSites(ctx); !errors.Is(err, errSitesNotDue) {
-		t.Fatalf("build again when ready: %v", err)
+	if _, err := e.instance.Resume(ctx); !errors.Is(err, errStepsNotDue) {
+		t.Fatalf("resume when copied: %v", err)
 	}
 
 	// The panel's own entries follow the old log.
@@ -629,13 +642,13 @@ func TestInstanceImportKeepsImportWhenCertificatesFail(t *testing.T) {
 	e.instance.jobs.adoptErr = nil
 	e.instance.jobs.mu.Unlock()
 
-	if _, err := e.instance.BuildSites(ctx); err != nil {
+	if _, err := e.instance.Resume(ctx); err != nil {
 		t.Fatal(err)
 	}
 
 	e.instance.runner.wg.Wait()
 
-	if row, err = e.st.InstanceMigrationState(ctx); err != nil || row.State != store.InstanceSitesReady || row.Error != "" || e.instance.sites.runs != 1 {
+	if row, err = e.st.InstanceMigrationState(ctx); err != nil || row.State != store.InstanceCopied || row.Error != "" || e.instance.sites.runs != 1 {
 		t.Fatalf("after retry %+v %v", row, err)
 	}
 }

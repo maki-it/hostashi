@@ -160,7 +160,7 @@ func TestRecordedFailure(t *testing.T) {
 func TestJobUnitsAcceptRecordedFailure(t *testing.T) {
 	want := "\nSuccessExitStatus=" + strconv.Itoa(exitRecordedFailure) + "\n"
 
-	for _, u := range []string{"hostashi-cpscan@.service", "hostashi-import@.service"} {
+	for _, u := range []string{"hostashi-cpscan@.service", "hostashi-import@.service", "hostashi-instance-import.service", "hostashi-instance-files@.service"} {
 		b, err := os.ReadFile(filepath.Join("..", "..", "packaging", "systemd", u))
 		if err != nil {
 			t.Fatal(err)

@@ -800,3 +800,30 @@ func TestWorkerErrorStopsRun(t *testing.T) {
 		}
 	}
 }
+
+func TestKeep(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	r := remote(t)
+
+	write(t, filepath.Join(src, ".ssh/authorized_keys"), "old keys", 0o600)
+	write(t, filepath.Join(src, "htdocs/index.php"), "x", 0o644)
+	write(t, filepath.Join(src, "deep/.ssh/kept"), "copied", 0o644)
+	write(t, filepath.Join(dst, ".ssh/authorized_keys"), "new keys", 0o600)
+	write(t, filepath.Join(dst, "stale"), "gone", 0o644)
+
+	st, err := Copy(context.Background(), r, src, openDir(t, dst), Limits{Keep: []string{".ssh"}})
+	must(t, err)
+
+	if got := read(t, filepath.Join(dst, ".ssh/authorized_keys")); got != "new keys" {
+		t.Fatalf("kept entry changed: %q", got)
+	}
+
+	// Keep applies directly below the target only.
+	if got := read(t, filepath.Join(dst, "deep/.ssh/kept")); got != "copied" {
+		t.Fatalf("nested entry %q", got)
+	}
+
+	if _, err := os.Stat(filepath.Join(dst, "stale")); !os.IsNotExist(err) || st.Deleted != 1 || st.Files != 2 {
+		t.Fatalf("stale %v, stats %+v", err, st)
+	}
+}

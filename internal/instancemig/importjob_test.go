@@ -156,7 +156,7 @@ func newImportEnv(t *testing.T) *importEnv {
 		t.Fatal(err)
 	}
 
-	if _, err := Prepare(ctx, st, exp, "1.0.0", now); err != nil {
+	if _, err := Prepare(ctx, st, exp, "1.0.0", map[string]string{"default": "/home"}, now); err != nil {
 		t.Fatal(err)
 	}
 

@@ -43,8 +43,8 @@ type InstanceMigration interface {
 	StartImport(ctx context.Context, actor string) (InstanceImportStatus, error)
 	ImportStatus(ctx context.Context) (InstanceImportStatus, error)
 	ApplyImport(ctx context.Context) (InstanceImportStatus, error)
-	// BuildSites starts building the imported sites again after a failure.
-	BuildSites(ctx context.Context) (InstanceImportStatus, error)
+	// Resume starts the steps after the import again where they stopped.
+	Resume(ctx context.Context) (InstanceImportStatus, error)
 }
 
 // RPCInstanceMigration talks to the agent and writes the export with the
@@ -63,10 +63,14 @@ type RPCInstanceMigration struct {
 	ImportDir string
 	Jobs      InstanceImportJobs
 	// Certs takes the old server's certificates over after the import,
-	// Sites builds the sites; Runner runs that in the background.
+	// Sites builds the sites, Files copies their homes; Runner runs that
+	// in the background.
 	Certs  InstanceCerts
 	Sites  InstanceSites
+	Files  InstanceFiles
 	Runner *InstanceRunner
+	// PoolPaths replaces the agent's pool list for the export (tests).
+	PoolPaths func(ctx context.Context) (map[string]string, error)
 }
 
 // Grant implements InstanceMigration.
@@ -90,7 +94,31 @@ func (m RPCInstanceMigration) Export(ctx context.Context) (instancemig.Manifest,
 		return instancemig.Manifest{}, err
 	}
 
-	return instancemig.Prepare(ctx, m.DB, m.Dir, m.Version, time.Now())
+	pools, err := m.poolPaths(ctx)
+	if err != nil {
+		return instancemig.Manifest{}, err
+	}
+
+	return instancemig.Prepare(ctx, m.DB, m.Dir, m.Version, pools, time.Now())
+}
+
+// poolPaths maps this server's storage pools to their paths.
+func (m RPCInstanceMigration) poolPaths(ctx context.Context) (map[string]string, error) {
+	if m.PoolPaths != nil {
+		return m.PoolPaths(ctx)
+	}
+
+	res, err := agentapi.PoolList.Call(ctx, m.C, agentapi.PoolListRequest{})
+	if err != nil {
+		return nil, err
+	}
+
+	out := make(map[string]string, len(res.Pools))
+	for _, p := range res.Pools {
+		out[p.Name] = p.Path
+	}
+
+	return out, nil
 }
 
 // RemoveExport implements InstanceMigration.
@@ -159,8 +187,8 @@ func instanceFail(log *slog.Logger, w http.ResponseWriter, err error, what strin
 		writeError(w, http.StatusConflict, "already_imported", err.Error())
 	case errors.Is(err, store.ErrInstanceNotEmpty):
 		writeError(w, http.StatusConflict, "target_not_empty", "this panel already has sites; an instance is only imported into a new, empty server")
-	case errors.Is(err, errSitesNotDue):
-		writeError(w, http.StatusConflict, "sites_not_due", err.Error())
+	case errors.Is(err, errStepsNotDue):
+		writeError(w, http.StatusConflict, "steps_not_due", err.Error())
 	case errors.Is(err, errImportNotDone):
 		writeError(w, http.StatusConflict, "import_not_done", err.Error())
 	case errors.Is(err, errPreflight):
@@ -389,16 +417,16 @@ func registerInstanceImport(mux *routeMux, a authn, m InstanceMigration, audit f
 		status(w, st, err, "apply instance import")
 	}))
 
-	mux.Op("POST "+imp+"/sites", openapi.Operation{
-		ID: "buildInstanceSites", Tag: "migrations",
-		Summary: "Build the imported sites on this server again after a failure",
+	mux.Op("POST "+imp+"/resume", openapi.Operation{
+		ID: "resumeInstanceImport", Tag: "migrations",
+		Summary: "Continue the steps after the import (build the sites, copy their files) where they stopped",
 		Out:     InstanceImportStatus{},
 	}, a.allow("migrations:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
-		st, err := m.BuildSites(r.Context())
+		st, err := m.Resume(r.Context())
 		if err == nil {
-			audit(r, p.User.ID, "instance.import.sites", "")
+			audit(r, p.User.ID, "instance.import.resume", "")
 		}
 
-		status(w, st, err, "build instance sites")
+		status(w, st, err, "resume instance import")
 	}))
 }

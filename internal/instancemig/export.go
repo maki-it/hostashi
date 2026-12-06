@@ -14,10 +14,14 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
+	"strings"
 	"time"
 
+	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/statefile"
 	"github.com/maki-it/hostashi/internal/store"
 )
@@ -56,6 +60,9 @@ type Site struct {
 	Type string `json:"type"`
 	PHP  string `json:"php,omitempty"`
 	Pool string `json:"pool"`
+	// Home is the site's home on the old server, where the new one reads
+	// its files; empty for a site without an account.
+	Home string `json:"home,omitempty"`
 }
 
 // Source is the old server's panel database.
@@ -72,7 +79,8 @@ var _ Source = (*store.Store)(nil)
 // the current user with mode 0700. The snapshot comes first, so the
 // manifest never describes a newer database than the one next to it.
 // Running it again replaces both (the final sync refreshes the export).
-func Prepare(ctx context.Context, src Source, dir, version string, now time.Time) (Manifest, error) {
+// pools maps the storage pools to their paths, for the sites' homes.
+func Prepare(ctx context.Context, src Source, dir, version string, pools map[string]string, now time.Time) (Manifest, error) {
 	if version == "" {
 		return Manifest{}, errors.New("instancemig: empty version")
 	}
@@ -85,7 +93,7 @@ func Prepare(ctx context.Context, src Source, dir, version string, now time.Time
 		return Manifest{}, fmt.Errorf("instancemig: snapshot: %w", err)
 	}
 
-	m, err := build(ctx, src, version, now)
+	m, err := build(ctx, src, version, pools, now)
 	if err != nil {
 		return Manifest{}, err
 	}
@@ -106,7 +114,7 @@ func Prepare(ctx context.Context, src Source, dir, version string, now time.Time
 	return m, nil
 }
 
-func build(ctx context.Context, src Source, version string, now time.Time) (Manifest, error) {
+func build(ctx context.Context, src Source, version string, poolPaths map[string]string, now time.Time) (Manifest, error) {
 	schema, err := src.SchemaVersion(ctx)
 	if err != nil {
 		return Manifest{}, fmt.Errorf("instancemig: %w", err)
@@ -131,7 +139,21 @@ func build(ctx context.Context, src Source, version string, now time.Time) (Mani
 	php := map[string]bool{}
 
 	for _, s := range sites {
-		m.Sites = append(m.Sites, Site{Name: s.Name, Type: s.Type, PHP: s.PHP, Pool: s.Pool})
+		site := Site{Name: s.Name, Type: s.Type, PHP: s.PHP, Pool: s.Pool}
+
+		if s.Account {
+			p, ok := poolPaths[s.Pool]
+			if !ok {
+				return Manifest{}, fmt.Errorf("instancemig: site %s: storage pool %q is unknown", s.Name, s.Pool)
+			}
+
+			site.Home = path.Join(p, s.Name)
+			if err := checkHome(site); err != nil {
+				return Manifest{}, err
+			}
+		}
+
+		m.Sites = append(m.Sites, site)
 		pools[s.Pool] = true
 
 		if s.PHP != "" {
@@ -176,5 +198,30 @@ func ParseManifest(raw []byte) (Manifest, error) {
 		return Manifest{}, fmt.Errorf("instancemig: manifest format %d, want %d", m.Format, Format)
 	}
 
+	for _, site := range m.Sites {
+		if err := agentapi.ValidateSiteUser(site.Name); err != nil {
+			return Manifest{}, fmt.Errorf("instancemig: manifest: site %q: %w", site.Name, err)
+		}
+
+		if site.Home != "" {
+			if err := checkHome(site); err != nil {
+				return Manifest{}, err
+			}
+		}
+	}
+
 	return m, nil
+}
+
+// homeRe is what a home path may hold: it lands in a systemd drop-in and
+// in SFTP requests.
+var homeRe = regexp.MustCompile(`^/[A-Za-z0-9._/-]{1,1000}$`)
+
+// checkHome accepts a clean absolute path that ends in the site's name.
+func checkHome(s Site) error {
+	if !homeRe.MatchString(s.Home) || path.Clean(s.Home) != s.Home || path.Base(s.Home) != s.Name || strings.Contains(s.Home, "/../") {
+		return fmt.Errorf("instancemig: site %s: home %q is not a plain path ending in the site's name", s.Name, s.Home)
+	}
+
+	return nil
 }

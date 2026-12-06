@@ -10,6 +10,7 @@
 package cpimport
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -81,6 +82,11 @@ type Agent struct {
 	UnitDir  string // default UnitDir
 	Source   *cpsource.Source
 	Units    Units
+	// Unit is the job's template, default "hostashi-import@".
+	Unit string
+	// Keep is how many records stay, default 50; an instance migration
+	// keeps one per site.
+	Keep int
 
 	mu sync.Mutex
 }
@@ -94,7 +100,7 @@ func (a *Agent) unitDir() string {
 }
 
 func (a *Agent) dropIn(id string) string {
-	return filepath.Join(a.unitDir(), "hostashi-import@"+id+".service.d", "home.conf")
+	return filepath.Join(a.unitDir(), cmp.Or(a.Unit, "hostashi-import@")+id+".service.d", "home.conf")
 }
 
 // Start records an import and starts its job. Imports of different sites
@@ -106,6 +112,34 @@ func (a *Agent) Start(ctx context.Context, req agentapi.CloudPanelImportRequest)
 		return Import{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 
+	return a.start(ctx, req, false)
+}
+
+// StartHome records a copy of a site's whole home from another Hostashi
+// server, remoteHome there, into the site's home here (ADR-0094), and
+// starts its job; a second one is the final sync.
+func (a *Agent) StartHome(ctx context.Context, site, remoteHome string) (Import, error) {
+	if err := agentapi.ValidateSiteUser(site); err != nil {
+		return Import{}, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+
+	if err := checkRemoteHome(site, remoteHome); err != nil {
+		return Import{}, err
+	}
+
+	return a.start(ctx, agentapi.CloudPanelImportRequest{Site: site, RemoteUser: site, DocRoot: remoteHome}, true)
+}
+
+// checkRemoteHome accepts a plain absolute path ending in the site's name.
+func checkRemoteHome(site, p string) error {
+	if !unitPathRe.MatchString(p) || filepath.Clean(p) != p || filepath.Base(p) != site || strings.Contains(p, "..") {
+		return fmt.Errorf("%w: home %q on the old server", ErrInvalid, p)
+	}
+
+	return nil
+}
+
+func (a *Agent) start(ctx context.Context, req agentapi.CloudPanelImportRequest, wholeHome bool) (Import, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
@@ -148,6 +182,9 @@ func (a *Agent) Start(ctx context.Context, req agentapi.CloudPanelImportRequest)
 	r := Import{
 		ID: hex.EncodeToString(id), Site: req.Site, RemoteUser: req.RemoteUser, DocRoot: req.DocRoot, Databases: req.Databases,
 		Dir: agentapi.CloudPanelImportDir, State: agentapi.ImportQueued, Created: time.Now().UTC(),
+	}
+	if wholeHome {
+		r.Dir, r.Home = ".", true
 	}
 
 	if err := writeRecord(a.Dir, r); err != nil {
@@ -287,7 +324,7 @@ func sortNewest(out []Import) {
 }
 
 // prune removes the drop-ins of earlier imports and the records beyond
-// keepImports, but not those of imports that run or wait. Errors only
+// Keep, but not those of imports that run or wait. Errors only
 // leave files behind.
 func (a *Agent) prune(all []Import) {
 	now := time.Now()
@@ -299,7 +336,7 @@ func (a *Agent) prune(all []Import) {
 
 		_ = os.RemoveAll(filepath.Dir(a.dropIn(r.ID)))
 
-		if i >= keepImports-1 {
+		if i >= cmp.Or(a.Keep, keepImports)-1 {
 			_ = os.Remove(filepath.Join(a.Dir, importFile(r.ID)))
 		}
 	}

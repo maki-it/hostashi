@@ -133,6 +133,9 @@ type Config struct {
 	// panel's state (ADR-0094). Run builds it below StateDir; nil:
 	// instance.import.* answer failed_precondition.
 	InstanceImport *instancemig.ImportAgent
+	// InstanceFiles starts and reports the jobs that copy the sites'
+	// homes from the old server (ADR-0094). Run builds it when nil.
+	InstanceFiles *cpimport.Agent
 
 	// CloudPanel keeps the migration source (ADR-0026). Run builds it below
 	// StateDir; without it cloudpanel.* answer failed_precondition.
@@ -420,6 +423,7 @@ func NewServer(cfg Config, serveUID uint32) *agentrpc.Server {
 	registerInstanceMigration(s, cfg.InstanceMigration)
 	registerInstanceSource(s, cfg.InstanceSource)
 	registerInstanceImport(s, cfg.InstanceImport, cfg.Certs)
+	registerInstanceFiles(s, cfg.InstanceFiles)
 	registerDBJobs(s, cfg.DBJobs)
 	registerFirewall(s, cfg.Firewall)
 	registerFail2ban(s, cfg.Fail2ban, cfg.Log)
@@ -1758,6 +1762,14 @@ func Run(ctx context.Context, cfg Config) error {
 	if cfg.InstanceImport == nil {
 		cfg.InstanceImport = &instancemig.ImportAgent{
 			Dir: filepath.Join(cmp.Or(cfg.StateDir, DefaultStateDir), "instance-import"), Source: cfg.InstanceSource, Units: resticctl.Units{},
+		}
+	}
+
+	if cfg.InstanceFiles == nil {
+		cfg.InstanceFiles = &cpimport.Agent{
+			Dir: filepath.Join(cmp.Or(cfg.StateDir, DefaultStateDir), "instance-files"), StateDir: cmp.Or(cfg.StateDir, DefaultStateDir),
+			Source: cfg.InstanceSource, Units: resticctl.InstanceFilesUnits{}, Unit: resticctl.InstanceFilesUnit,
+			Keep: instanceFilesKeep,
 		}
 	}
 

@@ -331,3 +331,43 @@ type InstanceCertsAdopted struct {
 // InstanceCertsAdopt answers ErrNotFound when no fetched pairs wait, for
 // example because an earlier call took them (ADR-0094).
 var InstanceCertsAdopt = agentrpc.Op[InstanceCertsAdoptRequest, InstanceCertsAdopted]{Name: "instance.certs.adopt"}
+
+// InstanceFilesRequest copies a site's whole home from the old server, at
+// Home there, into the site's home here, its SSH keys excepted (ADR-0094).
+// A second request for the same site is the final sync: it copies what
+// changed and removes what is gone.
+type InstanceFilesRequest struct {
+	Site string `json:"site"`
+	Home string `json:"home"`
+}
+
+// Validate implements agentrpc.Request; the agent checks Home once more.
+func (r InstanceFilesRequest) Validate() error {
+	if err := ValidateSiteUser(r.Site); err != nil {
+		return err
+	}
+
+	if r.Home == "" || len(r.Home) > 1024 || !strings.HasPrefix(r.Home, "/") || strings.ContainsAny(r.Home, "\x00\r\n") {
+		return errors.New("home on the old server must be an absolute path")
+	}
+
+	return nil
+}
+
+// InstanceFilesListRequest asks for the kept copies of every site.
+type InstanceFilesListRequest struct{}
+
+// Validate implements agentrpc.Request.
+func (InstanceFilesListRequest) Validate() error { return nil }
+
+// InstanceFilesCopies are the kept copies, newest first; each is a
+// CloudPanelImport with Home set.
+type InstanceFilesCopies struct {
+	Copies []CloudPanelImport `json:"copies"`
+}
+
+// Copying the sites' homes (ADR-0094).
+var (
+	InstanceFilesStart = agentrpc.Op[InstanceFilesRequest, CloudPanelImport]{Name: "instance.files.start"}
+	InstanceFilesList  = agentrpc.Op[InstanceFilesListRequest, InstanceFilesCopies]{Name: "instance.files.list"}
+)

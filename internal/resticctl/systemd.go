@@ -43,6 +43,10 @@ const (
 	// InstanceImportUnit fetches another instance's panel state (ADR-0094).
 	// One run at a time, so it is not a template.
 	InstanceImportUnit = "hostashi-instance-import.service"
+	// InstanceFilesUnit is the template of one copy of a site's home from
+	// the old server of an instance migration (ADR-0094); the instance is
+	// the copy's id.
+	InstanceFilesUnit = "hostashi-instance-files@"
 	// DBToolUnit is the web database tool's pool (ADR-0038).
 	DBToolUnit = "hostashi-adminer.service"
 )
@@ -106,6 +110,25 @@ func (Units) StartDBJob(ctx context.Context, id string) error {
 	}
 
 	return systemctl(ctx, "start", "--no-block", DBJobUnit+id+".service")
+}
+
+// StartInstanceFiles starts copy id of a site's home from the old server
+// of an instance migration and returns at once.
+func (Units) StartInstanceFiles(ctx context.Context, id string) error {
+	if !restoreIDRe.MatchString(id) {
+		return fmt.Errorf("%w: copy id", ErrInvalid)
+	}
+
+	return systemctl(ctx, "start", "--no-block", InstanceFilesUnit+id+".service")
+}
+
+// InstanceFilesUnits starts the copies of an instance migration where
+// cpimport starts an import (cpimport.Units).
+type InstanceFilesUnits struct{ Units }
+
+// StartImport implements cpimport.Units.
+func (u InstanceFilesUnits) StartImport(ctx context.Context, id string) error {
+	return u.StartInstanceFiles(ctx, id)
 }
 
 // StartInstanceImport starts the import of another instance's panel state

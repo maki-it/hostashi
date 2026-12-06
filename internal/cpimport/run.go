@@ -95,6 +95,10 @@ func RunOnce(ctx context.Context, cfg RunConfig, id string) error {
 		return fmt.Errorf("%w: import %s names no valid site", ErrInvalid, id)
 	}
 
+	if r.Home && checkRemoteHome(r.Site, r.DocRoot) != nil {
+		return fmt.Errorf("%w: import %s names no valid home on the old server", ErrInvalid, id)
+	}
+
 	// The site's lock first: it shows that this job waits, and keeps the
 	// site's web root swap and clean-up away until it is done.
 	unlockSite, err := lock(siteLockPath(cfg.Dir, r.Site))
@@ -232,7 +236,12 @@ func run(ctx context.Context, cfg RunConfig, r Import, progress func(string, tra
 		return st, dumps, err
 	}
 
-	dst, err := openTarget(home)
+	open := openTarget
+	if r.Home {
+		open = openHome
+	}
+
+	dst, err := open(home)
 	if err != nil {
 		return st, dumps, err
 	}
@@ -242,6 +251,12 @@ func run(ctx context.Context, cfg RunConfig, r Import, progress func(string, tra
 
 	lim := cfg.Limits
 	lim.Progress = func(st transfer.Stats) { progress(agentapi.ImportPhaseFiles, st) }
+
+	// The SSH keys here come from the panel (ADR-0032); the old server's
+	// are the same keys.
+	if r.Home {
+		lim.Keep = append(lim.Keep, homeKeep...)
+	}
 
 	st, err = transfer.Copy(ctx, transfer.SFTP(client), r.DocRoot, dst, lim)
 
@@ -284,6 +299,9 @@ func Drop(uid, gid int) error {
 
 	return nil
 }
+
+// homeKeep are the entries of a home a whole-home copy leaves alone.
+var homeKeep = []string{".ssh"}
 
 // openTarget opens <home>/cloudpanel-import as the site user, creating it,
 // without following any symlink. The home must be the site user's.

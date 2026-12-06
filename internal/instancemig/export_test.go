@@ -52,13 +52,13 @@ var now = time.Date(2026, 12, 6, 10, 0, 0, 0, time.FixedZone("CET", 3600))
 func TestPrepareWritesSnapshotAndManifest(t *testing.T) {
 	dir := exportDir(t)
 	src := &fakeSource{schema: 86, sites: []store.Site{
-		{Name: "shop", Type: "php", PHP: "8.4", Pool: "default"},
-		{Name: "blog", Type: "php", PHP: "8.3", Pool: "vol1"},
-		{Name: "docs", Type: "static", Pool: "default"},
-		{Name: "api", Type: "php", PHP: "8.4", Pool: "vol1"},
+		{Name: "shop", Type: "php", PHP: "8.4", Pool: "default", Account: true},
+		{Name: "blog", Type: "php", PHP: "8.3", Pool: "vol1", Account: true},
+		{Name: "docs", Type: "redirect", Pool: "default"},
+		{Name: "api", Type: "php", PHP: "8.4", Pool: "vol1", Account: true},
 	}}
 
-	m, err := Prepare(context.Background(), src, dir, "1.24.0", now)
+	m, err := Prepare(context.Background(), src, dir, "1.24.0", testPools, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,8 @@ func TestPrepareWritesSnapshotAndManifest(t *testing.T) {
 		t.Fatalf("php %v, want %v", m.PHP, want)
 	}
 
-	if len(m.Sites) != 4 || m.Sites[2] != (Site{Name: "docs", Type: "static", Pool: "default"}) {
+	if len(m.Sites) != 4 || m.Sites[2] != (Site{Name: "docs", Type: "redirect", Pool: "default"}) ||
+		m.Sites[1].Home != "/srv/vol1/blog" || m.Sites[0].Home != "/home/shop" {
 		t.Fatalf("sites %+v", m.Sites)
 	}
 
@@ -108,7 +109,7 @@ func TestPrepareWritesSnapshotAndManifest(t *testing.T) {
 }
 
 func TestPrepareNoSites(t *testing.T) {
-	m, err := Prepare(context.Background(), &fakeSource{schema: 1}, exportDir(t), "1.0.0", now)
+	m, err := Prepare(context.Background(), &fakeSource{schema: 1}, exportDir(t), "1.0.0", testPools, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +144,7 @@ func TestPrepareRefusesUnsafeDir(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			src := &fakeSource{}
-			if _, err := Prepare(ctx, src, dir, "1.0.0", now); err == nil {
+			if _, err := Prepare(ctx, src, dir, "1.0.0", testPools, now); err == nil {
 				t.Fatal("no error")
 			}
 
@@ -158,7 +159,7 @@ func TestPrepareSnapshotFailureWritesNoManifest(t *testing.T) {
 	dir := exportDir(t)
 	boom := errors.New("disk full")
 
-	if _, err := Prepare(context.Background(), &fakeSource{copyErr: boom}, dir, "1.0.0", now); !errors.Is(err, boom) {
+	if _, err := Prepare(context.Background(), &fakeSource{copyErr: boom}, dir, "1.0.0", testPools, now); !errors.Is(err, boom) {
 		t.Fatalf("err = %v", err)
 	}
 
@@ -168,7 +169,7 @@ func TestPrepareSnapshotFailureWritesNoManifest(t *testing.T) {
 }
 
 func TestPrepareRefusesEmptyVersion(t *testing.T) {
-	if _, err := Prepare(context.Background(), &fakeSource{}, exportDir(t), "", now); err == nil {
+	if _, err := Prepare(context.Background(), &fakeSource{}, exportDir(t), "", testPools, now); err == nil {
 		t.Fatal("no error")
 	}
 }
@@ -185,7 +186,7 @@ func TestPrepareWithRealStore(t *testing.T) {
 
 	dir := exportDir(t)
 
-	m, err := Prepare(ctx, st, dir, "1.0.0", now)
+	m, err := Prepare(ctx, st, dir, "1.0.0", testPools, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,12 +217,30 @@ func TestPrepareWithRealStore(t *testing.T) {
 	}
 }
 
+// testPools are the storage pools of the old server in the tests.
+var testPools = map[string]string{"default": "/home", "vol1": "/srv/vol1"}
+
+func TestPrepareRefusesUnknownPool(t *testing.T) {
+	src := &fakeSource{sites: []store.Site{{Name: "shop", Type: "php", Pool: "gone", Account: true}}}
+
+	if _, err := Prepare(context.Background(), src, exportDir(t), "1.0.0", testPools, now); err == nil || !strings.Contains(err.Error(), "unknown") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
 func TestParseManifestRefuses(t *testing.T) {
+	head := `{"format":1,"version":"1.0.0","schema":1,"createdAt":"2026-12-06T09:00:00Z","pools":[],"php":[],"sites":`
+
 	for name, raw := range map[string]string{
-		"other format":  `{"format":2,"version":"1.0.0","schema":1,"createdAt":"2026-12-06T09:00:00Z","sites":[],"pools":[],"php":[]}`,
-		"unknown field": `{"format":1,"version":"1.0.0","schema":1,"createdAt":"2026-12-06T09:00:00Z","sites":[],"pools":[],"php":[],"secret":"x"}`,
-		"not json":      `format=1`,
-		"too large":     `{"format":1,"version":"` + strings.Repeat("x", MaxManifestSize) + `"}`,
+		"bad site name":    head + `[{"name":"../x","type":"php","pool":"default"}]}`,
+		"home of another":  head + `[{"name":"shop","type":"php","pool":"default","home":"/home/blog"}]}`,
+		"relative home":    head + `[{"name":"shop","type":"php","pool":"default","home":"home/shop"}]}`,
+		"home with dots":   head + `[{"name":"shop","type":"php","pool":"default","home":"/home/../etc/shop"}]}`,
+		"home with spaces": head + `[{"name":"shop","type":"php","pool":"default","home":"/my home/shop"}]}`,
+		"other format":     `{"format":2,"version":"1.0.0","schema":1,"createdAt":"2026-12-06T09:00:00Z","sites":[],"pools":[],"php":[]}`,
+		"unknown field":    `{"format":1,"version":"1.0.0","schema":1,"createdAt":"2026-12-06T09:00:00Z","sites":[],"pools":[],"php":[],"secret":"x"}`,
+		"not json":         `format=1`,
+		"too large":        `{"format":1,"version":"` + strings.Repeat("x", MaxManifestSize) + `"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := ParseManifest([]byte(raw)); err == nil {
