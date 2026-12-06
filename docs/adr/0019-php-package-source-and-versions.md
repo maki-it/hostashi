@@ -65,7 +65,7 @@ Rules:
 
 ## Addendum 1: Imagick, SOAP and GMP for every PHP version (Kim's request, 2026-12-06)
 
-**Status:** Proposed. **Date drafted:** 2026-12-06. **Decides:** Kim. **Related:** ADR-0036 (PHP versions from the panel), ADR-0045 (phpredis), ADR-0015 (limits per site), ADR-0033 (hardening).
+**Status:** Accepted (Kim, 2026-12-06). **Date drafted:** 2026-12-06. **Decides:** Kim. **Related:** ADR-0036 (PHP versions from the panel), ADR-0045 (phpredis), ADR-0015 (limits per site), ADR-0033 (hardening).
 
 **Context.**
 
