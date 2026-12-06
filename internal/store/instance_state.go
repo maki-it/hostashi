@@ -25,7 +25,10 @@ const (
 	// InstanceSitesReady: every site has its account, settings and web
 	// state here; files and databases are next.
 	InstanceSitesReady = "sites_ready"
-	InstanceClosed     = "closed"
+	// InstanceCopied: every site's home is here once; the final sync after
+	// the freeze copies what changed since.
+	InstanceCopied = "copied"
+	InstanceClosed = "closed"
 )
 
 // InstanceMigration is this server's state of moving an instance, one row

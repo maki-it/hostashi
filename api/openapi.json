@@ -1769,6 +1769,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "home": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -4697,10 +4700,10 @@
               "null"
             ]
           },
-          "sites": {
+          "run": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/InstanceSitesProgress"
+                "$ref": "#/components/schemas/InstanceRunProgress"
               },
               {
                 "type": "null"
@@ -4741,7 +4744,7 @@
         ],
         "type": "object"
       },
-      "InstanceSitesProgress": {
+      "InstanceRunProgress": {
         "additionalProperties": false,
         "properties": {
           "done": {
@@ -4753,6 +4756,9 @@
           "site": {
             "type": "string"
           },
+          "step": {
+            "type": "string"
+          },
           "total": {
             "type": "integer"
           }
@@ -4760,6 +4766,7 @@
         "required": [
           "done",
           "running",
+          "step",
           "total"
         ],
         "type": "object"
@@ -4803,6 +4810,9 @@
       "InstancemigSite": {
         "additionalProperties": false,
         "properties": {
+          "home": {
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -18379,9 +18389,9 @@
         "x-hostashi-action": "migrations:write"
       }
     },
-    "/api/v1/migrations/instance/import/sites": {
+    "/api/v1/migrations/instance/import/resume": {
       "post": {
-        "operationId": "buildInstanceSites",
+        "operationId": "resumeInstanceImport",
         "responses": {
           "200": {
             "content": {
@@ -18414,7 +18424,7 @@
             ]
           }
         ],
-        "summary": "Build the imported sites on this server again after a failure",
+        "summary": "Continue the steps after the import (build the sites, copy their files) where they stopped",
         "tags": [
           "migrations"
         ],

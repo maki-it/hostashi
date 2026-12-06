@@ -16,6 +16,7 @@ import (
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/certs"
+	"github.com/maki-it/hostashi/internal/cpimport"
 	"github.com/maki-it/hostashi/internal/cpsource"
 	"github.com/maki-it/hostashi/internal/instancemig"
 	"github.com/maki-it/hostashi/internal/migratekey"
@@ -195,4 +196,43 @@ func TestInstanceImportOps(t *testing.T) {
 	if ok, err := st.Covers("shop", []string{"shop.example.com"}); err != nil || !ok {
 		t.Fatalf("not live: %v %v", ok, err)
 	}
+}
+
+type fakeFilesUnits struct{ started []string }
+
+func (u *fakeFilesUnits) Reload(context.Context) error { return nil }
+
+func (u *fakeFilesUnits) StartImport(_ context.Context, id string) error {
+	u.started = append(u.started, id)
+
+	return nil
+}
+
+func TestInstanceFilesOps(t *testing.T) {
+	src := &cpsource.Source{Dir: filepath.Join(t.TempDir(), "instance-source"), Comment: "hostashi-migrate"}
+	imp := &cpimport.Agent{Dir: filepath.Join(t.TempDir(), "instance-files"), UnitDir: t.TempDir(), Source: src, Units: &fakeFilesUnits{}, Unit: "hostashi-instance-files@"}
+	c, _ := startSiteAgentCfg(t, Config{InstanceSource: src, InstanceFiles: imp})
+	ctx := context.Background()
+
+	got, err := agentapi.InstanceFilesList.Call(ctx, c, agentapi.InstanceFilesListRequest{})
+	if err != nil || len(got.Copies) != 0 {
+		t.Fatalf("empty list %+v %v", got, err)
+	}
+
+	for _, req := range []agentapi.InstanceFilesRequest{
+		{Site: "../shop", Home: "/home/shop"},
+		{Site: "shop", Home: "home/shop"},
+		{Site: "shop", Home: ""},
+	} {
+		_, err = agentapi.InstanceFilesStart.Call(ctx, c, req)
+		wantCode(t, err, agentrpc.CodeInvalidArgument)
+	}
+
+	// The home must end in the site's name.
+	_, err = agentapi.InstanceFilesStart.Call(ctx, c, agentapi.InstanceFilesRequest{Site: "shop", Home: "/home/other"})
+	wantCode(t, err, agentrpc.CodeInvalidArgument)
+
+	// Not paired yet.
+	_, err = agentapi.InstanceFilesStart.Call(ctx, c, agentapi.InstanceFilesRequest{Site: "shop", Home: "/home/shop"})
+	wantCode(t, err, agentrpc.CodePrecondition)
 }

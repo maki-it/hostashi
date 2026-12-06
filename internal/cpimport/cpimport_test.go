@@ -492,3 +492,44 @@ func TestList(t *testing.T) {
 		t.Fatalf("bad site: %v", err)
 	}
 }
+
+func TestStartHome(t *testing.T) {
+	a, u := newAgent(t, true)
+	a.Unit = "hostashi-instance-files@"
+
+	r, err := a.StartHome(context.Background(), "blog", "/srv/vol1/blog")
+	must(t, err)
+
+	if !r.Home || r.Dir != "." || r.DocRoot != "/srv/vol1/blog" || r.RemoteUser != "blog" || len(r.Databases) != 0 {
+		t.Fatalf("%+v", r)
+	}
+
+	if strings.Join(u.calls, ",") != "reload,import "+r.ID {
+		t.Fatalf("units: %v", u.calls)
+	}
+
+	if !strings.Contains(a.dropIn(r.ID), "hostashi-instance-files@"+r.ID+".service.d") {
+		t.Fatalf("drop-in %s", a.dropIn(r.ID))
+	}
+
+	if _, err := os.Stat(a.dropIn(r.ID)); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := a.StartHome(context.Background(), "blog", "/srv/vol1/blog"); !errors.Is(err, ErrBusy) {
+		t.Fatalf("second while queued: %v", err)
+	}
+
+	for name, c := range map[string][2]string{
+		"other site":   {"blog", "/srv/vol1/shop"},
+		"relative":     {"blog", "srv/blog"},
+		"dots":         {"blog", "/srv/../blog"},
+		"unclean":      {"blog", "/srv//blog"},
+		"bad site":     {"Blog", "/srv/Blog"},
+		"unknown site": {"shop", "/srv/shop"},
+	} {
+		if _, err := a.StartHome(context.Background(), c[0], c[1]); err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+}

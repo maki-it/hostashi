@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -85,9 +86,9 @@ type InstanceImportStatus struct {
 	Error string `json:"error,omitempty"`
 	// Certs is set in the answer of the apply.
 	Certs *InstanceCertsResult `json:"certs,omitempty"`
-	// Sites is the run that builds the imported sites, while one is
-	// known.
-	Sites *InstanceSitesProgress `json:"sites,omitempty"`
+	// Run is the step after the import that runs, or ran last since the
+	// panel started.
+	Run *InstanceRunProgress `json:"run,omitempty"`
 }
 
 // rpcImportJobs is InstanceImportJobs over the agent socket.
@@ -136,15 +137,18 @@ func (m RPCInstanceMigration) jobs() InstanceImportJobs {
 	return rpcImportJobs{c: m.C}
 }
 
-// importFiles are what the job leaves in the import directory.
-var importFiles = []string{
-	instancemig.SnapshotFile, instancemig.SnapshotFile + ".tmp", instancemig.SnapshotFile + "-journal", instancemig.ManifestFile,
-}
+// snapshotFiles hold the prepared panel state; importFiles are everything
+// the job leaves in the import directory. The manifest stays after the
+// import: the copies of the sites' homes read it.
+var (
+	snapshotFiles = []string{instancemig.SnapshotFile, instancemig.SnapshotFile + ".tmp", instancemig.SnapshotFile + "-journal"}
+	importFiles   = append(slices.Clone(snapshotFiles), instancemig.ManifestFile)
+)
 
-func (m RPCInstanceMigration) removeImportFiles() error {
+func (m RPCInstanceMigration) removeImportFiles(names []string) error {
 	var errs []error
 
-	for _, name := range importFiles {
+	for _, name := range names {
 		if err := os.Remove(filepath.Join(m.ImportDir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			errs = append(errs, err)
 		}
@@ -193,7 +197,7 @@ func (m RPCInstanceMigration) StartImport(ctx context.Context, actor string) (In
 		return InstanceImportStatus{}, err
 	}
 
-	if err := m.removeImportFiles(); err != nil {
+	if err := m.removeImportFiles(importFiles); err != nil {
 		return InstanceImportStatus{}, err
 	}
 
@@ -223,8 +227,8 @@ func (m RPCInstanceMigration) ImportStatus(ctx context.Context) (InstanceImportS
 	}
 
 	if m.Runner != nil {
-		if p := m.Runner.snapshot(); p.Running || p.Total > 0 {
-			out.Sites = &p
+		if p := m.Runner.snapshot(); p.Step != "" {
+			out.Run = &p
 		}
 	}
 
@@ -335,7 +339,7 @@ func (m RPCInstanceMigration) ApplyImport(ctx context.Context) (InstanceImportSt
 
 	// The prepared copy holds every secret, sealed with this server's key;
 	// it is not needed any more.
-	if err := m.removeImportFiles(); err != nil {
+	if err := m.removeImportFiles(snapshotFiles); err != nil {
 		return InstanceImportStatus{}, err
 	}
 
@@ -355,11 +359,14 @@ func (m RPCInstanceMigration) ApplyImport(ctx context.Context) (InstanceImportSt
 
 	st.Certs = certs
 
-	// The sites are built in the background; the status follows them.
+	// The sites are built and their files copied in the background; the
+	// status follows the run.
 	if m.Sites != nil && m.Runner != nil {
-		m.startSites() //nolint:contextcheck // the run outlives the request and runs under the panel context
-		p := m.Runner.snapshot()
-		st.Sites = &p
+		m.startSteps()
+
+		if p := m.Runner.snapshot(); p.Step != "" {
+			st.Run = &p
+		}
 	}
 
 	return st, nil

@@ -3,6 +3,7 @@
 package serve
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -14,9 +15,16 @@ import (
 	"github.com/maki-it/hostashi/internal/store"
 )
 
-// errSitesNotDue: the sites are built only between the import and the
-// point where they are ready.
-var errSitesNotDue = errors.New("the sites are built after the import of the panel state and before they are ready")
+// The steps after the import of the panel state (ADR-0094), in order; a
+// step's name is also the prefix of its error in the migration row.
+const (
+	instanceStepSites = "sites"
+	instanceStepFiles = "files"
+)
+
+// errStepsNotDue: the steps after the import run between the import of
+// the panel state and the final sync.
+var errStepsNotDue = errors.New("the steps after the import run between the import of the panel state and the final sync")
 
 // InstanceSites builds the imported sites on this server
 // (hosting.Service).
@@ -24,8 +32,10 @@ type InstanceSites interface {
 	MaterializeImported(ctx context.Context, progress hosting.MaterializeProgress) error
 }
 
-// InstanceSitesProgress is the run that builds the imported sites.
-type InstanceSitesProgress struct {
+// InstanceRunProgress is the step that runs, or ran last, after the
+// import: Done of Total sites, Site the one last begun.
+type InstanceRunProgress struct {
+	Step    string `json:"step"`
 	Running bool   `json:"running"`
 	Done    int    `json:"done"`
 	Total   int    `json:"total"`
@@ -37,109 +47,175 @@ type InstanceSitesProgress struct {
 type InstanceRunner struct {
 	Ctx context.Context //nolint:containedctx // the panel's lifetime, not a request's
 	Log *slog.Logger
+	// Poll is how often a step that waits on agent jobs looks at them,
+	// default 5 seconds.
+	Poll time.Duration
 
 	mu       sync.Mutex
-	progress InstanceSitesProgress
+	running  bool
+	progress InstanceRunProgress
 	wg       sync.WaitGroup
 }
 
-func (r *InstanceRunner) snapshot() InstanceSitesProgress {
+func (r *InstanceRunner) snapshot() InstanceRunProgress {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	return r.progress
 }
 
+func (r *InstanceRunner) poll() time.Duration { return cmp.Or(r.Poll, 5*time.Second) }
+
+// begin starts reporting a step.
+func (r *InstanceRunner) begin(step string) hosting.MaterializeProgress {
+	r.mu.Lock()
+	r.progress = InstanceRunProgress{Step: step, Running: true}
+	r.mu.Unlock()
+
+	return func(d, t int, site string) {
+		r.mu.Lock()
+		r.progress.Done, r.progress.Total, r.progress.Site = d, t, site
+		r.mu.Unlock()
+	}
+}
+
 // start runs fn unless a run is going; false when one is.
-func (r *InstanceRunner) start(fn func(ctx context.Context, progress hosting.MaterializeProgress) error, done func(error)) bool {
+func (r *InstanceRunner) start(fn func(ctx context.Context)) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if r.progress.Running {
+	if r.running {
 		return false
 	}
 
-	r.progress = InstanceSitesProgress{Running: true}
+	r.running = true
 	r.wg.Add(1)
 
 	go func() {
 		defer r.wg.Done()
 
-		err := fn(r.Ctx, func(d, t int, site string) {
-			r.mu.Lock()
-			r.progress.Done, r.progress.Total, r.progress.Site = d, t, site
-			r.mu.Unlock()
-		})
-
-		done(err)
+		fn(r.Ctx)
 
 		r.mu.Lock()
-		r.progress.Running = false
+		r.running, r.progress.Running = false, false
 		r.mu.Unlock()
 	}()
 
 	return true
 }
 
-// BuildSites implements InstanceMigration: it starts building the
-// imported sites, or answers the run that is going.
-func (m RPCInstanceMigration) BuildSites(ctx context.Context) (InstanceImportStatus, error) {
+// Resume implements InstanceMigration: it starts the steps after the
+// import again where they stopped, or answers the run that is going.
+func (m RPCInstanceMigration) Resume(ctx context.Context) (InstanceImportStatus, error) {
 	row, err := m.state(ctx)
 	if err != nil {
 		return InstanceImportStatus{}, err
 	}
 
-	if row.Role != store.InstanceTarget || row.State != store.InstanceImported || m.Sites == nil || m.Runner == nil {
-		return InstanceImportStatus{}, errSitesNotDue
+	if !m.stepsDue(row) {
+		return InstanceImportStatus{}, errStepsNotDue
 	}
 
-	m.startSites() //nolint:contextcheck // the run outlives the request and runs under the panel context
+	m.startSteps()
 
 	return m.ImportStatus(ctx)
 }
 
-// ResumeSites starts building the sites when the panel starts between the
-// import and the end of that step, for example after a restart.
-func (m RPCInstanceMigration) ResumeSites(ctx context.Context) {
-	row, err := m.state(ctx)
-	if err != nil || row.Role != store.InstanceTarget || row.State != store.InstanceImported || m.Sites == nil || m.Runner == nil {
-		return
+// ResumeSteps continues the steps after the import when the panel starts
+// in the middle of them, for example after a restart.
+func (m RPCInstanceMigration) ResumeSteps(ctx context.Context) {
+	if row, err := m.state(ctx); err == nil && m.stepsDue(row) {
+		m.startSteps()
 	}
-
-	m.startSites() //nolint:contextcheck // the run outlives the start and runs under the panel context
 }
 
-// startSites takes the fetched certificates over if any still wait, then
-// builds the sites, and records the outcome in the migration row.
-func (m RPCInstanceMigration) startSites() {
-	m.Runner.start(func(ctx context.Context, progress hosting.MaterializeProgress) error {
-		if _, err := m.adoptCerts(ctx); err != nil && !isAgentCode(err, agentrpc.CodeNotFound) {
-			return err
-		}
+func (m RPCInstanceMigration) stepsDue(row store.InstanceMigration) bool {
+	if row.Role != store.InstanceTarget || m.Sites == nil || m.Runner == nil {
+		return false
+	}
 
-		return m.Sites.MaterializeImported(ctx, progress)
-	}, func(err error) {
-		ctx := context.WithoutCancel(m.Runner.Ctx)
+	return row.State == store.InstanceImported || (row.State == store.InstanceSitesReady && m.Files != nil)
+}
 
-		row, rerr := m.state(ctx)
-		if rerr != nil || row.Role != store.InstanceTarget || row.State != store.InstanceImported {
-			return
-		}
-
-		row.Error = ""
-		if err != nil {
-			row.Error = "sites: " + err.Error()
-			if m.Runner.Log != nil {
-				m.Runner.Log.ErrorContext(ctx, "build the imported sites", "err", err)
-			}
-		} else {
-			row.State = store.InstanceSitesReady
-		}
-
-		if serr := m.Panel.SetInstanceMigrationState(ctx, row, time.Now()); serr != nil && m.Runner.Log != nil {
-			m.Runner.Log.ErrorContext(ctx, "record the imported sites", "err", serr)
+// startSteps runs the steps the migration row is due for, one after the
+// other, and records each outcome in the row. A failed step stops the run
+// with its error in the row; Resume starts it again.
+func (m RPCInstanceMigration) startSteps() {
+	m.Runner.start(func(ctx context.Context) {
+		for m.runStep(ctx) {
 		}
 	})
+}
+
+// runStep runs the step the row is due for; true when it went through and
+// the next one may follow.
+func (m RPCInstanceMigration) runStep(ctx context.Context) bool {
+	row, err := m.state(ctx)
+	if err != nil || !m.stepsDue(row) {
+		return false
+	}
+
+	name, next, step := instanceStepSites, store.InstanceSitesReady, m.buildSites
+	if row.State == store.InstanceSitesReady {
+		name, next, step = instanceStepFiles, store.InstanceCopied, m.copyFiles
+	}
+
+	err = step(ctx, m.Runner.begin(name))
+
+	// The record goes in also when the panel stops during the step.
+	wctx := context.WithoutCancel(ctx)
+
+	now, rerr := m.state(wctx)
+	if rerr != nil || now.Role != store.InstanceTarget || now.State != row.State {
+		return false
+	}
+
+	now.Error = ""
+	if err != nil {
+		now.Error = rowError(name + ": " + err.Error())
+
+		if m.Runner.Log != nil {
+			m.Runner.Log.ErrorContext(wctx, "instance migration step failed", "step", name, "err", err)
+		}
+	} else {
+		now.State = next
+	}
+
+	if serr := m.Panel.SetInstanceMigrationState(wctx, now, time.Now()); serr != nil {
+		if m.Runner.Log != nil {
+			m.Runner.Log.ErrorContext(wctx, "record the instance migration step", "step", name, "err", serr)
+		}
+
+		return false
+	}
+
+	return err == nil && ctx.Err() == nil
+}
+
+// buildSites takes the fetched certificates over if any still wait, then
+// builds the sites.
+func (m RPCInstanceMigration) buildSites(ctx context.Context, progress hosting.MaterializeProgress) error {
+	if _, err := m.adoptCerts(ctx); err != nil && !isAgentCode(err, agentrpc.CodeNotFound) {
+		return err
+	}
+
+	return m.Sites.MaterializeImported(ctx, progress)
+}
+
+// maxRowError keeps an error within the column (migration 0087).
+const maxRowError = 2000
+
+func rowError(s string) string {
+	if len(s) <= maxRowError {
+		return s
+	}
+
+	cut := maxRowError
+	for cut > 0 && s[cut]&0xC0 == 0x80 {
+		cut--
+	}
+
+	return s[:cut] + "…"
 }
 
 func isAgentCode(err error, code string) bool {

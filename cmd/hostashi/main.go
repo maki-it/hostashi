@@ -172,6 +172,9 @@ commands:
             by hostashi-instance-import.service)
   instance import-status
             the record of that job, through the agent (root on the server)
+  instance files-run ID
+            one copy of a site's home from the old server (root, then the
+            site user; started by hostashi-instance-files@ID.service)
   dbjob run ID | dbjob finish ID
             one import or export of a database on an external server and
             its cleanup (root; started by hostashi-dbjob@ID.service)
@@ -461,6 +464,8 @@ func run(ctx context.Context, args []string, euid int, stdout, stderr io.Writer)
 		switch a := fs.Args(); {
 		case len(a) == 1 && a[0] == "import-run":
 			err = instanceImportRun(ctx, *stateDir, log)
+		case len(a) == 2 && a[0] == "files-run":
+			err = instanceFilesRun(ctx, *stateDir, a[1], log)
 		case len(a) == 1 && a[0] == "import-status":
 			err = printJSON[agentapi.InstanceImport](stdout)(agentapi.InstanceImportGet.Call(ctx, agentrpc.NewClient(*socket), agentapi.InstanceImportGetRequest{}))
 		default:

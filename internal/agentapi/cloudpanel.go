@@ -279,7 +279,11 @@ type CloudPanelImport struct {
 	RemoteUser string `json:"remoteUser"`
 	DocRoot    string `json:"docRoot"`
 	Dir        string `json:"dir"` // relative to the site's home
-	State      string `json:"state"`
+	// Home: the copy mirrors the old server's whole home of the site into
+	// the home here, its SSH keys excepted (instance migration, ADR-0094);
+	// DocRoot is then that home on the old server.
+	Home  bool   `json:"home,omitempty"`
+	State string `json:"state"`
 	// Phase is what a running import does: "databases" while it dumps
 	// them, "files" while it copies; the counts below grow during "files".
 	// A queued import is "waiting" while its job waits for a free slot.

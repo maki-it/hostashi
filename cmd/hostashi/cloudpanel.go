@@ -151,6 +151,16 @@ func instanceImportRun(ctx context.Context, stateDir string, log *slog.Logger) e
 	})
 }
 
+// instanceFilesRun is hostashi instance files-run ID (ADR-0094): one copy
+// of a site's home from the old server, the CloudPanel import's job with
+// the instance migration's source and records.
+func instanceFilesRun(ctx context.Context, stateDir, id string, log *slog.Logger) error {
+	return cpimport.RunOnce(ctx, cpimport.RunConfig{
+		Dir: filepath.Join(stateDir, "instance-files"), StateDir: stateDir,
+		Source: &cpsource.Source{Dir: filepath.Join(stateDir, "instance-source"), Comment: "hostashi-migrate"}, Log: log,
+	}, id)
+}
+
 // exitRecordedFailure is the exit status of a scan or import job whose
 // failure is written to its record, for example a refused host key or a
 // wrong password on the old server. The panel shows that record; the units
