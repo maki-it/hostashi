@@ -496,11 +496,16 @@ func TestList(t *testing.T) {
 func TestStartHome(t *testing.T) {
 	a, u := newAgent(t, true)
 	a.Unit = "hostashi-instance-files@"
+	ctx := context.Background()
 
-	r, err := a.StartHome(context.Background(), "blog", "/srv/vol1/blog")
+	home := func(site, p string) agentapi.InstanceFilesRequest {
+		return agentapi.InstanceFilesRequest{Site: site, Home: p}
+	}
+
+	r, err := a.StartHome(ctx, home("blog", "/srv/vol1/blog"))
 	must(t, err)
 
-	if !r.Home || r.Dir != "." || r.DocRoot != "/srv/vol1/blog" || r.RemoteUser != "blog" || len(r.Databases) != 0 {
+	if !r.Home || r.Dir != "." || r.DocRoot != "/srv/vol1/blog" || r.RemoteUser != "blog" || len(r.Databases) != 0 || r.Users == nil {
 		t.Fatalf("%+v", r)
 	}
 
@@ -516,20 +521,50 @@ func TestStartHome(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := a.StartHome(context.Background(), "blog", "/srv/vol1/blog"); !errors.Is(err, ErrBusy) {
+	if _, err := a.StartHome(ctx, home("blog", "/srv/vol1/blog")); !errors.Is(err, ErrBusy) {
 		t.Fatalf("second while queued: %v", err)
 	}
 
-	for name, c := range map[string][2]string{
-		"other site":   {"blog", "/srv/vol1/shop"},
-		"relative":     {"blog", "srv/blog"},
-		"dots":         {"blog", "/srv/../blog"},
-		"unclean":      {"blog", "/srv//blog"},
-		"bad site":     {"Blog", "/srv/Blog"},
-		"unknown site": {"shop", "/srv/shop"},
+	for name, c := range map[string]agentapi.InstanceFilesRequest{
+		"other site":    home("blog", "/srv/vol1/shop"),
+		"relative":      home("blog", "srv/blog"),
+		"dots":          home("blog", "/srv/../blog"),
+		"unclean":       home("blog", "/srv//blog"),
+		"bad site":      home("Blog", "/srv/Blog"),
+		"unknown site":  home("shop", "/srv/shop"),
+		"user, no db":   {Site: "blog", Home: "/srv/blog", Users: []agentapi.InstanceDBUser{{User: "blog_wp", Database: "blog_db"}}},
+		"database name": {Site: "blog", Home: "/srv/blog", Databases: []string{"blog db"}},
 	} {
-		if _, err := a.StartHome(context.Background(), c[0], c[1]); err == nil {
+		if _, err := a.StartHome(ctx, c); err == nil {
 			t.Errorf("%s accepted", name)
 		}
+	}
+}
+
+func TestStartHomeDatabases(t *testing.T) {
+	a, _ := newAgent(t, true)
+	ctx := context.Background()
+	req := agentapi.InstanceFilesRequest{
+		Site: "blog", Home: "/srv/vol1/blog", Databases: []string{"blog_db"},
+		Users: []agentapi.InstanceDBUser{{User: "blog_wp", Database: "blog_db"}},
+	}
+
+	// blog_db belongs to another site. No password here is needed: the
+	// job reads it on the old server.
+	raw := `{"version":1,"databases":[{"name":"blog_db","site":"shop","users":[]}]}`
+	must(t, os.WriteFile(filepath.Join(a.StateDir, "databases.json"), []byte(raw), 0o600))
+
+	if _, err := a.StartHome(ctx, req); !errors.Is(err, ErrNoDatabase) {
+		t.Fatalf("other site's database: %v", err)
+	}
+
+	raw = `{"version":1,"databases":[{"name":"blog_db","site":"blog","users":[]}]}`
+	must(t, os.WriteFile(filepath.Join(a.StateDir, "databases.json"), []byte(raw), 0o600))
+
+	r, err := a.StartHome(ctx, req)
+	must(t, err)
+
+	if len(r.Databases) != 1 || r.Databases[0] != (agentapi.CloudPanelDBMap{From: "blog_db", To: "blog_db"}) || len(r.Users) != 1 {
+		t.Fatalf("%+v", r)
 	}
 }

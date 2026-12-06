@@ -4,6 +4,7 @@ package cpimport
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -38,6 +39,9 @@ type RunConfig struct {
 	// WaitPoll and MaxWait bound the wait for a free slot; zero takes
 	// DefaultWaitPoll and MaxWait.
 	WaitPoll, MaxWait time.Duration
+	// RemoteDBPassword replaces RemoteDBPassword for a whole-home copy
+	// (tests).
+	RemoteDBPassword string
 }
 
 // parallel is the source's number of imports at the same time, the
@@ -171,6 +175,11 @@ func RunOnce(ctx context.Context, cfg RunConfig, id string) error {
 
 	r.Phase = ""
 	r.Dumps = dumps
+
+	if err == nil {
+		r.Accounts = len(r.Users)
+	}
+
 	r.Files, r.Bytes, r.Unchanged, r.Deleted, r.Skipped = st.Files, st.Bytes, st.Unchanged, st.Deleted, st.Skipped
 	r.SkippedPaths = st.SkippedPaths
 	r.Finished, r.State = time.Now().UTC(), agentapi.ImportDone
@@ -214,19 +223,34 @@ func run(ctx context.Context, cfg RunConfig, r Import, progress func(string, tra
 	// The databases first: mariadb-dump runs as the site user, which
 	// takes root to start, and the dump files are made the same way as an
 	// export's (mariadb.CreateDumpFile).
-	if len(r.Databases) > 0 {
+	if len(r.Databases) > 0 || len(r.Users) > 0 {
 		progress(agentapi.ImportPhaseDatabases, st)
 
-		pw, err := cfg.Source.DBPassword()
+		pw, err := dumpPassword(cfg, r, client)
 		if err != nil {
 			return st, dumps, err
 		}
 
-		dumps, err = dumpDatabases(ctx, dumpConfig{
-			Home: home, Databases: r.Databases, Password: pw, Dial: conn.Dial, Export: cfg.export(),
-		})
-		if err != nil {
-			return st, dumps, err
+		// A copy from another Hostashi server also reads the password
+		// hashes of the site's database users there.
+		if len(r.Users) > 0 {
+			accounts, err := readAccounts(ctx, conn.Dial, pw, r.Users)
+			if err != nil {
+				return st, dumps, err
+			}
+
+			if err := writeAccounts(cfg.Dir, r.ID, accounts); err != nil {
+				return st, dumps, err
+			}
+		}
+
+		if len(r.Databases) > 0 {
+			dumps, err = dumpDatabases(ctx, dumpConfig{
+				Home: home, Databases: r.Databases, Password: pw, Dial: conn.Dial, Export: cfg.export(),
+			})
+			if err != nil {
+				return st, dumps, err
+			}
 		}
 	}
 
@@ -253,7 +277,7 @@ func run(ctx context.Context, cfg RunConfig, r Import, progress func(string, tra
 	lim.Progress = func(st transfer.Stats) { progress(agentapi.ImportPhaseFiles, st) }
 
 	// The SSH keys here come from the panel (ADR-0032); the old server's
-	// are the same keys.
+	// are the same keys. The dumps just written stay.
 	if r.Home {
 		lim.Keep = append(lim.Keep, homeKeep...)
 	}
@@ -301,7 +325,17 @@ func Drop(uid, gid int) error {
 }
 
 // homeKeep are the entries of a home a whole-home copy leaves alone.
-var homeKeep = []string{".ssh"}
+var homeKeep = []string{".ssh", agentapi.CloudPanelImportDBDir}
+
+// dumpPassword is the dump user's password: kept here for a CloudPanel
+// server, read on the old server, as root, for another Hostashi server.
+func dumpPassword(cfg RunConfig, r Import, c *sftp.Client) (string, error) {
+	if !r.Home {
+		return cfg.Source.DBPassword()
+	}
+
+	return remotePassword(c, cmp.Or(cfg.RemoteDBPassword, RemoteDBPassword))
+}
 
 // openTarget opens <home>/cloudpanel-import as the site user, creating it,
 // without following any symlink. The home must be the site user's.

@@ -14,22 +14,32 @@ import (
 	"github.com/maki-it/hostashi/internal/hosting"
 	"github.com/maki-it/hostashi/internal/instancemig"
 	"github.com/maki-it/hostashi/internal/statefile"
+	"github.com/maki-it/hostashi/internal/store"
 )
 
-// InstanceFiles copies the sites' homes from the old server (ADR-0094):
-// one agent job per site, which mirrors the whole home but its SSH keys.
+// InstanceFiles is the agent's side of copying the sites from the old
+// server (ADR-0094): one job per site mirrors the whole home but its SSH
+// keys, dumps the site's databases and reads their users' password hashes;
+// then the users get the hashes and the dumps are loaded.
 type InstanceFiles interface {
-	StartCopy(ctx context.Context, site, home string) (agentapi.CloudPanelImport, error)
+	StartCopy(ctx context.Context, req agentapi.InstanceFilesRequest) (agentapi.CloudPanelImport, error)
 	// Copies returns the kept copies newest first.
 	Copies(ctx context.Context) ([]agentapi.CloudPanelImport, error)
+	// AdoptUsers gives the site's database users the hashes its newest
+	// copy read; CodeNotFound when none wait.
+	AdoptUsers(ctx context.Context, site string) error
+	// LoadDump replaces database with a dump below the site's home, as
+	// the database's owner (ADR-0030); DumpJob reports how it goes.
+	LoadDump(ctx context.Context, database, path string) (agentapi.DBJob, error)
+	DumpJob(ctx context.Context, id string) (agentapi.DBJob, error)
 }
 
 // RPCInstanceFiles is InstanceFiles over the agent socket.
 type RPCInstanceFiles struct{ C *agentrpc.Client }
 
 // StartCopy implements InstanceFiles.
-func (f RPCInstanceFiles) StartCopy(ctx context.Context, site, home string) (agentapi.CloudPanelImport, error) {
-	return agentapi.InstanceFilesStart.Call(ctx, f.C, agentapi.InstanceFilesRequest{Site: site, Home: home})
+func (f RPCInstanceFiles) StartCopy(ctx context.Context, req agentapi.InstanceFilesRequest) (agentapi.CloudPanelImport, error) {
+	return agentapi.InstanceFilesStart.Call(ctx, f.C, req)
 }
 
 // Copies implements InstanceFiles.
@@ -37,6 +47,23 @@ func (f RPCInstanceFiles) Copies(ctx context.Context) ([]agentapi.CloudPanelImpo
 	r, err := agentapi.InstanceFilesList.Call(ctx, f.C, agentapi.InstanceFilesListRequest{})
 
 	return r.Copies, err
+}
+
+// AdoptUsers implements InstanceFiles.
+func (f RPCInstanceFiles) AdoptUsers(ctx context.Context, site string) error {
+	_, err := agentapi.InstanceDBAdopt.Call(ctx, f.C, agentapi.InstanceDBAdoptRequest{Site: site})
+
+	return err
+}
+
+// LoadDump implements InstanceFiles.
+func (f RPCInstanceFiles) LoadDump(ctx context.Context, database, path string) (agentapi.DBJob, error) {
+	return agentapi.DBImport.Call(ctx, f.C, agentapi.DBDumpRequest{Database: database, Path: path, AsOwner: true, Replace: true})
+}
+
+// DumpJob implements InstanceFiles.
+func (f RPCInstanceFiles) DumpJob(ctx context.Context, id string) (agentapi.DBJob, error) {
+	return agentapi.DBJobStatus.Call(ctx, f.C, agentapi.DBJobRequest{ID: id})
 }
 
 // instanceFilesActive is how many copies the panel keeps started at once;
@@ -47,18 +74,35 @@ const instanceFilesActive = 4
 // maxNamedFailures bounds the sites a failed copy step names.
 const maxNamedFailures = 10
 
-type siteHome struct{ site, home string }
+// siteCopy is one site of the copy step: where its home is on the old
+// server, what of it is copied, and how far this run got.
+type siteCopy struct {
+	site, home string
+	databases  []string
+	users      []agentapi.InstanceDBUser
 
-// copyFiles copies the home of every site the old server's manifest names
-// once and waits for the copies. A site with a finished copy is not copied
-// again; one whose copy failed is tried once more per run.
+	started bool   // a copy was started in this run
+	copyID  string // the finished copy being loaded
+	loads   []string
+	done    bool
+	failed  string
+}
+
+func (s *siteCopy) fail(why string) {
+	s.failed = cmpOr(why, "the copy failed")
+}
+
+// copyFiles copies every site the old server's manifest names once: its
+// home and databases, then gives its database users their hashes and
+// loads the dumps, and waits for all of it. A site with a finished copy is
+// not copied again, but its users and dumps are taken again; one whose
+// copy failed is tried once more per run.
 func (m RPCInstanceMigration) copyFiles(ctx context.Context, progress hosting.MaterializeProgress) error {
-	homes, err := m.manifestHomes()
+	sites, err := m.copyPlan(ctx)
 	if err != nil {
 		return err
 	}
 
-	tried := map[string]string{} // site → why its start failed, "" when it started
 	last := ""
 
 	for {
@@ -75,56 +119,53 @@ func (m RPCInstanceMigration) copyFiles(ctx context.Context, progress hosting.Ma
 			}
 		}
 
-		done, active, todo, failed := 0, 0, []siteHome{}, []string{}
-		why := ""
+		done, active := 0, 0
+		todo := []*siteCopy{}
 
-		for _, h := range homes {
-			c, ok := newest[h.site]
-
-			switch {
-			case ok && c.State == agentapi.ImportDone:
-				done++
-			case ok && (c.State == agentapi.ImportQueued || c.State == agentapi.ImportRunning):
-				active++
-			default:
-				reason, again := tried[h.site]
-				if !again {
-					todo = append(todo, h)
-
-					continue
-				}
-
-				failed = append(failed, h.site)
-
-				if why == "" {
-					why = h.site + ": " + cmpOr(reason, c.Error)
-				}
-			}
-		}
-
-		for len(todo) > 0 && active < instanceFilesActive {
-			h := todo[0]
-			todo = todo[1:]
-
-			if _, err := m.Files.StartCopy(ctx, h.site, h.home); err != nil {
-				tried[h.site] = err.Error()
-				failed = append(failed, h.site)
-
-				if why == "" {
-					why = h.site + ": " + err.Error()
-				}
+		for _, s := range sites {
+			if s.done || s.failed != "" {
+				done += btoi(s.done)
 
 				continue
 			}
 
-			tried[h.site], last = "", h.site
+			c, ok := newest[s.site]
+
+			switch {
+			case ok && c.State == agentapi.ImportDone:
+				m.finishCopy(ctx, s, c)
+
+				done += btoi(s.done)
+				active += btoi(!s.done && s.failed == "")
+			case ok && (c.State == agentapi.ImportQueued || c.State == agentapi.ImportRunning):
+				active++
+			case s.started:
+				s.fail(c.Error)
+			default:
+				todo = append(todo, s)
+			}
+		}
+
+		for len(todo) > 0 && active < instanceFilesActive {
+			s := todo[0]
+			todo = todo[1:]
+			s.started = true
+
+			req := agentapi.InstanceFilesRequest{Site: s.site, Home: s.home, Databases: s.databases, Users: s.users}
+			if _, err := m.Files.StartCopy(ctx, req); err != nil {
+				s.fail(err.Error())
+
+				continue
+			}
+
+			last = s.site
 			active++
 		}
 
-		progress(done, len(homes), last)
+		progress(done, len(sites), last)
 
 		if active == 0 {
-			return copyFailures(failed, len(homes), why)
+			return copyFailures(sites)
 		}
 
 		select {
@@ -135,7 +176,82 @@ func (m RPCInstanceMigration) copyFiles(ctx context.Context, progress hosting.Ma
 	}
 }
 
-func copyFailures(failed []string, total int, why string) error {
+// finishCopy takes a finished copy further: the users get their hashes,
+// the dumps are loaded, and the site is done once the loads are.
+func (m RPCInstanceMigration) finishCopy(ctx context.Context, s *siteCopy, c agentapi.CloudPanelImport) {
+	if s.copyID != c.ID {
+		s.copyID, s.loads = c.ID, nil
+
+		if len(c.Dumps) != len(c.Databases) {
+			s.fail("the copy wrote no dump for some databases")
+
+			return
+		}
+
+		if err := m.Files.AdoptUsers(ctx, s.site); err != nil && !isAgentCode(err, agentrpc.CodeNotFound) {
+			s.fail("database users: " + err.Error())
+
+			return
+		}
+
+		for i, d := range c.Databases {
+			j, err := m.Files.LoadDump(ctx, d.To, c.Dumps[i])
+			if err != nil {
+				s.fail("load " + d.To + ": " + err.Error())
+
+				return
+			}
+
+			s.loads = append(s.loads, j.ID)
+		}
+	}
+
+	for _, id := range s.loads {
+		j, err := m.Files.DumpJob(ctx, id)
+		if err != nil {
+			s.fail("load: " + err.Error())
+
+			return
+		}
+
+		switch j.State {
+		case agentapi.JobRunning:
+			return
+		case agentapi.JobFailed:
+			s.fail("load " + j.Database + ": " + cmpOr(j.Error, "failed"))
+
+			return
+		}
+	}
+
+	s.done = true
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+
+	return 0
+}
+
+func copyFailures(sites []*siteCopy) error {
+	var failed []string
+
+	why := ""
+
+	for _, s := range sites {
+		if s.failed == "" {
+			continue
+		}
+
+		failed = append(failed, s.site)
+
+		if why == "" {
+			why = s.site + ": " + s.failed
+		}
+	}
+
 	if len(failed) == 0 {
 		return nil
 	}
@@ -145,7 +261,7 @@ func copyFailures(failed []string, total int, why string) error {
 		named = named[:maxNamedFailures]
 	}
 
-	return fmt.Errorf("%d of %d sites were not copied (%s); first reason: %s", len(failed), total, strings.Join(named, ", "), why)
+	return fmt.Errorf("%d of %d sites were not copied (%s); first reason: %s", len(failed), len(sites), strings.Join(named, ", "), why)
 }
 
 func cmpOr(a, b string) string {
@@ -153,16 +269,13 @@ func cmpOr(a, b string) string {
 		return a
 	}
 
-	if b != "" {
-		return b
-	}
-
-	return "the copy failed"
+	return b
 }
 
-// manifestHomes reads the old server's manifest, kept after the import,
-// and returns the sites with a home there, in the manifest's order.
-func (m RPCInstanceMigration) manifestHomes() ([]siteHome, error) {
+// copyPlan reads the old server's manifest, kept after the import, for
+// the sites with a home there, in the manifest's order, and adds each
+// site's databases on this server's MariaDB with their users.
+func (m RPCInstanceMigration) copyPlan(ctx context.Context) ([]*siteCopy, error) {
 	raw, err := statefile.Read(m.ImportDir, instancemig.ManifestFile, uint32(os.Geteuid()), instancemig.MaxManifestSize) //nolint:gosec // uids fit in uint32
 	if err != nil {
 		return nil, fmt.Errorf("the old server's manifest: %w", err)
@@ -173,12 +286,33 @@ func (m RPCInstanceMigration) manifestHomes() ([]siteHome, error) {
 		return nil, err
 	}
 
-	out := []siteHome{}
+	out := []*siteCopy{}
 
 	for _, s := range man.Sites {
-		if s.Home != "" {
-			out = append(out, siteHome{site: s.Name, home: s.Home})
+		if s.Home == "" {
+			continue
 		}
+
+		c := &siteCopy{site: s.Name, home: s.Home, databases: []string{}, users: []agentapi.InstanceDBUser{}}
+
+		dbs, err := m.Panel.Databases(ctx, s.Name)
+		if err != nil {
+			return nil, err
+		}
+
+		for _, d := range dbs {
+			if d.Server != "" && d.Server != store.LocalDBServer {
+				continue
+			}
+
+			c.databases = append(c.databases, d.Name)
+
+			for _, u := range d.Users {
+				c.users = append(c.users, agentapi.InstanceDBUser{User: u, Database: d.Name})
+			}
+		}
+
+		out = append(out, c)
 	}
 
 	return out, nil

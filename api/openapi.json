@@ -1722,6 +1722,9 @@
       "CloudPanelImport": {
         "additionalProperties": false,
         "properties": {
+          "accounts": {
+            "type": "integer"
+          },
           "ahead": {
             "type": "integer"
           },
@@ -1805,6 +1808,15 @@
           },
           "unchanged": {
             "type": "integer"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/InstanceDBUser"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -4559,6 +4571,22 @@
           "adopted",
           "failed",
           "missing"
+        ],
+        "type": "object"
+      },
+      "InstanceDBUser": {
+        "additionalProperties": false,
+        "properties": {
+          "database": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "database",
+          "user"
         ],
         "type": "object"
       },

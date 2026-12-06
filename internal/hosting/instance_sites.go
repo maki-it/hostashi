@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/store"
 )
 
@@ -149,6 +150,36 @@ func (s *Service) materializeSite(ctx context.Context, site store.Site, known bo
 	if s.cron != nil {
 		if err := s.applyCron(ctx, site); err != nil {
 			errs = append(errs, fmt.Errorf("cron jobs: %w", err))
+		}
+	}
+
+	if err := s.materializeDatabases(ctx, site); err != nil {
+		errs = append(errs, fmt.Errorf("databases: %w", err))
+	}
+
+	return errors.Join(errs...)
+}
+
+// materializeDatabases creates the site's databases on the local MariaDB,
+// empty; the copy of the site fills them and creates their users with the
+// old server's password hashes (ADR-0094). Databases on other servers
+// stay where they are.
+func (s *Service) materializeDatabases(ctx context.Context, site store.Site) error {
+	dbs, err := s.st.Databases(ctx, site.Name)
+	if err != nil {
+		return err
+	}
+
+	var errs []error
+
+	for _, d := range dbs {
+		if d.Server != "" && d.Server != store.LocalDBServer {
+			continue
+		}
+
+		var ae *agentrpc.Error
+		if err := s.ag.DBCreate(ctx, site.Name, d.Name); err != nil && (!errors.As(err, &ae) || ae.Code != agentrpc.CodeConflict) {
+			errs = append(errs, fmt.Errorf("%s: %w", d.Name, err))
 		}
 	}
 

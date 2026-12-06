@@ -12,6 +12,7 @@ import (
 	"github.com/maki-it/hostashi/internal/cpimport"
 	"github.com/maki-it/hostashi/internal/cpsource"
 	"github.com/maki-it/hostashi/internal/instancemig"
+	"github.com/maki-it/hostashi/internal/mariadb"
 	"github.com/maki-it/hostashi/internal/migratekey"
 )
 
@@ -21,30 +22,30 @@ var errNoInstanceMigration = &agentrpc.Error{Code: agentrpc.CodePrecondition, Me
 // old server: one locked key line for the new server, from one address
 // and with an expiry time sshd enforces.
 func registerInstanceMigration(s *agentrpc.Server, keys *migratekey.Keys) {
-	agentrpc.Handle(s, agentapi.InstanceMigrationAllow, func(_ context.Context, _ agentrpc.Caller, req agentapi.InstanceMigrationAllowRequest) (agentapi.InstanceMigrationGrant, error) {
+	agentrpc.Handle(s, agentapi.InstanceMigrationAllow, func(ctx context.Context, _ agentrpc.Caller, req agentapi.InstanceMigrationAllowRequest) (agentapi.InstanceMigrationGrant, error) {
 		if keys == nil {
 			return agentapi.InstanceMigrationGrant{}, errNoInstanceMigration
 		}
 
-		g, err := keys.Allow(req)
+		g, err := keys.Allow(ctx, req)
 
 		return g, mapMigrationError(err)
 	})
 
-	agentrpc.Handle(s, agentapi.InstanceMigrationGet, func(_ context.Context, _ agentrpc.Caller, _ agentapi.InstanceMigrationGetRequest) (agentapi.InstanceMigrationGrant, error) {
+	agentrpc.Handle(s, agentapi.InstanceMigrationGet, func(ctx context.Context, _ agentrpc.Caller, _ agentapi.InstanceMigrationGetRequest) (agentapi.InstanceMigrationGrant, error) {
 		if keys == nil {
 			return agentapi.InstanceMigrationGrant{}, errNoInstanceMigration
 		}
 
-		return keys.Get()
+		return keys.Get(ctx)
 	})
 
-	agentrpc.Handle(s, agentapi.InstanceMigrationRevoke, func(_ context.Context, _ agentrpc.Caller, _ agentapi.InstanceMigrationRevokeRequest) (agentapi.InstanceMigrationGrant, error) {
+	agentrpc.Handle(s, agentapi.InstanceMigrationRevoke, func(ctx context.Context, _ agentrpc.Caller, _ agentapi.InstanceMigrationRevokeRequest) (agentapi.InstanceMigrationGrant, error) {
 		if keys == nil {
 			return agentapi.InstanceMigrationGrant{}, errNoInstanceMigration
 		}
 
-		return keys.Revoke()
+		return keys.Revoke(ctx)
 	})
 }
 
@@ -171,15 +172,35 @@ func mapInstanceImportError(err error) error {
 const instanceFilesKeep = 4096
 
 // registerInstanceFiles serves instance.files.* (ADR-0094) on the new
-// server: copy a site's whole home from the old server, and list the
-// copies.
-func registerInstanceFiles(s *agentrpc.Server, imp *cpimport.Agent) {
+// server: copy a site's whole home and databases from the old server,
+// and list the copies; and instance.db.adopt, which gives the site's
+// database users here the password hashes a copy read there.
+func registerInstanceFiles(s *agentrpc.Server, imp *cpimport.Agent, db *mariadb.Manager) {
+	agentrpc.Handle(s, agentapi.InstanceDBAdopt, func(ctx context.Context, _ agentrpc.Caller, req agentapi.InstanceDBAdoptRequest) (agentapi.InstanceDBAdopted, error) {
+		if imp == nil || db == nil {
+			return agentapi.InstanceDBAdopted{}, errNoInstanceMigration
+		}
+
+		users, err := imp.AdoptAccounts(req.Site, func(a agentapi.InstanceDBAccount) error {
+			return db.AdoptUser(ctx, req.Site, a)
+		})
+		if errors.Is(err, cpimport.ErrNoAccounts) {
+			return agentapi.InstanceDBAdopted{}, &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: err.Error()}
+		}
+
+		if err != nil {
+			return agentapi.InstanceDBAdopted{Users: users}, mapDBError(err)
+		}
+
+		return agentapi.InstanceDBAdopted{Users: users}, nil
+	})
+
 	agentrpc.Handle(s, agentapi.InstanceFilesStart, func(ctx context.Context, _ agentrpc.Caller, req agentapi.InstanceFilesRequest) (agentapi.CloudPanelImport, error) {
 		if imp == nil {
 			return agentapi.CloudPanelImport{}, errNoInstanceMigration
 		}
 
-		r, err := imp.StartHome(ctx, req.Site, req.Home)
+		r, err := imp.StartHome(ctx, req)
 
 		return r, mapImportError(err)
 	})

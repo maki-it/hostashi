@@ -65,7 +65,7 @@ func TestAllowGetRevoke(t *testing.T) {
 	k, c := newKeys(t)
 	key := newKey(t)
 
-	g, err := k.Get()
+	g, err := k.Get(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestAllowGetRevoke(t *testing.T) {
 		t.Fatalf("before: %+v", g)
 	}
 
-	g, err = k.Allow(agentapi.InstanceMigrationAllowRequest{PublicKey: key + " some comment", From: "::ffff:203.0.113.7"})
+	g, err = k.Allow(t.Context(), agentapi.InstanceMigrationAllowRequest{PublicKey: key + " some comment", From: "::ffff:203.0.113.7"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestAllowGetRevoke(t *testing.T) {
 		t.Fatal("the comment of the request reached the key file")
 	}
 
-	got, err := k.Get()
+	got, err := k.Get(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestAllowGetRevoke(t *testing.T) {
 	// A second grant replaces the first.
 	c.t = c.t.Add(time.Hour)
 
-	g2, err := k.Allow(agentapi.InstanceMigrationAllowRequest{PublicKey: newKey(t), From: "2001:db8::7", Days: 1})
+	g2, err := k.Allow(t.Context(), agentapi.InstanceMigrationAllowRequest{PublicKey: newKey(t), From: "2001:db8::7", Days: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestAllowGetRevoke(t *testing.T) {
 		t.Fatalf("second grant %+v", g2)
 	}
 
-	g, err = k.Revoke()
+	g, err = k.Revoke(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestAllowGetRevoke(t *testing.T) {
 	}
 
 	// Revoking twice is fine.
-	if _, err := k.Revoke(); err != nil {
+	if _, err := k.Revoke(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -153,13 +153,13 @@ func TestAllowGetRevoke(t *testing.T) {
 func TestGetRemovesExpired(t *testing.T) {
 	k, c := newKeys(t)
 
-	if _, err := k.Allow(agentapi.InstanceMigrationAllowRequest{PublicKey: newKey(t), From: "203.0.113.7", Days: 1}); err != nil {
+	if _, err := k.Allow(t.Context(), agentapi.InstanceMigrationAllowRequest{PublicKey: newKey(t), From: "203.0.113.7", Days: 1}); err != nil {
 		t.Fatal(err)
 	}
 
 	c.t = c.t.Add(24 * time.Hour)
 
-	g, err := k.Get()
+	g, err := k.Get(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +192,7 @@ func TestAllowRefuses(t *testing.T) {
 		"negative":      {PublicKey: key, From: "203.0.113.7", Days: -1},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := k.Allow(req); !errors.Is(err, agentapi.ErrMigrationRejected) {
+			if _, err := k.Allow(t.Context(), req); !errors.Is(err, agentapi.ErrMigrationRejected) {
 				t.Fatalf("err = %v", err)
 			}
 
@@ -210,7 +210,7 @@ func TestAllowRefusesUnsafeDir(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := k.Allow(agentapi.InstanceMigrationAllowRequest{PublicKey: newKey(t), From: "203.0.113.7"}); err == nil {
+	if _, err := k.Allow(t.Context(), agentapi.InstanceMigrationAllowRequest{PublicKey: newKey(t), From: "203.0.113.7"}); err == nil {
 		t.Fatal("no error for a directory others can read")
 	}
 }
@@ -219,7 +219,7 @@ func TestHostKeyMissing(t *testing.T) {
 	k, _ := newKeys(t)
 	k.HostKey = filepath.Join(t.TempDir(), "missing.pub")
 
-	g, err := k.Get()
+	g, err := k.Get(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

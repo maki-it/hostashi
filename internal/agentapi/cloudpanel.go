@@ -282,8 +282,12 @@ type CloudPanelImport struct {
 	// Home: the copy mirrors the old server's whole home of the site into
 	// the home here, its SSH keys excepted (instance migration, ADR-0094);
 	// DocRoot is then that home on the old server.
-	Home  bool   `json:"home,omitempty"`
-	State string `json:"state"`
+	Home bool `json:"home,omitempty"`
+	// Users are the database users whose password hashes a whole-home
+	// copy reads; Accounts how many it read.
+	Users    []InstanceDBUser `json:"users,omitempty"`
+	Accounts int              `json:"accounts,omitempty"`
+	State    string           `json:"state"`
 	// Phase is what a running import does: "databases" while it dumps
 	// them, "files" while it copies; the counts below grow during "files".
 	// A queued import is "waiting" while its job waits for a free slot.

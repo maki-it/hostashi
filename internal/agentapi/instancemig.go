@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"regexp"
 	"strings"
 	"time"
 
@@ -334,12 +335,25 @@ var InstanceCertsAdopt = agentrpc.Op[InstanceCertsAdoptRequest, InstanceCertsAdo
 
 // InstanceFilesRequest copies a site's whole home from the old server, at
 // Home there, into the site's home here, its SSH keys excepted (ADR-0094).
-// A second request for the same site is the final sync: it copies what
-// changed and removes what is gone.
+// Databases are dumped first, under the same names, into the site's
+// CloudPanelImportDBDir, and the password hashes of Users are read for
+// instance.db.adopt. A second request for the same site is the final
+// sync: it copies what changed and removes what is gone.
 type InstanceFilesRequest struct {
-	Site string `json:"site"`
-	Home string `json:"home"`
+	Site      string           `json:"site"`
+	Home      string           `json:"home"`
+	Databases []string         `json:"databases,omitempty"`
+	Users     []InstanceDBUser `json:"users,omitempty"`
 }
+
+// InstanceDBUser is a site database user and its database.
+type InstanceDBUser struct {
+	User     string `json:"user"`
+	Database string `json:"database"`
+}
+
+// MaxInstanceDBUsers bounds the users of one copy.
+const MaxInstanceDBUsers = 200
 
 // Validate implements agentrpc.Request; the agent checks Home once more.
 func (r InstanceFilesRequest) Validate() error {
@@ -351,8 +365,108 @@ func (r InstanceFilesRequest) Validate() error {
 		return errors.New("home on the old server must be an absolute path")
 	}
 
+	if len(r.Databases) > MaxImportDatabases {
+		return fmt.Errorf("databases: at most %d", MaxImportDatabases)
+	}
+
+	dbs := make(map[string]bool, len(r.Databases))
+
+	for _, d := range r.Databases {
+		if err := ValidateDBName(d); err != nil {
+			return err
+		}
+
+		if dbs[d] {
+			return fmt.Errorf("database %s: named twice", d)
+		}
+
+		dbs[d] = true
+	}
+
+	if len(r.Users) > MaxInstanceDBUsers {
+		return fmt.Errorf("database users: at most %d", MaxInstanceDBUsers)
+	}
+
+	users := make(map[string]bool, len(r.Users))
+
+	for _, u := range r.Users {
+		if err := ValidateDBUser(u.User); err != nil {
+			return err
+		}
+
+		if !dbs[u.Database] {
+			return fmt.Errorf("database user %s: database %q is not copied", u.User, u.Database)
+		}
+
+		if users[u.User] {
+			return fmt.Errorf("database user %s: named twice", u.User)
+		}
+
+		users[u.User] = true
+	}
+
 	return nil
 }
+
+// Database authentication plugins whose hashes move (ADR-0094).
+const (
+	DBPluginNative  = "mysql_native_password"
+	DBPluginEd25519 = "ed25519"
+)
+
+var (
+	nativeHashRe  = regexp.MustCompile(`^\*[0-9A-F]{40}$`)
+	ed25519HashRe = regexp.MustCompile(`^[A-Za-z0-9+/]{43}$`)
+)
+
+// InstanceDBAccount is a site database user with its password as the old
+// server's MariaDB keeps it, so the application keeps its password.
+type InstanceDBAccount struct {
+	User     string `json:"user"`
+	Database string `json:"database"`
+	Plugin   string `json:"plugin"`
+	Hash     string `json:"hash"`
+}
+
+// Validate accepts the plugins the panel's users get and their hash
+// forms only; the hash is put into SQL as a literal.
+func (a InstanceDBAccount) Validate() error {
+	if err := ValidateDBUser(a.User); err != nil {
+		return err
+	}
+
+	if err := ValidateDBName(a.Database); err != nil {
+		return err
+	}
+
+	switch {
+	case a.Plugin == DBPluginNative && nativeHashRe.MatchString(a.Hash):
+	case a.Plugin == DBPluginEd25519 && ed25519HashRe.MatchString(a.Hash):
+	default:
+		return fmt.Errorf("database user %s: password kept by plugin %q in a form that cannot move", a.User, a.Plugin)
+	}
+
+	return nil
+}
+
+// InstanceDBAdoptRequest creates the database users of a site that its
+// newest finished copy read on the old server, with their hashes, or gives
+// existing ones the hash again (final sync).
+type InstanceDBAdoptRequest struct {
+	Site string `json:"site"`
+}
+
+// Validate implements agentrpc.Request.
+func (r InstanceDBAdoptRequest) Validate() error { return ValidateSiteUser(r.Site) }
+
+// InstanceDBAdopted names the users created or updated.
+type InstanceDBAdopted struct {
+	Users []string `json:"users"`
+}
+
+// InstanceDBAdopt answers ErrNotFound when the site has no finished copy
+// with accounts that wait.
+var InstanceDBAdopt = agentrpc.Op[InstanceDBAdoptRequest, InstanceDBAdopted]{Name: "instance.db.adopt"}
 
 // InstanceFilesListRequest asks for the kept copies of every site.
 type InstanceFilesListRequest struct{}

@@ -112,22 +112,29 @@ func (a *Agent) Start(ctx context.Context, req agentapi.CloudPanelImportRequest)
 		return Import{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 
-	return a.start(ctx, req, false)
+	return a.start(ctx, req, nil)
 }
 
 // StartHome records a copy of a site's whole home from another Hostashi
-// server, remoteHome there, into the site's home here (ADR-0094), and
-// starts its job; a second one is the final sync.
-func (a *Agent) StartHome(ctx context.Context, site, remoteHome string) (Import, error) {
-	if err := agentapi.ValidateSiteUser(site); err != nil {
+// server, req.Home there, into the site's home here, with its databases
+// and the password hashes of their users (ADR-0094), and starts its job;
+// a second one is the final sync.
+func (a *Agent) StartHome(ctx context.Context, req agentapi.InstanceFilesRequest) (Import, error) {
+	if err := req.Validate(); err != nil {
 		return Import{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 
-	if err := checkRemoteHome(site, remoteHome); err != nil {
+	if err := checkRemoteHome(req.Site, req.Home); err != nil {
 		return Import{}, err
 	}
 
-	return a.start(ctx, agentapi.CloudPanelImportRequest{Site: site, RemoteUser: site, DocRoot: remoteHome}, true)
+	r := agentapi.CloudPanelImportRequest{Site: req.Site, RemoteUser: req.Site, DocRoot: req.Home}
+	for _, d := range req.Databases {
+		r.Databases = append(r.Databases, agentapi.CloudPanelDBMap{From: d, To: d})
+	}
+
+	// Not nil: that marks a whole-home copy.
+	return a.start(ctx, r, append([]agentapi.InstanceDBUser{}, req.Users...))
 }
 
 // checkRemoteHome accepts a plain absolute path ending in the site's name.
@@ -139,7 +146,11 @@ func checkRemoteHome(site, p string) error {
 	return nil
 }
 
-func (a *Agent) start(ctx context.Context, req agentapi.CloudPanelImportRequest, wholeHome bool) (Import, error) {
+// start records and starts an import; users is not nil (maybe empty) for
+// a copy of a whole home from another Hostashi server.
+func (a *Agent) start(ctx context.Context, req agentapi.CloudPanelImportRequest, users []agentapi.InstanceDBUser) (Import, error) {
+	wholeHome := users != nil
+
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
@@ -157,7 +168,7 @@ func (a *Agent) start(ctx context.Context, req agentapi.CloudPanelImportRequest,
 		return Import{}, err
 	}
 
-	if err := a.checkDatabases(req); err != nil {
+	if err := a.checkDatabases(req, !wholeHome); err != nil {
 		return Import{}, err
 	}
 
@@ -184,7 +195,7 @@ func (a *Agent) start(ctx context.Context, req agentapi.CloudPanelImportRequest,
 		Dir: agentapi.CloudPanelImportDir, State: agentapi.ImportQueued, Created: time.Now().UTC(),
 	}
 	if wholeHome {
-		r.Dir, r.Home = ".", true
+		r.Dir, r.Home, r.Users = ".", true, users
 	}
 
 	if err := writeRecord(a.Dir, r); err != nil {
@@ -206,19 +217,22 @@ func (a *Agent) start(ctx context.Context, req agentapi.CloudPanelImportRequest,
 	return r, nil
 }
 
-// checkDatabases: every target is a database of the site here, and the
-// dump user's password exists.
-func (a *Agent) checkDatabases(req agentapi.CloudPanelImportRequest) error {
+// checkDatabases: every target is a database of the site here, and, with
+// localPassword, the dump user's password exists here (a copy from
+// another Hostashi server reads it there).
+func (a *Agent) checkDatabases(req agentapi.CloudPanelImportRequest, localPassword bool) error {
 	if len(req.Databases) == 0 {
 		return nil
 	}
 
-	if _, err := a.Source.DBPassword(); err != nil {
-		if errors.Is(err, cpsource.ErrNoDB) {
-			return ErrNoDBUser
-		}
+	if localPassword {
+		if _, err := a.Source.DBPassword(); err != nil {
+			if errors.Is(err, cpsource.ErrNoDB) {
+				return ErrNoDBUser
+			}
 
-		return err
+			return err
+		}
 	}
 
 	dbs, err := mariadb.ReadDatabases(a.StateDir, owner())
@@ -337,6 +351,7 @@ func (a *Agent) prune(all []Import) {
 		_ = os.RemoveAll(filepath.Dir(a.dropIn(r.ID)))
 
 		if i >= cmp.Or(a.Keep, keepImports)-1 {
+			_ = os.Remove(filepath.Join(a.Dir, accountsFile(r.ID)))
 			_ = os.Remove(filepath.Join(a.Dir, importFile(r.ID)))
 		}
 	}

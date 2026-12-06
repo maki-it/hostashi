@@ -82,7 +82,7 @@ func TestGrantAgainstOpenSSH(t *testing.T) {
 
 	t.Run("no grant, no login", func(t *testing.T) {
 		k := &Keys{Dir: DefaultDir}
-		if _, err := k.Revoke(); err != nil {
+		if _, err := k.Revoke(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 
@@ -91,7 +91,7 @@ func TestGrantAgainstOpenSSH(t *testing.T) {
 
 	t.Run("granted address reads, read-only", func(t *testing.T) {
 		k := &Keys{Dir: DefaultDir}
-		if _, err := k.Allow(agentapi.InstanceMigrationAllowRequest{PublicKey: pub, From: "127.0.0.1", Days: 1}); err != nil {
+		if _, err := k.Allow(t.Context(), agentapi.InstanceMigrationAllowRequest{PublicKey: pub, From: "127.0.0.1", Days: 1}); err != nil {
 			t.Fatal(err)
 		}
 
@@ -151,7 +151,7 @@ func TestGrantAgainstOpenSSH(t *testing.T) {
 
 		k := &Keys{Dir: DefaultDir}
 
-		g, err := k.Allow(agentapi.InstanceMigrationAllowRequest{PublicKey: key, From: "127.0.0.1", Days: 1})
+		g, err := k.Allow(t.Context(), agentapi.InstanceMigrationAllowRequest{PublicKey: key, From: "127.0.0.1", Days: 1})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -186,7 +186,7 @@ func TestGrantAgainstOpenSSH(t *testing.T) {
 
 	t.Run("other address refused", func(t *testing.T) {
 		k := &Keys{Dir: DefaultDir}
-		if _, err := k.Allow(agentapi.InstanceMigrationAllowRequest{PublicKey: pub, From: "192.0.2.1", Days: 1}); err != nil {
+		if _, err := k.Allow(t.Context(), agentapi.InstanceMigrationAllowRequest{PublicKey: pub, From: "192.0.2.1", Days: 1}); err != nil {
 			t.Fatal(err)
 		}
 
@@ -195,7 +195,7 @@ func TestGrantAgainstOpenSSH(t *testing.T) {
 
 	t.Run("expired refused", func(t *testing.T) {
 		k := &Keys{Dir: DefaultDir, Now: func() time.Time { return time.Now().Add(-48 * time.Hour) }}
-		if _, err := k.Allow(agentapi.InstanceMigrationAllowRequest{PublicKey: pub, From: "127.0.0.1", Days: 1}); err != nil {
+		if _, err := k.Allow(t.Context(), agentapi.InstanceMigrationAllowRequest{PublicKey: pub, From: "127.0.0.1", Days: 1}); err != nil {
 			t.Fatal(err)
 		}
 
@@ -204,11 +204,11 @@ func TestGrantAgainstOpenSSH(t *testing.T) {
 
 	t.Run("revoked refused", func(t *testing.T) {
 		k := &Keys{Dir: DefaultDir}
-		if _, err := k.Allow(agentapi.InstanceMigrationAllowRequest{PublicKey: pub, From: "127.0.0.1", Days: 1}); err != nil {
+		if _, err := k.Allow(t.Context(), agentapi.InstanceMigrationAllowRequest{PublicKey: pub, From: "127.0.0.1", Days: 1}); err != nil {
 			t.Fatal(err)
 		}
 
-		if _, err := k.Revoke(); err != nil {
+		if _, err := k.Revoke(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 

@@ -423,7 +423,7 @@ func NewServer(cfg Config, serveUID uint32) *agentrpc.Server {
 	registerInstanceMigration(s, cfg.InstanceMigration)
 	registerInstanceSource(s, cfg.InstanceSource)
 	registerInstanceImport(s, cfg.InstanceImport, cfg.Certs)
-	registerInstanceFiles(s, cfg.InstanceFiles)
+	registerInstanceFiles(s, cfg.InstanceFiles, cfg.DB)
 	registerDBJobs(s, cfg.DBJobs)
 	registerFirewall(s, cfg.Firewall)
 	registerFail2ban(s, cfg.Fail2ban, cfg.Log)
@@ -1750,7 +1750,7 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 
 	if cfg.InstanceMigration == nil {
-		cfg.InstanceMigration = &migratekey.Keys{Dir: migratekey.DefaultDir}
+		cfg.InstanceMigration = &migratekey.Keys{Dir: migratekey.DefaultDir, DB: cfg.DB}
 	}
 
 	if cfg.InstanceSource == nil {
