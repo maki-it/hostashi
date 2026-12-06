@@ -93,6 +93,7 @@ nav = [
     { "Security" = [
       { "Firewall" = "docs/Firewall.md" },
       { "Audit log" = "docs/Audit-log.md" },
+      { "Encryption and post-quantum" = "docs/Encryption.md" },
     ] },
     { "Operations" = [
       { "Services and dashboard" = "docs/Services-and-dashboard.md" },
