@@ -15,6 +15,7 @@ import (
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
+	"github.com/maki-it/hostashi/internal/backup"
 	"github.com/maki-it/hostashi/internal/certs"
 	"github.com/maki-it/hostashi/internal/cpimport"
 	"github.com/maki-it/hostashi/internal/cpsource"
@@ -248,4 +249,35 @@ func TestInstanceFilesOps(t *testing.T) {
 		Site: "shop", Home: "/home/shop", Users: []agentapi.InstanceDBUser{{User: "shop_wp", Database: "shop_db"}},
 	})
 	wantCode(t, err, agentrpc.CodeInvalidArgument)
+}
+
+func TestInstanceBackupAdopt(t *testing.T) {
+	src := &cpsource.Source{Dir: filepath.Join(t.TempDir(), "instance-source"), Comment: "hostashi-migrate"}
+	imp := &instancemig.ImportAgent{Dir: filepath.Join(t.TempDir(), "instance-import"), Source: src, Units: &fakeImportUnits{}}
+	base := t.TempDir()
+	b := &backup.Agent{ConfigDir: filepath.Join(base, "config"), StatusDir: base, DropIn: filepath.Join(base, "timer.d", "window.conf")}
+	c, _ := startSiteAgentCfg(t, Config{InstanceSource: src, InstanceImport: imp, Backup: b})
+	ctx := context.Background()
+
+	_, err := agentapi.InstanceBackupAdopt.Call(ctx, c, agentapi.InstanceBackupAdoptRequest{})
+	wantCode(t, err, agentrpc.CodeNotFound)
+
+	// Fetched: settings without a target, so nothing runs yet.
+	dir := filepath.Join(imp.Dir, "backup")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := backup.WriteSettings(dir, backup.DefaultSettings()); err != nil {
+		t.Fatal(err)
+	}
+
+	info, err := agentapi.InstanceBackupAdopt.Call(ctx, c, agentapi.InstanceBackupAdoptRequest{})
+	if err != nil || info.Ready {
+		t.Fatalf("adopt %+v %v", info, err)
+	}
+
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatalf("fetched files kept: %v", err)
+	}
 }

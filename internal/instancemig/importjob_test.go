@@ -197,6 +197,7 @@ func newImportEnv(t *testing.T) *importEnv {
 			return nil
 		},
 		RemoteExportDir: exp, RemoteKey: filepath.Join(oldDir, "secret.key"), RemoteCerts: filepath.Join(oldDir, "tls"),
+		RemoteBackup: filepath.Join(oldDir, "backup"),
 	}
 
 	return e
@@ -229,6 +230,7 @@ func TestRunImport(t *testing.T) {
 
 	k, c := pair(t, "shop.example.com", time.Now().Add(time.Hour))
 	writeOld(t, e.cfg.RemoteCerts, "shop", map[string][]byte{pairKey: k, pairCert: c})
+	writeOld(t, filepath.Dir(e.cfg.RemoteBackup), "backup", map[string][]byte{"settings.json": []byte("{}"), "password": []byte("pw\n")})
 
 	if err := RunImport(ctx, e.cfg); err != nil {
 		t.Fatal(err)
@@ -252,7 +254,7 @@ func TestRunImport(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if r.State != agentapi.ImportDone || r.Step != agentapi.InstanceStepSeal || r.Sealed != 1 || r.Bytes == 0 || r.Bytes != r.Size || r.Error != "" || r.Certs != 1 {
+	if r.State != agentapi.ImportDone || r.Step != agentapi.InstanceStepSeal || r.Sealed != 1 || r.Bytes == 0 || r.Bytes != r.Size || r.Error != "" || r.Certs != 1 || !r.Backup {
 		t.Fatalf("record %+v", r)
 	}
 
@@ -345,7 +347,7 @@ func TestRunImportFailures(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			step: agentapi.InstanceStepCerts, want: "import directory",
+			step: agentapi.InstanceStepBackup, want: "import directory",
 		},
 		"key of root": {
 			change: func(t *testing.T, e *importEnv) {

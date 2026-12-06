@@ -422,7 +422,7 @@ func NewServer(cfg Config, serveUID uint32) *agentrpc.Server {
 	registerCloudPanel(s, cfg.CloudPanel, cfg.CloudPanelImport, cfg.CloudPanelScan)
 	registerInstanceMigration(s, cfg.InstanceMigration)
 	registerInstanceSource(s, cfg.InstanceSource)
-	registerInstanceImport(s, cfg.InstanceImport, cfg.Certs)
+	registerInstanceImport(s, cfg.InstanceImport, cfg.Certs, cfg.Backup)
 	registerInstanceFiles(s, cfg.InstanceFiles, cfg.DB)
 	registerDBJobs(s, cfg.DBJobs)
 	registerFirewall(s, cfg.Firewall)
