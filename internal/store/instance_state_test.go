@@ -73,7 +73,7 @@ func TestInstanceHeld(t *testing.T) {
 		{InstanceTarget, InstanceImported, true},
 		{InstanceTarget, "synced", true},
 		{InstanceTarget, InstanceClosed, false},
-		{InstanceSource, "frozen", false},
+		{InstanceSource, InstanceFrozen, false},
 	} {
 		if err := s.SetInstanceMigrationState(ctx, InstanceMigration{Role: c.role, State: c.state}, time.Unix(2_000_000, 0)); err != nil {
 			t.Fatal(err)
@@ -82,5 +82,40 @@ func TestInstanceHeld(t *testing.T) {
 		if held, err := s.InstanceHeld(ctx); err != nil || held != c.held {
 			t.Errorf("%s/%s: held %v, %v", c.role, c.state, held, err)
 		}
+	}
+}
+
+func TestInstanceIsFrozen(t *testing.T) {
+	ctx := t.Context()
+	s := open(t, dbPath(t))
+
+	if frozen, err := s.InstanceIsFrozen(ctx); err != nil || frozen {
+		t.Fatalf("no row: %v %v", frozen, err)
+	}
+
+	for _, c := range []struct {
+		role, state string
+		frozen      bool
+	}{
+		{InstanceSource, InstanceFrozen, true},
+		{InstanceSource, InstanceClosed, false},
+		{InstanceTarget, InstanceImported, false},
+		{InstanceTarget, InstanceFrozen, false},
+	} {
+		if err := s.SetInstanceMigrationState(ctx, InstanceMigration{Role: c.role, State: c.state}, time.Unix(2_000_000, 0)); err != nil {
+			t.Fatal(err)
+		}
+
+		if frozen, err := s.InstanceIsFrozen(ctx); err != nil || frozen != c.frozen {
+			t.Errorf("%s/%s: frozen %v, %v", c.role, c.state, frozen, err)
+		}
+	}
+
+	if err := s.DeleteInstanceMigrationState(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if frozen, err := s.InstanceIsFrozen(ctx); err != nil || frozen {
+		t.Fatalf("after delete: %v %v", frozen, err)
 	}
 }

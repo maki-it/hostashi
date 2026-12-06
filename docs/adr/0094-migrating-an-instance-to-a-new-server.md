@@ -110,3 +110,27 @@ SQLite cannot be copied safely while the panel writes. **Allow migration** on th
 1. ~~Direct pull over SSH (A) or through the backup target (B)?~~ Decided by Kim (2026-12-06): A now; restoring an instance from the backup target comes later as its own ADR that reuses the export format [V: Kim, decision card in the thread].
 2. ~~Is moving the backup configuration (restic password, key) right, or should the new server start a fresh repository?~~ Decided by Kim (2026-12-06): move it, with backups on the new server paused until Close [V: Kim, decision card in the thread].
 3. ~~Is it fine that metrics and job history do not move?~~ Decided by Kim (2026-12-06): yes, they stay on the old server; the audit log moves [V: Kim, decision card in the thread].
+
+## Addendum 1: freeze the old panel before the first pass (2026-12-06)
+
+**Status:** Proposed. Kim chose to freeze the old panel before the first pass instead of before the final sync (Kim, 2026-12-06, decision card).
+
+**Context**
+
+- Decision 4 freezes the old panel only after the first pass. The final sync would then have to import the panel state a second time, on top of sites the new server has already built: sites created, changed or deleted on the old server in between, new users, databases, SSH users, cron jobs and settings. The import only runs into an empty panel [V: `RPCInstanceMigration.StartImport` refuses a panel with sites], so a second import would be a merge, the riskiest part of the whole migration.
+- The freeze only concerns the panel. Sites keep serving, and what they change in their files and databases is copied by the final sync anyway.
+
+**Decision**
+
+1. **Allow migration** on the old server freezes its panel first, waits for changes that were already running (at most 30 seconds, otherwise it undoes the freeze and asks to try again), then writes the snapshot and then the key line. The snapshot is therefore the final panel state; the refresh before the final sync in Decision 3 is dropped. Allowing again while frozen keeps the freeze.
+2. **Frozen** means the old panel refuses every changing API request (`POST`, `PUT`, `PATCH`, `DELETE`) with `409 instance_frozen`. The check sits in the panel's route mux, so browser sessions, API tokens and every MCP tool call meet it alike. If the state cannot be read, the change is refused (`503`). Still allowed: signing in and out (password, passkey), everything under `/api/v1/migrations/instance/`, the maintenance page of a site (`PUT /api/v1/sites/{name}/maintenance`, needed for the final sync), sending the stored state to the agent again (`POST /api/v1/web/sync`, changes no row) and the MCP endpoint itself, whose tool calls are checked one by one. Reads stay allowed.
+3. The old panel's own background work goes on (certificate renewal, cron jobs, backups, metrics), so the sites run as before.
+4. The state is a row in the migration table (role `source`, state `frozen`); no new migration. It survives a restart of the panel.
+5. **Cancel migration** (revoking the grant) unfreezes. An expired key leaves the panel frozen until the person cancels or allows again; the panel shows this.
+6. The **final sync** copies files and databases only.
+
+**Consequences**
+
+- While the migration runs, nobody can change the old panel: no new site, database or SSH user, no cron or domain change, no password change, and no Git deploy (also not by webhook). Such changes wait until after Close on the new server, or the person cancels, changes, and starts again with a fresh new server. The panel says so before the freeze.
+- The longer the first pass takes (large homes), the longer the panel stays frozen [E: hours for hundreds of GB].
+- Simpler and safer final sync: no second panel import, no merge.

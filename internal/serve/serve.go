@@ -214,6 +214,10 @@ func handler(cfg Config, deps Deps) (http.Handler, *routeMux) {
 	}
 
 	mux := newRouteMux()
+	if deps.InstanceMigration != nil {
+		mux.freeze = &instanceFreeze{frozen: deps.InstanceMigration.Frozen}
+	}
+
 	mux.Op("GET /api/v1/health", openapi.Operation{
 		ID: "getHealth", Tag: "system", Summary: "Liveness of the panel, its agent and its database", Out: healthJSON{},
 	}, func(w http.ResponseWriter, r *http.Request) {

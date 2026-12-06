@@ -28,6 +28,12 @@ type InstanceMigration interface {
 	Grant(ctx context.Context) (agentapi.InstanceMigrationGrant, error)
 	Allow(ctx context.Context, req agentapi.InstanceMigrationAllowRequest) (agentapi.InstanceMigrationGrant, error)
 	Revoke(ctx context.Context) (agentapi.InstanceMigrationGrant, error)
+	// Freeze makes this the frozen old server (ADR-0094 Addendum 1) and
+	// reports whether it was frozen already; Unfreeze ends that, Frozen
+	// reads it.
+	Freeze(ctx context.Context, actor, peer string) (bool, error)
+	Unfreeze(ctx context.Context) error
+	Frozen(ctx context.Context) (bool, error)
 	// Export writes the snapshot and manifest the new server reads;
 	// RemoveExport deletes them.
 	Export(ctx context.Context) (instancemig.Manifest, error)
@@ -121,6 +127,46 @@ func (m RPCInstanceMigration) poolPaths(ctx context.Context) (map[string]string,
 	return out, nil
 }
 
+// errFreezeTarget: the new server of an open migration is no old server.
+var errFreezeTarget = errors.New("this server is the new server of an open instance migration; close or cancel that first")
+
+// Freeze implements InstanceMigration.
+func (m RPCInstanceMigration) Freeze(ctx context.Context, actor, peer string) (bool, error) {
+	st, err := m.state(ctx)
+	if err != nil {
+		return false, err
+	}
+
+	if st.Role == store.InstanceTarget && st.State != store.InstanceClosed {
+		return false, errFreezeTarget
+	}
+
+	if st.Role == store.InstanceSource && st.State == store.InstanceFrozen {
+		return true, nil
+	}
+
+	row := store.InstanceMigration{Role: store.InstanceSource, State: store.InstanceFrozen, Peer: peer, Actor: actor}
+
+	return false, m.Panel.SetInstanceMigrationState(ctx, row, time.Now())
+}
+
+// Unfreeze implements InstanceMigration: only the old server's row goes.
+func (m RPCInstanceMigration) Unfreeze(ctx context.Context) error {
+	st, err := m.state(ctx)
+	if err != nil || st.Role != store.InstanceSource {
+		return err
+	}
+
+	return m.Panel.DeleteInstanceMigrationState(ctx)
+}
+
+// Frozen implements InstanceMigration.
+func (m RPCInstanceMigration) Frozen(ctx context.Context) (bool, error) {
+	st, err := m.state(ctx)
+
+	return st.Role == store.InstanceSource && st.State == store.InstanceFrozen, err
+}
+
 // RemoveExport implements InstanceMigration.
 func (m RPCInstanceMigration) RemoveExport() error {
 	var errs []error
@@ -162,10 +208,12 @@ type instanceGrantRequest struct {
 	Days int    `json:"days,omitempty"`
 }
 
-// instanceGrantJSON is the grant plus the export it reads.
+// instanceGrantJSON is the grant, whether this panel is frozen (ADR-0094
+// Addendum 1) and, after a new grant, the export it reads.
 type instanceGrantJSON struct {
 	agentapi.InstanceMigrationGrant
 
+	Frozen bool                  `json:"frozen"`
 	Export *instancemig.Manifest `json:"export,omitempty"`
 }
 
@@ -183,6 +231,10 @@ func instanceFail(log *slog.Logger, w http.ResponseWriter, err error, what strin
 		writeError(w, http.StatusConflict, "no_source", ae.Message)
 	case errors.As(err, &ae) && ae.Code == agentrpc.CodeConflict:
 		writeError(w, http.StatusConflict, "busy", ae.Message)
+	case errors.Is(err, errFreezeBusy):
+		writeError(w, http.StatusConflict, "busy", err.Error())
+	case errors.Is(err, errFreezeTarget):
+		writeError(w, http.StatusConflict, "instance_target", err.Error())
 	case errors.Is(err, errInstanceImported):
 		writeError(w, http.StatusConflict, "already_imported", err.Error())
 	case errors.Is(err, store.ErrInstanceNotEmpty):
@@ -213,7 +265,7 @@ func registerInstanceMigration(mux *routeMux, a authn, m InstanceMigration, aud 
 	const grant = "/api/v1/migrations/instance/grant"
 
 	mux.Op("GET "+grant, openapi.Operation{
-		ID: "getInstanceMigrationGrant", Tag: "migrations", Summary: "Get the grant that lets a new server read this one", Out: agentapi.InstanceMigrationGrant{},
+		ID: "getInstanceMigrationGrant", Tag: "migrations", Summary: "Get the grant that lets a new server read this one, and whether this panel is frozen", Out: instanceGrantJSON{},
 	}, a.allow("migrations:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
 		g, err := m.Grant(r.Context())
 		if err != nil {
@@ -222,14 +274,22 @@ func registerInstanceMigration(mux *routeMux, a authn, m InstanceMigration, aud 
 			return
 		}
 
-		writeJSON(w, http.StatusOK, g)
+		frozen, err := m.Frozen(r.Context())
+		if err != nil {
+			instanceFail(log, w, err, "read migration freeze")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, instanceGrantJSON{InstanceMigrationGrant: g, Frozen: frozen})
 	}))
 
-	// The export is written first: the new server must never find a key
-	// that works but nothing to read. A failed grant removes the export
-	// again.
+	// The panel freezes first and waits for changes already running, so
+	// the snapshot is the final panel state (ADR-0094 Addendum 1). The
+	// export is written next: the new server must never find a key that
+	// works but nothing to read. A failure undoes what this request did.
 	mux.Op("PUT "+grant, openapi.Operation{
-		ID: "allowInstanceMigration", Tag: "migrations", Summary: "Let a new Hostashi server read this one for a limited time", In: instanceGrantRequest{}, Out: instanceGrantJSON{},
+		ID: "allowInstanceMigration", Tag: "migrations", Summary: "Freeze this panel and let a new Hostashi server read this one for a limited time", In: instanceGrantRequest{}, Out: instanceGrantJSON{},
 	}, a.allow("migrations:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 		var in instanceGrantRequest
 		if !decodeJSON(w, r, &in) {
@@ -250,8 +310,46 @@ func registerInstanceMigration(mux *routeMux, a authn, m InstanceMigration, aud 
 			return
 		}
 
+		was, err := m.Freeze(r.Context(), p.User.Username, req.From)
+		if err != nil {
+			instanceFail(log, w, err, "freeze panel")
+
+			return
+		}
+
+		undo := func(ctx context.Context, export bool) {
+			ctx = context.WithoutCancel(ctx)
+
+			if export {
+				if rerr := m.RemoveExport(); rerr != nil {
+					log.ErrorContext(ctx, "remove migration export", "err", rerr)
+				}
+			}
+
+			if was {
+				return
+			}
+
+			if uerr := m.Unfreeze(ctx); uerr != nil {
+				log.ErrorContext(ctx, "unfreeze panel", "err", uerr)
+			}
+		}
+
+		dctx, cancel := context.WithTimeout(r.Context(), freezeDrainTimeout)
+		err = mux.freeze.drain(dctx)
+
+		cancel()
+
+		if err != nil {
+			undo(r.Context(), false)
+			instanceFail(log, w, err, "freeze panel")
+
+			return
+		}
+
 		man, err := m.Export(r.Context())
 		if err != nil {
+			undo(r.Context(), false)
 			instanceFail(log, w, err, "write migration export")
 
 			return
@@ -259,21 +357,22 @@ func registerInstanceMigration(mux *routeMux, a authn, m InstanceMigration, aud 
 
 		g, err := m.Allow(r.Context(), req)
 		if err != nil {
-			if rerr := m.RemoveExport(); rerr != nil {
-				log.ErrorContext(r.Context(), "remove migration export", "err", rerr)
-			}
-
+			undo(r.Context(), true)
 			instanceFail(log, w, err, "allow migration")
 
 			return
 		}
 
+		if !was {
+			audit(r, p.User.ID, "instance.migration.freeze", g.From)
+		}
+
 		audit(r, p.User.ID, "instance.migration.allow", g.From)
-		writeJSON(w, http.StatusOK, instanceGrantJSON{InstanceMigrationGrant: g, Export: &man})
+		writeJSON(w, http.StatusOK, instanceGrantJSON{InstanceMigrationGrant: g, Frozen: true, Export: &man})
 	}))
 
 	mux.Op("DELETE "+grant, openapi.Operation{
-		ID: "revokeInstanceMigration", Tag: "migrations", Summary: "Stop letting the new server read this one", Out: agentapi.InstanceMigrationGrant{},
+		ID: "revokeInstanceMigration", Tag: "migrations", Summary: "Cancel the migration on this server: stop letting the new server read it and unfreeze its panel", Out: instanceGrantJSON{},
 	}, a.allow("migrations:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 		g, err := m.Revoke(r.Context())
 		if err != nil {
@@ -288,8 +387,25 @@ func registerInstanceMigration(mux *routeMux, a authn, m InstanceMigration, aud 
 			return
 		}
 
+		frozen, err := m.Frozen(r.Context())
+		if err != nil {
+			instanceFail(log, w, err, "read migration freeze")
+
+			return
+		}
+
+		if frozen {
+			if err := m.Unfreeze(r.Context()); err != nil {
+				instanceFail(log, w, err, "unfreeze panel")
+
+				return
+			}
+
+			audit(r, p.User.ID, "instance.migration.unfreeze", "")
+		}
+
 		audit(r, p.User.ID, "instance.migration.revoke", "")
-		writeJSON(w, http.StatusOK, g)
+		writeJSON(w, http.StatusOK, instanceGrantJSON{InstanceMigrationGrant: g})
 	}))
 
 	const source = "/api/v1/migrations/instance/source"

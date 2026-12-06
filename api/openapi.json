@@ -4616,12 +4616,16 @@
           "from": {
             "type": "string"
           },
+          "frozen": {
+            "type": "boolean"
+          },
           "hostKey": {
             "type": "string"
           }
         },
         "required": [
-          "active"
+          "active",
+          "frozen"
         ],
         "type": "object"
       },
@@ -4747,31 +4751,6 @@
         },
         "required": [
           "problems"
-        ],
-        "type": "object"
-      },
-      "InstanceMigrationGrant": {
-        "additionalProperties": false,
-        "properties": {
-          "active": {
-            "type": "boolean"
-          },
-          "expires": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "fingerprint": {
-            "type": "string"
-          },
-          "from": {
-            "type": "string"
-          },
-          "hostKey": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "active"
         ],
         "type": "object"
       },
@@ -18205,7 +18184,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InstanceMigrationGrant"
+                  "$ref": "#/components/schemas/InstanceGrant"
                 }
               }
             },
@@ -18232,7 +18211,7 @@
             ]
           }
         ],
-        "summary": "Stop letting the new server read this one",
+        "summary": "Cancel the migration on this server: stop letting the new server read it and unfreeze its panel",
         "tags": [
           "migrations"
         ],
@@ -18246,7 +18225,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InstanceMigrationGrant"
+                  "$ref": "#/components/schemas/InstanceGrant"
                 }
               }
             },
@@ -18273,7 +18252,7 @@
             ]
           }
         ],
-        "summary": "Get the grant that lets a new server read this one",
+        "summary": "Get the grant that lets a new server read this one, and whether this panel is frozen",
         "tags": [
           "migrations"
         ],
@@ -18324,7 +18303,7 @@
             ]
           }
         ],
-        "summary": "Let a new Hostashi server read this one for a limited time",
+        "summary": "Freeze this panel and let a new Hostashi server read this one for a limited time",
         "tags": [
           "migrations"
         ],
