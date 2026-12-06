@@ -113,7 +113,7 @@ SQLite cannot be copied safely while the panel writes. **Allow migration** on th
 
 ## Addendum 1: freeze the old panel before the first pass (2026-12-06)
 
-**Status:** Proposed. Kim chose to freeze the old panel before the first pass instead of before the final sync (Kim, 2026-12-06, decision card).
+**Status:** Accepted (Kim, 2026-12-06). Kim chose to freeze the old panel before the first pass instead of before the final sync (Kim, 2026-12-06, decision card).
 
 **Context**
 
