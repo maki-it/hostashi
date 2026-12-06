@@ -127,10 +127,10 @@ func TestPrepareRefusesUnsafeDir(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	real := exportDir(t)
+	target := exportDir(t)
 	link := filepath.Join(base, "link")
 
-	if err := os.Symlink(real, link); err != nil {
+	if err := os.Symlink(target, link); err != nil {
 		t.Fatal(err)
 	}
 
@@ -138,7 +138,7 @@ func TestPrepareRefusesUnsafeDir(t *testing.T) {
 		"loose mode": loose,
 		"symlink":    link,
 		"relative":   "export",
-		"unclean":    real + "/../export",
+		"unclean":    target + "/../export",
 		"missing":    filepath.Join(base, "missing"),
 	} {
 		t.Run(name, func(t *testing.T) {
