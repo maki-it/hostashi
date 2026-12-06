@@ -3,6 +3,7 @@
 package agentapi
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -127,4 +128,96 @@ var (
 	InstanceMigrationAllow  = agentrpc.Op[InstanceMigrationAllowRequest, InstanceMigrationGrant]{Name: "instance.migration.allow"}
 	InstanceMigrationGet    = agentrpc.Op[InstanceMigrationGetRequest, InstanceMigrationGrant]{Name: "instance.migration.get"}
 	InstanceMigrationRevoke = agentrpc.Op[InstanceMigrationRevokeRequest, InstanceMigrationGrant]{Name: "instance.migration.revoke"}
+)
+
+// The new server's side (ADR-0094): its own key, the old server's address
+// and the old server's pinned host key, kept by the agent like the
+// CloudPanel source (ADR-0026 Part 3) in a directory of its own.
+
+// MigrationCodePrefix starts a migration code, so the old panel can tell
+// it from a pasted SSH key or anything else.
+const MigrationCodePrefix = "hostashi-migrate:1:"
+
+// EncodeMigrationCode returns the code the new panel shows and the person
+// pastes into the old panel: the new server's public key, which the old
+// server's agent puts into its locked line.
+func EncodeMigrationCode(publicKey string) (string, error) {
+	key, err := ParseMigrationKey(publicKey)
+	if err != nil {
+		return "", err
+	}
+
+	return MigrationCodePrefix + base64.RawURLEncoding.EncodeToString([]byte(key)), nil
+}
+
+// DecodeMigrationCode returns the public key of a code. Spaces around the
+// code are ignored, since it is pasted.
+func DecodeMigrationCode(code string) (string, error) {
+	code = strings.TrimSpace(code)
+
+	rest, ok := strings.CutPrefix(code, MigrationCodePrefix)
+	if !ok || len(rest) > 2*MaxMigrationKey {
+		return "", fmt.Errorf("%w: not a migration code from a Hostashi server", ErrMigrationRejected)
+	}
+
+	raw, err := base64.RawURLEncoding.DecodeString(rest)
+	if err != nil {
+		return "", fmt.Errorf("%w: damaged migration code", ErrMigrationRejected)
+	}
+
+	return ParseMigrationKey(string(raw))
+}
+
+// InstanceSourceGetRequest reads the new server's view of the old server.
+type InstanceSourceGetRequest struct{}
+
+// Validate implements agentrpc.Request.
+func (InstanceSourceGetRequest) Validate() error { return nil }
+
+// InstanceSourceSetRequest sets the old server's address. The key is
+// created on first use and kept; another address drops the pinned host key.
+type InstanceSourceSetRequest struct {
+	Host string `json:"host"`
+	Port int    `json:"port"`
+}
+
+// Validate implements agentrpc.Request.
+func (r InstanceSourceSetRequest) Validate() error {
+	return CloudPanelSource{Host: r.Host, Port: r.Port}.Validate()
+}
+
+// InstanceSourceHostKeyRequest pins the old server's host key, as the old
+// panel shows it.
+type InstanceSourceHostKeyRequest struct {
+	Key string `json:"key"`
+}
+
+// Validate implements agentrpc.Request.
+func (r InstanceSourceHostKeyRequest) Validate() error {
+	return CloudPanelHostKeyRequest(r).Validate()
+}
+
+// InstanceSourceDeleteRequest removes the key, the address and the pinned
+// host key at the close or cancel of a migration.
+type InstanceSourceDeleteRequest struct{}
+
+// Validate implements agentrpc.Request.
+func (InstanceSourceDeleteRequest) Validate() error { return nil }
+
+// InstanceSourceInfo is the new server's view without secrets. Code is the
+// migration code for the old panel; HostKey the pinned key's fingerprint.
+type InstanceSourceInfo struct {
+	Host    string `json:"host,omitempty"`
+	Port    int    `json:"port,omitempty"`
+	Code    string `json:"code,omitempty"`
+	HostKey string `json:"hostKey,omitempty"`
+	Ready   bool   `json:"ready"`
+}
+
+// Operations of the new server's source (ADR-0094).
+var (
+	InstanceSourceGet     = agentrpc.Op[InstanceSourceGetRequest, InstanceSourceInfo]{Name: "instance.source.get"}
+	InstanceSourceSet     = agentrpc.Op[InstanceSourceSetRequest, InstanceSourceInfo]{Name: "instance.source.set"}
+	InstanceSourceHostKey = agentrpc.Op[InstanceSourceHostKeyRequest, InstanceSourceInfo]{Name: "instance.source.hostkey"}
+	InstanceSourceDelete  = agentrpc.Op[InstanceSourceDeleteRequest, InstanceSourceInfo]{Name: "instance.source.delete"}
 )

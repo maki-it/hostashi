@@ -124,6 +124,10 @@ type Config struct {
 	// new server (ADR-0094). Run builds it with the fixed directory; nil:
 	// instance.migration.* answer failed_precondition.
 	InstanceMigration *migratekey.Keys
+	// InstanceSource keeps the new server's key and the old server's
+	// pinned host key (ADR-0094). Run builds it below StateDir; nil:
+	// instance.source.* answer failed_precondition.
+	InstanceSource *cpsource.Source
 
 	// CloudPanel keeps the migration source (ADR-0026). Run builds it below
 	// StateDir; without it cloudpanel.* answer failed_precondition.
@@ -409,6 +413,7 @@ func NewServer(cfg Config, serveUID uint32) *agentrpc.Server {
 	registerBackup(s, cfg.Backup)
 	registerCloudPanel(s, cfg.CloudPanel, cfg.CloudPanelImport, cfg.CloudPanelScan)
 	registerInstanceMigration(s, cfg.InstanceMigration)
+	registerInstanceSource(s, cfg.InstanceSource)
 	registerDBJobs(s, cfg.DBJobs)
 	registerFirewall(s, cfg.Firewall)
 	registerFail2ban(s, cfg.Fail2ban, cfg.Log)
@@ -1736,6 +1741,12 @@ func Run(ctx context.Context, cfg Config) error {
 
 	if cfg.InstanceMigration == nil {
 		cfg.InstanceMigration = &migratekey.Keys{Dir: migratekey.DefaultDir}
+	}
+
+	if cfg.InstanceSource == nil {
+		cfg.InstanceSource = &cpsource.Source{
+			Dir: filepath.Join(cmp.Or(cfg.StateDir, DefaultStateDir), "instance-source"), Comment: "hostashi-migrate",
+		}
 	}
 
 	cpDir := filepath.Join(cmp.Or(cfg.StateDir, DefaultStateDir), "cloudpanel")

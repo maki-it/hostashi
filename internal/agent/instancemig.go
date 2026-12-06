@@ -8,6 +8,7 @@ import (
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
+	"github.com/maki-it/hostashi/internal/cpsource"
 	"github.com/maki-it/hostashi/internal/migratekey"
 )
 
@@ -50,4 +51,61 @@ func mapMigrationError(err error) error {
 	}
 
 	return err
+}
+
+// registerInstanceSource serves instance.source.* (ADR-0094) on the new
+// server: its key, the old server's address and pinned host key, kept like
+// the CloudPanel source in a directory of their own. Answers carry the
+// migration code (the public key) and fingerprints, never the private key.
+func registerInstanceSource(s *agentrpc.Server, src *cpsource.Source) {
+	agentrpc.Handle(s, agentapi.InstanceSourceGet, func(_ context.Context, _ agentrpc.Caller, _ agentapi.InstanceSourceGetRequest) (agentapi.InstanceSourceInfo, error) {
+		if src == nil {
+			return agentapi.InstanceSourceInfo{}, errNoInstanceMigration
+		}
+
+		return instanceSourceInfo(src.Get())
+	})
+
+	agentrpc.Handle(s, agentapi.InstanceSourceSet, func(_ context.Context, _ agentrpc.Caller, req agentapi.InstanceSourceSetRequest) (agentapi.InstanceSourceInfo, error) {
+		if src == nil {
+			return agentapi.InstanceSourceInfo{}, errNoInstanceMigration
+		}
+
+		return instanceSourceInfo(src.Set(agentapi.CloudPanelSource{Host: req.Host, Port: req.Port}))
+	})
+
+	agentrpc.Handle(s, agentapi.InstanceSourceHostKey, func(_ context.Context, _ agentrpc.Caller, req agentapi.InstanceSourceHostKeyRequest) (agentapi.InstanceSourceInfo, error) {
+		if src == nil {
+			return agentapi.InstanceSourceInfo{}, errNoInstanceMigration
+		}
+
+		return instanceSourceInfo(src.SetHostKey(req.Key))
+	})
+
+	agentrpc.Handle(s, agentapi.InstanceSourceDelete, func(_ context.Context, _ agentrpc.Caller, _ agentapi.InstanceSourceDeleteRequest) (agentapi.InstanceSourceInfo, error) {
+		if src == nil {
+			return agentapi.InstanceSourceInfo{}, errNoInstanceMigration
+		}
+
+		return instanceSourceInfo(src.Delete())
+	})
+}
+
+func instanceSourceInfo(in agentapi.CloudPanelSourceInfo, err error) (agentapi.InstanceSourceInfo, error) {
+	if err != nil {
+		return agentapi.InstanceSourceInfo{}, mapCloudPanelError(err)
+	}
+
+	if in.Source == nil {
+		return agentapi.InstanceSourceInfo{}, nil
+	}
+
+	code, err := agentapi.EncodeMigrationCode(in.PublicKey)
+	if err != nil {
+		return agentapi.InstanceSourceInfo{}, err
+	}
+
+	return agentapi.InstanceSourceInfo{
+		Host: in.Source.Host, Port: in.Source.Port, Code: code, HostKey: in.HostKey, Ready: in.Ready,
+	}, nil
 }

@@ -57,11 +57,23 @@ var (
 // Source is the agent's view of the migration source.
 type Source struct {
 	Dir string // root-owned directory, created with mode 0700
+	// Comment is the comment of the generated key; empty is
+	// "hostashi-import". The instance migration (ADR-0094) keeps its own
+	// source with this package and another comment.
+	Comment string
 
 	mu sync.Mutex
 }
 
 func owner() uint32 { return uint32(os.Geteuid()) } //nolint:gosec // uids fit in uint32
+
+func (s *Source) comment() string {
+	if s.Comment != "" {
+		return s.Comment
+	}
+
+	return keyComment
+}
 
 // AuthorizedKeysLine locks key to a read-only SFTP session and one port
 // forward to MariaDB on the old server: no shell, no other command, no agent
@@ -279,7 +291,7 @@ func (s *Source) info() (agentapi.CloudPanelSourceInfo, error) {
 		return agentapi.CloudPanelSourceInfo{}, err
 	}
 
-	pub := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey()))) + " " + keyComment
+	pub := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey()))) + " " + s.comment()
 	info := agentapi.CloudPanelSourceInfo{Source: src, PublicKey: pub, AuthorizedKeysLine: AuthorizedKeysLine(pub)}
 
 	key, err := s.pinned(*src)
@@ -331,7 +343,7 @@ func (s *Source) ensureKey() error {
 		return fmt.Errorf("cpsource: ssh key: %w", err)
 	}
 
-	block, err := ssh.MarshalPrivateKey(priv, keyComment)
+	block, err := ssh.MarshalPrivateKey(priv, s.comment())
 	if err != nil {
 		return fmt.Errorf("cpsource: ssh key: %w", err)
 	}

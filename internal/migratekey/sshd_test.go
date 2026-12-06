@@ -3,10 +3,13 @@
 package migratekey
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"net"
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +18,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/cpsource"
 )
 
 // TestGrantAgainstOpenSSH checks ADR-0094 against a real sshd with the
@@ -103,6 +107,66 @@ func TestGrantAgainstOpenSSH(t *testing.T) {
 
 		if _, err := c.Stat(DefaultDir + "/" + KeyFile); err != nil {
 			t.Fatalf("key file: %v", err)
+		}
+	})
+
+	t.Run("paired like the panels do", func(t *testing.T) {
+		// New server: its own source with a key and the migration code.
+		src := &cpsource.Source{Dir: filepath.Join(t.TempDir(), "instance-source"), Comment: "hostashi-migrate"}
+
+		p, err := strconv.Atoi(port)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		info, err := src.Set(agentapi.CloudPanelSource{Host: "127.0.0.1", Port: p})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		code, err := agentapi.EncodeMigrationCode(info.PublicKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		// Old server: the code goes in, the host key comes out.
+		key, err := agentapi.DecodeMigrationCode(code)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		k := &Keys{Dir: DefaultDir}
+
+		g, err := k.Allow(agentapi.InstanceMigrationAllowRequest{PublicKey: key, From: "127.0.0.1", Days: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if g.HostKey == "" {
+			t.Fatal("no host key in the grant")
+		}
+
+		// New server: pin it and connect.
+		if _, err := src.SetHostKey(g.HostKey); err != nil {
+			t.Fatal(err)
+		}
+
+		conn, err := src.Dial(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		defer conn.Close()
+
+		c, err := sftp.NewClient(conn)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		defer c.Close()
+
+		if _, err := c.Stat("/etc/hostname"); err != nil {
+			t.Fatal(err)
 		}
 	})
 
