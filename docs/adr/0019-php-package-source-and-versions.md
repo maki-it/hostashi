@@ -94,6 +94,7 @@ Rules:
   - no delegates (external programs), no filters, no `@` file lists;
   - coders: everything off, then read and write only for GIF, JPEG/JPG, PNG (with PNG8/24/32/48/64/00), WEBP, AVIF and HEIC/HEIF, plus the built-in XC, CANVAS and GRADIENT that libraries use to create blank images. SVG, PDF, PS/EPS, MVG, MSL, TXT/TEXT, LABEL, HTML, URL and the rest stay off;
   - resource limits per process: memory 256 MiB, map 512 MiB, disk 1 GiB, area 128 megapixels, width and height 16K pixels each, 120 s, list length 128. They only lower Debian's (1 GiB, 2 GiB, 2 GiB, 256 MP, 32K); the site's own limits (ADR-0015) still apply on top.
+- **Package upgrades.** `php-soap`, `php-gmp` and `libheif-plugin-aomenc` become dependencies of the hostashi package. The versioned Imagick and the new packages of the sury.org versions cannot be: an upgrade runs the installer without apt (ADR-0050), so it starts `hostashi-php-extensions.service` (`php-install extensions`) in the background, whose `apt-get` waits for dpkg's lock, the same pattern as `hostashi-runtimes-install.service` (ADR-0077). Until it has run, sites on a version without Imagick keep working without it.
 - **No panel change.** No new setting, migration, agent operation, API route or `os/exec` exception.
 
 **Consequences.**

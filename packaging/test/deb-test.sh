@@ -31,7 +31,8 @@ version=$(dpkg-deb -f "$deb" Version)
 # Every package the installer installs (the *_PKGS lists and the literal
 # apt_install calls) is a dependency, so a run with --no-apt from the
 # package's maintainer scripts finds them. quota is only recommended
-# (--no-quota); phpredis is versioned and installed by the installer.
+# (--no-quota); phpredis and Imagick are versioned and installed by the
+# installer.
 deps=$(dpkg-deb -f "$deb" Depends | tr ',' '\n' | sed 's/^ *//; s/ .*//')
 recs=$(dpkg-deb -f "$deb" Recommends | tr ',' '\n' | sed 's/^ *//; s/ .*//')
 want=$({
