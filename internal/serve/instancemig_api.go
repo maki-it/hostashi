@@ -34,8 +34,15 @@ type InstanceMigration interface {
 	// reports whether it was frozen already; Unfreeze ends that, Frozen
 	// reads it.
 	Freeze(ctx context.Context, actor, peer string) (bool, error)
-	Unfreeze(ctx context.Context) error
+	Unfreeze(ctx context.Context) (bool, error)
 	Frozen(ctx context.Context) (bool, error)
+	// Finished reports whether this old server finished its migration.
+	Finished(ctx context.Context) (bool, error)
+	// StopBackups turns the old server's backups off and MarkFinished
+	// records that the new server took over (ADR-0094 Decision 4, step
+	// 5): the old panel stays frozen and its cron jobs pause.
+	StopBackups(ctx context.Context) error
+	MarkFinished(ctx context.Context, actor string) error
 	// Export writes the snapshot and manifest the new server reads;
 	// RemoveExport deletes them.
 	Export(ctx context.Context) (instancemig.Manifest, error)
@@ -82,6 +89,8 @@ type RPCInstanceMigration struct {
 	Sites  InstanceSites
 	Files  InstanceFiles
 	Runner *InstanceRunner
+	// Backups replaces turning the backups off on Finish (tests).
+	Backups func(ctx context.Context) error
 	// PoolPaths replaces the agent's pool list for the export (tests).
 	PoolPaths func(ctx context.Context) (map[string]string, error)
 }
@@ -134,6 +143,15 @@ func (m RPCInstanceMigration) poolPaths(ctx context.Context) (map[string]string,
 	return out, nil
 }
 
+// Errors of the old server's side.
+var (
+	errFinished     = errors.New("this server finished its migration: the new server took over")
+	errFinishNotDue = errors.New("only the frozen old server of a migration finishes it, after the new server closed it")
+	// errFinishCron: the old server finished, but its cron jobs did not
+	// all go out paused.
+	errFinishCron = errors.New("the cron jobs were not all paused")
+)
+
 // errFreezeTarget: the new server of an open migration is no old server.
 var errFreezeTarget = errors.New("this server is the new server of an open instance migration; close or cancel that first")
 
@@ -148,6 +166,10 @@ func (m RPCInstanceMigration) Freeze(ctx context.Context, actor, peer string) (b
 		return false, errFreezeTarget
 	}
 
+	if st.Role == store.InstanceSource && st.State == store.InstanceFinished {
+		return false, errFinished
+	}
+
 	if st.Role == store.InstanceSource && st.State == store.InstanceFrozen {
 		return true, nil
 	}
@@ -157,21 +179,78 @@ func (m RPCInstanceMigration) Freeze(ctx context.Context, actor, peer string) (b
 	return false, m.Panel.SetInstanceMigrationState(ctx, row, time.Now())
 }
 
-// Unfreeze implements InstanceMigration: only the old server's row goes.
-func (m RPCInstanceMigration) Unfreeze(ctx context.Context) error {
+// Unfreeze implements InstanceMigration: the frozen old server's row
+// goes; it reports whether it went. A finished old server stays frozen.
+func (m RPCInstanceMigration) Unfreeze(ctx context.Context) (bool, error) {
 	st, err := m.state(ctx)
-	if err != nil || st.Role != store.InstanceSource {
-		return err
+	if err != nil || st.Role != store.InstanceSource || st.State != store.InstanceFrozen {
+		return false, err
 	}
 
-	return m.Panel.DeleteInstanceMigrationState(ctx)
+	return true, m.Panel.DeleteInstanceMigrationState(ctx)
 }
 
-// Frozen implements InstanceMigration.
+// Frozen implements InstanceMigration: frozen, or finished.
 func (m RPCInstanceMigration) Frozen(ctx context.Context) (bool, error) {
 	st, err := m.state(ctx)
 
-	return st.Role == store.InstanceSource && st.State == store.InstanceFrozen, err
+	return st.Role == store.InstanceSource && (st.State == store.InstanceFrozen || st.State == store.InstanceFinished), err
+}
+
+// Finished implements InstanceMigration.
+func (m RPCInstanceMigration) Finished(ctx context.Context) (bool, error) {
+	st, err := m.state(ctx)
+
+	return st.Role == store.InstanceSource && st.State == store.InstanceFinished, err
+}
+
+// StopBackups implements InstanceMigration: the target goes from the
+// settings, which stops the timer; the repository password and the SSH
+// key stay on the server, as with every removed target.
+func (m RPCInstanceMigration) StopBackups(ctx context.Context) error {
+	if m.Backups != nil {
+		return m.Backups(ctx)
+	}
+
+	info, err := agentapi.BackupGet.Call(ctx, m.C, agentapi.BackupGetRequest{})
+	if err != nil || info.Settings.Target == nil {
+		return err
+	}
+
+	s := info.Settings
+	s.Target = nil
+
+	_, err = agentapi.BackupSet.Call(ctx, m.C, agentapi.BackupSetRequest{Settings: s})
+
+	return err
+}
+
+// MarkFinished implements InstanceMigration. The cron jobs go out again,
+// paused now; a failure there is logged, the state is recorded anyway.
+func (m RPCInstanceMigration) MarkFinished(ctx context.Context, actor string) error {
+	st, err := m.state(ctx)
+	if err != nil {
+		return err
+	}
+
+	if st.Role != store.InstanceSource || st.State != store.InstanceFrozen {
+		return errFinishNotDue
+	}
+
+	st.State, st.Actor = store.InstanceFinished, actor
+	if err := m.Panel.SetInstanceMigrationState(ctx, st, time.Now()); err != nil {
+		return err
+	}
+
+	if m.Sites == nil {
+		return nil
+	}
+
+	if err := m.Sites.SyncCron(ctx); err != nil {
+		return fmt.Errorf("%w: %w", errFinishCron, err)
+	}
+
+	return nil
 }
 
 // RemoveExport implements InstanceMigration.
@@ -220,8 +299,10 @@ type instanceGrantRequest struct {
 type instanceGrantJSON struct {
 	agentapi.InstanceMigrationGrant
 
-	Frozen bool                  `json:"frozen"`
-	Export *instancemig.Manifest `json:"export,omitempty"`
+	Frozen bool `json:"frozen"`
+	// Finished: this old server finished its migration; it stays frozen.
+	Finished bool                  `json:"finished,omitempty"`
+	Export   *instancemig.Manifest `json:"export,omitempty"`
 }
 
 func instanceFail(log *slog.Logger, w http.ResponseWriter, err error, what string) {
@@ -240,6 +321,10 @@ func instanceFail(log *slog.Logger, w http.ResponseWriter, err error, what strin
 		writeError(w, http.StatusConflict, "busy", ae.Message)
 	case errors.Is(err, errFreezeBusy):
 		writeError(w, http.StatusConflict, "busy", err.Error())
+	case errors.Is(err, errFinished):
+		writeError(w, http.StatusConflict, "instance_finished", err.Error())
+	case errors.Is(err, errFinishNotDue):
+		writeError(w, http.StatusConflict, "finish_not_due", err.Error())
 	case errors.Is(err, errFreezeTarget):
 		writeError(w, http.StatusConflict, "instance_target", err.Error())
 	case errors.Is(err, errInstanceImported):
@@ -298,7 +383,14 @@ func registerInstanceMigration(mux *routeMux, a authn, m InstanceMigration, aud 
 			return
 		}
 
-		writeJSON(w, http.StatusOK, instanceGrantJSON{InstanceMigrationGrant: g, Frozen: frozen})
+		finished, err := m.Finished(r.Context())
+		if err != nil {
+			instanceFail(log, w, err, "read migration freeze")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, instanceGrantJSON{InstanceMigrationGrant: g, Frozen: frozen, Finished: finished})
 	}))
 
 	// The panel freezes first and waits for changes already running, so
@@ -347,7 +439,7 @@ func registerInstanceMigration(mux *routeMux, a authn, m InstanceMigration, aud 
 				return
 			}
 
-			if uerr := m.Unfreeze(ctx); uerr != nil {
+			if _, uerr := m.Unfreeze(ctx); uerr != nil {
 				log.ErrorContext(ctx, "unfreeze panel", "err", uerr)
 			}
 		}
@@ -404,6 +496,17 @@ func registerInstanceMigration(mux *routeMux, a authn, m InstanceMigration, aud 
 			return
 		}
 
+		thawed, err := m.Unfreeze(r.Context())
+		if err != nil {
+			instanceFail(log, w, err, "unfreeze panel")
+
+			return
+		}
+
+		if thawed {
+			audit(r, p.User.ID, "instance.migration.unfreeze", "")
+		}
+
 		frozen, err := m.Frozen(r.Context())
 		if err != nil {
 			instanceFail(log, w, err, "read migration freeze")
@@ -411,18 +514,65 @@ func registerInstanceMigration(mux *routeMux, a authn, m InstanceMigration, aud 
 			return
 		}
 
-		if frozen {
-			if err := m.Unfreeze(r.Context()); err != nil {
-				instanceFail(log, w, err, "unfreeze panel")
+		audit(r, p.User.ID, "instance.migration.revoke", "")
+		writeJSON(w, http.StatusOK, instanceGrantJSON{InstanceMigrationGrant: g, Frozen: frozen})
+	}))
+
+	// Finish is the old server's last step, after the new server closed
+	// the migration: no more backups or cron jobs here, the key and the
+	// dump user go, the panel stays frozen. Backups stop first: from the
+	// close on, the new server writes to the same repository.
+	mux.Op("POST /api/v1/migrations/instance/finish", openapi.Operation{
+		ID: "finishInstanceMigration", Tag: "migrations",
+		Summary: "Retire this server after the new one took over: stop its backups and cron jobs and remove the new server's access",
+		Out:     instanceGrantJSON{},
+	}, a.allow("migrations:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		frozen, err := m.Frozen(r.Context())
+		if err != nil {
+			instanceFail(log, w, err, "read migration freeze")
+
+			return
+		}
+
+		if !frozen {
+			instanceFail(log, w, errFinishNotDue, "finish migration")
+
+			return
+		}
+
+		if err := m.StopBackups(r.Context()); err != nil {
+			instanceFail(log, w, err, "stop backups")
+
+			return
+		}
+
+		g, err := m.Revoke(r.Context())
+		if err != nil {
+			instanceFail(log, w, err, "revoke migration")
+
+			return
+		}
+
+		if err := m.RemoveExport(); err != nil {
+			instanceFail(log, w, err, "remove migration export")
+
+			return
+		}
+
+		if err := m.MarkFinished(r.Context(), p.User.Username); err != nil {
+			if !errors.Is(err, errFinishCron) {
+				instanceFail(log, w, err, "finish migration")
 
 				return
 			}
 
-			audit(r, p.User.ID, "instance.migration.unfreeze", "")
+			// The state is recorded; the cron jobs go out paused with the
+			// next web sync.
+			log.ErrorContext(r.Context(), "pause cron jobs after the migration", "err", err)
 		}
 
-		audit(r, p.User.ID, "instance.migration.revoke", "")
-		writeJSON(w, http.StatusOK, instanceGrantJSON{InstanceMigrationGrant: g})
+		audit(r, p.User.ID, "instance.migration.finish", "")
+		writeJSON(w, http.StatusOK, instanceGrantJSON{InstanceMigrationGrant: g, Frozen: true, Finished: true})
 	}))
 
 	const source = "/api/v1/migrations/instance/source"

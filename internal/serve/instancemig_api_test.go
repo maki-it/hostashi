@@ -43,6 +43,8 @@ type localInstanceMigration struct {
 	sites  *fakeInstanceSites
 	files  *fakeInstanceFiles
 	runner *InstanceRunner
+
+	backupsStopped int
 }
 
 // fakeInstanceSites stands for building the imported sites.
@@ -274,7 +276,23 @@ func (l *localInstanceMigration) Freeze(ctx context.Context, actor, peer string)
 	return l.rpc().Freeze(ctx, actor, peer)
 }
 
-func (l *localInstanceMigration) Unfreeze(ctx context.Context) error { return l.rpc().Unfreeze(ctx) }
+func (l *localInstanceMigration) Unfreeze(ctx context.Context) (bool, error) {
+	return l.rpc().Unfreeze(ctx)
+}
+
+func (l *localInstanceMigration) Finished(ctx context.Context) (bool, error) {
+	return l.rpc().Finished(ctx)
+}
+
+func (l *localInstanceMigration) StopBackups(context.Context) error {
+	l.backupsStopped++
+
+	return nil
+}
+
+func (l *localInstanceMigration) MarkFinished(ctx context.Context, actor string) error {
+	return l.rpc().MarkFinished(ctx, actor)
+}
 
 func (l *localInstanceMigration) Frozen(ctx context.Context) (bool, error) {
 	return l.rpc().Frozen(ctx)

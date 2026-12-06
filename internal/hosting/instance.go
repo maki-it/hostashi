@@ -12,9 +12,10 @@ import (
 )
 
 // instanceHeld reports whether this server is the new server of an
-// instance migration that is not closed (ADR-0094). The old server stays
-// the live one until then: no certificate is requested here, and cron
-// jobs reach the agent paused. When the state cannot be read, it holds:
+// instance migration that is not closed, or the old server after it
+// finished (ADR-0094). Only the live server requests certificates and
+// runs cron jobs: here none is requested, and cron jobs reach the agent
+// paused. When the state cannot be read, it holds:
 // two servers renewing the same certificates or running the same jobs is
 // worse than a late start.
 func (s *Service) instanceHeld(ctx context.Context) bool {

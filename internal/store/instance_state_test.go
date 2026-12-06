@@ -74,6 +74,7 @@ func TestInstanceHeld(t *testing.T) {
 		{InstanceTarget, "synced", true},
 		{InstanceTarget, InstanceClosed, false},
 		{InstanceSource, InstanceFrozen, false},
+		{InstanceSource, InstanceFinished, true},
 	} {
 		if err := s.SetInstanceMigrationState(ctx, InstanceMigration{Role: c.role, State: c.state}, time.Unix(2_000_000, 0)); err != nil {
 			t.Fatal(err)
@@ -98,6 +99,7 @@ func TestInstanceIsFrozen(t *testing.T) {
 		frozen      bool
 	}{
 		{InstanceSource, InstanceFrozen, true},
+		{InstanceSource, InstanceFinished, true},
 		{InstanceSource, InstanceClosed, false},
 		{InstanceTarget, InstanceImported, false},
 		{InstanceTarget, InstanceFrozen, false},

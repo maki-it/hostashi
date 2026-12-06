@@ -8,12 +8,15 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/instancemig"
 	"github.com/maki-it/hostashi/internal/store"
 )
 
@@ -240,5 +243,78 @@ func TestInstanceMigrationFreezesPanel(t *testing.T) {
 
 	if count["instance.migration.freeze"] != 1 || count["instance.migration.unfreeze"] != 1 || count["instance.migration.allow"] != 2 {
 		t.Fatalf("audit %v", count)
+	}
+}
+
+func TestInstanceMigrationFinish(t *testing.T) {
+	e, _ := newFullAPIMux(t)
+	c := e.adminCookie(t)
+
+	const (
+		grant  = "/api/v1/migrations/instance/grant"
+		finish = "/api/v1/migrations/instance/finish"
+	)
+
+	// Only a frozen old server finishes.
+	if rec := e.do(t, reqOpts{method: "POST", path: finish, cookie: c}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"finish_not_due"`) {
+		t.Fatalf("finish unfrozen: %d %s", rec.Code, rec.Body)
+	}
+
+	rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/migrations/instance/source", cookie: c, body: `{"host":"203.0.113.7","port":22}`})
+
+	var src agentapi.InstanceSourceInfo
+	if err := json.Unmarshal(rec.Body.Bytes(), &src); err != nil {
+		t.Fatal(err)
+	}
+
+	body := `{"code":"` + src.Code + `","from":"198.51.100.4","days":3}`
+	if rec := e.do(t, reqOpts{method: "PUT", path: grant, cookie: c, body: body}); rec.Code != http.StatusOK {
+		t.Fatalf("allow: %d %s", rec.Code, rec.Body)
+	}
+
+	crons := e.instance.sites.crons
+
+	rec = e.do(t, reqOpts{method: "POST", path: finish, cookie: c})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"finished":true`) || strings.Contains(rec.Body.String(), `"active":true`) {
+		t.Fatalf("finish: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: grant, cookie: c}); !strings.Contains(rec.Body.String(), `"frozen":true`) || !strings.Contains(rec.Body.String(), `"finished":true`) {
+		t.Fatalf("grant after finish: %d %s", rec.Code, rec.Body)
+	}
+
+	if e.instance.backupsStopped != 1 || e.instance.sites.crons != crons+1 {
+		t.Fatalf("backups stopped %d, cron syncs %d", e.instance.backupsStopped, e.instance.sites.crons-crons)
+	}
+
+	if _, err := os.Stat(filepath.Join(e.instance.dir, instancemig.SnapshotFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("export after finish: %v", err)
+	}
+
+	if held, err := e.st.InstanceHeld(t.Context()); err != nil || !held {
+		t.Fatalf("held: %v %v", held, err)
+	}
+
+	// Finished stays frozen: a cancel no longer thaws, allowing again is
+	// refused, and so is a second finish.
+	if rec := e.do(t, reqOpts{method: "DELETE", path: grant, cookie: c}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"frozen":true`) {
+		t.Fatalf("revoke after finish: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites", cookie: c, body: `{}`}); !strings.Contains(rec.Body.String(), `"instance_frozen"`) {
+		t.Fatalf("change after finish: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "PUT", path: grant, cookie: c, body: body}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"instance_finished"`) {
+		t.Fatalf("allow after finish: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "POST", path: finish, cookie: c}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"finish_not_due"`) {
+		t.Fatalf("finish again: %d %s", rec.Code, rec.Body)
+	}
+
+	entries, _, err := e.st.AuditEntries(t.Context(), store.AuditFilter{Action: "instance.migration.finish"}, 0, 10)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("audit %v %v", entries, err)
 	}
 }

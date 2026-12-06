@@ -4661,6 +4661,9 @@
           "fingerprint": {
             "type": "string"
           },
+          "finished": {
+            "type": "boolean"
+          },
           "from": {
             "type": "string"
           },
@@ -18236,6 +18239,49 @@
           }
         ],
         "summary": "Read the host key the old server presents",
+        "tags": [
+          "migrations"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "migrations:write"
+      }
+    },
+    "/api/v1/migrations/instance/finish": {
+      "post": {
+        "operationId": "finishInstanceMigration",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceGrant"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "migrations:write"
+            ]
+          }
+        ],
+        "summary": "Retire this server after the new one took over: stop its backups and cron jobs and remove the new server's access",
         "tags": [
           "migrations"
         ],
