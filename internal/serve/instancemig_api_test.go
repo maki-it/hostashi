@@ -167,7 +167,7 @@ func TestInstanceMigrationOverHTTP(t *testing.T) {
 	}
 
 	if !g.Active || g.From != "198.51.100.4" || g.HostKey == "" || g.Export == nil || g.Export.Version != "1.0.0-test" ||
-		g.Expires.Sub(time.Now()) < 71*time.Hour {
+		time.Until(g.Expires) < 71*time.Hour {
 		t.Fatalf("grant %+v", g)
 	}
 
