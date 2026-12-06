@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Installs the PHP extension packages that a newer Hostashi added
+# (ADR-0019 Addendum 1) for the distribution's PHP and every version from
+# sury.org. An upgrade of the hostashi package runs the installer while
+# dpkg holds the apt lock, so the installer starts this unit without
+# waiting; apt-get waits for the lock. It runs apt and the packages'
+# maintainer scripts, so it needs root and a writable system: no
+# ProtectSystem here, as for hostashi-php-install@.service.
+
+[Unit]
+Description=Install new PHP extensions for Hostashi
+Documentation=https://github.com/maki-it/hostashi
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/hostashi/php-install extensions
+TimeoutStartSec=15min
+# No core dumps (ADR-0033).
+LimitCORE=0
+PrivateTmp=yes

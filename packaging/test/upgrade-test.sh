@@ -209,6 +209,23 @@ runtimes_installed || fail "hostashi-runtimes not installed after the upgrade"
 x grep -q '"schema": 1' /usr/share/hostashi/runtimes.json || fail "runtimes.json content"
 health || fail "panel not up after hostashi-runtimes"
 
+step "the upgrade installs Imagick after dpkg (ADR-0019 Addendum 1)"
+# soap, gmp and the AVIF encoder are dependencies of the package; the
+# versioned Imagick comes from hostashi-php-extensions.service, which the
+# upgrade started and which waits for dpkg's lock.
+pv=$(x dpkg-query -W -f '${Depends}' php-fpm | grep -oE 'php[0-9]+\.[0-9]+-fpm' | head -n1 | sed -e 's/^php//' -e 's/-fpm$//')
+for p in php-soap php-gmp libheif-plugin-aomenc; do
+  [ "$(x dpkg-query -W -f '${Status}' "$p" 2>/dev/null)" = "install ok installed" ] || fail "$p not installed with the package"
+done
+imagick=no
+for _ in $(seq 1 90); do
+  [ "$(x dpkg-query -W -f '${Status}' "php$pv-imagick" 2>/dev/null)" = "install ok installed" ] && { imagick=yes; break; }
+  sleep 2
+done
+[ "$imagick" = yes ] || { x journalctl --no-pager -u hostashi-php-extensions -n 30 >&2 || true; fail "php$pv-imagick not installed after the upgrade"; }
+x test -f /usr/share/ImageMagick-7/policy.xml || fail "no ImageMagick policy after the upgrade"
+x php -r 'exit(extension_loaded("imagick") ? 0 : 1);' || fail "imagick not loaded after the upgrade"
+
 step "install.sh upgrade brings a missing hostashi-runtimes back"
 x env DEBIAN_FRONTEND=noninteractive apt-get remove -y -qq hostashi-runtimes >/dev/null 2>&1 || fail "remove hostashi-runtimes"
 out=$(x /usr/share/hostashi/install.sh upgrade 2>&1) || { echo "$out" >&2; fail "install.sh upgrade"; }

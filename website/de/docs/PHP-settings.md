@@ -2,7 +2,7 @@
 tags:
   - PHP
   - Leistung
-source_hash: 35f0f9a17c33
+source_hash: 59fac5c97274
 ---
 
 # PHP-Einstellungen
@@ -47,6 +47,22 @@ Die Werte sind Standardwerte für die Site. Die eigene `.user.ini` der Site oder
 - Das Speicherlimit der Site (im Tab **Betrieb › Limits**) deckelt alle ihre PHP-Prozesse zusammen, egal was `memory_limit` sagt. Das Formular warnt, wenn `memory_limit` mal die PHP-Worker der Site mehr als dieses Limit ist. Es speichert trotzdem: Selten brauchen alle Worker gleichzeitig ihr Maximum.
 
 Ein Server-Snippet im Tab **Betrieb › nginx**, das selbst `client_max_body_size` oder `fastcgi_read_timeout` setzt, gewinnt gegen diese Werte.
+
+## PHP-Erweiterungen {#php-extensions}
+
+Jede PHP-Version auf dem Server hat dieselben Erweiterungen: `mysqli` und `pdo_mysql`, `curl`, `gd`, `imagick`, `mbstring`, `xml`, `zip`, `intl`, `bcmath`, `soap`, `gmp`, `redis` (für den [Objekt-Cache](Object-cache.md)), `opcache`, `exif`, `fileinfo` und `sodium`. Erweiterungen lassen sich nicht pro Site hinzufügen oder entfernen.
+
+Für die zusätzlichen PHP-Versionen kommen `imagick` und `redis` von sury.org. sury.org baut sie erst einige Zeit nach einer neuen PHP-Version. Bis dahin laufen Sites auf dieser Version ohne sie.
+
+### Imagick {#imagick}
+
+Imagick nutzt ImageMagick, das von Besuchern hochgeladene Bilder liest. ImageMagick hatte schon viele Sicherheitslücken, deshalb beschränkt Hostashi es auf die Bildformate des Webs:
+
+- **Erlaubt:** JPEG, PNG, GIF, WebP, AVIF und HEIC/HEIF.
+- **Gesperrt:** SVG, PDF, PostScript/EPS, MVG, MSL, Text und alle anderen Formate. ImageMagick darf keine anderen Programme wie Ghostscript starten.
+- **Grenzen pro PHP-Prozess:** 256 MiB Speicher, 1 GiB temporärer Plattenplatz, 128 Megapixel und 16.000 Pixel pro Seite. Die Limits der Site gelten zusätzlich.
+
+Ein Plugin, das über Imagick ein gesperrtes Format will, etwa PDF-Vorschaubilder oder SVG, bekommt einen Fehler. WordPress nimmt dann GD oder lässt den Schritt aus. Die Richtlinie liegt in `/usr/share/ImageMagick-7/policy.xml`. Der Installer schreibt sie bei jedem Lauf neu, lokale Änderungen bleiben also nicht.
 
 ## Sites von CloudPanel {#sites-from-cloudpanel}
 

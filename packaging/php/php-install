@@ -15,6 +15,13 @@
 #                                    with a running site pool are refused
 #   php-install update               apt-get update, waiting out sury.org's
 #                                    CDN (also used by install.sh)
+#   php-install missing              read-only: print the extension packages
+#                                    that the default and every recorded
+#                                    version lack (exit 0 either way)
+#   php-install extensions           install them: after an upgrade of the
+#                                    hostashi package added extensions,
+#                                    which runs without apt (ADR-0019
+#                                    Addendum 1); hostashi-php-extensions.service
 #
 # The distribution's PHP stays the default and stays on the distribution's
 # packages: the pin of Spike S10 gives sury.org priority 100, and 600 only
@@ -141,11 +148,18 @@ php_extra() {
   done
 }
 
-php_pkgs() { local e; for e in fpm cli mysql curl gd mbstring xml zip intl bcmath; do echo "php$1-$e"; done; }
-# phpredis for the object cache (ADR-0045) is installed where apt has it:
-# sury.org builds it for a new PHP version only some time after the release
-# (php8.6-redis is missing at the time of writing).
-redis_pkg() { echo "php$1-redis"; }
+php_pkgs() { local e; for e in fpm cli mysql curl gd mbstring xml zip intl bcmath soap gmp; do echo "php$1-$e"; done; }
+# phpredis for the object cache (ADR-0045) and Imagick (ADR-0019 Addendum
+# 1) are installed where apt has them: sury.org builds them for a new PHP
+# version only some time after the release (php8.6-redis was missing for
+# weeks). install.sh keeps ImageMagick's policy for Imagick.
+opt_pkgs() { local e; for e in redis imagick; do echo "php$1-$e"; done; }
+opt_note() {
+  case "$1" in
+    *-redis) echo "sites on PHP $2 cannot use the object cache";;
+    *) echo "sites on PHP $2 have no ${1##*-} extension";;
+  esac
+}
 has_candidate() { local c; c=$(apt-cache policy "$1" 2>/dev/null | awk '$1 == "Candidate:" { print $2 }'); [ -n "$c" ] && [ "$c" != "(none)" ]; }
 
 sury_source() {
@@ -220,10 +234,16 @@ check() {
   sury_source | matches "$SURY_SOURCE" 644 || { echo "the sury.org source differs"; return 1; }
   sury_pin "$@" | matches "$SURY_PIN" 644 || { echo "the sury.org pin differs"; return 1; }
   for v in "$@"; do
-    for p in $(php_pkgs "$v"); do pkg_installed "$p" || { echo "$p is not installed"; return 1; }; done
-    p=$(redis_pkg "$v")
-    pkg_installed "$p" || ! has_candidate "$p" || { echo "$p is not installed"; return 1; }
     grep -qx "$v" "$PHP_STATE" 2>/dev/null || { echo "PHP $v is not recorded"; return 1; }
+    # During an upgrade of the hostashi package (no apt), packages a newer
+    # Hostashi adds to a recorded version come later, from
+    # hostashi-php-extensions.service (install.sh starts it).
+    [ "${HOSTASHI_NO_APT:-}" != yes ] || pkg_installed "php$v-fpm" || { echo "php$v-fpm is not installed"; return 1; }
+    [ "${HOSTASHI_NO_APT:-}" != yes ] || continue
+    for p in $(php_pkgs "$v"); do pkg_installed "$p" || { echo "$p is not installed"; return 1; }; done
+    for p in $(opt_pkgs "$v"); do
+      pkg_installed "$p" || ! has_candidate "$p" || { echo "$p is not installed"; return 1; }
+    done
   done
   if [ -d /run/systemd/system ]; then
     for u in $(package_units); do
@@ -233,7 +253,7 @@ check() {
 }
 
 install_versions() {
-  local v u tmp why extra pkgs=()
+  local v p u tmp why extra pkgs=()
   extra=$(php_extra "$@")
   [ -n "$extra" ] || { say "nothing to install: the versions are the distribution's default"; return 0; }
   no_apt "installing PHP $extra" || return 1
@@ -265,11 +285,13 @@ install_versions() {
   apt_update || return 1
   for v in "$@"; do
     mapfile -t -O "${#pkgs[@]}" pkgs < <(php_pkgs "$v")
-    if has_candidate "$(redis_pkg "$v")"; then
-      pkgs+=("$(redis_pkg "$v")")
-    else
-      say "NOTE: $(redis_pkg "$v") is not available yet: sites on PHP $v cannot use the object cache"
-    fi
+    for p in $(opt_pkgs "$v"); do
+      if has_candidate "$p"; then
+        pkgs+=("$p")
+      else
+        say "NOTE: $p is not available yet: $(opt_note "$p" "$v")"
+      fi
+    done
   done
   say "installing PHP $*"
   apt-get install "${APT_OPTS[@]}" "${pkgs[@]}" || return 1
@@ -280,6 +302,41 @@ install_versions() {
   install -d -m 0700 -o root -g root "$STATE_DIR" || return 1
   printf '%s\n' "$@" | put "$PHP_STATE" 0600 || return 1
   say "done: PHP $* installed"
+}
+
+# missing_pkgs prints the packages that the distribution's default (its
+# versioned optional extensions; install.sh installs the rest) and every
+# recorded version lack: required ones always, optional ones where apt has
+# them.
+missing_pkgs() {
+  local def v p
+  def=$(php_default) || def=""
+  if [ -n "$def" ]; then
+    for p in $(opt_pkgs "$def"); do pkg_installed "$p" || ! has_candidate "$p" || echo "$p"; done
+  fi
+  for v in $(php_extra); do
+    for p in $(php_pkgs "$v"); do pkg_installed "$p" || echo "$p"; done
+    for p in $(opt_pkgs "$v"); do pkg_installed "$p" || ! has_candidate "$p" || echo "$p"; done
+  done
+}
+
+# install_missing installs what missing_pkgs prints. apt-get waits for the
+# dpkg lock, so the unit can start while dpkg still upgrades hostashi.
+install_missing() {
+  local u pkgs=()
+  mapfile -t pkgs < <(missing_pkgs)
+  [ "${#pkgs[@]}" -gt 0 ] || { say "nothing to install"; return 0; }
+  no_apt "installing ${pkgs[*]}" || return 1
+  apt_update || return 1
+  # The lists may be newer now: install what apt offers.
+  mapfile -t pkgs < <(missing_pkgs)
+  [ "${#pkgs[@]}" -gt 0 ] || { say "nothing to install"; return 0; }
+  say "installing ${pkgs[*]}"
+  apt-get install "${APT_OPTS[@]}" "${pkgs[@]}" || return 1
+  if [ -d /run/systemd/system ]; then
+    for u in $(package_units); do systemctl disable --now "$u" || return 1; done
+  fi
+  say "done: ${pkgs[*]} installed"
 }
 
 # site_pools VERSION prints the running site pools of a version: the
@@ -316,7 +373,7 @@ remove_version() {
   say "done: PHP $v removed"
 }
 
-usage() { echo "usage: $0 check [VERSION...] | install VERSION... | remove VERSION | update" >&2; exit 64; }
+usage() { echo "usage: $0 check [VERSION...] | install VERSION... | remove VERSION | update | missing | extensions" >&2; exit 64; }
 
 main() {
   local cmd=${1:-} v
@@ -335,6 +392,13 @@ main() {
     update)
       [ $# = 0 ] || usage
       apt_update;;
+    missing)
+      [ $# = 0 ] || usage
+      missing_pkgs;;
+    extensions)
+      [ $# = 0 ] || usage
+      [ "$(id -u)" = 0 ] || { echo "php-install: must run as root" >&2; exit 1; }
+      install_missing;;
     *) usage;;
   esac
 }

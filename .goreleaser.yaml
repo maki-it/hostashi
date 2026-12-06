@@ -85,12 +85,15 @@ nfpms:
     # Every package the installer installs on every server (packaging/test/
     # deb-test.sh checks the list against install.sh), so that a package
     # upgrade can run the installer with --no-apt (ADR-0050). Not here:
-    # phpredis (its name carries the PHP version of the distribution, the
-    # installer picks it) and quota (only with disk quota, --no-quota).
+    # phpredis and Imagick (their names carry the PHP version of the
+    # distribution; the installer picks them, after a package upgrade
+    # through hostashi-php-extensions.service) and quota (only with disk
+    # quota, --no-quota).
     dependencies:
       - adduser
       - dbus
       - fail2ban
+      - libheif-plugin-aomenc
       - libnginx-mod-http-brotli-filter
       - libnginx-mod-http-brotli-static
       - locales
@@ -105,9 +108,11 @@ nfpms:
       - php-curl
       - php-fpm
       - php-gd
+      - php-gmp
       - php-intl
       - php-mbstring
       - php-mysql
+      - php-soap
       - php-xml
       - php-zip
       - python3-systemd

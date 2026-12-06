@@ -607,17 +607,27 @@ chk_nginx() {
 do_nginx() { apt_install "${NGINX_PKGS[@]}"; }
 
 # PHP from the distribution (Debian 13: 8.4, Ubuntu 26.04: 8.5) with the
-# extensions of spike S5, and phpredis for the object cache (ADR-0045). The
-# agent runs one FPM master per site.
-PHP_PKGS=(php-fpm php-cli php-mysql php-curl php-gd php-mbstring php-xml php-zip php-intl php-bcmath)
-# phpredis by its versioned name: sury.org's php<version>-redis provide
-# php-redis and make apt remove the distribution's php-redis, while
-# php<distro version>-redis stays (ADR-0036).
-distro_php_redis() {
+# extensions of spike S5, SOAP and GMP (ADR-0019 Addendum 1), phpredis for
+# the object cache (ADR-0045) and Imagick. libheif-plugin-aomenc lets
+# ImageMagick write AVIF, which WordPress uses when the editor supports it.
+# The agent runs one FPM master per site.
+PHP_PKGS=(php-fpm php-cli php-mysql php-curl php-gd php-mbstring php-xml php-zip php-intl php-bcmath php-soap php-gmp libheif-plugin-aomenc)
+# Extensions by their versioned name: sury.org's php<version>-redis and
+# php<version>-imagick provide php-redis and php-imagick and make apt
+# remove the distribution's metapackages, while php<distro version>-<ext>
+# stays (ADR-0036).
+PHP_VERSIONED_EXTS=(redis imagick)
+distro_php_ext() {
   local dep
   dep=$(dpkg-query -W -f='${Depends}' php-fpm 2>/dev/null) || return 1
-  case "$dep" in php[0-9].[0-9]-fpm) dep=${dep#php}; echo "php${dep%-fpm}-redis";; *) return 1;; esac
+  case "$dep" in php[0-9].[0-9]-fpm) dep=${dep#php}; echo "php${dep%-fpm}-$1";; *) return 1;; esac
 }
+# ImageMagick's policy for Imagick (ADR-0019 Addendum 1): only the image
+# formats web apps need, no delegates, lower resource limits. ImageMagick
+# applies every policy.xml on its path; this one is not a conffile, so
+# security updates of ImageMagick never stop at a conffile prompt.
+IM_POLICY_SRC=${HOSTASHI_PHP_SRC:-$HERE/php}/imagemagick-policy.xml
+IM_POLICY=/usr/share/ImageMagick-7/policy.xml
 # Every version the agent may run a site on (agentapi.PHPVersions); a unit
 # template is installed for each, whether the version is installed or not.
 PHP_VERSIONS=(7.4 8.1 8.2 8.3 8.4 8.5 8.6)
@@ -634,8 +644,12 @@ distro_fpm_units() {
 chk_php() {
   local p u
   for p in "${PHP_PKGS[@]}"; do pkg_installed "$p" || { echo "$p not installed"; return 1; }; done
-  p=$(distro_php_redis) || { echo "cannot tell the PHP version of php-fpm"; return 1; }
-  pkg_installed "$p" || { echo "$p not installed"; return 1; }
+  # With --no-apt (a package upgrade) php_later installs them afterwards.
+  for u in "${PHP_VERSIONED_EXTS[@]}"; do
+    p=$(distro_php_ext "$u") || { echo "cannot tell the PHP version of php-fpm"; return 1; }
+    pkg_installed "$p" || [ "$NO_APT" = yes ] || { echo "$p not installed"; return 1; }
+  done
+  file_matches "$IM_POLICY" 0644 root:root <"$IM_POLICY_SRC" || { echo "$IM_POLICY differs"; return 1; }
   for u in $(distro_fpm_units); do
     [ "$(systemctl is-enabled "$u" 2>/dev/null)" != enabled ] || { echo "$u is enabled"; return 1; }
     [ "$(systemctl is-active "$u" 2>/dev/null)" != active ] || { echo "$u is running"; return 1; }
@@ -644,8 +658,15 @@ chk_php() {
 do_php() {
   apt_install "${PHP_PKGS[@]}" || return 1
   local u r
-  r=$(distro_php_redis) || return 1
-  apt_install "$r" || return 1
+  for u in "${PHP_VERSIONED_EXTS[@]}"; do
+    r=$(distro_php_ext "$u") || return 1
+    pkg_installed "$r" || [ "$NO_APT" = no ] || continue
+    apt_install "$r" || return 1
+  done
+  # The directory comes with ImageMagick, which php_later may install only
+  # after this run.
+  install -d -m 0755 -o root -g root "${IM_POLICY%/*}" || return 1
+  write_file "$IM_POLICY" 0644 root:root <"$IM_POLICY_SRC"; [ $? -le 1 ] || return 1
   for u in $(distro_fpm_units); do
     systemctl disable --now "$u" >>"$LOG" 2>&1 || return 1
   done
@@ -662,6 +683,7 @@ PHP_INSTALL_SRC=${HOSTASHI_PHP_SRC:-$HERE/php}/php-install
 PHP_INSTALL_BIN=/usr/local/lib/hostashi/php-install
 PHP_INSTALL_UNIT=hostashi-php-install@.service
 PHP_REMOVE_UNIT=hostashi-php-remove@.service
+PHP_EXT_UNIT=hostashi-php-extensions.service
 PHP_INSTALL_LOGS=/var/lib/hostashi-agent/php-install
 
 php_allowed() { local v; for v in "${PHP_VERSIONS[@]}"; do [ "$v" = "$1" ] && return 0; done; return 1; }
@@ -674,11 +696,12 @@ chk_phpversions() {
   file_matches "$PHP_INSTALL_BIN" 0755 root:root <"$PHP_INSTALL_SRC" || { echo "php-install differs"; return 1; }
   file_matches "/etc/systemd/system/$PHP_INSTALL_UNIT" 0644 root:root <"$UNIT_DIR/$PHP_INSTALL_UNIT" || { echo "$PHP_INSTALL_UNIT differs"; return 1; }
   file_matches "/etc/systemd/system/$PHP_REMOVE_UNIT" 0644 root:root <"$UNIT_DIR/$PHP_REMOVE_UNIT" || { echo "$PHP_REMOVE_UNIT differs"; return 1; }
+  file_matches "/etc/systemd/system/$PHP_EXT_UNIT" 0644 root:root <"$UNIT_DIR/$PHP_EXT_UNIT" || { echo "$PHP_EXT_UNIT differs"; return 1; }
   # shellcheck disable=SC2046 # one version per word
   why=$(HOSTASHI_STATE_DIR=$STATE_DIR HOSTASHI_OS_RELEASE=$OS_RELEASE "$PHP_INSTALL_SRC" check $(php_requested)) || { echo "$why"; return 1; }
 }
 do_phpversions() {
-  local rc rc2
+  local rc rc2 rc3
   install -d -m 0755 -o root -g root "${PHP_INSTALL_BIN%/*}" || return 1
   install -d -m 0700 -o root -g root "$PHP_INSTALL_LOGS" || return 1
   write_file "$PHP_INSTALL_BIN" 0755 root:root <"$PHP_INSTALL_SRC"; [ $? -le 1 ] || return 1
@@ -686,7 +709,9 @@ do_phpversions() {
   [ "$rc" -le 1 ] || return 1
   write_file "/etc/systemd/system/$PHP_REMOVE_UNIT" 0644 root:root <"$UNIT_DIR/$PHP_REMOVE_UNIT"; rc2=$?
   [ "$rc2" -le 1 ] || return 1
-  if [ "$rc" = 0 ] || [ "$rc2" = 0 ]; then systemctl daemon-reload >>"$LOG" 2>&1 || return 1; fi
+  write_file "/etc/systemd/system/$PHP_EXT_UNIT" 0644 root:root <"$UNIT_DIR/$PHP_EXT_UNIT"; rc3=$?
+  [ "$rc3" -le 1 ] || return 1
+  if [ "$rc" = 0 ] || [ "$rc2" = 0 ] || [ "$rc3" = 0 ]; then systemctl daemon-reload >>"$LOG" 2>&1 || return 1; fi
   # shellcheck disable=SC2046 # one version per word
   if ! HOSTASHI_STATE_DIR=$STATE_DIR HOSTASHI_OS_RELEASE=$OS_RELEASE "$PHP_INSTALL_BIN" check $(php_requested) >/dev/null; then
     [ -n "$PHP_REQUEST" ] || set -- $(cat "$STATE_DIR/php-versions" 2>/dev/null)
@@ -1396,6 +1421,25 @@ do_runtimes() {
   [ "$NO_APT" = yes ] || apt_install hostashi-runtimes
 }
 
+# php_later starts PHP_EXT_UNIT without waiting for it when apt was not
+# allowed (an upgrade of the hostashi package) and PHP extension packages
+# are missing that this Hostashi added (ADR-0019 Addendum 1): Imagick for
+# the distribution's PHP, new packages for the versions from sury.org. Its
+# apt-get waits for the lock that dpkg holds. The steps pass with
+# --no-apt, so this runs after them, on every upgrade until nothing is
+# missing.
+php_later() {
+  local miss
+  [ "$NO_APT" = yes ] && [ -x "$PHP_INSTALL_BIN" ] && [ -f "/etc/systemd/system/$PHP_EXT_UNIT" ] || return 0
+  miss=$(HOSTASHI_STATE_DIR=$STATE_DIR "$PHP_INSTALL_BIN" missing 2>/dev/null)
+  [ -n "$miss" ] || return 0
+  if systemctl start --no-block "$PHP_EXT_UNIT" >>"$LOG" 2>&1; then
+    echo "PHP extensions: installing $(tr '\n' ' ' <<<"$miss")in the background (journalctl -u $PHP_EXT_UNIT)"
+  else
+    log "WARNING: could not start $PHP_EXT_UNIT; run it once apt is done: systemctl start $PHP_EXT_UNIT"
+  fi
+}
+
 php_unit() { sed "s/@VERSION@/$1/g" "$UNIT_DIR/hostashi-php@.service"; }
 php_socket() { sed "s/@VERSION@/$1/g" "$UNIT_DIR/hostashi-php@.socket"; }
 
@@ -2055,6 +2099,7 @@ main() {
 
   if [ $CHANGES -eq 0 ]; then echo "Nothing to do. (changes=0)"; else echo "Done. changes=$CHANGES"; fi
   runtimes_later
+  php_later
   quota_detect
   case "$QUOTA" in
     pending) echo "REBOOT REQUIRED: disk quota is prepared and becomes active after one reboot. Re-run the installer afterwards to check it.";;

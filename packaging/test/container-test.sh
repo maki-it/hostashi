@@ -378,6 +378,31 @@ for l in de_DE.utf8 fr_FR.utf8; do
   grep -qxF "$l" <<<"$have" || fail "locale $l missing after the run: $have"
 done
 
+step "Imagick reads only web image formats (ADR-0019 Addendum 1)"
+expect_mode /usr/share/ImageMagick-7/policy.xml "644 root:root"
+# shellcheck disable=SC2016 # PHP code
+x php -r 'foreach (["soap", "gmp", "imagick"] as $e) { extension_loaded($e) || exit(1); }' || fail "soap, gmp or imagick missing in the distribution's PHP"
+# shellcheck disable=SC2016 # PHP code
+got=$(x php -r '
+$r = [];
+foreach (["PNG", "JPEG", "GIF", "WEBP", "AVIF", "SVG", "MVG", "MSL", "PS", "PDF", "TXT", "HTML"] as $f) {
+  try {
+    $i = new Imagick(); $i->newImage(8, 8, "red"); $i->setImageFormat($f);
+    $j = new Imagick(); $j->readImageBlob($i->getImageBlob()); $r[] = "$f:ok";
+  } catch (Throwable $e) { $r[] = "$f:no"; }
+}
+try { (new Imagick())->readImage("@/etc/passwd"); $r[] = "at:ok"; } catch (Throwable $e) { $r[] = "at:no"; }
+try { new Imagick("text:/etc/passwd"); $r[] = "text:ok"; } catch (Throwable $e) { $r[] = "text:no"; }
+$r[] = "mem:" . Imagick::getResourceLimit(Imagick::RESOURCETYPE_MEMORY);
+echo implode(" ", $r);' 2>/dev/null)
+[ "$got" = "PNG:ok JPEG:ok GIF:ok WEBP:ok AVIF:ok SVG:no MVG:no MSL:no PS:no PDF:no TXT:no HTML:no at:no text:no mem:268435456" ] || fail "Imagick policy: $got"
+# A changed policy comes back with the next run.
+x sed -i 's/256MiB/4GiB/' /usr/share/ImageMagick-7/policy.xml
+out=$(x /opt/hostashi/install.sh plan --binary /opt/hostashi/hostashi --no-firewall --panel-domain panel.example.com 2>&1) || true
+grep -qE '^  \[change\]  php: /usr/share/ImageMagick-7/policy.xml differs' <<<"$out" || fail "plan does not see the changed policy: $out"
+x /opt/hostashi/install.sh apply --yes --binary /opt/hostashi/hostashi --no-firewall --panel-domain panel.example.com >/dev/null 2>&1 || fail "apply after changing the policy"
+x grep -q '"256MiB"' /usr/share/ImageMagick-7/policy.xml || fail "the policy was not restored"
+
 step "services and restarts (ADR-0052)"
 svc=$(x /usr/bin/hostashi service list)
 echo "$svc"
@@ -2881,7 +2906,7 @@ for v in 7.4 8.1 8.2 "$def"; do x grep -q "\"installed\":\\[[^]]*\"$v\"" /tmp/ap
 [ "$(api POST /api/v1/sites '{"name":"legacy","php":"7.4","domains":["legacy.example.com"]}')" = 201 ] || fail "create 7.4 site: $(x cat /tmp/api.out)"
 xi runuser -u legacy -- sh -c 'cat >/home/legacy/htdocs/index.php' <<'PHP'
 <?php
-echo "php ", PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION, " ", json_encode(["ok" => extension_loaded("mysqli") && extension_loaded("gd") && extension_loaded("intl")]);
+echo "php ", PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION, " ", json_encode(["ok" => extension_loaded("mysqli") && extension_loaded("gd") && extension_loaded("intl") && extension_loaded("soap") && extension_loaded("gmp") && extension_loaded("imagick")]);
 PHP
 for v in 7.4 8.1 "$def"; do
   [ "$(api PUT /api/v1/sites/legacy/php "{\"php\":\"$v\"}")" = 200 ] || fail "switch to $v: $(x cat /tmp/api.out)"
@@ -2918,11 +2943,12 @@ x grep -q '"repository":true' /tmp/api.out || fail "sury.org not reported: $(x c
 [ "$(api GET /api/v1/php/versions)" = 200 ] || fail "php versions: $(x cat /tmp/api.out)"
 x grep -q "\"installed\":\\[[^]]*\"$NEWEST\"" /tmp/api.out || fail "PHP $NEWEST not installed: $(x cat /tmp/api.out)"
 [ "$(api POST /api/v1/php/install "{\"version\":\"$NEWEST\"}")" = 409 ] || fail "second install of $NEWEST: $(x cat /tmp/api.out)"
-# The newest version runs a site with the same extensions.
+# The newest version runs a site with the same extensions; Imagick only
+# where sury.org has built it already (ADR-0019 Addendum 1).
 [ "$(api POST /api/v1/sites "{\"name\":\"next\",\"php\":\"$NEWEST\",\"domains\":[\"next.example.com\"]}")" = 201 ] || fail "create $NEWEST site: $(x cat /tmp/api.out)"
 xi runuser -u next -- sh -c 'cat >/home/next/htdocs/index.php' <<'PHP'
 <?php
-echo "php ", PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION, " ", json_encode(["ok" => extension_loaded("mysqli") && extension_loaded("gd") && extension_loaded("intl")]);
+echo "php ", PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION, " ", json_encode(["ok" => extension_loaded("mysqli") && extension_loaded("gd") && extension_loaded("intl") && extension_loaded("soap") && extension_loaded("gmp")]);
 PHP
 x systemctl is-active --quiet "hostashi-php-$NEWEST@next.service" || fail "PHP $NEWEST unit of the site not running"
 exposure "hostashi-php-$NEWEST@next.service" 3.0

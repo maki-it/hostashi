@@ -62,3 +62,45 @@ Rules:
 1. ~~Which versions are offered?~~ Decided (Kim, 2026-11-18, adjusted after Spike S10): PHP 8.3, 8.4 and 8.5 as standard, 8.2 (security support ends 2026-12-31), 8.1 and 7.4 as legacy on explicit request, 8.0 and older not offered. Checked on 2026-11-18 against `php.net/supported-versions.php` [V] (Spike S10): 8.2 gets security fixes only until 2026-12-31, 8.3 until 2027-12-31, 8.4 until 2028-12-31, 8.5 until 2029-12-31; 8.1 and older are end of life. Kim agreed (2026-11-18): 8.2 is legacy from the start. Added (Kim, 2026-11-20): PHP 8.6 as standard, released 2026-11-19, active support until 2028-12-31, security fixes until 2030-12-31 [V: php.net]; sury.org ships the fixed package set for trixie and resolute [V: package index, 2026-11-20].
 2. ~~All PHP from sury.org once enabled, or pin the default version to the distribution?~~ Answered by Spike S10: pin as above. Open: the distribution PHP running with sury.org's `php-common` is verified at configuration level only, not under real traffic [U].
 3. Is a PHP version also needed for the CLI per site (cron, SSH)? Probably yes, via the site's FPM version [A].
+
+## Addendum 1: Imagick, SOAP and GMP for every PHP version (Kim's request, 2026-12-06)
+
+**Status:** Accepted (Kim, 2026-12-06). **Date drafted:** 2026-12-06. **Decides:** Kim. **Related:** ADR-0036 (PHP versions from the panel), ADR-0045 (phpredis), ADR-0015 (limits per site), ADR-0033 (hardening).
+
+**Context.**
+
+- Every PHP version gets `fpm, cli, mysql, curl, gd, mbstring, xml, zip, intl, bcmath`, plus `redis` (ADR-0045); the distribution's version also has `pgsql` for the database tool (ADR-0051) [V: `packaging/install.sh`, `packaging/php/php-install`]. `opcache`, `exif`, `fileinfo`, `sodium`, `iconv` and `pdo` come with `php<version>-common` and `php<version>-fpm` [V: Debian 13 package index, 2026-12-06].
+- Kim asked for Imagick next to GD (2026-12-06). WordPress's Site Health recommends it, and TYPO3 and Nextcloud use it [A]. Kim agreed to add SOAP and GMP too, and to leave APCu out until someone asks for it [V: Kim, thread, 2026-12-06].
+- Availability, checked in the package indexes on 2026-12-06 [V]: Debian 13 has `php8.4-imagick` 3.8.0, Ubuntu 26.04 (universe) has `php8.5-imagick` 3.8.0, and sury.org has `php7.4-imagick` to `php8.6-imagick` 3.8.1 for `trixie` and `resolute`. All of them link the distribution's ImageMagick 7 (`libmagickcore-7.q16-10`: Debian 7.1.1.43+dfsg1-1+deb13u14, Ubuntu 7.1.2.18). sury.org does not ship ImageMagick itself. `php<version>-soap` and `php<version>-gmp` are built from PHP's own source, like `gd`.
+- sury.org's `php<version>-imagick` provides `php-imagick` and breaks the distribution's `php-imagick` older than 3.8.1, the same way as `php<version>-redis` [V: package index]. So the distribution's version is installed by its versioned name.
+- **ImageMagick's risk.** ImageMagick parses many formats, some of them through interpreters (MVG, MSL, SVG, PostScript via Ghostscript), and has a long CVE history, including remote code execution through crafted images ("ImageTragick", CVE-2016-3714) [V: public CVE record]. A site that runs Imagick on an uploaded file parses data from visitors. Debian's `/etc/ImageMagick-7/policy.xml` only blocks the URL/HTTP(S) coders and `@` file lists and sets resource limits [V: package `imagemagick-7-common`]. Without Ghostscript, PDF/PS fail anyway; in a test the default policy let a crafted HTML conversion crash PHP with "double free or corruption" [V: Debian 13 container, 2026-12-06].
+- ImageMagick 7 reads `policy.xml` from every configuration path, `/etc/ImageMagick-7/` and `/usr/share/ImageMagick-7/` among them, and applies all of them [V: `magick -list policy`, Debian 13 and Ubuntu 26.04 containers]. `/usr/share/ImageMagick-7/policy.xml` is not part of any package. `/etc/ImageMagick-7/policy.xml` is a conffile: a changed copy makes dpkg ask on updates, and `unattended-upgrades` skips a package with a conffile prompt [U: unattended-upgrades documentation], which would hold back ImageMagick's security updates.
+- WordPress creates AVIF sub-sizes when the image editor supports AVIF. Decoding comes with `libheif1`; encoding needs `libheif-plugin-aomenc`, a recommendation that `--no-install-recommends` leaves out [V: container test, both distributions].
+
+**Options.**
+
+| Option | Pro | Contra |
+|---|---|---|
+| **A. Imagick, SOAP and GMP for every version, with a strict policy of our own in `/usr/share/ImageMagick-7/policy.xml`** | Applies to FPM, cron, WP-CLI and SSH alike; no conffile change, so security updates keep flowing; the distribution's policy stays and only adds restrictions | One more file the installer keeps; formats outside the allowlist fail, also for site code that wants them |
+| B. The same, but edit `/etc/ImageMagick-7/policy.xml` | Where admins look first | Conffile prompt on updates; `unattended-upgrades` would hold ImageMagick updates back |
+| C. Point `MAGICK_CONFIGURE_PATH` at our policy in each pool and unit | No file below `/usr/share` | Needs to be set in FPM pools, cron, WP-CLI, deploy and SSH separately; easy to miss one |
+| D. Imagick without our own policy | Least work | Parses every format ImageMagick knows from visitor uploads |
+| E. No Imagick | No new attack surface | WordPress and other apps fall back to GD; Kim's request not met |
+
+**Decision: A.**
+
+- **Packages.** The distribution's PHP gets `php-soap`, `php-gmp` and `php<distro version>-imagick` (versioned name, like phpredis). Extra versions get `php<version>-soap` and `php<version>-gmp` always, and `php<version>-imagick` where apt has a candidate, because sury.org may build it later for a new PHP version (as for phpredis). Plus `libheif-plugin-aomenc` for AVIF.
+- **Policy** `/usr/share/ImageMagick-7/policy.xml` (root, 0644), shipped in `packaging/php/` and kept by the installer step `php`:
+  - no delegates (external programs), no filters, no `@` file lists;
+  - coders: everything off, then read and write only for GIF, JPEG/JPG, PNG (with PNG8/24/32/48/64/00), WEBP, AVIF and HEIC/HEIF, plus the built-in XC, CANVAS and GRADIENT that libraries use to create blank images. SVG, PDF, PS/EPS, MVG, MSL, TXT/TEXT, LABEL, HTML, URL and the rest stay off;
+  - resource limits per process: memory 256 MiB, map 512 MiB, disk 1 GiB, area 128 megapixels, width and height 16K pixels each, 120 s, list length 128. They only lower Debian's (1 GiB, 2 GiB, 2 GiB, 256 MP, 32K); the site's own limits (ADR-0015) still apply on top.
+- **Package upgrades.** `php-soap`, `php-gmp` and `libheif-plugin-aomenc` become dependencies of the hostashi package. The versioned Imagick and the new packages of the sury.org versions cannot be: an upgrade runs the installer without apt (ADR-0050), so it starts `hostashi-php-extensions.service` (`php-install extensions`) in the background, whose `apt-get` waits for dpkg's lock, the same pattern as `hostashi-runtimes-install.service` (ADR-0077). Until it has run, sites on a version without Imagick keep working without it.
+- **No panel change.** No new setting, migration, agent operation, API route or `os/exec` exception.
+
+**Consequences.**
+
+- `Imagick` is loaded on every site. Plugins that want SVG, PDF thumbnails or TIFF through Imagick get an error and usually fall back to GD or skip the step [A]. Widening the list needs a new addendum, not a per-site switch.
+- **Residual risk.** The allowed coders (JPEG, PNG, GIF, WEBP, AVIF/HEIF) are the formats WordPress needs anyway and are parsed by the same libraries GD uses for most of them; the policy reduces ImageMagick's attack surface to roughly that, it does not remove it. Security updates come from the distribution: on Debian through `debian-security`; on Ubuntu ImageMagick and `php8.5-imagick` are in universe, which gets security updates only through community effort or Ubuntu Pro [A: Ubuntu's support policy for universe].
+- Disk: about 20 MB more per PHP version for ImageMagick, libheif and the encoders [E].
+- Existing servers get the packages and the policy with the next `install.sh upgrade` (also run by the package update).
+- Work: one PR (installer, `php-install`, policy file, installer tests in both halves, docs EN/DE) [E].
