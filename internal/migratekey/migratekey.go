@@ -71,8 +71,8 @@ func (k *Keys) now() time.Time {
 	return time.Now()
 }
 
-// Line returns the authorized_keys line for key, usable only from from and
-// only until expires (sshd's expiry-time, in UTC, to the minute).
+// Line returns the authorized_keys line for key, usable only from the
+// address in from and only until expires (sshd's expiry-time, in UTC, to the minute).
 func Line(key, from string, expires time.Time) string {
 	return `from="` + from + `",expiry-time="` + expires.UTC().Format("200601021504") + `Z",` +
 		cpsource.AuthorizedKeysLine(key) + " " + comment
@@ -215,7 +215,7 @@ func (k *Keys) hostKey() string {
 		path = DefaultHostKey
 	}
 
-	raw, err := os.ReadFile(path) //nolint:gosec // fixed path or a test's
+	raw, err := os.ReadFile(path)
 	if err != nil || len(raw) > agentapi.MaxMigrationKey {
 		return ""
 	}
