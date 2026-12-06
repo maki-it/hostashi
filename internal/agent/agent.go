@@ -40,6 +40,7 @@ import (
 	"github.com/maki-it/hostashi/internal/hoststats"
 	"github.com/maki-it/hostashi/internal/logrotate"
 	"github.com/maki-it/hostashi/internal/mariadb"
+	"github.com/maki-it/hostashi/internal/migratekey"
 	"github.com/maki-it/hostashi/internal/netaddrs"
 	"github.com/maki-it/hostashi/internal/nodeinstall"
 	"github.com/maki-it/hostashi/internal/objcache"
@@ -118,6 +119,15 @@ type Config struct {
 	// Backup serves backup.*. Run builds it with the fixed paths of a
 	// server; without it the operations answer failed_precondition.
 	Backup *backup.Agent
+
+	// InstanceMigration writes the key line for moving this instance to a
+	// new server (ADR-0094). Run builds it with the fixed directory; nil:
+	// instance.migration.* answer failed_precondition.
+	InstanceMigration *migratekey.Keys
+	// InstanceSource keeps the new server's key and the old server's
+	// pinned host key (ADR-0094). Run builds it below StateDir; nil:
+	// instance.source.* answer failed_precondition.
+	InstanceSource *cpsource.Source
 
 	// CloudPanel keeps the migration source (ADR-0026). Run builds it below
 	// StateDir; without it cloudpanel.* answer failed_precondition.
@@ -402,6 +412,8 @@ func NewServer(cfg Config, serveUID uint32) *agentrpc.Server {
 	registerDoctor(s, denv, cfg.StateDir, h, cfg.Firewall, cfg.NodeInstall, cfg.Fail2ban, cfg.DBToolPort > 0)
 	registerBackup(s, cfg.Backup)
 	registerCloudPanel(s, cfg.CloudPanel, cfg.CloudPanelImport, cfg.CloudPanelScan)
+	registerInstanceMigration(s, cfg.InstanceMigration)
+	registerInstanceSource(s, cfg.InstanceSource)
 	registerDBJobs(s, cfg.DBJobs)
 	registerFirewall(s, cfg.Firewall)
 	registerFail2ban(s, cfg.Fail2ban, cfg.Log)
@@ -1724,6 +1736,16 @@ func Run(ctx context.Context, cfg Config) error {
 		cfg.Cron = &cronjobs.Manager{
 			StateFile: filepath.Join(cmp.Or(cfg.StateDir, DefaultStateDir), "cron.json"),
 			Ctl:       phpctl.CronController{}, Log: cfg.Log,
+		}
+	}
+
+	if cfg.InstanceMigration == nil {
+		cfg.InstanceMigration = &migratekey.Keys{Dir: migratekey.DefaultDir}
+	}
+
+	if cfg.InstanceSource == nil {
+		cfg.InstanceSource = &cpsource.Source{
+			Dir: filepath.Join(cmp.Or(cfg.StateDir, DefaultStateDir), "instance-source"), Comment: "hostashi-migrate",
 		}
 	}
 

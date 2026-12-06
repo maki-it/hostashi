@@ -516,6 +516,27 @@ jobs:
             HOSTASHI_TEST_SSHD_HOST_KEY=/etc/ssh/ssh_host_ed25519_key.pub \
               /transfer.test -test.v -test.count=1 -test.run TestLockedKeyAgainstOpenSSH | tee /tmp/out
             grep -q "^--- PASS: TestLockedKeyAgainstOpenSSH" /tmp/out'
+      - name: Build the migration key test binary
+        env:
+          CGO_ENABLED: "0"
+        run: go test -c -o "$RUNNER_TEMP/migratekey.test" ./internal/migratekey/
+      - name: Check the instance migration key of ADR-0094 against the distribution's sshd
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker run --rm -v "$RUNNER_TEMP/migratekey.test:/migratekey.test:ro" \
+            -v "$PWD/packaging/ssh/11-hostashi-migrate.conf:/dropin.conf:ro" "$IMAGE" bash -euo pipefail -c '
+            apt-get update -qq
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends openssh-server >/dev/null
+            install -d -m 755 /etc/ssh/sshd_config.d
+            install -m 644 /dropin.conf /etc/ssh/sshd_config.d/11-hostashi-migrate.conf
+            mkdir -p /run/sshd && ssh-keygen -A >/dev/null
+            /usr/sbin/sshd -t
+            /usr/sbin/sshd -T -C user=root,host=client,addr=127.0.0.1 | grep -x "authorizedkeysfile .ssh/authorized_keys .ssh/authorized_keys2 /etc/hostashi-ssh/migrate/root"
+            /usr/sbin/sshd -p 2222
+            sleep 1
+            HOSTASHI_TEST_SSHD_PORT=2222 /migratekey.test -test.v -test.count=1 -test.run TestGrantAgainstOpenSSH | tee /tmp/out
+            grep -q "^--- PASS: TestGrantAgainstOpenSSH" /tmp/out'
 
   lint:
     needs: changes
