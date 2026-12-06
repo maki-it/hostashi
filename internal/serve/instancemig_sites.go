@@ -30,6 +30,9 @@ var errStepsNotDue = errors.New("no step of the migration waits to run: the step
 // (hosting.Service).
 type InstanceSites interface {
 	MaterializeImported(ctx context.Context, progress hosting.MaterializeProgress) error
+	// SyncCron sends every site's cron jobs again; after the close they
+	// run as set.
+	SyncCron(ctx context.Context) error
 }
 
 // InstanceRunProgress is the step that runs, or ran last, after the
