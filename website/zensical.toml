@@ -89,6 +89,7 @@ nav = [
     { "Data" = [
       { "Backups" = "docs/Backups.md" },
       { "Moving from CloudPanel" = "docs/CloudPanel-import.md" },
+      { "Moving to a new server" = "docs/Moving-to-a-new-server.md" },
     ] },
     { "Security" = [
       { "Firewall" = "docs/Firewall.md" },

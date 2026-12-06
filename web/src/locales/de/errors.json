@@ -21,5 +21,6 @@
   "setup_not_allowed": "Das Setup-Token ist falsch oder abgelaufen.",
   "unknown_db_server": "Dieser Datenbankserver existiert nicht mehr. Lade die Seite neu.",
   "site_moving": "Die Site zieht gerade auf einen anderen Storage-Pool um. Versuch es nach dem Umzug noch einmal.",
-  "site_work_running": "Eine Kopie, ein Deploy oder ein Scan der Site läuft. Starte den Umzug, wenn das fertig ist."
+  "site_work_running": "Eine Kopie, ein Deploy oder ein Scan der Site läuft. Starte den Umzug, wenn das fertig ist.",
+  "instance_frozen": "Dieses Panel ist eingefroren, während es auf einen neuen Server umzieht. Nichts lässt sich ändern, bis die Migration auf diesem Server abgebrochen wird."
 }

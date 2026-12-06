@@ -1,0 +1,143 @@
+{
+  "tab": "Hostashi-Server",
+  "intro": "Sites, Konten, Einstellungen, Zertifikate, Datenbanken und die Backup-Konfiguration ziehen mit. Fang auf dem neuen, leeren Server an: Er zeigt einen Migrationscode für den alten.",
+  "side": {
+    "label": "Dieser Server ist",
+    "new": "Der neue Server",
+    "old": "Der alte Server"
+  },
+  "confirm": {
+    "type": "Gib <code>{{phrase}}</code> zur Bestätigung ein"
+  },
+  "errors": {
+    "instance_frozen": "Dieses Panel ist eingefroren, während es auf einen neuen Server umzieht. Brich die Migration ab, um etwas zu ändern.",
+    "instance_finished": "Dieser Server hat seine Migration beendet: Der neue Server hat übernommen.",
+    "instance_target": "Dieser Server ist der neue Server einer laufenden Migration.",
+    "finish_not_due": "Nur ein eingefrorener alter Server beendet seine Migration.",
+    "final_not_due": "Der Final Sync läuft, nachdem jede Site einmal kopiert wurde, und vor dem Abschluss.",
+    "final_sync_missing": "Manche Sites hatten noch keinen Final Sync.",
+    "close_not_due": "Die Migration ist noch nicht beim Abschluss.",
+    "target_not_empty": "Dieses Panel hat schon Sites. Eine Instanz wird nur in einen neuen, leeren Server importiert.",
+    "busy": "Ein Schritt läuft noch. Versuch es gleich noch einmal."
+  },
+  "old": {
+    "title": "Das ist der alte Server",
+    "description": "Füge den Migrationscode ein, den der neue Server zeigt. Der neue Server darf diesen dann per SSH lesen, nur von seiner Adresse aus und bis der Schlüssel abläuft.",
+    "code": "Migrationscode des neuen Servers",
+    "codeHint": "Beginnt mit hostashi-migrate-. Kopiere ihn von der Migrationsseite des neuen Servers.",
+    "from": "Adresse des neuen Servers",
+    "fromHint": "Eine IPv4- oder IPv6-Adresse. Der Schlüssel gilt nur von dort.",
+    "days": "Tage bis zum Ablauf des Schlüssels",
+    "daysHint": "1 bis 30 Tage. Erneutes Freigeben verlängert ihn.",
+    "freezeTitle": "Dieses Panel wird eingefroren",
+    "freezeText": "Ab jetzt kann niemand in diesem Panel etwas ändern, bis du die Migration abbrichst oder beendest: keine neuen Sites, Datenbanken, Cronjobs oder Benutzer, keine Domainänderungen und keine Git-Deploys. Die Sites laufen weiter wie bisher, und Wartungsseiten lassen sich weiter schalten.",
+    "allow": "Freigeben und einfrieren",
+    "allowing": "Friere ein…",
+    "frozen": "Eingefroren",
+    "finished": "Beendet",
+    "notReadable": "Schlüssel abgelaufen",
+    "frozenText": "Dieses Panel ist eingefroren: Der neue Server übernimmt den Stand vom Einfrieren. Die Sites laufen weiter. Schalte für den Final Sync zuerst hier die Wartungsseiten der Sites ein.",
+    "finishedText": "Der neue Server hat übernommen. Dieser Server macht keine Backups mehr, führt keine Cronjobs aus und holt keine Zertifikate. Du kannst ihn abschalten.",
+    "readable": "Der neue Server darf diesen von <b>{{from}}</b> aus lesen; der Schlüssel läuft ab",
+    "hostKey": "Host-Key dieses Servers",
+    "hostKeyHint": "Füge ihn auf dem neuen Server ein, damit er weiß, dass er mit diesem spricht.",
+    "copyHostKey": "Host-Key kopieren",
+    "expired": "Der Schlüssel für den neuen Server ist abgelaufen. Gib erneut frei, um ihn zu verlängern, oder brich die Migration ab.",
+    "cancel": "Migration abbrechen",
+    "finish": "Beenden…",
+    "finishPhrase": "migration beenden",
+    "finishHint": "Erst nachdem der neue Server die Migration abgeschlossen hat. Backups und Cronjobs enden hier endgültig, der Zugang des neuen Servers wird entfernt, und das Panel bleibt eingefroren.",
+    "finishNow": "Migration beenden"
+  },
+  "new": {
+    "title": "Das ist der neue Server",
+    "description": "Gib die Adresse des alten Servers ein. Dieser Server erzeugt dafür einen Schlüssel, angezeigt als Migrationscode.",
+    "host": "Adresse des alten Servers",
+    "hostHint": "Hostname oder IP-Adresse, auf der SSH des alten Servers lauscht.",
+    "port": "SSH-Port",
+    "connect": "Migrationscode erzeugen",
+    "saveHost": "Adresse speichern",
+    "connected": "Verbunden",
+    "code": "Migrationscode",
+    "codeHint": "Füge ihn auf dem alten Server unter Migration → Hostashi-Server ein.",
+    "copyCode": "Migrationscode kopieren",
+    "hostKey": "Host-Key des alten Servers",
+    "hostKeyHint": "Der alte Server zeigt ihn, nachdem du die Migration dort freigegeben hast.",
+    "trust": "Host-Key vertrauen",
+    "trusted": "Vertrauter Host-Key: <code>{{key}}</code>"
+  },
+  "fetch": {
+    "title": "Altes Panel holen",
+    "description": "Kopiert den Panel-Stand des alten Servers und versiegelt seine Geheimnisse neu für diesen Server. Hier ändert sich nichts, bevor du ihn übernimmst.",
+    "start": "Panel-Stand holen",
+    "again": "Erneut holen",
+    "running": "Hole: {{step}}",
+    "progress": "Panel-Stand",
+    "failed": "Holen fehlgeschlagen",
+    "found_one": "{{count}} Site von Hostashi {{version}}.",
+    "found_other": "{{count}} Sites von Hostashi {{version}}.",
+    "secrets": "{{sealed}} Geheimnisse neu versiegelt, {{certs}} Zertifikate geholt.",
+    "problems": "Dieser Server passt noch nicht zum alten",
+    "applyTitle": "Übernehmen ersetzt dieses Panel",
+    "applyText": "Konten, Sites und Einstellungen des alten Servers ersetzen alles hier, und jede Sitzung endet, auch deine: Melde dich danach mit deinem Konto vom alten Server an. Dann werden die Sites angelegt und ihre Dateien und Datenbanken im Hintergrund kopiert.",
+    "applyPhrase": "panel ersetzen",
+    "applyHint": "Die eigenen Konten und Einstellungen dieses Panels gehen verloren.",
+    "apply": "Panel-Stand übernehmen"
+  },
+  "problems": {
+    "version_mismatch": "Der alte Server hat Hostashi {{detail}}. Beide Server brauchen dieselbe Version.",
+    "schema_mismatch": "Die Panel-Datenbanken der beiden Server haben verschiedene Versionen.",
+    "target_not_empty": "Dieses Panel hat schon Sites.",
+    "pool_missing": "Der Speicherort {{detail}} fehlt hier.",
+    "php_missing": "PHP {{detail}} ist hier nicht installiert."
+  },
+  "run": {
+    "title": "Anlegen und kopieren",
+    "description": "Die Sites werden hier angelegt, dann ihre Home-Verzeichnisse und Datenbanken vom alten Server kopiert. DNS zeigt noch auf den alten Server.",
+    "progress": "{{step}}: {{done}} von {{total}} Sites.",
+    "count": "{{done}} / {{total}}",
+    "site": "Zuletzt: {{site}}.",
+    "failed": "Ein Schritt ist fehlgeschlagen",
+    "resume": "Fortsetzen",
+    "steps": {
+      "sites": "Sites anlegen",
+      "files": "Dateien und Datenbanken kopieren",
+      "final": "Final Sync"
+    }
+  },
+  "final": {
+    "title": "Final Sync",
+    "description": "Kopiert, was sich seit der ersten Kopie auf dem alten Server geändert hat: Dateien und Datenbanken. Unveränderte Dateien bleiben.",
+    "maintenanceTitle": "Schalte zuerst die Wartungsseiten auf dem alten Server ein",
+    "maintenanceText": "Sonst können Besucher auf dem alten Server Daten ändern, die der Final Sync nicht mehr mitnimmt. Stelle nach dem Final Sync das DNS der Site auf diesen Server um.",
+    "count": "{{done}} von {{total}} synchronisiert",
+    "pick": "Auswahl",
+    "pickSite": "{{site}} auswählen",
+    "site": "Site",
+    "synced": "Final Sync",
+    "copying": "Kopiert",
+    "waiting": "Wartet",
+    "notYet": "Noch nicht",
+    "startNone": "Ausgewählte synchronisieren",
+    "startPicked_one": "{{count}} Site synchronisieren",
+    "startPicked_other": "{{count}} Sites synchronisieren",
+    "startAll": "Alle synchronisieren"
+  },
+  "close": {
+    "title": "Migration abschließen",
+    "description": "Sobald jede Site ihren Final Sync hatte und ihre Domains auf diesen Server zeigen:",
+    "dns": "Prüfe, dass jede Domain auf diesen Server zeigt.",
+    "takesOver": "Dieser Server übernimmt: Zertifikate, Cronjobs, E-Mails und Backups starten hier, mit dem Backup-Ziel des alten Servers.",
+    "noWayBack": "Beende danach die Migration auf dem alten Server, damit seine Backups und Cronjobs aufhören.",
+    "notReady": "Jede Site braucht zuerst ihren Final Sync.",
+    "phrase": "migration abschließen",
+    "hint": "Die Adresse des alten Servers. Ab jetzt ist dieser Server der aktive.",
+    "submit": "Migration abschließen"
+  },
+  "closed": {
+    "title": "Migration abgeschlossen",
+    "badge": "Aktiv",
+    "description": "Dieser Server ist jetzt der aktive. Beende die Migration jetzt auf dem alten Server, damit er seine Backups und Cronjobs beendet.",
+    "warnings": "Manches ließ sich nicht aufräumen"
+  }
+}

@@ -1,6 +1,11 @@
 {
-  "title": "CloudPanel-Import",
+  "title": "Migration",
   "description": "Sites von einem CloudPanel-Server hierher umziehen: alten Server verbinden, seinen Scan-Bericht hochladen, dann die Sites anlegen und kopieren.",
+  "instanceDescription": "Ziehe diese ganze Hostashi-Instanz auf einen neuen Server um, oder übernimm eine.",
+  "tabs": {
+    "label": "Migration",
+    "cloudpanel": "CloudPanel"
+  },
   "copy": "{{what}} kopieren",
   "notInstalled": " (nicht installiert)",
   "types": {

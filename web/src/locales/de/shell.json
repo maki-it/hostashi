@@ -24,7 +24,7 @@
       "users": "Benutzer",
       "mail": "E-Mail",
       "dns": "DNS-Konten",
-      "import": "CloudPanel-Import",
+      "import": "Migration",
       "audit": "Audit-Log"
     }
   },

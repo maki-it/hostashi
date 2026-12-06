@@ -2,7 +2,7 @@
 tags:
   - Umzug
   - Server-Admin
-source_hash: f650c28b6ddf
+source_hash: b525cf170ab8
 ---
 
 # Umzug von CloudPanel
@@ -12,7 +12,7 @@ source_hash: f650c28b6ddf
 
 Hostashi kann die Sites eines CloudPanel-Servers übernehmen: ihre Domains, Dateien, Datenbanken, PHP-Einstellungen, Cronjobs, SSH-Schlüssel und geprüfte nginx-Direktiven. Der Umzug geht vom alten Server auf einen **neuen** Server mit Hostashi; der alte Server läuft weiter, bis jede Site umgestellt ist, und wird danach abgeschaltet.
 
-Öffne **Verwaltung → CloudPanel-Import**. Die Seite führt durch diese Schritte.
+Öffne **Verwaltung → Migration**, Tab **CloudPanel**. Die Seite führt durch diese Schritte.
 
 ## 1. Alten Server verbinden {#1-connect-the-old-server}
 

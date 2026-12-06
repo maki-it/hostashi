@@ -1,0 +1,143 @@
+{
+  "tab": "Hostashi server",
+  "intro": "Sites, accounts, settings, certificates, databases and the backup configuration move. Start on the new, empty server: it shows a migration code for the old one.",
+  "side": {
+    "label": "This server is",
+    "new": "The new server",
+    "old": "The old server"
+  },
+  "confirm": {
+    "type": "Type <code>{{phrase}}</code> to confirm"
+  },
+  "errors": {
+    "instance_frozen": "This panel is frozen while it moves to a new server. Cancel the migration to change something.",
+    "instance_finished": "This server finished its migration: the new server took over.",
+    "instance_target": "This server is the new server of an open migration.",
+    "finish_not_due": "Only a frozen old server finishes its migration.",
+    "final_not_due": "The final sync runs after every site was copied once and before the close.",
+    "final_sync_missing": "Some sites have had no final sync yet.",
+    "close_not_due": "The migration is not at the point of its close.",
+    "target_not_empty": "This panel already has sites. An instance is only imported into a new, empty server.",
+    "busy": "A step is still running. Try again in a moment."
+  },
+  "old": {
+    "title": "This is the old server",
+    "description": "Paste the migration code the new server shows. The new server may then read this server, over SSH, from its address only, until the key expires.",
+    "code": "Migration code of the new server",
+    "codeHint": "Starts with hostashi-migrate-. Copy it from the migration page of the new server.",
+    "from": "Address of the new server",
+    "fromHint": "One IPv4 or IPv6 address. The key works only from there.",
+    "days": "Days until the key expires",
+    "daysHint": "1 to 30 days. Allowing again renews it.",
+    "freezeTitle": "This panel freezes",
+    "freezeText": "From now on nobody can change anything in this panel until you cancel or finish the migration: no new sites, databases, cron jobs or users, no domain changes and no Git deploys. The sites keep running as before, and maintenance pages can still be switched.",
+    "allow": "Allow and freeze",
+    "allowing": "Freezing…",
+    "frozen": "Frozen",
+    "finished": "Finished",
+    "notReadable": "Key expired",
+    "frozenText": "This panel is frozen: the new server takes its state as it was at the freeze. Sites keep running. For the final sync, switch on the maintenance pages of the sites here first.",
+    "finishedText": "The new server took over. This server makes no backups, runs no cron jobs and requests no certificates any more. You can shut it down.",
+    "readable": "The new server may read this one from <b>{{from}}</b>; the key expires",
+    "hostKey": "Host key of this server",
+    "hostKeyHint": "Paste it on the new server, so it knows it talks to this one.",
+    "copyHostKey": "Copy the host key",
+    "expired": "The key for the new server has expired. Allow again to renew it, or cancel the migration.",
+    "cancel": "Cancel migration",
+    "finish": "Finish…",
+    "finishPhrase": "finish migration",
+    "finishHint": "Only after the new server closed the migration. Backups and cron jobs stop here for good, the new server's access goes, and the panel stays frozen.",
+    "finishNow": "Finish migration"
+  },
+  "new": {
+    "title": "This is the new server",
+    "description": "Enter the old server's address. This server makes a key for it, shown as a migration code.",
+    "host": "Address of the old server",
+    "hostHint": "Host name or IP address the old server's SSH listens on.",
+    "port": "SSH port",
+    "connect": "Make migration code",
+    "saveHost": "Save address",
+    "connected": "Connected",
+    "code": "Migration code",
+    "codeHint": "Paste it on the old server, under Migration → Hostashi server.",
+    "copyCode": "Copy the migration code",
+    "hostKey": "Host key of the old server",
+    "hostKeyHint": "The old server shows it after you allowed the migration there.",
+    "trust": "Trust host key",
+    "trusted": "Trusted host key: <code>{{key}}</code>"
+  },
+  "fetch": {
+    "title": "Fetch the old panel",
+    "description": "Copies the old server's panel state and seals its secrets again for this server. Nothing changes here before you apply it.",
+    "start": "Fetch panel state",
+    "again": "Fetch again",
+    "running": "Fetching: {{step}}",
+    "progress": "Panel state",
+    "failed": "Fetching failed",
+    "found_one": "{{count}} site from Hostashi {{version}}.",
+    "found_other": "{{count}} sites from Hostashi {{version}}.",
+    "secrets": "{{sealed}} secrets sealed again, {{certs}} certificates fetched.",
+    "problems": "This server does not fit the old one yet",
+    "applyTitle": "Applying replaces this panel",
+    "applyText": "The old server's accounts, sites and settings replace everything here, and every session ends, also yours: sign in again with your account from the old server. The sites are then built and their files and databases copied in the background.",
+    "applyPhrase": "replace this panel",
+    "applyHint": "This panel's own accounts and settings are lost.",
+    "apply": "Apply panel state"
+  },
+  "problems": {
+    "version_mismatch": "The old server runs Hostashi {{detail}}. Both servers need the same version.",
+    "schema_mismatch": "The panel databases of the two servers have different versions.",
+    "target_not_empty": "This panel already has sites.",
+    "pool_missing": "The storage pool {{detail}} is missing here.",
+    "php_missing": "PHP {{detail}} is not installed here."
+  },
+  "run": {
+    "title": "Build and copy",
+    "description": "The sites are built here, then their homes and databases copied from the old server. DNS still points to the old server.",
+    "progress": "{{step}}: {{done}} of {{total}} sites.",
+    "count": "{{done}} / {{total}}",
+    "site": "Last: {{site}}.",
+    "failed": "A step failed",
+    "resume": "Continue",
+    "steps": {
+      "sites": "Building the sites",
+      "files": "Copying files and databases",
+      "final": "Final sync"
+    }
+  },
+  "final": {
+    "title": "Final sync",
+    "description": "Copies what changed on the old server since the first copy: files and databases. Unchanged files are kept.",
+    "maintenanceTitle": "Switch on the maintenance pages on the old server first",
+    "maintenanceText": "Otherwise visitors may change data on the old server that the final sync misses. After the final sync, point the site's DNS to this server.",
+    "count": "{{done}} of {{total}} synced",
+    "pick": "Pick",
+    "pickSite": "Pick {{site}}",
+    "site": "Site",
+    "synced": "Final sync",
+    "copying": "Copying",
+    "waiting": "Waiting",
+    "notYet": "Not yet",
+    "startNone": "Sync picked sites",
+    "startPicked_one": "Sync {{count}} site",
+    "startPicked_other": "Sync {{count}} sites",
+    "startAll": "Sync all"
+  },
+  "close": {
+    "title": "Close the migration",
+    "description": "Once every site had its final sync and its domains point to this server:",
+    "dns": "Check that every domain points to this server.",
+    "takesOver": "This server takes over: certificates, cron jobs, emails and backups start here, with the old server's backup target.",
+    "noWayBack": "Afterwards, finish the migration on the old server, so its backups and cron jobs stop.",
+    "notReady": "Every site needs its final sync first.",
+    "phrase": "close migration",
+    "hint": "The old server's address. From now on this server is the live one.",
+    "submit": "Close migration"
+  },
+  "closed": {
+    "title": "Migration closed",
+    "badge": "Live",
+    "description": "This server is the live one. Finish the migration on the old server now, so it stops its backups and cron jobs.",
+    "warnings": "Some things could not be tidied up"
+  }
+}

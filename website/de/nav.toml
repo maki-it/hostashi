@@ -67,6 +67,7 @@ copyright = 'Hostashi ist ein Produkt von <a href="https://maki-it.de/">Maki IT<
 "Data" = "Daten"
 "Backups" = "Backups"
 "Moving from CloudPanel" = "Umzug von CloudPanel"
+"Moving to a new server" = "Umzug auf einen neuen Server"
 "Firewall" = "Firewall"
 "Audit log" = "Audit-Log"
 "Operations" = "Betrieb"

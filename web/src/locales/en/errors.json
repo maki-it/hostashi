@@ -21,5 +21,6 @@
   "setup_not_allowed": "The setup token is wrong or has expired.",
   "unknown_db_server": "This database server does not exist any more. Reload the page.",
   "site_moving": "The site is moving to another storage pool. Try again when the move is done.",
-  "site_work_running": "A copy, deploy or scan of the site is running. Start the move when it is done."
+  "site_work_running": "A copy, deploy or scan of the site is running. Start the move when it is done.",
+  "instance_frozen": "This panel is frozen while it moves to a new server. Nothing can be changed until the migration is canceled on this server."
 }
