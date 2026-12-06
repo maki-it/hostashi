@@ -3,6 +3,7 @@
 package serve
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -18,9 +19,11 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/cpsource"
 	"github.com/maki-it/hostashi/internal/instancemig"
 	"github.com/maki-it/hostashi/internal/migratekey"
+	"github.com/maki-it/hostashi/internal/secrets"
 	"github.com/maki-it/hostashi/internal/store"
 )
 
@@ -29,8 +32,55 @@ import (
 type localInstanceMigration struct {
 	keys *migratekey.Keys
 	src  *cpsource.Source
-	db   instancemig.Source
+	db   *store.Store
 	dir  string
+	imp  string
+	jobs *fakeImportJobs
+}
+
+// fakeImportJobs stands for the agent's import job: the test puts the
+// prepared files in place and sets the record.
+type fakeImportJobs struct {
+	l       *localInstanceMigration
+	job     *agentapi.InstanceImport
+	started int
+	pools   []string
+	php     []string
+}
+
+func (f *fakeImportJobs) StartImport(context.Context) (agentapi.InstanceImport, error) {
+	f.started++
+	f.job = &agentapi.InstanceImport{State: agentapi.ImportQueued, Created: time.Now().UTC()}
+
+	return *f.job, nil
+}
+
+func (f *fakeImportJobs) ImportJob(context.Context) (agentapi.InstanceImport, error) {
+	if f.job == nil {
+		return agentapi.InstanceImport{}, &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "no import has run yet"}
+	}
+
+	return *f.job, nil
+}
+
+func (f *fakeImportJobs) Source(ctx context.Context) (agentapi.InstanceSourceInfo, error) {
+	return f.l.Source(ctx)
+}
+
+func (f *fakeImportJobs) Offers(context.Context) ([]string, []string, error) {
+	return f.pools, f.php, nil
+}
+
+func (l *localInstanceMigration) StartImport(ctx context.Context, actor string) (InstanceImportStatus, error) {
+	return l.rpc().StartImport(ctx, actor)
+}
+
+func (l *localInstanceMigration) ImportStatus(ctx context.Context) (InstanceImportStatus, error) {
+	return l.rpc().ImportStatus(ctx)
+}
+
+func (l *localInstanceMigration) ApplyImport(ctx context.Context) (InstanceImportStatus, error) {
+	return l.rpc().ApplyImport(ctx)
 }
 
 func newLocalInstanceMigration(t *testing.T, db *store.Store) *localInstanceMigration {
@@ -53,12 +103,16 @@ func newLocalInstanceMigration(t *testing.T, db *store.Store) *localInstanceMigr
 		t.Fatal(err)
 	}
 
-	return &localInstanceMigration{
+	l := &localInstanceMigration{
 		keys: &migratekey.Keys{Dir: filepath.Join(base, "migrate"), HostKey: hostKey},
 		src:  &cpsource.Source{Dir: filepath.Join(base, "instance-source"), Comment: "hostashi-migrate"},
 		db:   db,
 		dir:  filepath.Join(base, "instance-export"),
+		imp:  filepath.Join(base, "instance-import"),
 	}
+	l.jobs = &fakeImportJobs{l: l, pools: []string{"default"}, php: []string{"8.4"}}
+
+	return l
 }
 
 func (l *localInstanceMigration) Grant(context.Context) (agentapi.InstanceMigrationGrant, error) {
@@ -74,7 +128,7 @@ func (l *localInstanceMigration) Revoke(context.Context) (agentapi.InstanceMigra
 }
 
 func (l *localInstanceMigration) rpc() RPCInstanceMigration {
-	return RPCInstanceMigration{DB: l.db, Dir: l.dir, Version: "1.0.0-test"}
+	return RPCInstanceMigration{DB: l.db, Dir: l.dir, Version: "1.0.0-test", Panel: l.db, ImportDir: l.imp, Jobs: l.jobs}
 }
 
 func (l *localInstanceMigration) Export(ctx context.Context) (instancemig.Manifest, error) {
@@ -255,5 +309,183 @@ func TestRPCInstanceMigrationExportFiles(t *testing.T) {
 
 	if _, err := os.Lstat(filepath.Join(m.Dir, instancemig.ManifestFile)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("manifest still there: %v", err)
+	}
+}
+
+// prepareOldPanel puts what the import job leaves into the import
+// directory: an old panel with the account "olduser", prepared for this
+// server, and its manifest.
+func prepareOldPanel(t *testing.T, l *localInstanceMigration, version string) {
+	t.Helper()
+
+	ctx := t.Context()
+
+	old, err := store.Open(ctx, filepath.Join(t.TempDir(), "hostashi.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = old.Close() }()
+
+	if _, err := old.CreateFirstUser(ctx, "olduser", "hash"); err != nil {
+		t.Fatal(err)
+	}
+
+	exp := filepath.Join(t.TempDir(), "export")
+	if err := os.Mkdir(exp, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := instancemig.Prepare(ctx, old, exp, version, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, f := range []string{instancemig.SnapshotFile, instancemig.ManifestFile} {
+		b, err := os.ReadFile(filepath.Join(exp, f))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(filepath.Join(l.imp, f), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	schema, _ := old.SchemaVersion(ctx)
+
+	box, err := secrets.New(bytes.Repeat([]byte{3}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := store.PrepareInstanceSnapshot(ctx, filepath.Join(l.imp, instancemig.SnapshotFile), schema, box, box); err != nil {
+		t.Fatal(err)
+	}
+
+	l.jobs.job = &agentapi.InstanceImport{State: agentapi.ImportDone, Step: agentapi.InstanceStepSeal, Created: time.Now().UTC()}
+}
+
+func importStatus(t *testing.T, e *apiEnv, c *http.Cookie, method, path string, want int) InstanceImportStatus {
+	t.Helper()
+
+	rec := e.do(t, reqOpts{method: method, path: path, cookie: c})
+
+	var st InstanceImportStatus
+	if rec.Code != want || (want == http.StatusOK && json.Unmarshal(rec.Body.Bytes(), &st) != nil) {
+		t.Fatalf("%s %s: %d %s", method, path, rec.Code, rec.Body)
+	}
+
+	return st
+}
+
+func TestInstanceImportOverHTTP(t *testing.T) {
+	e, _ := newFullAPIMux(t)
+	c := e.adminCookie(t)
+
+	const imp = "/api/v1/migrations/instance/import"
+
+	if st := importStatus(t, e, c, "GET", imp, http.StatusOK); st.State != "" || st.Job != nil || st.Problems == nil {
+		t.Fatalf("before start: %+v", st)
+	}
+
+	// Not paired: the source has no address yet.
+	if rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/migrations/instance/source", cookie: c, body: `{"host":"203.0.113.7","port":22}`}); rec.Code != http.StatusOK {
+		t.Fatalf("source: %d %s", rec.Code, rec.Body)
+	}
+
+	st := importStatus(t, e, c, "POST", imp, http.StatusOK)
+	if st.State != instanceImporting || st.Job == nil || st.Job.State != agentapi.ImportQueued || e.instance.jobs.started != 1 {
+		t.Fatalf("start: %+v", st)
+	}
+
+	if rec := e.do(t, reqOpts{method: "POST", path: imp + "/apply", cookie: c}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "import_not_done") {
+		t.Fatalf("apply before done: %d %s", rec.Code, rec.Body)
+	}
+
+	// The old server runs another release: the problem shows, apply refuses.
+	prepareOldPanel(t, e.instance, "0.9.0")
+
+	st = importStatus(t, e, c, "GET", imp, http.StatusOK)
+	if st.Manifest == nil || len(st.Problems) != 1 || st.Problems[0].Code != "version_mismatch" {
+		t.Fatalf("mismatch: %+v", st)
+	}
+
+	if rec := e.do(t, reqOpts{method: "POST", path: imp + "/apply", cookie: c}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "version_mismatch") {
+		t.Fatalf("apply with problems: %d %s", rec.Code, rec.Body)
+	}
+
+	// A new run empties the directory first.
+	importStatus(t, e, c, "POST", imp, http.StatusOK)
+
+	if _, err := os.Stat(filepath.Join(e.instance.imp, instancemig.SnapshotFile)); !os.IsNotExist(err) {
+		t.Fatalf("old snapshot kept: %v", err)
+	}
+
+	prepareOldPanel(t, e.instance, "1.0.0-test")
+
+	if st = importStatus(t, e, c, "GET", imp, http.StatusOK); len(st.Problems) != 0 || st.Manifest == nil {
+		t.Fatalf("ready: %+v", st)
+	}
+
+	if st = importStatus(t, e, c, "POST", imp+"/apply", http.StatusOK); st.State != instanceImported {
+		t.Fatalf("apply: %+v", st)
+	}
+
+	// The accounts are the old server's now: this session is gone.
+	if rec := e.do(t, reqOpts{method: "GET", path: imp, cookie: c}); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("old session after import: %d", rec.Code)
+	}
+
+	ctx := t.Context()
+
+	if _, err := e.st.UserByUsername(ctx, "olduser"); err != nil {
+		t.Fatalf("old account: %v", err)
+	}
+
+	for _, f := range importFiles {
+		if _, err := os.Stat(filepath.Join(e.instance.imp, f)); !os.IsNotExist(err) {
+			t.Errorf("%s kept after the import: %v", f, err)
+		}
+	}
+
+	row, err := e.st.InstanceMigrationState(ctx)
+	if err != nil || row.Role != store.InstanceTarget || row.State != instanceImported || row.Peer != "203.0.113.7" || row.Actor != "kim" {
+		t.Fatalf("row %+v %v", row, err)
+	}
+
+	// The panel's own entries follow the old log.
+	entries, _, err := e.st.AuditEntries(ctx, store.AuditFilter{}, 0, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	seen := map[string]bool{}
+	for _, a := range entries {
+		seen[a.Action] = true
+	}
+
+	if !seen["instance.import.start"] || !seen["instance.import.apply"] {
+		t.Fatalf("audit %v", seen)
+	}
+
+	if _, err := e.instance.StartImport(ctx, "olduser"); !errors.Is(err, errInstanceImported) {
+		t.Fatalf("second start: %v", err)
+	}
+}
+
+func TestInstanceImportRefusesPanelWithSites(t *testing.T) {
+	e, _ := newFullAPIMux(t)
+	c := e.adminCookie(t)
+
+	if _, err := e.st.CreateSite(t.Context(), "blog", "default", "", []string{"blog.example.com"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/migrations/instance/import", cookie: c}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "target_not_empty") {
+		t.Fatalf("start: %d %s", rec.Code, rec.Body)
+	}
+
+	if e.instance.jobs.started != 0 {
+		t.Fatal("job started on a panel with sites")
 	}
 }

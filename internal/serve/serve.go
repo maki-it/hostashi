@@ -494,6 +494,12 @@ func InstanceExportDir(dbPath string) string {
 	return filepath.Join(filepath.Dir(dbPath), "instance-export")
 }
 
+// InstanceImportDir is where the import job leaves the old panel's state
+// (ADR-0094): agentapi.InstanceImportDir on a server.
+func InstanceImportDir(dbPath string) string {
+	return filepath.Join(filepath.Dir(dbPath), "instance-import")
+}
+
 // PanelCopyPath is where the panel keeps the copy of its database that the
 // backup reads (ADR-0008): /var/lib/hostashi/backup/panel.db on a server.
 func PanelCopyPath(dbPath string) string {
@@ -645,6 +651,7 @@ func Run(ctx context.Context, cfg Config) error {
 	deps.CloudPanelSource = RPCCloudPanelSource{C: client}
 	deps.InstanceMigration = RPCInstanceMigration{
 		C: client, DB: st, Dir: InstanceExportDir(cfg.DBPath), Version: cfg.Version,
+		Panel: st, ImportDir: InstanceImportDir(cfg.DBPath),
 	}
 
 	deps.Sites.EnableCron(hosting.RPCAgent{C: client})

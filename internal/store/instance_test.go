@@ -44,6 +44,10 @@ func TestInstanceTablesComplete(t *testing.T) {
 			t.Errorf("InstanceTables names %q, which is not a table", n)
 		}
 
+		if c.Keep && c.Move {
+			t.Errorf("InstanceTables[%q] cannot both move and keep this panel's rows", n)
+		}
+
 		if c.Why == "" {
 			t.Errorf("InstanceTables[%q] has no reason", n)
 		}

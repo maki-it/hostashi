@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+)
+
+// Roles of a server in an instance migration (ADR-0094).
+const (
+	InstanceSource = "source"
+	InstanceTarget = "target"
+)
+
+// InstanceMigration is this server's state of moving an instance, one row
+// at most (migration 0087). Actor is a name: the import replaces the
+// accounts, and the row survives it.
+type InstanceMigration struct {
+	Role      string
+	State     string
+	Peer      string
+	Actor     string
+	Error     string
+	StartedAt time.Time
+	UpdatedAt time.Time
+}
+
+// InstanceMigrationState returns the row, or ErrNotFound.
+func (s *Store) InstanceMigrationState(ctx context.Context) (InstanceMigration, error) {
+	var (
+		m        InstanceMigration
+		from, at int64
+	)
+
+	err := s.db.QueryRowContext(ctx, `SELECT role, state, peer, actor, error, started_at, updated_at FROM instance_migration WHERE id = 1`).
+		Scan(&m.Role, &m.State, &m.Peer, &m.Actor, &m.Error, &from, &at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return InstanceMigration{}, ErrNotFound
+	}
+
+	if err != nil {
+		return InstanceMigration{}, fmt.Errorf("store: %w", err)
+	}
+
+	m.StartedAt, m.UpdatedAt = time.Unix(from, 0).UTC(), time.Unix(at, 0).UTC()
+
+	return m, nil
+}
+
+// SetInstanceMigrationState writes the row. A row of the same role keeps
+// its start time; a row of the other role is replaced.
+func (s *Store) SetInstanceMigrationState(ctx context.Context, m InstanceMigration, now time.Time) error {
+	_, err := s.w.ExecContext(ctx, `INSERT INTO instance_migration (id, role, state, peer, actor, error, started_at, updated_at)
+		VALUES (1, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET
+			started_at = CASE WHEN role = excluded.role THEN started_at ELSE excluded.started_at END,
+			role = excluded.role, state = excluded.state, peer = excluded.peer, actor = excluded.actor,
+			error = excluded.error, updated_at = excluded.updated_at`,
+		m.Role, m.State, m.Peer, m.Actor, m.Error, now.Unix(), now.Unix())
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	return nil
+}
+
+// DeleteInstanceMigrationState removes the row; no row is not an error.
+func (s *Store) DeleteInstanceMigrationState(ctx context.Context) error {
+	if _, err := s.w.ExecContext(ctx, `DELETE FROM instance_migration`); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	return nil
+}

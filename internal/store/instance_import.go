@@ -19,7 +19,8 @@ var ErrInstanceNotEmpty = errors.New("store: this panel already has sites")
 // PrepareInstanceSnapshot readied (ADR-0094). The tables that move get the
 // snapshot's rows with their ids, so references and sealed contexts stay
 // valid; the tables that stay are emptied, as their rows would point at
-// accounts and sites that are gone. Settings of this machine (its ACME
+// accounts and sites that are gone, except this panel's own state of the
+// migration (Keep). Settings of this machine (its ACME
 // account) are kept. All sessions end, also the one that started the
 // import: the accounts are the old server's from now on.
 //
@@ -95,6 +96,10 @@ func (s *Store) ImportInstance(ctx context.Context, path string) (err error) {
 	}
 
 	for _, name := range sortedTables(false) {
+		if InstanceTables[name].Keep {
+			continue
+		}
+
 		if _, err := tx.ExecContext(ctx, `DELETE FROM main.`+ident(name)); err != nil { //nolint:gosec // G202: checked identifier
 			return fmt.Errorf("store: import instance: empty %s: %w", name, err)
 		}

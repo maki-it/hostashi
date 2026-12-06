@@ -54,6 +54,7 @@ type apiEnv struct {
 	srvAgent  *stubServerAgent
 	logs      *stubLogs
 	system    *stubSystem
+	instance  *localInstanceMigration
 }
 
 func newAPI(t *testing.T) *apiEnv {

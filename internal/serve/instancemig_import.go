@@ -1,0 +1,304 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package serve
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/agentrpc"
+	"github.com/maki-it/hostashi/internal/instancemig"
+	"github.com/maki-it/hostashi/internal/statefile"
+	"github.com/maki-it/hostashi/internal/store"
+)
+
+// States of the new server in migration 0087's row.
+const (
+	instanceImporting = "importing"
+	instanceImported  = "imported"
+)
+
+// Errors of the import on the new server.
+var (
+	errInstanceImported = errors.New("this server already holds the old server's panel state")
+	errImportNotDone    = errors.New("the import job has not finished; start it, wait for it, or start it again after a failure")
+	errPreflight        = errors.New("the old server does not fit this one")
+)
+
+// InstancePanel is the panel database as the import needs it.
+type InstancePanel interface {
+	Sites(ctx context.Context) ([]store.Site, error)
+	InstanceMigrationState(ctx context.Context) (store.InstanceMigration, error)
+	SetInstanceMigrationState(ctx context.Context, m store.InstanceMigration, now time.Time) error
+	ImportInstance(ctx context.Context, path string) error
+}
+
+// InstanceImportJobs is the agent's side of the import: the job, the old
+// server's address and what this server offers the sites.
+type InstanceImportJobs interface {
+	StartImport(ctx context.Context) (agentapi.InstanceImport, error)
+	ImportJob(ctx context.Context) (agentapi.InstanceImport, error)
+	Source(ctx context.Context) (agentapi.InstanceSourceInfo, error)
+	// Offers returns the storage pools and the installed PHP versions.
+	Offers(ctx context.Context) (pools, php []string, err error)
+}
+
+// InstanceImportStatus is the new server's view of the import: its state
+// (empty before the first start), the job's record, and once the job is
+// done the old server's manifest with every reason not to import it.
+type InstanceImportStatus struct {
+	State    string                   `json:"state,omitempty"`
+	Job      *agentapi.InstanceImport `json:"job,omitempty"`
+	Manifest *instancemig.Manifest    `json:"manifest,omitempty"`
+	Problems []instancemig.Problem    `json:"problems"`
+}
+
+// rpcImportJobs is InstanceImportJobs over the agent socket.
+type rpcImportJobs struct{ c *agentrpc.Client }
+
+func (j rpcImportJobs) StartImport(ctx context.Context) (agentapi.InstanceImport, error) {
+	return agentapi.InstanceImportStart.Call(ctx, j.c, agentapi.InstanceImportStartRequest{})
+}
+
+func (j rpcImportJobs) ImportJob(ctx context.Context) (agentapi.InstanceImport, error) {
+	return agentapi.InstanceImportGet.Call(ctx, j.c, agentapi.InstanceImportGetRequest{})
+}
+
+func (j rpcImportJobs) Source(ctx context.Context) (agentapi.InstanceSourceInfo, error) {
+	return agentapi.InstanceSourceGet.Call(ctx, j.c, agentapi.InstanceSourceGetRequest{})
+}
+
+func (j rpcImportJobs) Offers(ctx context.Context) ([]string, []string, error) {
+	pl, err := agentapi.PoolList.Call(ctx, j.c, agentapi.PoolListRequest{})
+	if err != nil {
+		return nil, nil, err
+	}
+
+	php, err := agentapi.PHPVersionsList.Call(ctx, j.c, agentapi.PHPVersionsRequest{})
+	if err != nil {
+		return nil, nil, err
+	}
+
+	pools := make([]string, 0, len(pl.Pools))
+	for _, p := range pl.Pools {
+		pools = append(pools, p.Name)
+	}
+
+	return pools, php.Installed, nil
+}
+
+func (m RPCInstanceMigration) jobs() InstanceImportJobs {
+	if m.Jobs != nil {
+		return m.Jobs
+	}
+
+	return rpcImportJobs{c: m.C}
+}
+
+// importFiles are what the job leaves in the import directory.
+var importFiles = []string{
+	instancemig.SnapshotFile, instancemig.SnapshotFile + ".tmp", instancemig.SnapshotFile + "-journal", instancemig.ManifestFile,
+}
+
+func (m RPCInstanceMigration) removeImportFiles() error {
+	var errs []error
+
+	for _, name := range importFiles {
+		if err := os.Remove(filepath.Join(m.ImportDir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			errs = append(errs, err)
+		}
+	}
+
+	return errors.Join(errs...)
+}
+
+// state returns this server's migration state, empty when there is none.
+func (m RPCInstanceMigration) state(ctx context.Context) (store.InstanceMigration, error) {
+	st, err := m.Panel.InstanceMigrationState(ctx)
+	if errors.Is(err, store.ErrNotFound) {
+		return store.InstanceMigration{}, nil
+	}
+
+	return st, err
+}
+
+// StartImport implements InstanceMigration: the import directory is made
+// empty and the job started. Only an empty panel imports.
+func (m RPCInstanceMigration) StartImport(ctx context.Context, actor string) (InstanceImportStatus, error) {
+	st, err := m.state(ctx)
+	if err != nil {
+		return InstanceImportStatus{}, err
+	}
+
+	if st.Role == store.InstanceTarget && st.State != instanceImporting {
+		return InstanceImportStatus{}, errInstanceImported
+	}
+
+	sites, err := m.Panel.Sites(ctx)
+	if err != nil {
+		return InstanceImportStatus{}, err
+	}
+
+	if len(sites) > 0 {
+		return InstanceImportStatus{}, store.ErrInstanceNotEmpty
+	}
+
+	src, err := m.jobs().Source(ctx)
+	if err != nil {
+		return InstanceImportStatus{}, err
+	}
+
+	if err := os.MkdirAll(m.ImportDir, 0o700); err != nil {
+		return InstanceImportStatus{}, err
+	}
+
+	if err := m.removeImportFiles(); err != nil {
+		return InstanceImportStatus{}, err
+	}
+
+	job, err := m.jobs().StartImport(ctx)
+	if err != nil {
+		return InstanceImportStatus{}, err
+	}
+
+	st = store.InstanceMigration{Role: store.InstanceTarget, State: instanceImporting, Peer: src.Host, Actor: actor}
+	if err := m.Panel.SetInstanceMigrationState(ctx, st, time.Now()); err != nil {
+		return InstanceImportStatus{}, err
+	}
+
+	return InstanceImportStatus{State: st.State, Job: &job, Problems: []instancemig.Problem{}}, nil
+}
+
+// ImportStatus implements InstanceMigration.
+func (m RPCInstanceMigration) ImportStatus(ctx context.Context) (InstanceImportStatus, error) {
+	st, err := m.state(ctx)
+	if err != nil {
+		return InstanceImportStatus{}, err
+	}
+
+	out := InstanceImportStatus{State: st.State, Problems: []instancemig.Problem{}}
+	if st.Role == store.InstanceSource {
+		out.State = ""
+	}
+
+	job, err := m.jobs().ImportJob(ctx)
+
+	var ae *agentrpc.Error
+
+	switch {
+	case errors.As(err, &ae) && ae.Code == agentrpc.CodeNotFound:
+		return out, nil
+	case err != nil:
+		return InstanceImportStatus{}, err
+	}
+
+	out.Job = &job
+
+	if job.State != agentapi.ImportDone || out.State != instanceImporting {
+		return out, nil
+	}
+
+	man, problems, err := m.preflight(ctx)
+	if err != nil {
+		return InstanceImportStatus{}, err
+	}
+
+	out.Manifest, out.Problems = &man, problems
+
+	return out, nil
+}
+
+// preflight reads the manifest the job left and checks it against this
+// server.
+func (m RPCInstanceMigration) preflight(ctx context.Context) (instancemig.Manifest, []instancemig.Problem, error) {
+	raw, err := statefile.Read(m.ImportDir, instancemig.ManifestFile, uint32(os.Geteuid()), instancemig.MaxManifestSize) //nolint:gosec // uids fit in uint32
+	if err != nil {
+		return instancemig.Manifest{}, nil, fmt.Errorf("the old server's manifest: %w", err)
+	}
+
+	man, err := instancemig.ParseManifest(raw)
+	if err != nil {
+		return instancemig.Manifest{}, nil, err
+	}
+
+	schema, err := store.SchemaVersion()
+	if err != nil {
+		return instancemig.Manifest{}, nil, err
+	}
+
+	sites, err := m.Panel.Sites(ctx)
+	if err != nil {
+		return instancemig.Manifest{}, nil, err
+	}
+
+	pools, php, err := m.jobs().Offers(ctx)
+	if err != nil {
+		return instancemig.Manifest{}, nil, err
+	}
+
+	problems := instancemig.Preflight(man, instancemig.Target{
+		Version: m.Version, Schema: schema, Sites: len(sites), Pools: pools, PHP: php,
+	})
+	if problems == nil {
+		problems = []instancemig.Problem{}
+	}
+
+	return man, problems, nil
+}
+
+// ApplyImport implements InstanceMigration: the prepared snapshot replaces
+// this panel's state. Every session ends, also the caller's; the accounts
+// are the old server's from now on.
+func (m RPCInstanceMigration) ApplyImport(ctx context.Context) (InstanceImportStatus, error) {
+	st, err := m.ImportStatus(ctx)
+	if err != nil {
+		return InstanceImportStatus{}, err
+	}
+
+	if st.State == instanceImported {
+		return InstanceImportStatus{}, errInstanceImported
+	}
+
+	if st.Job == nil || st.Job.State != agentapi.ImportDone || st.Manifest == nil {
+		return InstanceImportStatus{}, errImportNotDone
+	}
+
+	if len(st.Problems) > 0 {
+		codes := make([]string, len(st.Problems))
+		for i, p := range st.Problems {
+			codes[i] = p.Code
+		}
+
+		return st, fmt.Errorf("%w: %s", errPreflight, strings.Join(codes, ", "))
+	}
+
+	row, err := m.state(ctx)
+	if err != nil {
+		return InstanceImportStatus{}, err
+	}
+
+	if err := m.Panel.ImportInstance(ctx, filepath.Join(m.ImportDir, instancemig.SnapshotFile)); err != nil {
+		return InstanceImportStatus{}, err
+	}
+
+	row.State, row.Error = instanceImported, ""
+	if err := m.Panel.SetInstanceMigrationState(ctx, row, time.Now()); err != nil {
+		return InstanceImportStatus{}, err
+	}
+
+	// The prepared copy holds every secret, sealed with this server's key;
+	// it is not needed any more.
+	if err := m.removeImportFiles(); err != nil {
+		return InstanceImportStatus{}, err
+	}
+
+	st.State = instanceImported
+
+	return st, nil
+}

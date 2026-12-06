@@ -232,6 +232,10 @@ func TestImportInstance(t *testing.T) {
 
 	triggersBefore := triggers()
 
+	if _, err := target.w.ExecContext(ctx, `INSERT INTO instance_migration (id, role, state, actor, started_at, updated_at) VALUES (1, 'target', 'importing', 'admin', 1, 1)`); err != nil {
+		t.Fatal(err)
+	}
+
 	if err := target.ImportInstance(ctx, path); err != nil {
 		t.Fatal(err)
 	}
@@ -267,6 +271,10 @@ func TestImportInstance(t *testing.T) {
 	if count(`SELECT count(*) FROM audit_log WHERE action = 'site.create' AND user_id = ? AND id <= 3`, old.user) != 3 ||
 		count(`SELECT count(*) FROM audit_log WHERE action = 'instance.source.set' AND user_id IS NULL AND id > 3`) != 1 {
 		t.Fatal("audit log")
+	}
+
+	if count(`SELECT count(*) FROM instance_migration WHERE state = 'importing' AND actor = 'admin'`) != 1 {
+		t.Fatal("the import dropped this panel's migration state")
 	}
 
 	if triggers() != triggersBefore {
@@ -403,6 +411,23 @@ func TestMovingTablesReferenceOnlyMovingTables(t *testing.T) {
 		}
 
 		_ = rows.Close()
+	}
+}
+
+// TestKeptTablesReferenceNothing: a table whose rows the importing panel
+// keeps must not point at rows the import replaces.
+func TestKeptTablesReferenceNothing(t *testing.T) {
+	s := open(t, dbPath(t))
+
+	for name, c := range InstanceTables {
+		if !c.Keep {
+			continue
+		}
+
+		var n int
+		if err := s.db.QueryRowContext(t.Context(), `SELECT count(*) FROM pragma_foreign_key_list(?)`, name).Scan(&n); err != nil || n != 0 {
+			t.Errorf("%s is kept by the import but has %d foreign keys (%v)", name, n, err)
+		}
 	}
 }
 
