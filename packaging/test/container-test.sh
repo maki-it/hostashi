@@ -1926,6 +1926,28 @@ expect_mode /srv/vol1/big "750 big:www-data"
 xi runuser -u big -- sh -c 'cat >/srv/vol1/big/htdocs/index.php' <<<'<?php echo "big on vol1";'
 [ "$(x curl -fsS -H 'Host: big.example.com' http://127.0.0.1/)" = "big on vol1" ] || fail "site on vol1 does not answer"
 bigunit="hostashi-php-$ver@big.service"
+# A running pool gets an extension that is installed later (ADR-0019
+# Addendum 1): php-install restarts the running pools of that version.
+xi runuser -u big -- sh -c 'cat >/srv/vol1/big/htdocs/ext.php' <<<'<?php echo extension_loaded("imagick") ? "imagick:yes" : "imagick:no";'
+[ "$(x curl -fsS -H 'Host: big.example.com' http://127.0.0.1/ext.php)" = "imagick:yes" ] || fail "imagick not loaded in big's pool"
+x env DEBIAN_FRONTEND=noninteractive apt-get purge -y -qq "php$ver-imagick" >/dev/null 2>&1 || fail "purge php$ver-imagick"
+got=""
+for _ in $(seq 1 20); do
+  got=$(x curl -fsS -H 'Host: big.example.com' http://127.0.0.1/ext.php) && [ "$got" = "imagick:no" ] && break
+  sleep 1
+done
+[ "$got" = "imagick:no" ] || fail "big's pool still has imagick after the purge: $got"
+x systemctl is-active --quiet "$bigunit" || fail "big's pool not running before the extension comes back"
+out=$(x /usr/local/lib/hostashi/php-install extensions 2>&1) || { echo "$out" >&2; fail "php-install extensions"; }
+grep -q "installing php$ver-imagick" <<<"$out" || fail "php-install extensions did not install php$ver-imagick: $out"
+got=""
+for _ in $(seq 1 20); do
+  got=$(x curl -fsS -H 'Host: big.example.com' http://127.0.0.1/ext.php) && [ "$got" = "imagick:yes" ] && break
+  sleep 1
+done
+[ "$got" = "imagick:yes" ] || fail "big's running pool did not get imagick: $got"
+out=$(x /usr/local/lib/hostashi/php-install missing)
+[ -z "$out" ] || fail "php-install missing after extensions: $out"
 x systemctl show -p RequiresMountsFor --value "$bigunit" | grep -w /srv/vol1/big >/dev/null || fail "big's PHP unit does not require its volume"
 x systemctl show -p After --value "$bigunit" | grep -w srv-vol1.mount >/dev/null || fail "big's PHP unit is not ordered after its volume"
 # Each master sees only its own home, on either pool.
