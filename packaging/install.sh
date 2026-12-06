@@ -660,8 +660,11 @@ do_php() {
   local u r
   for u in "${PHP_VERSIONED_EXTS[@]}"; do
     r=$(distro_php_ext "$u") || return 1
-    pkg_installed "$r" || [ "$NO_APT" = no ] || continue
+    ! pkg_installed "$r" || continue
+    [ "$NO_APT" = no ] || continue
     apt_install "$r" || return 1
+    # Running site pools load the new extension only when they start.
+    HOSTASHI_LIB=1 bash -c 'source "$1" && restart_pools "$2"' _ "$PHP_INSTALL_SRC" "$r" >>"$LOG" 2>&1 || true
   done
   # The directory comes with ImageMagick, which php_later may install only
   # after this run.

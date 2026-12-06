@@ -253,7 +253,7 @@ check() {
 }
 
 install_versions() {
-  local v p u tmp why extra pkgs=()
+  local v p u tmp why extra pkgs=() new=()
   extra=$(php_extra "$@")
   [ -n "$extra" ] || { say "nothing to install: the versions are the distribution's default"; return 0; }
   no_apt "installing PHP $extra" || return 1
@@ -293,8 +293,11 @@ install_versions() {
       fi
     done
   done
+  mapfile -t new < <(for p in "${pkgs[@]}"; do pkg_installed "$p" || echo "$p"; done)
   say "installing PHP $*"
   apt-get install "${APT_OPTS[@]}" "${pkgs[@]}" || return 1
+  # A recorded version may have got a new extension (ADR-0019 Addendum 1).
+  [ "${#new[@]}" -eq 0 ] || restart_pools "${new[@]}"
   # Each site has its own FPM master; the package's own service stays off.
   if [ -d /run/systemd/system ]; then
     for u in $(package_units); do systemctl disable --now "$u" || return 1; done
@@ -320,6 +323,26 @@ missing_pkgs() {
   done
 }
 
+# restart_pools PACKAGE... restarts the running site pools of every PHP
+# version among the packages (php8.4-imagick: 8.4): a running FPM master
+# loads an extension only when it starts, and the apt hook php-restart
+# only sees replaced files, not new ones. try-restart never starts a pool
+# that is not running, so a site's unit of another version stays off; a
+# pool started on demand loads the extension with its next request.
+restart_pools() {
+  local p v seen=" "
+  [ -d /run/systemd/system ] || return 0
+  for p in "$@"; do
+    v=${p#php}; v=${v%%-*}
+    php_allowed "$v" || continue
+    case "$seen" in *" $v "*) continue;; esac
+    seen="$seen$v "
+    say "restarting the running site pools of PHP $v for the new extensions"
+    systemctl try-restart --no-block "hostashi-php-$v@*.service" || say "WARNING: could not restart the site pools of PHP $v"
+  done
+  return 0
+}
+
 # install_missing installs what missing_pkgs prints. apt-get waits for the
 # dpkg lock, so the unit can start while dpkg still upgrades hostashi.
 install_missing() {
@@ -336,6 +359,7 @@ install_missing() {
   if [ -d /run/systemd/system ]; then
     for u in $(package_units); do systemctl disable --now "$u" || return 1; done
   fi
+  restart_pools "${pkgs[@]}"
   say "done: ${pkgs[*]} installed"
 }
 
