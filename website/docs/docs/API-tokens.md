@@ -29,11 +29,11 @@ For an AI assistant, create a token with the **AI assistant (read-only)** preset
 
 ![A new API token](images/account-token-new.png)
 
-The panel then shows the token once. Copy it into your password manager or the secret store of your CI system and click **I have saved it**. Hostashi keeps only a hash and cannot show it again; if it is lost, revoke it and create a new one.
+The panel then shows the token once. Copy it into your password manager or the secret store of your CI system and click **I have saved it**. Hostashi keeps only a hash and cannot show it again; if it is lost, [rotate the token](#rotate-a-token) to get a new secret.
 
 ![The token is shown once](images/account-token-created.png)
 
-Creating, listing and revoking tokens needs a login in the browser. A token cannot create other tokens.
+Creating, listing, rotating and revoking tokens needs a login in the browser. A token cannot create other tokens.
 
 ## Use a token
 
@@ -51,13 +51,29 @@ pass show hostashi/ci | hostashi login -token https://panel.example.com
 
 `hostashi login` without `-token` creates a token for you through the browser, with the same choice of scopes, sites and lifetime. Those tokens are listed here as well, named after the computer.
 
+## Rotate a token
+
+Rotating gives a token a new secret and keeps everything else, so you can replace a token that leaked, that a colleague who left had seen, or that has expired, without setting it up again.
+
+1. Click the rotate button at the end of the row. It is there for working and expired tokens; tick **Show revoked and expired tokens** to see the expired ones. A revoked token cannot be rotated; create a new one.
+2. The form starts with the token's scopes, sites and lifetime. Change them if the job needs more or less. You can only pick what your role allows now; a scope your role no longer has is named and left out. The name stays.
+3. Click **Rotate token** and save the new token, which is shown once, like a new one.
+
+![Rotating a token](images/account-token-rotate.png)
+
+The old secret stops working at once: whatever still uses it gets `401` from that moment, so put the new token in its place right after. The lifetime counts again from the day you rotate. **Last used** starts empty, so you can see when the job first uses the new secret.
+
+![The new secret is shown once](images/account-token-rotated.png)
+
+Over the API, `POST /api/v1/tokens/{id}/rotate` does the same; fields you leave out keep what the token has (see the [API reference](https://hostashi.com/docs/api/)).
+
 ## Revoke a token
 
 Click the revoke button at the end of the row and confirm. Everything that uses the token gets `401` at once. Revoked and expired tokens stay in the list for reference; tick **Show revoked and expired tokens** to see them.
 
 The list shows when and from which address each token was last used, so a token that nobody uses any more is easy to spot. A token that runs out within 30 days is marked **Expires soon**.
 
-Every new token and every revocation is written to the [audit log](Audit-log.md), and you get an email about a new token if you have [an address set](Email-notifications.md).
+Every new token, rotation and revocation is written to the [audit log](Audit-log.md), and you get an email about a new or rotated token if you have [an address set](Email-notifications.md).
 
 There can be up to 100 working tokens per account.
 

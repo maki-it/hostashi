@@ -3,7 +3,7 @@ tags:
   - API
   - Benutzer
   - Sicherheit
-source_hash: c5b019f93d01
+source_hash: 5a827f2daded
 ---
 
 # API-Tokens
@@ -30,11 +30,11 @@ Für einen KI-Assistenten leg ein Token mit der Vorgabe **KI-Assistent (nur lese
 
 ![Ein neues API-Token](images/account-token-new.png)
 
-Das Panel zeigt das Token dann einmal. Kopier es in deinen Passwortmanager oder den Secret-Speicher deines CI-Systems und klick auf **Ich habe es gespeichert**. Hostashi speichert nur einen Hash und kann es nicht noch einmal zeigen; geht es verloren, widerrufe es und leg ein neues an.
+Das Panel zeigt das Token dann einmal. Kopier es in deinen Passwortmanager oder den Secret-Speicher deines CI-Systems und klick auf **Ich habe es gespeichert**. Hostashi speichert nur einen Hash und kann es nicht noch einmal zeigen; geht es verloren, [rotiere das Token](#rotate-a-token), um ein neues Secret zu bekommen.
 
 ![Das Token wird einmal gezeigt](images/account-token-created.png)
 
-Tokens anlegen, auflisten und widerrufen geht nur mit einer Anmeldung im Browser. Ein Token kann keine anderen Tokens anlegen.
+Tokens anlegen, auflisten, rotieren und widerrufen geht nur mit einer Anmeldung im Browser. Ein Token kann keine anderen Tokens anlegen.
 
 ## Token benutzen {#use-a-token}
 
@@ -52,13 +52,29 @@ pass show hostashi/ci | hostashi login -token https://panel.example.com
 
 `hostashi login` ohne `-token` legt über den Browser ein Token für dich an, mit derselben Auswahl an Scopes, Sites und Laufzeit. Diese Tokens erscheinen hier ebenfalls, benannt nach dem Computer.
 
+## Token rotieren {#rotate-a-token}
+
+Beim Rotieren bekommt ein Token ein neues Secret und behält alles andere. So ersetzt du ein Token, das geleakt ist, das ein ausgeschiedener Kollege gesehen hat oder das abgelaufen ist, ohne es neu einzurichten.
+
+1. Klick auf den Rotieren-Button am Ende der Zeile. Es gibt ihn für gültige und abgelaufene Tokens; hak **Widerrufene und abgelaufene Tokens zeigen** an, um die abgelaufenen zu sehen. Ein widerrufenes Token lässt sich nicht rotieren; leg ein neues an.
+2. Das Formular ist mit den Scopes, Sites und der Laufzeit des Tokens vorbelegt. Ändere sie, wenn die Aufgabe mehr oder weniger braucht. Du kannst nur wählen, was deine Rolle jetzt darf; ein Scope, den deine Rolle nicht mehr hat, wird genannt und fällt weg. Der Name bleibt.
+3. Klick auf **Token rotieren** und speichere das neue Token, das wie ein neues einmal gezeigt wird.
+
+![Ein Token rotieren](images/account-token-rotate.png)
+
+Das alte Secret funktioniert sofort nicht mehr: Was es noch benutzt, bekommt ab diesem Moment `401`, trag das neue Token also gleich danach ein. Die Laufzeit zählt ab dem Tag des Rotierens neu. **Zuletzt benutzt** ist danach leer, so siehst du, wann die Aufgabe das neue Secret zum ersten Mal benutzt.
+
+![Das neue Secret wird einmal gezeigt](images/account-token-rotated.png)
+
+Über die API macht `POST /api/v1/tokens/{id}/rotate` dasselbe; Felder, die du weglässt, behalten den Wert des Tokens (siehe [API-Referenz](https://hostashi.com/docs/api/)).
+
 ## Token widerrufen {#revoke-a-token}
 
 Klick auf den Widerrufen-Button am Ende der Zeile und bestätige. Alles, was das Token benutzt, bekommt sofort `401`. Widerrufene und abgelaufene Tokens bleiben zur Nachverfolgung in der Liste; hak **Widerrufene und abgelaufene Tokens zeigen** an, um sie zu sehen.
 
 Die Liste zeigt, wann und von welcher Adresse jedes Token zuletzt benutzt wurde, so fällt ein Token, das niemand mehr benutzt, leicht auf. Ein Token, das innerhalb von 30 Tagen abläuft, ist mit **Läuft bald ab** markiert.
 
-Jedes neue Token und jeder Widerruf wird ins [Audit-Log](Audit-log.md) geschrieben, und du bekommst bei einem neuen Token eine E-Mail, wenn du [eine Adresse gesetzt hast](Email-notifications.md).
+Jedes neue Token, jedes Rotieren und jeder Widerruf wird ins [Audit-Log](Audit-log.md) geschrieben, und du bekommst bei einem neuen oder rotierten Token eine E-Mail, wenn du [eine Adresse gesetzt hast](Email-notifications.md).
 
 Pro Konto gibt es bis zu 100 gültige Tokens.
 
