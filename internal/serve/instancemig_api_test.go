@@ -211,6 +211,16 @@ func (l *localInstanceMigration) Export(ctx context.Context) (instancemig.Manife
 
 func (l *localInstanceMigration) RemoveExport() error { return l.rpc().RemoveExport() }
 
+func (l *localInstanceMigration) Freeze(ctx context.Context, actor, peer string) (bool, error) {
+	return l.rpc().Freeze(ctx, actor, peer)
+}
+
+func (l *localInstanceMigration) Unfreeze(ctx context.Context) error { return l.rpc().Unfreeze(ctx) }
+
+func (l *localInstanceMigration) Frozen(ctx context.Context) (bool, error) {
+	return l.rpc().Frozen(ctx)
+}
+
 func sourceInfo(in agentapi.CloudPanelSourceInfo, err error) (agentapi.InstanceSourceInfo, error) {
 	if err != nil {
 		return agentapi.InstanceSourceInfo{}, agentErr(err)
