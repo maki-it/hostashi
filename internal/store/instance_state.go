@@ -31,6 +31,11 @@ const (
 	InstanceClosed = "closed"
 )
 
+// InstanceFrozen is the old server's state from Allow migration until
+// Cancel or Finish (ADR-0094 Addendum 1): its panel refuses changes, its
+// sites keep serving.
+const InstanceFrozen = "frozen"
+
 // InstanceMigration is this server's state of moving an instance, one row
 // at most (migration 0087). Actor is a name: the import replaces the
 // accounts, and the row survives it.
@@ -108,6 +113,21 @@ func (s *Store) InstanceHeld(ctx context.Context) (bool, error) {
 	}
 
 	return m.Role == InstanceTarget && m.State != InstanceImporting && m.State != InstanceClosed, nil
+}
+
+// InstanceIsFrozen reports whether this server is the old server of an
+// instance migration whose panel is frozen (ADR-0094 Addendum 1).
+func (s *Store) InstanceIsFrozen(ctx context.Context) (bool, error) {
+	m, err := s.InstanceMigrationState(ctx)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, err
+	}
+
+	return m.Role == InstanceSource && m.State == InstanceFrozen, nil
 }
 
 // ForgetCerts drops the certificates of sites and parked domains whose

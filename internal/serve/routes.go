@@ -17,6 +17,11 @@ type routeMux struct {
 
 	patterns []string
 	ops      map[string]openapi.Operation
+
+	// freeze, when set, refuses changes on a frozen old panel (ADR-0094
+	// Addendum 1). It is read per request, so it may be set after the
+	// routes are registered.
+	freeze *instanceFreeze
 }
 
 func newRouteMux() *routeMux {
@@ -26,13 +31,30 @@ func newRouteMux() *routeMux {
 // HandleFunc registers h for pattern, like http.ServeMux.HandleFunc.
 func (m *routeMux) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Request)) {
 	m.patterns = append(m.patterns, pattern)
-	m.ServeMux.HandleFunc(pattern, h)
+	m.ServeMux.Handle(pattern, m.guarded(pattern, http.HandlerFunc(h)))
 }
 
 // Handle registers h for pattern, like http.ServeMux.Handle.
 func (m *routeMux) Handle(pattern string, h http.Handler) {
 	m.patterns = append(m.patterns, pattern)
-	m.ServeMux.Handle(pattern, h)
+	m.ServeMux.Handle(pattern, m.guarded(pattern, h))
+}
+
+// guarded puts the freeze check in front of every changing route.
+func (m *routeMux) guarded(pattern string, h http.Handler) http.Handler {
+	if !freezeGuarded(pattern) {
+		return h
+	}
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if m.freeze == nil {
+			h.ServeHTTP(w, r)
+
+			return
+		}
+
+		m.freeze.serve(w, r, h)
+	})
 }
 
 // Op registers h for pattern together with its operation record, which the
