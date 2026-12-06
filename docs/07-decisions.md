@@ -92,6 +92,7 @@ Index of all architecture decision records; the full texts are in [`adr/`](adr/)
 | 0086 | Custom nginx snippets for reverse proxy sites | Accepted on 2026-12-01 ([adr/0086](adr/0086-snippets-for-reverse-proxy-sites.md)) | |
 | 0088 | An agency role between user and manager | Accepted on 2026-12-02 ([adr/0088](adr/0088-agency-role.md)) | |
 | 0091 | Counting Hostashi installations from apt requests | Accepted on 2026-12-04 ([adr/0091](adr/0091-counting-installations-from-apt-requests.md)) | |
+| 0094 | Migrating a whole Hostashi instance to a new server | Accepted on 2026-12-06 ([adr/0094](adr/0094-migrating-an-instance-to-a-new-server.md)) | |
 
 ---
 
