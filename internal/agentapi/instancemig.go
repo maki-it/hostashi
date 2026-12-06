@@ -221,3 +221,54 @@ var (
 	InstanceSourceHostKey = agentrpc.Op[InstanceSourceHostKeyRequest, InstanceSourceInfo]{Name: "instance.source.hostkey"}
 	InstanceSourceDelete  = agentrpc.Op[InstanceSourceDeleteRequest, InstanceSourceInfo]{Name: "instance.source.delete"}
 )
+
+// InstanceImportDir is where the import job leaves the old panel's
+// prepared snapshot and manifest for the panel: in the panel's own data
+// directory, created and owned by the panel user, who also owns the job
+// after it dropped root.
+const InstanceImportDir = "/var/lib/hostashi/instance-import"
+
+// Steps of the import job, in order.
+const (
+	InstanceStepConnect  = "connect"
+	InstanceStepKey      = "key"
+	InstanceStepManifest = "manifest"
+	InstanceStepSnapshot = "snapshot"
+	InstanceStepSeal     = "seal"
+)
+
+// InstanceImportStartRequest starts the job that fetches the old panel's
+// state and seals its secrets again (hostashi-instance-import.service).
+type InstanceImportStartRequest struct{}
+
+// Validate implements agentrpc.Request.
+func (InstanceImportStartRequest) Validate() error { return nil }
+
+// InstanceImportGetRequest asks for the job's record.
+type InstanceImportGetRequest struct{}
+
+// Validate implements agentrpc.Request.
+func (InstanceImportGetRequest) Validate() error { return nil }
+
+// InstanceImport is the record of the import job. State is ImportQueued,
+// ImportRunning, ImportDone or ImportFailed, Step one of the InstanceStep
+// constants. Bytes counts the snapshot received so far, Size is its size
+// on the old server, Sealed how many secrets were sealed again.
+type InstanceImport struct {
+	State    string    `json:"state"`
+	Step     string    `json:"step,omitempty"`
+	Error    string    `json:"error,omitempty"`
+	Created  time.Time `json:"created"`
+	Started  time.Time `json:"started,omitzero"`
+	Finished time.Time `json:"finished,omitzero"`
+	Bytes    int64     `json:"bytes,omitempty"`
+	Size     int64     `json:"size,omitempty"`
+	Sealed   int       `json:"sealed,omitempty"`
+}
+
+// Operations of the import job (ADR-0094). Get answers ErrNotFound before
+// the first start.
+var (
+	InstanceImportStart = agentrpc.Op[InstanceImportStartRequest, InstanceImport]{Name: "instance.import.start"}
+	InstanceImportGet   = agentrpc.Op[InstanceImportGetRequest, InstanceImport]{Name: "instance.import.get"}
+)

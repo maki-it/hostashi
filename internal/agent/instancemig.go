@@ -9,6 +9,7 @@ import (
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/cpsource"
+	"github.com/maki-it/hostashi/internal/instancemig"
 	"github.com/maki-it/hostashi/internal/migratekey"
 )
 
@@ -108,4 +109,44 @@ func instanceSourceInfo(in agentapi.CloudPanelSourceInfo, err error) (agentapi.I
 	return agentapi.InstanceSourceInfo{
 		Host: in.Source.Host, Port: in.Source.Port, Code: code, HostKey: in.HostKey, Ready: in.Ready,
 	}, nil
+}
+
+// registerInstanceImport serves instance.import.* (ADR-0094) on the new
+// server: start the job that fetches the old panel's state and seals its
+// secrets again, and read its record.
+func registerInstanceImport(s *agentrpc.Server, imp *instancemig.ImportAgent) {
+	agentrpc.Handle(s, agentapi.InstanceImportStart, func(ctx context.Context, _ agentrpc.Caller, _ agentapi.InstanceImportStartRequest) (agentapi.InstanceImport, error) {
+		if imp == nil {
+			return agentapi.InstanceImport{}, errNoInstanceMigration
+		}
+
+		r, err := imp.Start(ctx)
+
+		return r, mapInstanceImportError(err)
+	})
+
+	agentrpc.Handle(s, agentapi.InstanceImportGet, func(_ context.Context, _ agentrpc.Caller, _ agentapi.InstanceImportGetRequest) (agentapi.InstanceImport, error) {
+		if imp == nil {
+			return agentapi.InstanceImport{}, errNoInstanceMigration
+		}
+
+		r, err := imp.Get()
+
+		return r, mapInstanceImportError(err)
+	})
+}
+
+func mapInstanceImportError(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, instancemig.ErrNotReady):
+		return &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: "pair this server with the old one first: its address and host key are missing"}
+	case errors.Is(err, instancemig.ErrBusy):
+		return &agentrpc.Error{Code: agentrpc.CodeConflict, Message: "an import is in progress"}
+	case errors.Is(err, instancemig.ErrNotFound):
+		return &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "no import has run yet"}
+	default:
+		return err
+	}
 }

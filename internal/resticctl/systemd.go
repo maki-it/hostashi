@@ -40,6 +40,9 @@ const (
 	// an external server (ADR-0041 addendum 1); the instance is the job's
 	// id.
 	DBJobUnit = "hostashi-dbjob@"
+	// InstanceImportUnit fetches another instance's panel state (ADR-0094).
+	// One run at a time, so it is not a template.
+	InstanceImportUnit = "hostashi-instance-import.service"
 	// DBToolUnit is the web database tool's pool (ADR-0038).
 	DBToolUnit = "hostashi-adminer.service"
 )
@@ -103,6 +106,12 @@ func (Units) StartDBJob(ctx context.Context, id string) error {
 	}
 
 	return systemctl(ctx, "start", "--no-block", DBJobUnit+id+".service")
+}
+
+// StartInstanceImport starts the import of another instance's panel state
+// and returns at once; systemd ignores the request while a run is active.
+func (Units) StartInstanceImport(ctx context.Context) error {
+	return systemctl(ctx, "start", "--no-block", InstanceImportUnit)
 }
 
 // RestartDBTool restarts the web database tool's pool, so it takes a new

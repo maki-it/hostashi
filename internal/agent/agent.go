@@ -38,6 +38,7 @@ import (
 	"github.com/maki-it/hostashi/internal/filesunit"
 	"github.com/maki-it/hostashi/internal/firewall"
 	"github.com/maki-it/hostashi/internal/hoststats"
+	"github.com/maki-it/hostashi/internal/instancemig"
 	"github.com/maki-it/hostashi/internal/logrotate"
 	"github.com/maki-it/hostashi/internal/mariadb"
 	"github.com/maki-it/hostashi/internal/migratekey"
@@ -128,6 +129,10 @@ type Config struct {
 	// pinned host key (ADR-0094). Run builds it below StateDir; nil:
 	// instance.source.* answer failed_precondition.
 	InstanceSource *cpsource.Source
+	// InstanceImport starts and reports the job that fetches the old
+	// panel's state (ADR-0094). Run builds it below StateDir; nil:
+	// instance.import.* answer failed_precondition.
+	InstanceImport *instancemig.ImportAgent
 
 	// CloudPanel keeps the migration source (ADR-0026). Run builds it below
 	// StateDir; without it cloudpanel.* answer failed_precondition.
@@ -414,6 +419,7 @@ func NewServer(cfg Config, serveUID uint32) *agentrpc.Server {
 	registerCloudPanel(s, cfg.CloudPanel, cfg.CloudPanelImport, cfg.CloudPanelScan)
 	registerInstanceMigration(s, cfg.InstanceMigration)
 	registerInstanceSource(s, cfg.InstanceSource)
+	registerInstanceImport(s, cfg.InstanceImport)
 	registerDBJobs(s, cfg.DBJobs)
 	registerFirewall(s, cfg.Firewall)
 	registerFail2ban(s, cfg.Fail2ban, cfg.Log)
@@ -1746,6 +1752,12 @@ func Run(ctx context.Context, cfg Config) error {
 	if cfg.InstanceSource == nil {
 		cfg.InstanceSource = &cpsource.Source{
 			Dir: filepath.Join(cmp.Or(cfg.StateDir, DefaultStateDir), "instance-source"), Comment: "hostashi-migrate",
+		}
+	}
+
+	if cfg.InstanceImport == nil {
+		cfg.InstanceImport = &instancemig.ImportAgent{
+			Dir: filepath.Join(cmp.Or(cfg.StateDir, DefaultStateDir), "instance-import"), Source: cfg.InstanceSource, Units: resticctl.Units{},
 		}
 	}
 

@@ -15,6 +15,7 @@ import (
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/cpsource"
+	"github.com/maki-it/hostashi/internal/instancemig"
 	"github.com/maki-it/hostashi/internal/migratekey"
 )
 
@@ -104,5 +105,59 @@ func TestInstanceSourceOps(t *testing.T) {
 	info, err = agentapi.InstanceSourceDelete.Call(ctx, c, agentapi.InstanceSourceDeleteRequest{})
 	if err != nil || info != (agentapi.InstanceSourceInfo{}) {
 		t.Fatalf("delete %+v %v", info, err)
+	}
+}
+
+type fakeImportUnits struct{ started int }
+
+func (u *fakeImportUnits) StartInstanceImport(context.Context) error {
+	u.started++
+
+	return nil
+}
+
+func TestInstanceImportOps(t *testing.T) {
+	src := &cpsource.Source{Dir: filepath.Join(t.TempDir(), "instance-source"), Comment: "hostashi-migrate"}
+	units := &fakeImportUnits{}
+	imp := &instancemig.ImportAgent{Dir: filepath.Join(t.TempDir(), "instance-import"), Source: src, Units: units}
+	c, _ := startSiteAgentCfg(t, Config{InstanceSource: src, InstanceImport: imp})
+	ctx := context.Background()
+
+	_, err := agentapi.InstanceImportGet.Call(ctx, c, agentapi.InstanceImportGetRequest{})
+	wantCode(t, err, agentrpc.CodeNotFound)
+
+	// Not paired yet.
+	_, err = agentapi.InstanceImportStart.Call(ctx, c, agentapi.InstanceImportStartRequest{})
+	wantCode(t, err, agentrpc.CodePrecondition)
+
+	if _, err := src.Set(agentapi.CloudPanelSource{Host: "203.0.113.5", Port: 22}); err != nil {
+		t.Fatal(err)
+	}
+
+	pub, _, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pk, err := ssh.NewPublicKey(pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := src.SetHostKey(strings.TrimSpace(string(ssh.MarshalAuthorizedKey(pk)))); err != nil {
+		t.Fatal(err)
+	}
+
+	r, err := agentapi.InstanceImportStart.Call(ctx, c, agentapi.InstanceImportStartRequest{})
+	if err != nil || r.State != agentapi.ImportQueued || units.started != 1 {
+		t.Fatalf("start %+v %v (%d)", r, err, units.started)
+	}
+
+	_, err = agentapi.InstanceImportStart.Call(ctx, c, agentapi.InstanceImportStartRequest{})
+	wantCode(t, err, agentrpc.CodeConflict)
+
+	r, err = agentapi.InstanceImportGet.Call(ctx, c, agentapi.InstanceImportGetRequest{})
+	if err != nil || r.State != agentapi.ImportQueued {
+		t.Fatalf("get %+v %v", r, err)
 	}
 }
