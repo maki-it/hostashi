@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 
+	"github.com/maki-it/hostashi/internal/secrets"
 	"github.com/maki-it/hostashi/internal/store"
 )
 
@@ -75,7 +76,7 @@ func (s *Service) SetGitWebhook(ctx context.Context, actor int64, name string) (
 
 	secret := base64.RawURLEncoding.EncodeToString(raw)
 
-	if g.WebhookSecret, err = s.gitBox.Seal([]byte(secret), gitContext(site.ID, "hook")); err != nil {
+	if g.WebhookSecret, err = s.gitBox.Seal([]byte(secret), gitContext(site.ID, secrets.GitHook)); err != nil {
 		return Webhook{}, err
 	}
 
@@ -149,7 +150,7 @@ func (s *Service) GitWebhook(ctx context.Context, id string) (WebhookTarget, err
 		return WebhookTarget{}, err
 	}
 
-	secret, err := s.gitBox.Open(g.WebhookSecret, gitContext(g.SiteID, "hook"))
+	secret, err := s.gitBox.Open(g.WebhookSecret, gitContext(g.SiteID, secrets.GitHook))
 	if err != nil {
 		return WebhookTarget{}, err
 	}

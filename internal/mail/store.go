@@ -16,7 +16,7 @@ import (
 const SettingKey = "mail.relay"
 
 // sealContext binds the sealed password to its purpose (ADR-0044).
-const sealContext = "smtp"
+const sealContext = secrets.SMTPContext
 
 // ErrNotConfigured is returned when no relay is set up. Email is off then,
 // and everything works as without it.

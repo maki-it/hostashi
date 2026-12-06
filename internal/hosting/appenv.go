@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
@@ -23,9 +22,7 @@ var ErrNoAppEnv = errors.New("hosting: app environment variables are not availab
 func (s *Service) EnableAppEnv(box *secrets.Box) { s.envBox = box }
 
 // envContext binds a sealed value to its site and name.
-func envContext(siteID int64, name string) string {
-	return "app-env:site:" + strconv.FormatInt(siteID, 10) + ":" + name
-}
+func envContext(siteID int64, name string) string { return secrets.AppEnvContext(siteID, name) }
 
 // appEnv returns the variables of a site's app with their values, sorted
 // by name.

@@ -86,9 +86,7 @@ type GitView struct {
 // or runs. Proxy and redirect sites have no files of their own.
 var gitSiteTypes = []string{store.SiteTypeStatic, store.SiteTypePHP, store.SiteTypeNode, store.SiteTypeApp, store.SiteTypePython}
 
-func gitContext(siteID int64, what string) string {
-	return "git-" + what + ":site:" + strconv.FormatInt(siteID, 10)
-}
+func gitContext(siteID int64, what string) string { return secrets.GitContext(siteID, what) }
 
 // gitSite returns a site that can deploy from Git.
 func (s *Service) gitSite(ctx context.Context, name string) (store.Site, error) {
@@ -237,7 +235,7 @@ func (s *Service) SetGit(ctx context.Context, actor int64, name string, in GitIn
 
 		switch {
 		case in.Token != "":
-			if g.Token, err = s.gitBox.Seal([]byte(in.Token), gitContext(site.ID, "token")); err != nil {
+			if g.Token, err = s.gitBox.Seal([]byte(in.Token), gitContext(site.ID, secrets.GitToken)); err != nil {
 				return GitView{}, err
 			}
 		case configured && old.Auth == agentapi.GitAuthToken:
@@ -414,7 +412,7 @@ func (s *Service) newDeployKey(site store.Site) ([]byte, string, error) {
 		return nil, "", fmt.Errorf("hosting: deploy key: %w", err)
 	}
 
-	sealed, err := s.gitBox.Seal(pem.EncodeToMemory(block), gitContext(site.ID, "key"))
+	sealed, err := s.gitBox.Seal(pem.EncodeToMemory(block), gitContext(site.ID, secrets.GitKey))
 	if err != nil {
 		return nil, "", err
 	}
