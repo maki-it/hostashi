@@ -107,5 +107,5 @@ SQLite cannot be copied safely while the panel writes. **Allow migration** on th
 ## Open questions
 
 1. ~~Direct pull over SSH (A) or through the backup target (B)?~~ Decided by Kim (2026-12-06): A now; restoring an instance from the backup target comes later as its own ADR that reuses the export format [V: Kim, decision card in the thread].
-2. Is moving the backup configuration (restic password, key) right, or should the new server start a fresh repository? Recommendation: move it, paused until Close.
+2. ~~Is moving the backup configuration (restic password, key) right, or should the new server start a fresh repository?~~ Decided by Kim (2026-12-06): move it, with backups on the new server paused until Close [V: Kim, decision card in the thread].
 3. Is it fine that metrics and job history do not move? Recommendation: yes.
