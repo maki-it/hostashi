@@ -382,6 +382,13 @@ var routeAccess = map[string]authz.Action{
 	"PUT /api/v1/migrations/cloudpanel/source/hostkey":                           "migrations:write",
 	"DELETE /api/v1/migrations/cloudpanel/source":                                "migrations:write",
 	"POST /api/v1/migrations/cloudpanel/source/database":                         "migrations:write",
+	"GET /api/v1/migrations/instance/grant":                                      "migrations:read",
+	"PUT /api/v1/migrations/instance/grant":                                      "migrations:write",
+	"DELETE /api/v1/migrations/instance/grant":                                   "migrations:write",
+	"GET /api/v1/migrations/instance/source":                                     "migrations:read",
+	"PUT /api/v1/migrations/instance/source":                                     "migrations:write",
+	"PUT /api/v1/migrations/instance/source/hostkey":                             "migrations:write",
+	"DELETE /api/v1/migrations/instance/source":                                  "migrations:write",
 
 	"GET /api/v1/firewall":                      "firewall:read",
 	"PUT /api/v1/firewall":                      "firewall:write",
@@ -438,7 +445,7 @@ func newFullAPIMux(t *testing.T) (*apiEnv, *routeMux) {
 
 	e.h, mux = handler(Config{PublicURL: testPublicURL}, Deps{
 		PingAgent: ok, PingDB: ok, Auth: e.svc, Sites: e.sites, Backups: lb,
-		CloudPanel: e.cp, CloudPanelSource: newStubSource(t), Metrics: e.metrics, Settings: e.settings,
+		CloudPanel: e.cp, CloudPanelSource: newStubSource(t), InstanceMigration: newLocalInstanceMigration(t, e.st), Metrics: e.metrics, Settings: e.settings,
 		Doctor: e.doctor.run, Pools: e.pools.list, PoolAdmin: e.pools, PoolSites: e.st, Firewall: e.firewall, Fail2ban: e.fail2ban, PHP: e.php, PGClient: e.pgclient, Node: e.node, Python: e.python, Mail: e.mail, MailSend: e.mailSent.send, Outbox: e.outbox, Files: e.files.open, NotifyPrefs: e.st, AuditLog: e.st,
 		Monitor: e.monitor, Usage: e.monitor, Memory: e.srvAgent, Logs: e.logs, System: e.system,
 	})

@@ -1,0 +1,309 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package serve
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/agentrpc"
+	"github.com/maki-it/hostashi/internal/auth"
+	"github.com/maki-it/hostashi/internal/backup"
+	"github.com/maki-it/hostashi/internal/instancemig"
+	"github.com/maki-it/hostashi/internal/openapi"
+)
+
+// InstanceMigration is both sides of moving a whole instance to a new
+// server (ADR-0094). On the old server: the grant (one locked key line for
+// the new server) and the export it reads. On the new server: its key, the
+// old server's address and the pinned host key.
+type InstanceMigration interface {
+	Grant(ctx context.Context) (agentapi.InstanceMigrationGrant, error)
+	Allow(ctx context.Context, req agentapi.InstanceMigrationAllowRequest) (agentapi.InstanceMigrationGrant, error)
+	Revoke(ctx context.Context) (agentapi.InstanceMigrationGrant, error)
+	// Export writes the snapshot and manifest the new server reads;
+	// RemoveExport deletes them.
+	Export(ctx context.Context) (instancemig.Manifest, error)
+	RemoveExport() error
+
+	Source(ctx context.Context) (agentapi.InstanceSourceInfo, error)
+	SetSource(ctx context.Context, req agentapi.InstanceSourceSetRequest) (agentapi.InstanceSourceInfo, error)
+	SetSourceHostKey(ctx context.Context, key string) (agentapi.InstanceSourceInfo, error)
+	DeleteSource(ctx context.Context) (agentapi.InstanceSourceInfo, error)
+}
+
+// RPCInstanceMigration talks to the agent and writes the export with the
+// panel's own database.
+type RPCInstanceMigration struct {
+	C *agentrpc.Client
+	// DB is the panel database; Dir the export directory (created 0700);
+	// Version this build's version.
+	DB      instancemig.Source
+	Dir     string
+	Version string
+}
+
+// Grant implements InstanceMigration.
+func (m RPCInstanceMigration) Grant(ctx context.Context) (agentapi.InstanceMigrationGrant, error) {
+	return agentapi.InstanceMigrationGet.Call(ctx, m.C, agentapi.InstanceMigrationGetRequest{})
+}
+
+// Allow implements InstanceMigration.
+func (m RPCInstanceMigration) Allow(ctx context.Context, req agentapi.InstanceMigrationAllowRequest) (agentapi.InstanceMigrationGrant, error) {
+	return agentapi.InstanceMigrationAllow.Call(ctx, m.C, req)
+}
+
+// Revoke implements InstanceMigration.
+func (m RPCInstanceMigration) Revoke(ctx context.Context) (agentapi.InstanceMigrationGrant, error) {
+	return agentapi.InstanceMigrationRevoke.Call(ctx, m.C, agentapi.InstanceMigrationRevokeRequest{})
+}
+
+// Export implements InstanceMigration.
+func (m RPCInstanceMigration) Export(ctx context.Context) (instancemig.Manifest, error) {
+	if err := os.MkdirAll(m.Dir, 0o700); err != nil {
+		return instancemig.Manifest{}, err
+	}
+
+	return instancemig.Prepare(ctx, m.DB, m.Dir, m.Version, time.Now())
+}
+
+// RemoveExport implements InstanceMigration.
+func (m RPCInstanceMigration) RemoveExport() error {
+	var errs []error
+
+	for _, name := range []string{instancemig.SnapshotFile, instancemig.ManifestFile} {
+		if err := os.Remove(filepath.Join(m.Dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			errs = append(errs, err)
+		}
+	}
+
+	return errors.Join(errs...)
+}
+
+// Source implements InstanceMigration.
+func (m RPCInstanceMigration) Source(ctx context.Context) (agentapi.InstanceSourceInfo, error) {
+	return agentapi.InstanceSourceGet.Call(ctx, m.C, agentapi.InstanceSourceGetRequest{})
+}
+
+// SetSource implements InstanceMigration.
+func (m RPCInstanceMigration) SetSource(ctx context.Context, req agentapi.InstanceSourceSetRequest) (agentapi.InstanceSourceInfo, error) {
+	return agentapi.InstanceSourceSet.Call(ctx, m.C, req)
+}
+
+// SetSourceHostKey implements InstanceMigration.
+func (m RPCInstanceMigration) SetSourceHostKey(ctx context.Context, key string) (agentapi.InstanceSourceInfo, error) {
+	return agentapi.InstanceSourceHostKey.Call(ctx, m.C, agentapi.InstanceSourceHostKeyRequest{Key: key})
+}
+
+// DeleteSource implements InstanceMigration.
+func (m RPCInstanceMigration) DeleteSource(ctx context.Context) (agentapi.InstanceSourceInfo, error) {
+	return agentapi.InstanceSourceDelete.Call(ctx, m.C, agentapi.InstanceSourceDeleteRequest{})
+}
+
+// instanceGrantRequest is what the old panel's form sends: the code the
+// new panel shows, the new server's address and the days until expiry.
+type instanceGrantRequest struct {
+	Code string `json:"code"`
+	From string `json:"from"`
+	Days int    `json:"days,omitempty"`
+}
+
+// instanceGrantJSON is the grant plus the export it reads.
+type instanceGrantJSON struct {
+	agentapi.InstanceMigrationGrant
+
+	Export *instancemig.Manifest `json:"export,omitempty"`
+}
+
+func instanceFail(log *slog.Logger, w http.ResponseWriter, err error, what string) {
+	var ae *agentrpc.Error
+
+	switch {
+	case errors.Is(err, agentapi.ErrMigrationRejected), errors.Is(err, agentapi.ErrSourceInvalid):
+		writeError(w, http.StatusUnprocessableEntity, "invalid_argument", err.Error())
+	case errors.Is(err, backup.ErrBadHostKey):
+		writeError(w, http.StatusUnprocessableEntity, "invalid_argument", "host key must be one Ed25519, ECDSA or RSA (3072 bits or more) public key")
+	case errors.As(err, &ae) && ae.Code == agentrpc.CodeInvalidArgument:
+		writeError(w, http.StatusUnprocessableEntity, "invalid_argument", ae.Message)
+	case errors.As(err, &ae) && ae.Code == agentrpc.CodePrecondition:
+		writeError(w, http.StatusConflict, "no_source", ae.Message)
+	default:
+		siteFail(log, w, err, what)
+	}
+}
+
+// registerInstanceMigration adds the routes of ADR-0094 for both sides.
+// Every change is written to the audit log; responses never carry a
+// private key.
+func registerInstanceMigration(mux *routeMux, a authn, m InstanceMigration, aud auditor, log *slog.Logger) {
+	audit := func(r *http.Request, uid int64, action, target string) {
+		if err := aud.Audit(r.Context(), &uid, action, target, nil); err != nil {
+			log.ErrorContext(r.Context(), "audit log", "action", action, "err", err)
+		}
+	}
+
+	const grant = "/api/v1/migrations/instance/grant"
+
+	mux.Op("GET "+grant, openapi.Operation{
+		ID: "getInstanceMigrationGrant", Tag: "migrations", Summary: "Get the grant that lets a new server read this one", Out: agentapi.InstanceMigrationGrant{},
+	}, a.allow("migrations:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+		g, err := m.Grant(r.Context())
+		if err != nil {
+			instanceFail(log, w, err, "read migration grant")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, g)
+	}))
+
+	// The export is written first: the new server must never find a key
+	// that works but nothing to read. A failed grant removes the export
+	// again.
+	mux.Op("PUT "+grant, openapi.Operation{
+		ID: "allowInstanceMigration", Tag: "migrations", Summary: "Let a new Hostashi server read this one for a limited time", In: instanceGrantRequest{}, Out: instanceGrantJSON{},
+	}, a.allow("migrations:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		var in instanceGrantRequest
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+
+		key, err := agentapi.DecodeMigrationCode(in.Code)
+		if err != nil {
+			instanceFail(log, w, err, "allow migration")
+
+			return
+		}
+
+		req := agentapi.InstanceMigrationAllowRequest{PublicKey: key, From: in.From, Days: in.Days}
+		if err := req.Validate(); err != nil {
+			instanceFail(log, w, err, "allow migration")
+
+			return
+		}
+
+		man, err := m.Export(r.Context())
+		if err != nil {
+			instanceFail(log, w, err, "write migration export")
+
+			return
+		}
+
+		g, err := m.Allow(r.Context(), req)
+		if err != nil {
+			if rerr := m.RemoveExport(); rerr != nil {
+				log.ErrorContext(r.Context(), "remove migration export", "err", rerr)
+			}
+
+			instanceFail(log, w, err, "allow migration")
+
+			return
+		}
+
+		audit(r, p.User.ID, "instance.migration.allow", g.From)
+		writeJSON(w, http.StatusOK, instanceGrantJSON{InstanceMigrationGrant: g, Export: &man})
+	}))
+
+	mux.Op("DELETE "+grant, openapi.Operation{
+		ID: "revokeInstanceMigration", Tag: "migrations", Summary: "Stop letting the new server read this one", Out: agentapi.InstanceMigrationGrant{},
+	}, a.allow("migrations:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		g, err := m.Revoke(r.Context())
+		if err != nil {
+			instanceFail(log, w, err, "revoke migration")
+
+			return
+		}
+
+		if err := m.RemoveExport(); err != nil {
+			instanceFail(log, w, err, "remove migration export")
+
+			return
+		}
+
+		audit(r, p.User.ID, "instance.migration.revoke", "")
+		writeJSON(w, http.StatusOK, g)
+	}))
+
+	const source = "/api/v1/migrations/instance/source"
+
+	reply := func(w http.ResponseWriter, info agentapi.InstanceSourceInfo, err error, what string) {
+		if err != nil {
+			instanceFail(log, w, err, what)
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, info)
+	}
+
+	mux.Op("GET "+source, openapi.Operation{
+		ID: "getInstanceSource", Tag: "migrations", Summary: "Get the old Hostashi server to move from", Out: agentapi.InstanceSourceInfo{},
+	}, a.allow("migrations:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+		info, err := m.Source(r.Context())
+		reply(w, info, err, "read instance source")
+	}))
+
+	mux.Op("PUT "+source, openapi.Operation{
+		ID: "setInstanceSource", Tag: "migrations", Summary: "Set the old Hostashi server's address and get the migration code", In: agentapi.InstanceSourceSetRequest{}, Out: agentapi.InstanceSourceInfo{},
+	}, a.allow("migrations:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		var in agentapi.InstanceSourceSetRequest
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+
+		if err := in.Validate(); err != nil {
+			instanceFail(log, w, err, "set instance source")
+
+			return
+		}
+
+		info, err := m.SetSource(r.Context(), in)
+		if err == nil {
+			audit(r, p.User.ID, "instance.source.set", agentapi.CloudPanelSource{Host: in.Host, Port: in.Port}.Addr())
+		}
+
+		reply(w, info, err, "set instance source")
+	}))
+
+	// The host key comes from the old panel's grant, which the person
+	// copies over; nothing is scanned over the network, so a man in the
+	// middle cannot slip in a key here.
+	mux.Op("PUT "+source+"/hostkey", openapi.Operation{
+		ID: "setInstanceSourceHostKey", Tag: "migrations", Summary: "Trust the old server's host key as its panel shows it", In: hostKeyRequest{}, Out: agentapi.InstanceSourceInfo{},
+	}, a.allow("migrations:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		var in hostKeyRequest
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+
+		if _, err := backup.ParseHostKey(in.Key); err != nil {
+			instanceFail(log, w, err, "set instance source host key")
+
+			return
+		}
+
+		info, err := m.SetSourceHostKey(r.Context(), in.Key)
+		if err == nil {
+			audit(r, p.User.ID, "instance.source.hostkey", info.HostKey)
+		}
+
+		reply(w, info, err, "set instance source host key")
+	}))
+
+	mux.Op("DELETE "+source, openapi.Operation{
+		ID: "deleteInstanceSource", Tag: "migrations", Summary: "Forget the old server and this server's migration key", Out: agentapi.InstanceSourceInfo{},
+	}, a.allow("migrations:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		info, err := m.DeleteSource(r.Context())
+		if err == nil {
+			audit(r, p.User.ID, "instance.source.delete", "")
+		}
+
+		reply(w, info, err, "delete instance source")
+	}))
+}

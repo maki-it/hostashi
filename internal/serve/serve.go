@@ -117,6 +117,9 @@ type Deps struct {
 	// CloudPanelSource is the old server of the migration (ADR-0026); nil
 	// disables its routes. Needs Auth and Settings (for the audit log).
 	CloudPanelSource CloudPanelSource
+	// InstanceMigration moves the whole instance to a new server
+	// (ADR-0094); nil leaves its routes out.
+	InstanceMigration InstanceMigration
 	// Metrics counts requests and serves /metrics (ADR-0022); nil turns both
 	// off. The endpoint needs Auth and Settings.
 	Metrics  *metrics.Metrics
@@ -326,6 +329,10 @@ func handler(cfg Config, deps Deps) (http.Handler, *routeMux) {
 			registerCloudPanelSource(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.CloudPanelSource, deps.Settings, log)
 		}
 
+		if deps.InstanceMigration != nil && deps.Settings != nil {
+			registerInstanceMigration(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.InstanceMigration, deps.Settings, log)
+		}
+
 		if deps.Firewall != nil && deps.Settings != nil {
 			registerFirewall(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Firewall, deps.Settings, log)
 		}
@@ -480,6 +487,13 @@ func SetupTokenPath(dbPath string) string {
 	return filepath.Join(filepath.Dir(dbPath), "setup-token")
 }
 
+// InstanceExportDir is where the old server writes what the new server
+// reads in an instance migration (ADR-0094):
+// /var/lib/hostashi/instance-export on a server.
+func InstanceExportDir(dbPath string) string {
+	return filepath.Join(filepath.Dir(dbPath), "instance-export")
+}
+
 // PanelCopyPath is where the panel keeps the copy of its database that the
 // backup reads (ADR-0008): /var/lib/hostashi/backup/panel.db on a server.
 func PanelCopyPath(dbPath string) string {
@@ -629,6 +643,9 @@ func Run(ctx context.Context, cfg Config) error {
 	go deps.CloudPanel.RunCutover(ctx, 0)
 
 	deps.CloudPanelSource = RPCCloudPanelSource{C: client}
+	deps.InstanceMigration = RPCInstanceMigration{
+		C: client, DB: st, Dir: InstanceExportDir(cfg.DBPath), Version: cfg.Version,
+	}
 
 	deps.Sites.EnableCron(hosting.RPCAgent{C: client})
 	deps.Sites.EnableSSH(hosting.RPCAgent{C: client})
