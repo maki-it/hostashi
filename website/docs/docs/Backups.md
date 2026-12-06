@@ -42,6 +42,10 @@ Users, agencies and managers can back up their own sites this way, at most once 
 
 ![Back up now for one site](images/backups-site-run-user.png)
 
+On the site's page, **Actions → Create backup** does the same without leaving the site: it starts at once and shows on the overview when it is done. The entry is missing while backups are not set up or are disabled for the site.
+
+![Create backup in the Actions menu of a site](images/site-backup-now.png)
+
 On the command line: `hostashi backup site-run ID` is what the systemd unit `hostashi-backup-site@ID.service` runs; start a site backup through the panel or the API (`POST /api/v1/sites/{name}/backups/run`).
 
 **Test connection** checks the target without a backup: it opens the repository with the server's password and says whether it is ready, still empty (the first backup creates it), or what failed, for example a refused login or a host that does not answer. For SFTP it works once the host key is confirmed.

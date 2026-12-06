@@ -468,11 +468,17 @@
     "databases": "Datenbanken",
     "ssh": "SSH & SFTP"
   },
+  "backupNow": {
+    "title": "Backup von {{site}}",
+    "done": "{{site}} ist gesichert.",
+    "hint": "Die Snapshots der Site stehen unter <a>Backups</a>, dort lassen sie sich zurückspielen."
+  },
   "actions": {
     "close": "Schließen",
     "label": "Aktionen für {{site}}",
     "button": "Aktionen",
     "rename": "Umbenennen …",
+    "backup": "Backup erstellen",
     "copy": "Site kopieren …",
     "domains": "Domains ändern …",
     "databases": "Datenbanken …",

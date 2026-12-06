@@ -112,6 +112,22 @@ const shots = [
     },
   },
   {
+    name: "site-backup-now",
+    hash: "#/sites/blog",
+    ready: "text=/Actions|Aktionen/",
+    answers: {
+      ...userAnswers,
+      "**/api/v1/sites/blog/backups/run": { id: "0123456789abcdef", site: "blog", state: "queued", created: "2026-11-22T16:00:00Z", items: [] },
+      "**/api/v1/backups/site-runs/0123456789abcdef": { id: "0123456789abcdef", site: "blog", state: "done", created: "2026-11-22T16:00:00Z", items: [] },
+    },
+    act: async (page) => {
+      await page.getByRole("button", { name: /^(Actions|Aktionen)/ }).click();
+      await page.getByRole("menuitem", { name: /^(Create backup|Backup erstellen)$/ }).click();
+      await page.getByText(/is backed up|ist gesichert/).waitFor();
+      await page.evaluate(() => window.scrollTo(0, 0));
+    },
+  },
+  {
     name: "backups-restore-in-place-user",
     hash: "#/backups?site=blog",
     ready: "table",

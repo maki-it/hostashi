@@ -5,6 +5,7 @@ import {
   Bug,
   CaretDown,
   ClockCounterClockwise,
+  CloudArrowUp,
   CopySimple,
   Database,
   DotsThree,
@@ -26,6 +27,7 @@ import { useTranslation } from "react-i18next";
 import { formatCount, formatDate } from "./format";
 import { everyText, exclusionOf, getBackups, siteBackups, siteSnapshots, type BackupInfo, type SiteBackups } from "./backups";
 import { canClone } from "./Clone";
+import { canBackUp } from "./SiteBackupCard";
 import { canMove } from "./Move";
 import { cronFailing, lastRun, listCron, type CronList } from "./cron";
 import { listSiteDatabases, type Database as DB } from "./databases";
@@ -370,15 +372,15 @@ export function CloseButton({ onClose }: { onClose: () => void }) {
 }
 
 /** The overview cards that only show when the Actions menu opens them. */
-export type OverviewCard = "rename" | "clone" | "move";
+export type OverviewCard = "rename" | "clone" | "move" | "backup";
 
 /** The ids of the overview cards the Actions menu scrolls to. */
 export const cardId = (site: string, card: OverviewCard) => `site-${card}-${site}`;
 
 /**
  * SiteActions is the Actions menu of the site header: rarer steps. Rename,
- * copy and move open their card at the top of the overview; the others go
- * to their tab.
+ * copy and move open their card at the top of the overview, and so does a
+ * backup, which starts at once; the others go to their tab.
  */
 export function SiteActions({
   site,
@@ -399,6 +401,23 @@ export function SiteActions({
   onCard: (c: OverviewCard) => void;
 }) {
   const { t } = useTranslation();
+  const account = hasAccount(site);
+  // The backup state decides "Back up now": everyone with the site may
+  // back it up once backups are set up and the site is not left out of
+  // them (ADR-0008 addendum 1, ADR-0084).
+  const [backups, setBackups] = useState<SiteBackups | null>(null);
+  useEffect(() => {
+    setBackups(null);
+    if (!account) return;
+    let live = true;
+    siteBackups(site.name).then(
+      (b) => live && setBackups(b),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [site.name, account]);
   // open shows a card on the overview and brings it into view.
   const open = (card: OverviewCard) => () => {
     onCard(card);
@@ -414,6 +433,7 @@ export function SiteActions({
 
   const items: MenuItem[] = [];
   if (site.state !== "deleting") items.push({ label: t("sites.actions.rename"), icon: <PencilSimple size={16} aria-hidden="true" />, onSelect: open("rename") });
+  if (account && canBackUp(backups)) items.push({ label: t("sites.actions.backup"), icon: <CloudArrowUp size={16} aria-hidden="true" />, onSelect: open("backup") });
   if (staff && canClone(site)) items.push({ label: t("sites.actions.copy"), icon: <CopySimple size={16} aria-hidden="true" />, onSelect: open("clone") });
   if (admin && canMove(site) && !moving) items.push({ label: t("sites.actions.move"), icon: <HardDrives size={16} aria-hidden="true" />, onSelect: open("move") });
   if (staff && hasTab(groups, "domains")) items.push({ label: t("sites.actions.domains"), icon: <Globe size={16} aria-hidden="true" />, onSelect: () => onTab("domains") });

@@ -12,6 +12,7 @@ import type { Move } from "./moves";
 import type { Clone } from "./clones";
 import { siteCertBase } from "./certs";
 import { CronSettings } from "./Cron";
+import { SiteBackupCard } from "./SiteBackupCard";
 import { cardId, CloseButton, QuickActions, SiteActions, siteUrl, StatusTiles, type OverviewCard } from "./SiteStatus";
 import { cronFailing, listCron } from "./cron";
 import { getSiteScan } from "./scan";
@@ -389,6 +390,7 @@ function Overview({
   return (
     <>
       {card === "rename" && site.state !== "deleting" && <RenameCard site={site} onChange={onChange} onClose={close} />}
+      {card === "backup" && hasAccount(site) && <SiteBackupCard site={site} onClose={close} />}
       {card === "clone" && staff && canClone(site) && clone?.state !== "copying" && <CloneCard site={site} onClose={close} />}
       {card === "move" && admin && canMove(site) && !move?.running && <MoveCard site={site} onStarted={onMoveChange} onClose={close} />}
       {moveShown(move) && <MoveStatusCard site={site} move={move} admin={admin} onChange={onMoveChange} />}
