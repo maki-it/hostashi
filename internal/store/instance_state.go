@@ -36,6 +36,11 @@ const (
 // sites keep serving.
 const InstanceFrozen = "frozen"
 
+// InstanceFinished is the old server's state after Finish (ADR-0094
+// Decision 4, step 5): the new server took over; the old one stays frozen
+// and is held like a new server before its close.
+const InstanceFinished = "finished"
+
 // InstanceMigration is this server's state of moving an instance, one row
 // at most (migration 0087). Actor is a name: the import replaces the
 // accounts, and the row survives it.
@@ -101,7 +106,8 @@ func (s *Store) DeleteInstanceMigrationState(ctx context.Context) error {
 // instance migration that imported the old panel and is not closed yet
 // (ADR-0094). Until then the old server is the live one: the new one
 // requests no certificates, runs no cron jobs and sends no operations
-// emails. An import that never got applied holds nothing.
+// emails. An import that never got applied holds nothing. The old server
+// is held once it finished: its sites are served from the new one.
 func (s *Store) InstanceHeld(ctx context.Context) (bool, error) {
 	m, err := s.InstanceMigrationState(ctx)
 	if errors.Is(err, ErrNotFound) {
@@ -112,11 +118,16 @@ func (s *Store) InstanceHeld(ctx context.Context) (bool, error) {
 		return false, err
 	}
 
+	if m.Role == InstanceSource {
+		return m.State == InstanceFinished, nil
+	}
+
 	return m.Role == InstanceTarget && m.State != InstanceImporting && m.State != InstanceClosed, nil
 }
 
 // InstanceIsFrozen reports whether this server is the old server of an
-// instance migration whose panel is frozen (ADR-0094 Addendum 1).
+// instance migration whose panel is frozen (ADR-0094 Addendum 1), also
+// after Finish.
 func (s *Store) InstanceIsFrozen(ctx context.Context) (bool, error) {
 	m, err := s.InstanceMigrationState(ctx)
 	if errors.Is(err, ErrNotFound) {
@@ -127,7 +138,7 @@ func (s *Store) InstanceIsFrozen(ctx context.Context) (bool, error) {
 		return false, err
 	}
 
-	return m.Role == InstanceSource && m.State == InstanceFrozen, nil
+	return m.Role == InstanceSource && (m.State == InstanceFrozen || m.State == InstanceFinished), nil
 }
 
 // ForgetCerts drops the certificates of sites and parked domains whose

@@ -396,6 +396,7 @@ var routeAccess = map[string]authz.Action{
 	"POST /api/v1/migrations/instance/import/resume":                             "migrations:write",
 	"POST /api/v1/migrations/instance/import/final":                              "migrations:write",
 	"POST /api/v1/migrations/instance/import/close":                              "migrations:write",
+	"POST /api/v1/migrations/instance/finish":                                    "migrations:write",
 
 	"GET /api/v1/firewall":                      "firewall:read",
 	"PUT /api/v1/firewall":                      "firewall:write",
