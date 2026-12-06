@@ -1,6 +1,6 @@
 # ADR-0094 Migrating a whole Hostashi instance to a new server
 
-**Status:** Proposed. **Date drafted:** 2026-12-06. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0008 (backups with restic), ADR-0010 (target audience and v1 scope), ADR-0016 (storage pools), ADR-0024/0025 (MariaDB per site, import and export), ADR-0026 (CloudPanel transfer over SSH, addenda 1 and 2), ADR-0028 (cron), ADR-0030 (dumps with definers), ADR-0031 (DNS cut-over per site), ADR-0035 (users and roles), ADR-0039 (certificates), ADR-0050 (releases), ADR-0058 (OpenAPI and CLI), ADR-0070 (staging and cloning), ADR-0082 (moving a site between storage pools).
+**Status:** Accepted (Kim, 2026-12-06). **Date drafted:** 2026-12-06. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0008 (backups with restic), ADR-0010 (target audience and v1 scope), ADR-0016 (storage pools), ADR-0024/0025 (MariaDB per site, import and export), ADR-0026 (CloudPanel transfer over SSH, addenda 1 and 2), ADR-0028 (cron), ADR-0030 (dumps with definers), ADR-0031 (DNS cut-over per site), ADR-0035 (users and roles), ADR-0039 (certificates), ADR-0050 (releases), ADR-0058 (OpenAPI and CLI), ADR-0070 (staging and cloning), ADR-0082 (moving a site between storage pools).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 

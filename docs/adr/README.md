@@ -86,7 +86,7 @@ Full drafts for the decisions that need the project owner's input. The overview 
 | [0091](0091-counting-installations-from-apt-requests.md) | Counting Hostashi installations from apt requests | Accepted |
 | [0092](0092-block-page-for-web-jails.md) | A page for addresses blocked by the web jails | Rejected |
 | [0093](0093-documentation-in-german.md) | The documentation and website in German | Accepted |
-| [0094](0094-migrating-an-instance-to-a-new-server.md) | Migrating a whole Hostashi instance to a new server | Proposed |
+| [0094](0094-migrating-an-instance-to-a-new-server.md) | Migrating a whole Hostashi instance to a new server | Accepted |
 
 Only the project owner sets a status to `Accepted`.
 
