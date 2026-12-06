@@ -649,10 +649,12 @@ func Run(ctx context.Context, cfg Config) error {
 	go deps.CloudPanel.RunCutover(ctx, 0)
 
 	deps.CloudPanelSource = RPCCloudPanelSource{C: client}
-	deps.InstanceMigration = RPCInstanceMigration{
+	instance := RPCInstanceMigration{
 		C: client, DB: st, Dir: InstanceExportDir(cfg.DBPath), Version: cfg.Version,
 		Panel: st, ImportDir: InstanceImportDir(cfg.DBPath), Certs: deps.Sites,
+		Sites: deps.Sites, Runner: &InstanceRunner{Ctx: ctx, Log: cfg.Log},
 	}
+	deps.InstanceMigration = instance
 
 	deps.Sites.EnableCron(hosting.RPCAgent{C: client})
 	deps.Sites.EnableSSH(hosting.RPCAgent{C: client})
@@ -788,6 +790,10 @@ func Run(ctx context.Context, cfg Config) error {
 	// After an upgrade the new release's nginx config reaches the server
 	// now, not with the next change (ADR-0042 panel on 443 needed this).
 	go deps.Sites.SyncAtStart(ctx)
+
+	// A migration that stopped while it built the imported sites goes on
+	// (ADR-0094).
+	instance.ResumeSites(ctx)
 
 	h := Handler(cfg, deps)
 	srv := newServer(h)

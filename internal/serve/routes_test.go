@@ -392,6 +392,7 @@ var routeAccess = map[string]authz.Action{
 	"GET /api/v1/migrations/instance/import":                                     "migrations:read",
 	"POST /api/v1/migrations/instance/import":                                    "migrations:write",
 	"POST /api/v1/migrations/instance/import/apply":                              "migrations:write",
+	"POST /api/v1/migrations/instance/import/sites":                              "migrations:write",
 
 	"GET /api/v1/firewall":                      "firewall:read",
 	"PUT /api/v1/firewall":                      "firewall:write",

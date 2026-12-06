@@ -4697,6 +4697,16 @@
               "null"
             ]
           },
+          "sites": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstanceSitesProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "state": {
             "type": "string"
           }
@@ -4728,6 +4738,29 @@
         },
         "required": [
           "active"
+        ],
+        "type": "object"
+      },
+      "InstanceSitesProgress": {
+        "additionalProperties": false,
+        "properties": {
+          "done": {
+            "type": "integer"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "site": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "running",
+          "total"
         ],
         "type": "object"
       },
@@ -18339,6 +18372,49 @@
           }
         ],
         "summary": "Replace this panel's state with the old server's; all sessions end",
+        "tags": [
+          "migrations"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "migrations:write"
+      }
+    },
+    "/api/v1/migrations/instance/import/sites": {
+      "post": {
+        "operationId": "buildInstanceSites",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceImportStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "migrations:write"
+            ]
+          }
+        ],
+        "summary": "Build the imported sites on this server again after a failure",
         "tags": [
           "migrations"
         ],

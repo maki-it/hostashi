@@ -43,6 +43,8 @@ type InstanceMigration interface {
 	StartImport(ctx context.Context, actor string) (InstanceImportStatus, error)
 	ImportStatus(ctx context.Context) (InstanceImportStatus, error)
 	ApplyImport(ctx context.Context) (InstanceImportStatus, error)
+	// BuildSites starts building the imported sites again after a failure.
+	BuildSites(ctx context.Context) (InstanceImportStatus, error)
 }
 
 // RPCInstanceMigration talks to the agent and writes the export with the
@@ -60,8 +62,11 @@ type RPCInstanceMigration struct {
 	Panel     InstancePanel
 	ImportDir string
 	Jobs      InstanceImportJobs
-	// Certs takes the old server's certificates over after the import.
-	Certs InstanceCerts
+	// Certs takes the old server's certificates over after the import,
+	// Sites builds the sites; Runner runs that in the background.
+	Certs  InstanceCerts
+	Sites  InstanceSites
+	Runner *InstanceRunner
 }
 
 // Grant implements InstanceMigration.
@@ -154,6 +159,8 @@ func instanceFail(log *slog.Logger, w http.ResponseWriter, err error, what strin
 		writeError(w, http.StatusConflict, "already_imported", err.Error())
 	case errors.Is(err, store.ErrInstanceNotEmpty):
 		writeError(w, http.StatusConflict, "target_not_empty", "this panel already has sites; an instance is only imported into a new, empty server")
+	case errors.Is(err, errSitesNotDue):
+		writeError(w, http.StatusConflict, "sites_not_due", err.Error())
 	case errors.Is(err, errImportNotDone):
 		writeError(w, http.StatusConflict, "import_not_done", err.Error())
 	case errors.Is(err, errPreflight):
@@ -380,5 +387,18 @@ func registerInstanceImport(mux *routeMux, a authn, m InstanceMigration, audit f
 
 		st, err := m.ApplyImport(r.Context())
 		status(w, st, err, "apply instance import")
+	}))
+
+	mux.Op("POST "+imp+"/sites", openapi.Operation{
+		ID: "buildInstanceSites", Tag: "migrations",
+		Summary: "Build the imported sites on this server again after a failure",
+		Out:     InstanceImportStatus{},
+	}, a.allow("migrations:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		st, err := m.BuildSites(r.Context())
+		if err == nil {
+			audit(r, p.User.ID, "instance.import.sites", "")
+		}
+
+		status(w, st, err, "build instance sites")
 	}))
 }

@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -22,6 +23,7 @@ import (
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/cpsource"
+	"github.com/maki-it/hostashi/internal/hosting"
 	"github.com/maki-it/hostashi/internal/instancemig"
 	"github.com/maki-it/hostashi/internal/migratekey"
 	"github.com/maki-it/hostashi/internal/secrets"
@@ -31,13 +33,33 @@ import (
 // localInstanceMigration runs both sides in the test process: the agent's
 // packages directly instead of over the socket.
 type localInstanceMigration struct {
-	keys  *migratekey.Keys
-	src   *cpsource.Source
-	db    *store.Store
-	dir   string
-	imp   string
-	jobs  *fakeImportJobs
-	certs *fakeInstanceCerts
+	keys   *migratekey.Keys
+	src    *cpsource.Source
+	db     *store.Store
+	dir    string
+	imp    string
+	jobs   *fakeImportJobs
+	certs  *fakeInstanceCerts
+	sites  *fakeInstanceSites
+	runner *InstanceRunner
+}
+
+// fakeInstanceSites stands for building the imported sites.
+type fakeInstanceSites struct {
+	mu   sync.Mutex
+	runs int
+	err  error
+}
+
+func (f *fakeInstanceSites) MaterializeImported(_ context.Context, progress hosting.MaterializeProgress) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.runs++
+
+	progress(1, 1, "shop")
+
+	return f.err
 }
 
 // fakeInstanceCerts stands for the imported panel's certificate state.
@@ -66,12 +88,25 @@ type fakeImportJobs struct {
 	adopted  []agentapi.InstanceCert
 	adoptErr error
 	asked    []string
+	mu       sync.Mutex
 }
 
+// AdoptCerts answers once, like the agent, which removes what it took.
 func (f *fakeImportJobs) AdoptCerts(_ context.Context, names []string) (agentapi.InstanceCertsAdopted, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.adoptErr != nil {
+		return agentapi.InstanceCertsAdopted{}, f.adoptErr
+	}
+
+	if f.asked != nil {
+		return agentapi.InstanceCertsAdopted{}, &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "no certificates fetched from the old server wait"}
+	}
+
 	f.asked = names
 
-	return agentapi.InstanceCertsAdopted{Certs: f.adopted}, f.adoptErr
+	return agentapi.InstanceCertsAdopted{Certs: f.adopted}, nil
 }
 
 func (f *fakeImportJobs) StartImport(context.Context) (agentapi.InstanceImport, error) {
@@ -109,6 +144,10 @@ func (l *localInstanceMigration) ApplyImport(ctx context.Context) (InstanceImpor
 	return l.rpc().ApplyImport(ctx)
 }
 
+func (l *localInstanceMigration) BuildSites(ctx context.Context) (InstanceImportStatus, error) {
+	return l.rpc().BuildSites(ctx)
+}
+
 func newLocalInstanceMigration(t *testing.T, db *store.Store) *localInstanceMigration {
 	t.Helper()
 
@@ -138,6 +177,9 @@ func newLocalInstanceMigration(t *testing.T, db *store.Store) *localInstanceMigr
 	}
 	l.jobs = &fakeImportJobs{l: l, pools: []string{"default"}, php: []string{"8.4"}}
 	l.certs = &fakeInstanceCerts{}
+	l.sites = &fakeInstanceSites{}
+	l.runner = &InstanceRunner{Ctx: t.Context()}
+	t.Cleanup(l.runner.wg.Wait)
 
 	return l
 }
@@ -155,7 +197,7 @@ func (l *localInstanceMigration) Revoke(context.Context) (agentapi.InstanceMigra
 }
 
 func (l *localInstanceMigration) rpc() RPCInstanceMigration {
-	return RPCInstanceMigration{DB: l.db, Dir: l.dir, Version: "1.0.0-test", Panel: l.db, ImportDir: l.imp, Jobs: l.jobs, Certs: l.certs}
+	return RPCInstanceMigration{DB: l.db, Dir: l.dir, Version: "1.0.0-test", Panel: l.db, ImportDir: l.imp, Jobs: l.jobs, Certs: l.certs, Sites: l.sites, Runner: l.runner}
 }
 
 func (l *localInstanceMigration) Export(ctx context.Context) (instancemig.Manifest, error) {
@@ -490,9 +532,20 @@ func TestInstanceImportOverHTTP(t *testing.T) {
 		}
 	}
 
+	// The sites were built in the background.
+	e.instance.runner.wg.Wait()
+
 	row, err := e.st.InstanceMigrationState(ctx)
-	if err != nil || row.Role != store.InstanceTarget || row.State != instanceImported || row.Peer != "203.0.113.7" || row.Actor != "kim" {
+	if err != nil || row.Role != store.InstanceTarget || row.State != store.InstanceSitesReady || row.Peer != "203.0.113.7" || row.Actor != "kim" || row.Error != "" {
 		t.Fatalf("row %+v %v", row, err)
+	}
+
+	if st, err := e.instance.ImportStatus(ctx); err != nil || st.Sites == nil || st.Sites.Running || st.Sites.Done != 1 || e.instance.sites.runs != 1 {
+		t.Fatalf("sites %+v %v", st.Sites, err)
+	}
+
+	if _, err := e.instance.BuildSites(ctx); !errors.Is(err, errSitesNotDue) {
+		t.Fatalf("build again when ready: %v", err)
 	}
 
 	// The panel's own entries follow the old log.
@@ -546,23 +599,43 @@ func TestInstanceImportKeepsImportWhenCertificatesFail(t *testing.T) {
 	prepareOldPanel(t, e.instance, "1.0.0-test")
 
 	e.instance.certs.names = []string{"shop"}
-	e.instance.jobs.adoptErr = &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "no certificates fetched from the old server wait"}
+	e.instance.jobs.adoptErr = errors.New("agent down")
 
 	st := importStatus(t, e, c, "POST", imp+"/apply", http.StatusOK)
-	if st.State != instanceImported || !strings.Contains(st.Error, "certificates:") || st.Certs != nil {
+	if st.State != instanceImported || !strings.Contains(st.Error, "certificates: agent down") || st.Certs != nil {
 		t.Fatalf("apply: %+v", st)
+	}
+
+	// The background run tries the certificates first and stops there.
+	e.instance.runner.wg.Wait()
+
+	ctx := t.Context()
+
+	row, err := e.st.InstanceMigrationState(ctx)
+	if err != nil || row.State != instanceImported || !strings.Contains(row.Error, "sites: agent down") || e.instance.sites.runs != 0 {
+		t.Fatalf("row %+v %v", row, err)
 	}
 
 	if len(e.instance.certs.forgot) != 0 {
 		t.Fatalf("forgot %v without an answer", e.instance.certs.forgot)
 	}
 
-	row, err := e.st.InstanceMigrationState(t.Context())
-	if err != nil || row.State != instanceImported || !strings.Contains(row.Error, "no certificates fetched") {
-		t.Fatalf("row %+v %v", row, err)
+	if got, err := e.instance.ImportStatus(ctx); err != nil || got.Error != row.Error {
+		t.Fatalf("status %+v %v", got, err)
 	}
 
-	if got, err := e.instance.ImportStatus(t.Context()); err != nil || got.Error != row.Error {
-		t.Fatalf("status %+v %v", got, err)
+	// Again, with the agent back.
+	e.instance.jobs.mu.Lock()
+	e.instance.jobs.adoptErr = nil
+	e.instance.jobs.mu.Unlock()
+
+	if _, err := e.instance.BuildSites(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	e.instance.runner.wg.Wait()
+
+	if row, err = e.st.InstanceMigrationState(ctx); err != nil || row.State != store.InstanceSitesReady || row.Error != "" || e.instance.sites.runs != 1 {
+		t.Fatalf("after retry %+v %v", row, err)
 	}
 }
