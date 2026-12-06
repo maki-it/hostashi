@@ -4,6 +4,7 @@ package notify
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"testing"
@@ -180,6 +181,32 @@ func TestNotifyRecipients(t *testing.T) {
 
 	if _, err := n.Notify(ctx, Event{Category: "nope", Key: "x"}); err == nil {
 		t.Fatal("unknown category accepted")
+	}
+}
+
+func TestNotifyHeldByInstanceMigration(t *testing.T) {
+	n, _, ob := newNotifier(t)
+	ctx := t.Context()
+	ev := Event{Category: Backups, Key: "b1", Mail: mail.OpsEvent{Template: "backup-failed", Subject: "s"}}
+
+	held, readErr := true, error(nil)
+	n.Held = func(context.Context) (bool, error) { return held, readErr }
+
+	if q, err := n.Notify(ctx, ev); err != nil || q != 0 || len(ob.sent) != 0 {
+		t.Fatalf("held: %d %v %v", q, err, ob.to())
+	}
+
+	readErr = errors.New("disk")
+
+	if q, err := n.Notify(ctx, ev); err == nil || q != 0 || len(ob.sent) != 0 {
+		t.Fatalf("unreadable state sent: %d %v", q, err)
+	}
+
+	// After close the same event goes out: holding recorded nothing.
+	held, readErr = false, nil
+
+	if q, err := n.Notify(ctx, ev); err != nil || q != 1 {
+		t.Fatalf("closed: %d %v", q, err)
 	}
 }
 

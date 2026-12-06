@@ -276,6 +276,10 @@ func (s *Service) SetDisabled(ctx context.Context, actor int64, name string, on 
 // CSR from the agent, the chain from the CA, the pair live through the
 // agent. The web server switch is the caller's.
 func (s *Service) obtain(ctx context.Context, name string, domains []string, challengeType string) (agentapi.TLSCertInfo, error) {
+	if s.instanceHeld(ctx) {
+		return agentapi.TLSCertInfo{}, ErrInstanceHeld
+	}
+
 	ctx, cancel := context.WithTimeout(ctx, issueTimeoutFor(challengeType))
 	defer cancel()
 
@@ -316,7 +320,7 @@ func (s *Service) RunTLS(ctx context.Context) {
 // asked for "renew now". Sites with an own certificate are skipped. Sites
 // are handled one after the other.
 func (s *Service) RenewDue(ctx context.Context) {
-	if s.issuer == nil {
+	if s.issuer == nil || s.instanceHeld(ctx) {
 		return
 	}
 

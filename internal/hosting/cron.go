@@ -126,7 +126,18 @@ func (s *Service) applyCron(ctx context.Context, site store.Site) error {
 		return err
 	}
 
-	return s.cron.CronApply(ctx, agentapi.CronApplyRequest{Site: site.Name, Jobs: agentJobs(jobs)})
+	out := agentJobs(jobs)
+
+	// The new server of an instance migration keeps every job paused
+	// until the migration is closed; the stored setting stays and goes
+	// out with the sync at close (ADR-0094).
+	if s.instanceHeld(ctx) {
+		for i := range out {
+			out[i].Paused = true
+		}
+	}
+
+	return s.cron.CronApply(ctx, agentapi.CronApplyRequest{Site: site.Name, Jobs: out})
 }
 
 // CronJobs lists the jobs of a site.

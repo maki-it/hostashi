@@ -412,6 +412,8 @@ func siteFail(log *slog.Logger, w http.ResponseWriter, err error, what string) {
 		writeError(w, http.StatusConflict, "domain_reserved", "this domain is the panel's own address")
 	case errors.Is(err, hosting.ErrNoTLS):
 		writeError(w, http.StatusConflict, "tls_unavailable", "certificates are not available on this panel")
+	case errors.Is(err, hosting.ErrInstanceHeld):
+		writeError(w, http.StatusConflict, "instance_migration_open", "certificates are requested only after the server move is closed")
 	case errors.Is(err, hosting.ErrNoDNSAccount):
 		writeError(w, http.StatusUnprocessableEntity, "no_dns_account", err.Error())
 	case errors.Is(err, hosting.ErrDNSAccountInUse):

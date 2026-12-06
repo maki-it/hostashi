@@ -130,14 +130,30 @@ type Notifier struct {
 	Link func(fragment string) string
 	Host string
 	Log  *slog.Logger
+	// Held reports whether this server is the new server of an instance
+	// migration that is not closed (ADR-0094); nil holds nothing. The old
+	// server sends the operations emails until then.
+	Held func(ctx context.Context) (bool, error)
 }
 
 // Notify queues the event for every account that switched its category on
 // and may see the site, and returns how many emails were queued. Without a
-// relay it does nothing.
+// relay it does nothing, nor on the new server of an open instance
+// migration.
 func (n *Notifier) Notify(ctx context.Context, ev Event) (int, error) {
 	if !Known(ev.Category) || ev.Key == "" {
 		return 0, errors.New("notify: event needs a category and a key")
+	}
+
+	if n.Held != nil {
+		held, err := n.Held(ctx)
+		if err != nil {
+			return 0, err
+		}
+
+		if held {
+			return 0, nil
+		}
 	}
 
 	list, err := n.St.NotificationRecipients(ctx)
