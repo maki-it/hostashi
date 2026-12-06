@@ -186,16 +186,16 @@ func newLocalInstanceMigration(t *testing.T, db *store.Store) *localInstanceMigr
 	return l
 }
 
-func (l *localInstanceMigration) Grant(context.Context) (agentapi.InstanceMigrationGrant, error) {
-	return l.keys.Get()
+func (l *localInstanceMigration) Grant(ctx context.Context) (agentapi.InstanceMigrationGrant, error) {
+	return l.keys.Get(ctx)
 }
 
-func (l *localInstanceMigration) Allow(_ context.Context, req agentapi.InstanceMigrationAllowRequest) (agentapi.InstanceMigrationGrant, error) {
-	return l.keys.Allow(req)
+func (l *localInstanceMigration) Allow(ctx context.Context, req agentapi.InstanceMigrationAllowRequest) (agentapi.InstanceMigrationGrant, error) {
+	return l.keys.Allow(ctx, req)
 }
 
-func (l *localInstanceMigration) Revoke(context.Context) (agentapi.InstanceMigrationGrant, error) {
-	return l.keys.Revoke()
+func (l *localInstanceMigration) Revoke(ctx context.Context) (agentapi.InstanceMigrationGrant, error) {
+	return l.keys.Revoke(ctx)
 }
 
 func (l *localInstanceMigration) rpc() RPCInstanceMigration {

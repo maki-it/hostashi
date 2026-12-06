@@ -35,6 +35,7 @@ var (
 // InstancePanel is the panel database as the import needs it.
 type InstancePanel interface {
 	Sites(ctx context.Context) ([]store.Site, error)
+	Databases(ctx context.Context, site string) ([]store.Database, error)
 	InstanceMigrationState(ctx context.Context) (store.InstanceMigration, error)
 	SetInstanceMigrationState(ctx context.Context, m store.InstanceMigration, now time.Time) error
 	ImportInstance(ctx context.Context, path string) error

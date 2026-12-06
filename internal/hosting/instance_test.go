@@ -179,10 +179,18 @@ func TestMaterializeImported(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Imported database rows; the agent has none of them yet but blog's.
+	for _, name := range []string{"shop", "blog"} {
+		if _, err := st.CreateDatabase(ctx, name, name+"_db", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	// The new server: the rows are there, the agent knows only blog (an
 	// earlier run got that far).
 	ag.mu.Lock()
 	ag.accounts = map[string]bool{"blog": true}
+	ag.dbs = map[string]string{"blog_db": "blog"}
 	ag.web = agentapi.WebApplyRequest{}
 	ag.createErr = errors.New("useradd failed")
 	ag.mu.Unlock()
@@ -224,5 +232,9 @@ func TestMaterializeImported(t *testing.T) {
 
 	if len(seen) != 2 || seen[1] != "2/2 shop" {
 		t.Fatalf("progress %v", seen)
+	}
+
+	if ag.dbs["shop_db"] != "shop" || ag.dbs["blog_db"] != "blog" {
+		t.Fatalf("databases %v", ag.dbs)
 	}
 }

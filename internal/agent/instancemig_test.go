@@ -211,7 +211,7 @@ func (u *fakeFilesUnits) StartImport(_ context.Context, id string) error {
 func TestInstanceFilesOps(t *testing.T) {
 	src := &cpsource.Source{Dir: filepath.Join(t.TempDir(), "instance-source"), Comment: "hostashi-migrate"}
 	imp := &cpimport.Agent{Dir: filepath.Join(t.TempDir(), "instance-files"), UnitDir: t.TempDir(), Source: src, Units: &fakeFilesUnits{}, Unit: "hostashi-instance-files@"}
-	c, _ := startSiteAgentCfg(t, Config{InstanceSource: src, InstanceFiles: imp})
+	c, _ := startSiteAgentCfg(t, Config{InstanceSource: src, InstanceFiles: imp, DB: newDBManager(t, &recordingDB{})})
 	ctx := context.Background()
 
 	got, err := agentapi.InstanceFilesList.Call(ctx, c, agentapi.InstanceFilesListRequest{})
@@ -235,4 +235,17 @@ func TestInstanceFilesOps(t *testing.T) {
 	// Not paired yet.
 	_, err = agentapi.InstanceFilesStart.Call(ctx, c, agentapi.InstanceFilesRequest{Site: "shop", Home: "/home/shop"})
 	wantCode(t, err, agentrpc.CodePrecondition)
+
+	// No copy read any database users yet.
+	_, err = agentapi.InstanceDBAdopt.Call(ctx, c, agentapi.InstanceDBAdoptRequest{Site: "shop"})
+	wantCode(t, err, agentrpc.CodeNotFound)
+
+	_, err = agentapi.InstanceDBAdopt.Call(ctx, c, agentapi.InstanceDBAdoptRequest{Site: "../shop"})
+	wantCode(t, err, agentrpc.CodeInvalidArgument)
+
+	// A user whose database is not copied.
+	_, err = agentapi.InstanceFilesStart.Call(ctx, c, agentapi.InstanceFilesRequest{
+		Site: "shop", Home: "/home/shop", Users: []agentapi.InstanceDBUser{{User: "shop_wp", Database: "shop_db"}},
+	})
+	wantCode(t, err, agentrpc.CodeInvalidArgument)
 }

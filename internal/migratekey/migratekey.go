@@ -13,6 +13,7 @@
 package migratekey
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -33,11 +34,21 @@ import (
 const DefaultDir = "/etc/hostashi-ssh/migrate"
 
 // Files below Dir. KeyFile is the one sshd reads; GrantFile keeps the
-// grant's details for the panel.
+// grant's details for the panel; DBPasswordFile is the password of the
+// dump user, which the new server reads over the migration key before it
+// dumps the site databases.
 const (
-	KeyFile   = "root"
-	GrantFile = "grant.json"
+	KeyFile        = "root"
+	GrantFile      = "grant.json"
+	DBPasswordFile = "db_password"
 )
+
+// DumpUser creates and removes the read-only database account the new
+// server dumps through (mariadb.Manager).
+type DumpUser interface {
+	CreateMigrationUser(ctx context.Context, password string) error
+	DropMigrationUser(ctx context.Context) error
+}
 
 // DefaultHostKey is this server's ed25519 SSH host key.
 const DefaultHostKey = "/etc/ssh/ssh_host_ed25519_key.pub"
@@ -51,6 +62,8 @@ type Keys struct {
 	HostKey string
 	// Now returns the time; nil is time.Now.
 	Now func() time.Time
+	// DB makes the dump user; nil leaves the databases out (tests).
+	DB DumpUser
 
 	mu sync.Mutex
 }
@@ -79,7 +92,7 @@ func Line(key, from string, expires time.Time) string {
 }
 
 // Allow replaces any earlier grant with one for the request.
-func (k *Keys) Allow(req agentapi.InstanceMigrationAllowRequest) (agentapi.InstanceMigrationGrant, error) {
+func (k *Keys) Allow(ctx context.Context, req agentapi.InstanceMigrationAllowRequest) (agentapi.InstanceMigrationGrant, error) {
 	if err := req.Validate(); err != nil {
 		return agentapi.InstanceMigrationGrant{}, err
 	}
@@ -121,6 +134,12 @@ func (k *Keys) Allow(req agentapi.InstanceMigrationAllowRequest) (agentapi.Insta
 		return agentapi.InstanceMigrationGrant{}, fmt.Errorf("migratekey: %w", err)
 	}
 
+	// The dump user before the key: the new server finds its password
+	// once it can log in.
+	if err := k.createDumpUser(ctx); err != nil {
+		return agentapi.InstanceMigrationGrant{}, err
+	}
+
 	// The details first: a crash in between leaves details without a key
 	// (shown, harmless), never a key the panel does not know about.
 	if err := statefile.Write(k.Dir, GrantFile, raw); err != nil {
@@ -136,7 +155,7 @@ func (k *Keys) Allow(req agentapi.InstanceMigrationAllowRequest) (agentapi.Insta
 
 // Get returns the grant. An expired grant is removed first: sshd already
 // refuses the key, the files only go away.
-func (k *Keys) Get() (agentapi.InstanceMigrationGrant, error) {
+func (k *Keys) Get(ctx context.Context) (agentapi.InstanceMigrationGrant, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 
@@ -146,7 +165,7 @@ func (k *Keys) Get() (agentapi.InstanceMigrationGrant, error) {
 	}
 
 	if ok && !k.now().Before(g.Expires) {
-		if err := k.remove(); err != nil {
+		if err := k.remove(ctx); err != nil {
 			return agentapi.InstanceMigrationGrant{}, err
 		}
 
@@ -156,12 +175,12 @@ func (k *Keys) Get() (agentapi.InstanceMigrationGrant, error) {
 	return k.info(g, ok), nil
 }
 
-// Revoke removes the key now.
-func (k *Keys) Revoke() (agentapi.InstanceMigrationGrant, error) {
+// Revoke removes the key and the dump user now.
+func (k *Keys) Revoke(ctx context.Context) (agentapi.InstanceMigrationGrant, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 
-	if err := k.remove(); err != nil {
+	if err := k.remove(ctx); err != nil {
 		return agentapi.InstanceMigrationGrant{}, err
 	}
 
@@ -187,12 +206,44 @@ func (k *Keys) read() (grant, bool, error) {
 }
 
 // remove deletes the key before the details, so a crash never leaves a
-// key without them.
-func (k *Keys) remove() error {
+// key without them; then the dump user and its password. A dump user that
+// cannot be dropped keeps its password file, so the next try finds it.
+func (k *Keys) remove(ctx context.Context) error {
 	for _, name := range []string{KeyFile, GrantFile} {
 		if err := os.Remove(filepath.Join(k.Dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("migratekey: %w", err)
 		}
+	}
+
+	if k.DB != nil {
+		if err := k.DB.DropMigrationUser(ctx); err != nil {
+			return fmt.Errorf("migratekey: dump user: %w", err)
+		}
+	}
+
+	if err := os.Remove(filepath.Join(k.Dir, DBPasswordFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("migratekey: %w", err)
+	}
+
+	return nil
+}
+
+// createDumpUser writes a new password for the dump user and gives it to
+// the account. The file comes first, so a crash leaves a password
+// without an account (harmless) and never an account nobody knows the
+// password of.
+func (k *Keys) createDumpUser(ctx context.Context) error {
+	if k.DB == nil {
+		return nil
+	}
+
+	pw := agentapi.GenerateDBPassword()
+	if err := statefile.Write(k.Dir, DBPasswordFile, []byte(pw+"\n")); err != nil {
+		return fmt.Errorf("migratekey: %w", err)
+	}
+
+	if err := k.DB.CreateMigrationUser(ctx, pw); err != nil {
+		return fmt.Errorf("migratekey: dump user: %w", err)
 	}
 
 	return nil
