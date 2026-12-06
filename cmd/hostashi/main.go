@@ -166,6 +166,12 @@ commands:
   cloudpanel scan-run ID
             one scan of the old server over SFTP (root, then nobody;
             started by hostashi-cpscan@ID.service)
+  instance import-run
+            fetch the old server's panel state for an instance migration
+            and seal its secrets again (root, then the panel user; started
+            by hostashi-instance-import.service)
+  instance import-status
+            the record of that job, through the agent (root on the server)
   dbjob run ID | dbjob finish ID
             one import or export of a database on an external server and
             its cleanup (root; started by hostashi-dbjob@ID.service)
@@ -441,6 +447,22 @@ func run(ctx context.Context, args []string, euid int, stdout, stderr io.Writer)
 		case len(a) == 2 && a[0] == "import-status":
 			err = printJSON[agentapi.CloudPanelImport](stdout)(agentapi.CloudPanelImportGet.Call(ctx, agentrpc.NewClient(*socket),
 				agentapi.CloudPanelImportGetRequest{ID: a[1]}))
+		default:
+			fmt.Fprint(stderr, usage)
+
+			return 2
+		}
+	case "instance":
+		stateDir := fs.String("state-dir", agent.DefaultStateDir, "the agent's state directory")
+		if fs.Parse(args) != nil {
+			return 2
+		}
+
+		switch a := fs.Args(); {
+		case len(a) == 1 && a[0] == "import-run":
+			err = instanceImportRun(ctx, *stateDir, log)
+		case len(a) == 1 && a[0] == "import-status":
+			err = printJSON[agentapi.InstanceImport](stdout)(agentapi.InstanceImportGet.Call(ctx, agentrpc.NewClient(*socket), agentapi.InstanceImportGetRequest{}))
 		default:
 			fmt.Fprint(stderr, usage)
 

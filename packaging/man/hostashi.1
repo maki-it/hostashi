@@ -168,6 +168,14 @@ one import (root; started by hostashi\-import@ID.service)
 one scan of the old server over SFTP (root, then nobody; started by hostashi\-cpscan@ID.service)
 
 .TP
+\fBinstance import\-run\fP
+fetch the old server's panel state for an instance migration and seal its secrets again (root, then the panel user; started by hostashi\-instance\-import.service)
+
+.TP
+\fBinstance import\-status\fP
+the record of that job, through the agent (root on the server)
+
+.TP
 \fBdbjob run ID | dbjob finish ID\fP
 one import or export of a database on an external server and its cleanup (root; started by hostashi\-dbjob@ID.service)
 

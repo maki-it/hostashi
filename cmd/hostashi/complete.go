@@ -152,6 +152,10 @@ var completionTree = &compNode{sub: cmds(
 		&compNode{name: "import-run", hidden: true},
 		&compNode{name: "scan-run", hidden: true},
 	)},
+	&compNode{name: "instance", help: "move this instance to a new server", sub: cmds(
+		leaf("import-status", "show the import of the old server's panel state"),
+		&compNode{name: "import-run", hidden: true},
+	)},
 	&compNode{name: "dbjob", hidden: true},
 	&compNode{name: "node", help: "Node.js lines", sub: cmds(
 		leaf("status", "the installed lines and the last installation"),

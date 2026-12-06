@@ -19,6 +19,9 @@ import (
 	"github.com/maki-it/hostashi/internal/cpimport"
 	"github.com/maki-it/hostashi/internal/cpscan"
 	"github.com/maki-it/hostashi/internal/cpsource"
+	"github.com/maki-it/hostashi/internal/instancemig"
+	"github.com/maki-it/hostashi/internal/secrets"
+	"github.com/maki-it/hostashi/internal/store"
 )
 
 // cloudpanelCmd runs "hostashi cloudpanel scan" (ADR-0017). It is meant to
@@ -134,6 +137,20 @@ func cloudpanelScanRun(ctx context.Context, stateDir, id string, log *slog.Logge
 	return cpscan.RunOnce(ctx, cpscan.RunConfig{Dir: filepath.Join(dir, "scans"), Source: &cpsource.Source{Dir: dir}, Log: log}, id)
 }
 
+// instanceImportRun is hostashi instance import-run (ADR-0094).
+func instanceImportRun(ctx context.Context, stateDir string, log *slog.Logger) error {
+	schema, err := store.SchemaVersion()
+	if err != nil {
+		return err
+	}
+
+	return instancemig.RunImport(ctx, instancemig.ImportConfig{
+		Dir: filepath.Join(stateDir, "instance-import"), Out: agentapi.InstanceImportDir, KeyPath: secrets.DefaultKeyPath,
+		Source:  &cpsource.Source{Dir: filepath.Join(stateDir, "instance-source"), Comment: "hostashi-migrate"},
+		Version: version, Schema: schema, Log: log,
+	})
+}
+
 // exitRecordedFailure is the exit status of a scan or import job whose
 // failure is written to its record, for example a refused host key or a
 // wrong password on the old server. The panel shows that record; the units
@@ -145,7 +162,7 @@ const exitRecordedFailure = 3
 // recordedFailure reports whether err is a job failure that is already in
 // the job's record.
 func recordedFailure(err error) bool {
-	return errors.Is(err, cpscan.ErrFailed) || errors.Is(err, cpimport.ErrFailed)
+	return errors.Is(err, cpscan.ErrFailed) || errors.Is(err, cpimport.ErrFailed) || errors.Is(err, instancemig.ErrFailed)
 }
 
 // printJSON prints the answer of an agent call, indented.

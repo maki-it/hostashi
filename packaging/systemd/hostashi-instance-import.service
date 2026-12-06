@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Fetches the old server's panel state for an instance migration
+# (ADR-0094), started by the agent. The old server is only read: its key
+# line is locked to a read-only sftp-server, from this server's address,
+# until it expires.
+#
+# Root is needed only to read the SSH key and the old server's address in
+# the agent's state directory and to open the job's record. After
+# connecting, the job becomes the owner of /etc/hostashi/secret.key, the
+# panel user (setresgid, setresuid, no supplementary groups; CAP_SETUID and
+# CAP_SETGID are gone with it), before it reads a byte from the old
+# server. As that user it reads the old server's key into memory only,
+# copies the export into the panel's import directory and seals every
+# secret in it again with this server's key. The panel imports the result.
+# The file system is read-only except the record and the import directory.
+
+[Unit]
+Description=Hostashi instance import from the old server
+Documentation=https://github.com/maki-it/hostashi
+After=network-online.target hostashi-agent.service
+Wants=network-online.target
+
+[Service]
+# No core dumps: they would hold both servers' keys (ADR-0033).
+LimitCORE=0
+Type=oneshot
+ExecStart=/usr/bin/hostashi instance -state-dir /var/lib/hostashi-agent import-run
+# 3: the job failed and wrote why to its record, which the panel shows.
+SuccessExitStatus=3
+TimeoutStartSec=4h
+ReadWritePaths=-/var/lib/hostashi-agent/instance-import -/var/lib/hostashi/instance-import
+UMask=0077
+
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID
+AmbientCapabilities=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
