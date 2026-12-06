@@ -2,7 +2,7 @@
 tags:
   - Backups
   - Datenbanken
-source_hash: a2f0c6db171a
+source_hash: a2e441e5340d
 ---
 
 # Backups
@@ -42,6 +42,10 @@ Wähle unter **Snapshots** eine Site und daneben **Jetzt sichern**. Hostashi sic
 Benutzer, Agenturen und Manager können ihre eigenen Sites so sichern, höchstens alle 30 Minuten pro Site; Admins haben keine solche Wartezeit. Schlägt das Backup fehl, sehen sie nur, dass es fehlgeschlagen ist: Der Grund kann das Backupziel nennen, deshalb steht er auf der Backup-Seite des Admins. Admins bekommen dafür die übliche Mail **Backup fehlgeschlagen**.
 
 ![Jetzt sichern für eine Site](images/backups-site-run-user.png)
+
+Auf der Seite der Site macht **Aktionen → Backup erstellen** dasselbe, ohne die Site zu verlassen: Es startet sofort und zeigt in der Übersicht, wenn es fertig ist. Der Eintrag fehlt, solange Backups nicht eingerichtet oder für die Site deaktiviert sind.
+
+![Backup erstellen im Aktionsmenü einer Site](images/site-backup-now.png)
 
 Auf der Kommandozeile: `hostashi backup site-run ID` ist das, was die systemd-Unit `hostashi-backup-site@ID.service` ausführt; starte ein Site-Backup über das Panel oder die API (`POST /api/v1/sites/{name}/backups/run`).
 

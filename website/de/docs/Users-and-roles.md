@@ -3,7 +3,7 @@ tags:
   - Benutzer
   - Sicherheit
   - Panel-Admin
-source_hash: 061d829a08d1
+source_hash: 05f44fb10722
 ---
 
 # Benutzer und Rollen
@@ -36,7 +36,7 @@ Servereinstellungen sind nur für Admins: Benutzer, Firewall, Backups, PHP- und 
 
 Ein Manager darf auch die Spalte „Nicht erlaubt“, außer eigenen nginx-Direktiven, die bleiben bei Admins.
 
-Benutzer und Agenturen finden die Backups ihrer Sites unter **Hosting → Backups**: die Snapshots, das Zurückspielen als Kopie oder über die Live-Site, **Jetzt sichern** für eine Site (höchstens alle 30 Minuten) und ob die Site gesichert wird. Der Backupstand erscheint auch in der Site-Liste und auf der Seite der Site. Backupziel und Zeitplan bleiben bei Admins. Siehe [Eine Site jetzt sichern](Backups.md#back-up-one-site-now).
+Benutzer und Agenturen finden die Backups ihrer Sites unter **Hosting → Backups**: die Snapshots, das Zurückspielen als Kopie oder über die Live-Site, **Jetzt sichern** für eine Site (höchstens alle 30 Minuten, auch unter **Aktionen → Backup erstellen** auf der Seite der Site) und ob die Site gesichert wird. Der Backupstand erscheint auch in der Site-Liste und auf der Seite der Site. Backupziel und Zeitplan bleiben bei Admins. Siehe [Eine Site jetzt sichern](Backups.md#back-up-one-site-now).
 
 ### Was eine Agentur darf {#what-an-agency-may-do}
 

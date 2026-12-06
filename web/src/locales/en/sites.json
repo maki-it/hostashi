@@ -468,11 +468,17 @@
     "databases": "Databases",
     "ssh": "SSH & SFTP"
   },
+  "backupNow": {
+    "title": "Backup of {{site}}",
+    "done": "{{site}} is backed up.",
+    "hint": "The snapshots of the site are under <a>Backups</a>, where they can be restored."
+  },
   "actions": {
     "close": "Close",
     "label": "Actions for {{site}}",
     "button": "Actions",
     "rename": "Rename…",
+    "backup": "Create backup",
     "copy": "Copy site…",
     "domains": "Change domains…",
     "databases": "Databases…",
