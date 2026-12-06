@@ -49,6 +49,29 @@ export const createToken = (t: TokenRequest) =>
 
 export const revokeToken = (id: number) => request<void>("DELETE", "/tokens/" + id);
 
+/** RotateRequest is what a token has after it gets a new secret. */
+export type RotateRequest = Omit<TokenRequest, "name">;
+
+/**
+ * rotateToken gives a token a new secret (ADR-0018 Addendum 1). The old
+ * secret stops working at once; the token keeps its id and name.
+ */
+export const rotateToken = (id: number, t: RotateRequest) =>
+  request<CreatedToken>("POST", "/tokens/" + id + "/rotate", {
+    scopes: t.scopes,
+    ...(t.sites === null ? { allSites: true } : { sites: t.sites }),
+    ...(t.unlimited ? { unlimited: true } : { unlimited: false, expiresInDays: t.expiresInDays }),
+  });
+
+const dayMs = 24 * 60 * 60 * 1000;
+
+/** tokenDays is the lifetime a token was given, in whole days from 1 to 365. */
+export function tokenDays(t: APIToken): number {
+  if (t.expiresAt === null) return 90;
+  const d = Math.round((Date.parse(t.expiresAt) - Date.parse(t.createdAt)) / dayMs);
+  return Math.min(365, Math.max(1, d));
+}
+
 export type TokenState = "active" | "expires_soon" | "expired" | "revoked";
 
 const soon = 30 * 24 * 60 * 60 * 1000;

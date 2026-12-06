@@ -76,3 +76,38 @@ Accepting this ADR settles the recommendation. Question 2 is still open and is n
 1. ~~Should the API be reachable on a separate address or port, or on the panel's address?~~ Decided by Kim (2026-11-18): same address as the panel, with an optional IP allowlist for token access.
 2. ~~Default maximum token lifetime?~~ Decided by Kim (2026-11-18): default maximum 365 days, unlimited tokens must be easy to create. **Named conflict:** a token that never expires is a long-lived secret, which weakens the usual advice to rotate. Mitigations, all already part of this ADR: only a hash is stored, scopes and optional site limits, the optional IP allowlist, high-risk scopes never covered by a wildcard, audit log entries per use, and one-click revocation. The UI should also show "last used" per token and mark unlimited ones [A].
 3. Outgoing webhooks (events such as "backup failed") belong to notifications (`03-features.md` 3.8) and are not part of this ADR.
+
+## Addendum 1: rotate an API token (2026-12-06)
+
+**Status:** Accepted (Kim, 2026-12-06, decision card). Kim wants to rotate an existing or expired token with a button, and to adjust its scopes while doing so (Kim, thread, 2026-12-06). Kim decided that the old secret stops working at once, with no grace period (Kim, 2026-12-06, decision card).
+
+**Context**
+
+- A token has an owner, a name, scopes, an optional site list and an expiry; only a SHA-256 hash of the secret is stored [V: `internal/store/tokens.go`, `internal/auth/tokens.go`]. Until now a leaked or expired token could only be revoked and created again by hand, picking scopes, sites and lifetime anew.
+- Token management is session-only: no token can create, list or revoke tokens [V: `internal/serve/tokens_api.go` `authn.session`].
+- A token never grants more than its owner's role and grants (ADR-0035), checked when it is created and on every request [V: `auth.CreateToken`, `authn.allow`].
+
+**Options**
+
+| Option | Summary | Assessment |
+|--------|---------|------------|
+| A. Old secret ends at once | Rotation replaces the hash in one transaction. | Simple, no new state. A rotation after a leak takes effect immediately. A job that still uses the old secret fails until it gets the new one [V: Kim's choice]. |
+| B. Grace period (for example 24 h) | The old hash stays valid until a deadline. | Lets jobs switch without an outage, but needs a second hash and deadline per token (a migration), and a leaked secret stays usable during the grace period. |
+| C. Rotation creates a new token and revokes the old one | Two rows, new id. | Same effect for the secret, but the id changes, and the audit trail and the "last used" view split over two entries. |
+
+**Decision**
+
+Option A.
+
+1. `POST /api/v1/tokens/{id}/rotate`, browser session and second factor only, like the other token routes. It answers like token creation, with the new secret shown only in that answer.
+2. The token keeps its id and name. Its scopes, site list and lifetime stay unless the request changes them; a changed grant is checked against the owner's role and grants at the time of rotation, so a scope the role has lost cannot be kept. The lifetime counts again from the rotation: a token keeps its lifetime in whole days (1 to 365), an unlimited token stays unlimited.
+3. Expired tokens can be rotated; revoked ones cannot (a revocation is final, create a new token).
+4. "Last used" is cleared, so the owner can see when a job first uses the new secret.
+5. Audit entry `token.rotate` with the token id, old and new prefix, the new scopes, sites and expiry, and the previous scopes and sites when they changed; never the secret. The owner gets the account security email "token rotated".
+6. No migration: the existing columns are updated in place.
+
+**Consequences**
+
+- A rotation is as disruptive as a revocation for whatever still uses the old secret; the UI says so before the button.
+- `createdAt` of a token is the time of its last rotation, not of its first creation; the audit log keeps the history.
+- The IDOR matrix lists the new route as session-only [V: `internal/serve/routes_test.go`].

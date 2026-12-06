@@ -18,6 +18,10 @@ const MaxActiveTokens = 100
 // ErrTooManyTokens is returned when the user already holds MaxActiveTokens.
 var ErrTooManyTokens = errors.New("store: too many API tokens")
 
+// ErrUnknownTokenSite is returned by RotateAPIToken for a site in the new
+// site list that does not exist.
+var ErrUnknownTokenSite = errors.New("store: unknown site for API token")
+
 // APIToken is the stored description of a token. It never holds the secret.
 type APIToken struct {
 	ID         int64
@@ -276,6 +280,103 @@ func (s *Store) RevokeAPIToken(ctx context.Context, userID, id int64, now time.T
 	}
 
 	return t, nil
+}
+
+// APITokenOfUser returns one token of this user, revoked or expired ones
+// included. Another user's token returns ErrNotFound.
+func (s *Store) APITokenOfUser(ctx context.Context, userID, id int64) (APIToken, error) {
+	t, err := scanToken(s.db.QueryRowContext(ctx,
+		`SELECT `+apiColumns+` FROM api_tokens WHERE id = ? AND user_id = ?`, id, userID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return APIToken{}, ErrNotFound
+	}
+
+	if err != nil {
+		return APIToken{}, fmt.Errorf("store: %w", err)
+	}
+
+	return t, nil
+}
+
+// RotateAPIToken gives a token of this user a new secret (ADR-0018
+// Addendum 1). The old secret stops working in the same transaction. The
+// token keeps its id and name; its scopes, sites, expiry and prefix are
+// replaced by those of t, its creation time becomes t.CreatedAt and its
+// last use is cleared, so that it shows when the new secret is first used.
+// An expired token can be rotated; a revoked one, another user's or an
+// unknown id returns ErrNotFound. It returns the token before and after.
+func (s *Store) RotateAPIToken(ctx context.Context, userID, id int64, t APIToken, tokenHash []byte) (before, after APIToken, err error) {
+	scopes, err := json.Marshal(t.Scopes)
+	if err != nil {
+		return APIToken{}, APIToken{}, fmt.Errorf("store: %w", err)
+	}
+
+	var exp sql.NullInt64
+	if t.ExpiresAt != nil {
+		exp = sql.NullInt64{Int64: t.ExpiresAt.Unix(), Valid: true}
+	}
+
+	if t.Sites != nil {
+		t.Sites = slices.Clone(t.Sites)
+		slices.Sort(t.Sites)
+		t.Sites = slices.Compact(t.Sites)
+	}
+
+	if len(t.Sites) > MaxTokenSites {
+		return APIToken{}, APIToken{}, fmt.Errorf("store: at most %d sites per token", MaxTokenSites)
+	}
+
+	tx, err := s.w.BeginTx(ctx, nil)
+	if err != nil {
+		return APIToken{}, APIToken{}, fmt.Errorf("store: %w", err)
+	}
+
+	defer func() { _ = tx.Rollback() }()
+
+	before, err = scanToken(tx.QueryRowContext(ctx,
+		`SELECT `+apiColumns+` FROM api_tokens WHERE id = ? AND user_id = ? AND revoked_at IS NULL`, id, userID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return APIToken{}, APIToken{}, ErrNotFound
+	}
+
+	if err != nil {
+		return APIToken{}, APIToken{}, fmt.Errorf("store: %w", err)
+	}
+
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE api_tokens SET prefix = ?, token_hash = ?, scopes = ?, created_at = ?, expires_at = ?,
+		        site_limited = ?, last_used_at = NULL, last_used_ip = ''
+		  WHERE id = ?`,
+		t.Prefix, tokenHash, string(scopes), t.CreatedAt.Unix(), exp, boolInt(t.Sites != nil), id); err != nil {
+		return APIToken{}, APIToken{}, fmt.Errorf("store: %w", err)
+	}
+
+	if _, err := tx.ExecContext(ctx, `DELETE FROM api_token_sites WHERE token_id = ?`, id); err != nil {
+		return APIToken{}, APIToken{}, fmt.Errorf("store: %w", err)
+	}
+
+	for _, name := range t.Sites {
+		res, err := tx.ExecContext(ctx,
+			`INSERT INTO api_token_sites (token_id, site_id) SELECT ?, id FROM sites WHERE name = ?`, id, name)
+		if err != nil {
+			return APIToken{}, APIToken{}, fmt.Errorf("store: %w", err)
+		}
+
+		if n, _ := res.RowsAffected(); n == 0 {
+			return APIToken{}, APIToken{}, fmt.Errorf("%w: %q", ErrUnknownTokenSite, name)
+		}
+	}
+
+	after, err = scanToken(tx.QueryRowContext(ctx, `SELECT `+apiColumns+` FROM api_tokens WHERE id = ?`, id))
+	if err != nil {
+		return APIToken{}, APIToken{}, fmt.Errorf("store: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return APIToken{}, APIToken{}, fmt.Errorf("store: %w", err)
+	}
+
+	return before, after, nil
 }
 
 // minTouchInterval limits how often a busy token writes its last-use time.

@@ -1,11 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Plus, Prohibit } from "@phosphor-icons/react";
+import { ArrowsClockwise, Plus, Prohibit } from "@phosphor-icons/react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { formatHash } from "./routes";
-import { GrantFields, grantReady, useGrant } from "./TokenGrant";
-import { createToken, listTokens, revokeToken, tokenMessage, tokenState, type APIToken, type CreatedToken, type TokenState } from "./tokens";
+import { GrantFields, grantReady, useGrant, type Grant } from "./TokenGrant";
+import {
+  createToken,
+  listTokens,
+  revokeToken,
+  rotateToken,
+  tokenDays,
+  tokenMessage,
+  tokenState,
+  type APIToken,
+  type CreatedToken,
+  type TokenState,
+} from "./tokens";
 import { Badge, Button, Card, CopyButton, Field, IconButton, Notice, RelTime, RowActions, Table, type Column, type Tone } from "./ui";
 
 // The label of a state is tokens.states.<state>.
@@ -20,7 +31,9 @@ export function TokensCard({ admin = false }: { admin?: boolean }) {
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<CreatedToken | null>(null);
+  const [rotated, setRotated] = useState(false);
   const [revoking, setRevoking] = useState<APIToken | null>(null);
+  const [rotating, setRotating] = useState<APIToken | null>(null);
   const [showOld, setShowOld] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -95,13 +108,24 @@ export function TokensCard({ admin = false }: { admin?: boolean }) {
         tokenState(t, now) === "revoked" ? null : (
           <RowActions>
             <IconButton
+              label={tr("tokens.rotateLabel", { name: t.name })}
+              icon={<ArrowsClockwise size={16} />}
+              disabled={busy}
+              onClick={() => {
+                setCreated(null);
+                setRevoking(null);
+                setCreating(false);
+                setRotating(t);
+              }}
+            />
+            <IconButton
               label={tr("tokens.revokeLabel", { name: t.name })}
-              text={tr("tokens.revoke")}
               icon={<Prohibit size={16} />}
               danger
               disabled={busy}
               onClick={() => {
                 setCreated(null);
+                setRotating(null);
                 setRevoking(t);
               }}
             />
@@ -112,12 +136,26 @@ export function TokensCard({ admin = false }: { admin?: boolean }) {
 
   return (
     <>
-      {created && <SecretNotice token={created} onClose={() => setCreated(null)} />}
+      {created && <SecretNotice token={created} rotated={rotated} onClose={() => setCreated(null)} />}
       {creating && (
         <NewToken
           onCancel={() => setCreating(false)}
           onCreated={(t) => {
             setCreating(false);
+            setRotated(false);
+            setCreated(t);
+            void load();
+          }}
+        />
+      )}
+      {rotating && (
+        <RotateToken
+          key={rotating.id}
+          token={rotating}
+          onCancel={() => setRotating(null)}
+          onRotated={(t) => {
+            setRotating(null);
+            setRotated(true);
             setCreated(t);
             void load();
           }}
@@ -134,6 +172,7 @@ export function TokensCard({ admin = false }: { admin?: boolean }) {
               onClick={() => {
                 setCreated(null);
                 setRevoking(null);
+                setRotating(null);
                 setCreating(true);
               }}
             >
@@ -262,9 +301,81 @@ function NewToken({ onCancel, onCreated }: { onCancel: () => void; onCreated: (t
   );
 }
 
+// RotateToken gives a token a new secret (ADR-0018 Addendum 1). Its
+// scopes, sites and lifetime start as they are and can be changed; the
+// name stays. The old secret stops working at once.
+function RotateToken({ token, onCancel, onRotated }: { token: APIToken; onCancel: () => void; onRotated: (t: CreatedToken) => void }) {
+  const { t } = useTranslation();
+  const [initial] = useState<Grant>(() => ({
+    scopes: new Set(token.scopes),
+    allSites: token.sites === null,
+    sites: new Set(token.sites ?? []),
+    days: String(tokenDays(token)),
+    unlimited: token.expiresAt === null,
+  }));
+  const { scopes, sites, error: loadError, grant, setGrant } = useGrant(initial.days, initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const lost = scopes === null ? [] : token.scopes.filter((n) => !scopes.some((s) => s.name === n));
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      onRotated(
+        await rotateToken(token.id, {
+          scopes: [...grant.scopes],
+          sites: grant.allSites ? null : [...grant.sites],
+          expiresInDays: Number(grant.days),
+          unlimited: grant.unlimited,
+        }),
+      );
+    } catch (err) {
+      setError(tokenMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card title={t("tokens.rotateForm.title", { name: token.name })}>
+      <form className="ui-stack" onSubmit={(e) => void submit(e)}>
+        <Notice tone="warn" title={t("tokens.rotateForm.warnTitle")}>
+          <p className="ui-flush">
+            <Trans i18nKey="tokens.rotateForm.warnText" values={{ prefix: token.prefix }} components={{ code: <code /> }} />
+          </p>
+        </Notice>
+        <p className="ui-flush ui-hint">{t("tokens.rotateForm.intro")}</p>
+        {lost.length > 0 && (
+          <Notice tone="info" title={t("tokens.rotateForm.lostTitle")}>
+            {lost.map((s, i) => (
+              <span key={s}>
+                {i > 0 && ", "}
+                <code>{s}</code>
+              </span>
+            ))}
+          </Notice>
+        )}
+        {loadError !== null && <Notice tone="err" title={tokenMessage(loadError)} />}
+        <GrantFields scopes={loadError ? [] : scopes} sites={sites} grant={grant} onChange={setGrant} allowUnlimited />
+        {error && <Notice tone="err" title={error} />}
+        <div className="ui-row">
+          <Button type="submit" variant="primary" icon={<ArrowsClockwise size={16} />} disabled={busy || scopes === null || !grantReady(grant)}>
+            {busy ? t("tokens.rotateForm.rotating") : t("tokens.rotateForm.submit")}
+          </Button>
+          <Button disabled={busy} onClick={onCancel}>
+            {t("common.actions.cancel")}
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
 // SecretNotice shows a new token once. The panel stores only its hash and
 // cannot show it again; closing the notice drops it from memory.
-function SecretNotice({ token, onClose }: { token: CreatedToken; onClose: () => void }) {
+function SecretNotice({ token, rotated = false, onClose }: { token: CreatedToken; rotated?: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const heading = useRef<HTMLHeadingElement>(null);
   const highRisk = token.warnings.filter((w) => w.startsWith("high_risk_scope: ")).map((w) => w.slice("high_risk_scope: ".length));
@@ -277,8 +388,9 @@ function SecretNotice({ token, onClose }: { token: CreatedToken; onClose: () => 
   return (
     <section className="ui-card ui-card-body ui-stack ui-attention" aria-labelledby="token-secret">
       <h2 id="token-secret" ref={heading} tabIndex={-1}>
-        {t("tokens.secret.title")}
+        {rotated ? t("tokens.secret.rotatedTitle") : t("tokens.secret.title")}
       </h2>
+      {rotated && <p className="ui-flush">{t("tokens.secret.rotatedText", { name: token.name })}</p>}
       <p className="ui-flush">{t("tokens.secret.text", { name: token.name })}</p>
       <Field label={t("tokens.secret.token")} actions={<CopyButton icon text={token.token} label={t("tokens.secret.copy")} />}>
         <input

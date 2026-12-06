@@ -56,6 +56,7 @@ var routeAccess = map[string]authz.Action{
 	"POST /api/v1/tokens":                        accessSession,
 	"GET /api/v1/tokens":                         accessSession,
 	"DELETE /api/v1/tokens/{id}":                 accessSession,
+	"POST /api/v1/tokens/{id}/rotate":            accessSession,
 	"POST /api/v1/auth/passkeys/register/begin":  accessSession,
 	"POST /api/v1/auth/passkeys/register/finish": accessSession,
 	"GET /api/v1/auth/passkeys":                  accessSession,

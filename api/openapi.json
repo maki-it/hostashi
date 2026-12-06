@@ -10761,6 +10761,45 @@
         ],
         "type": "object"
       },
+      "TokenRotateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "allSites": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "expiresInDays": {
+            "type": "integer"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "sites": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "unlimited": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "TotpConfirmRequest": {
         "additionalProperties": false,
         "properties": {
@@ -30998,6 +31037,63 @@
           }
         ],
         "summary": "Revoke one of the caller's API tokens",
+        "tags": [
+          "tokens"
+        ],
+        "x-hostashi-access": "session"
+      }
+    },
+    "/api/v1/tokens/{id}/rotate": {
+      "post": {
+        "operationId": "rotateToken",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRotateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenCreated"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Give one of the caller's API tokens a new secret, shown only in this answer; the old secret stops working at once. Works for expired tokens, not for revoked ones",
         "tags": [
           "tokens"
         ],

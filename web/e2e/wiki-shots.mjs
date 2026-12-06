@@ -930,6 +930,33 @@ const shots = [
     },
   },
   {
+    name: "account-token-rotate",
+    hash: "#/account",
+    ready: "table",
+    act: async (page) => {
+      await page.getByRole("button", { name: /^(Rotate hostashi CLI on laptop|hostashi CLI on laptop rotieren)$/ }).click();
+      await page.getByRole("checkbox", { name: /sites:read/ }).waitFor();
+      await page.getByRole("heading", { name: /^(Rotate the token|Token „hostashi CLI on laptop“ rotieren)/ }).evaluate((h) => {
+        h.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -96);
+      });
+    },
+  },
+  {
+    name: "account-token-rotated",
+    hash: "#/account",
+    ready: "table",
+    act: async (page) => {
+      await page.getByRole("button", { name: /^(Rotate hostashi CLI on laptop|hostashi CLI on laptop rotieren)$/ }).click();
+      await page.getByRole("checkbox", { name: /sites:read/ }).waitFor();
+      await page.getByRole("button", { name: /^(Rotate token|Token rotieren)$/ }).click();
+      await page.getByRole("heading", { name: /^(Save the new token now|Speichere das neue Token jetzt)$/ }).evaluate((h) => {
+        h.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -96);
+      });
+    },
+  },
+  {
     name: "site-move",
     hash: "#/sites/shop",
     ready: "text=/Actions|Aktionen/",

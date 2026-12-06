@@ -320,6 +320,19 @@ type tokenCreateRequest struct {
 	Sites         []string `json:"sites"` // null or missing: every site
 }
 
+// tokenRotateRequest gives a token a new secret. Every field left out
+// keeps what the token has: its scopes, its sites and its lifetime in days.
+type tokenRotateRequest struct {
+	Scopes []string `json:"scopes,omitempty"`
+	// Sites limits the token to these sites from now on.
+	Sites []string `json:"sites,omitempty"`
+	// AllSites true lets the token reach every site the owner reaches.
+	AllSites *bool `json:"allSites,omitempty"`
+	// ExpiresInDays counts from now; 0 or missing keeps the lifetime.
+	ExpiresInDays int   `json:"expiresInDays,omitempty"`
+	Unlimited     *bool `json:"unlimited,omitempty"`
+}
+
 type tokenListJSON struct {
 	Tokens []tokenJSON `json:"tokens"`
 }
@@ -466,6 +479,53 @@ func registerTokens(mux *routeMux, a authn) {
 		}
 
 		w.WriteHeader(http.StatusNoContent)
+	})
+
+	mux.Op("POST /api/v1/tokens/{id}/rotate", openapi.Operation{
+		ID: "rotateToken", Tag: "tokens",
+		Summary: "Give one of the caller's API tokens a new secret, shown only in this answer; the old secret stops working at once. Works for expired tokens, not for revoked ones",
+		In:      tokenRotateRequest{}, Out: tokenCreatedJSON{},
+	}, func(w http.ResponseWriter, r *http.Request) {
+		u, ok := a.session(w, r)
+		if !ok || !a.secondFactorOK(w, r, u) {
+			return
+		}
+
+		id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+		if err != nil || id <= 0 {
+			a.fail(w, auth.ErrTokenNotFound, "rotate token")
+
+			return
+		}
+
+		var in tokenRotateRequest
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+
+		req := auth.RotateRequest{Scopes: in.Scopes, Days: in.ExpiresInDays, Unlimited: in.Unlimited}
+
+		switch {
+		case in.AllSites != nil && *in.AllSites:
+			if in.Sites != nil {
+				writeError(w, http.StatusUnprocessableEntity, "invalid_argument", "allSites cannot be combined with sites")
+
+				return
+			}
+
+			req.SetSites = true
+		case in.Sites != nil:
+			req.SetSites, req.Sites = true, in.Sites
+		}
+
+		nt, err := a.svc.RotateToken(r.Context(), u.ID, id, req, clientIP(r))
+		if err != nil {
+			a.fail(w, err, "rotate token")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, a.createdToken(nt))
 	})
 
 	mux.Op("GET /api/v1/settings/api-ip-allowlist", openapi.Operation{

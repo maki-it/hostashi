@@ -260,6 +260,7 @@ var securityText = map[Lang]map[string]string{
 		"passkey-added":    "A passkey was added",
 		"passkey-removed":  "A passkey was removed",
 		"token-created":    "A new API token was created",
+		"token-rotated":    "An API token got a new secret; the old one no longer works",
 		"password-changed": "The password was changed and every other session was logged out.",
 	},
 	German: { //nolint:gosec // event texts, not credentials
@@ -269,6 +270,7 @@ var securityText = map[Lang]map[string]string{
 		"passkey-added":    "Ein Passkey wurde hinzugefügt",
 		"passkey-removed":  "Ein Passkey wurde entfernt",
 		"token-created":    "Ein neues API-Token wurde erstellt",
+		"token-rotated":    "Ein API-Token hat ein neues Secret bekommen; das alte funktioniert nicht mehr",
 		"password-changed": "Das Passwort wurde geändert und alle anderen Sitzungen wurden abgemeldet.",
 	},
 }
