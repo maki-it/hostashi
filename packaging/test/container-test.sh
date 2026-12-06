@@ -478,6 +478,9 @@ grep -qx 'authorizedkeysfile /etc/hostashi-ssh/keys/%u' <<<"$site_sshd" || fail 
 grep -qx 'passwordauthentication no' <<<"$site_sshd" || fail "site user may use a password"
 grep -qx 'allowtcpforwarding no' <<<"$site_sshd" || fail "site user may forward ports"
 grep -q '^authorizedkeysfile .ssh/authorized_keys' <<<"$root_sshd" || fail "the drop-in changed root's settings"
+expect_mode /etc/ssh/sshd_config.d/11-hostashi-migrate.conf "644 root:root"
+grep -qx 'authorizedkeysfile .ssh/authorized_keys .ssh/authorized_keys2 /etc/hostashi-ssh/migrate/root' <<<"$root_sshd" ||
+  fail "root does not read the instance migration key file (ADR-0094)"
 # A second sshd on its own port reads the same configuration. The key file
 # here is written by hand in the format of internal/sshkeys.
 x sh -c 'mkdir -p /run/sshd /root/t && rm -f /root/t/k /root/t/r && ssh-keygen -q -t ed25519 -N "" -f /root/t/k && ssh-keygen -q -t ed25519 -N "" -f /root/t/r'
