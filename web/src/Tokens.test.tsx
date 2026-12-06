@@ -4,7 +4,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { TokensCard } from "./Tokens";
-import { tokenState, type APIToken } from "./tokens";
+import { tokenDays, tokenState, type APIToken } from "./tokens";
 import { mockFetch } from "./test-utils";
 
 const day = 24 * 60 * 60 * 1000;
@@ -199,5 +199,81 @@ describe("TokensCard", () => {
     await screen.findByRole("checkbox", { name: /sites:read/ });
     await user.click(screen.getByRole("button", { name: "Create token" }));
     expect(await screen.findByText(/You have 100 working API tokens/)).toBeInTheDocument();
+  });
+  it("rotates an expired token with its settings and shows the new secret once", async () => {
+    const user = userEvent.setup();
+    const created = inDays(-40);
+    let listed = [token({ id: 5, name: "Deploy", scopes: ["sites:read", "metrics:read"], sites: ["shop"], createdAt: created, expiresAt: inDays(-10) })];
+    const calls = mockFetch({
+      "GET /api/v1/tokens": () => ({ body: { tokens: listed } }),
+      "GET /api/v1/scopes": { body: scopes },
+      "GET /api/v1/sites": { body: sites },
+      "POST /api/v1/tokens/5/rotate": () => {
+        listed = [token({ id: 5, name: "Deploy", sites: ["shop"], expiresAt: inDays(30) })];
+        return { body: { ...listed[0], token: "hst_newsecret", warnings: [] } };
+      },
+    });
+    render(<TokensCard />);
+
+    await user.click(await screen.findByRole("checkbox", { name: /Show revoked and expired tokens/ }));
+    await user.click(screen.getByRole("button", { name: "Rotate Deploy" }));
+    expect(screen.getByText("The current secret stops working at once")).toBeInTheDocument();
+    expect(screen.getByText("hst_Ab3dEf…", { selector: "code" })).toBeInTheDocument();
+
+    // The form starts with the token's settings; a scope the role lost is named and dropped.
+    expect(await screen.findByRole("checkbox", { name: /sites:read/ })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /files:write/ })).not.toBeChecked();
+    expect(screen.getByText("Your role no longer has these scopes, so the token loses them")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /Every site/ })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "shop" })).toBeChecked();
+    expect(screen.getByRole("spinbutton", { name: /Valid for/ })).toHaveValue(30);
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Rotate token" }));
+    expect(await screen.findByRole("heading", { name: "Save the new token now" })).toBeInTheDocument();
+    expect(screen.getByText("“Deploy” has a new secret. The old one no longer works.")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("hst_newsecret")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ scopes: ["sites:read"], sites: ["shop"], unlimited: false, expiresInDays: 30 });
+
+    await user.click(screen.getByRole("button", { name: "I have saved it" }));
+    expect(screen.queryByDisplayValue("hst_newsecret")).not.toBeInTheDocument();
+  });
+
+  it("rotates an unlimited token to every site and offers no rotation for a revoked one", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch({
+      "GET /api/v1/tokens": {
+        body: {
+          tokens: [
+            token({ id: 6, name: "Monitor", scopes: ["sites:read"], expiresAt: null, neverExpires: true }),
+            token({ id: 2, name: "Old laptop", revokedAt: inDays(-2) }),
+          ],
+        },
+      },
+      "GET /api/v1/scopes": { body: scopes },
+      "GET /api/v1/sites": { body: sites },
+      "POST /api/v1/tokens/6/rotate": { body: { ...token({ id: 6, expiresAt: null, neverExpires: true }), token: "hst_y", warnings: [] } },
+    });
+    render(<TokensCard />);
+    await user.click(await screen.findByRole("checkbox", { name: /Show revoked and expired tokens/ }));
+    expect(screen.queryByRole("button", { name: "Rotate Old laptop" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Rotate Monitor" }));
+    await screen.findByRole("checkbox", { name: /sites:read/ });
+    expect(screen.getByRole("checkbox", { name: /Never expires/ })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /Every site/ })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Rotate token" }));
+
+    expect(await screen.findByDisplayValue("hst_y")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ scopes: ["sites:read"], allSites: true, unlimited: true });
+  });
+});
+
+describe("tokenDays", () => {
+  it("gives the lifetime a token was created with", () => {
+    expect(tokenDays(token({ createdAt: "2026-01-01T00:00:00Z", expiresAt: "2026-01-31T00:00:00Z" }))).toBe(30);
+    expect(tokenDays(token({ createdAt: "2026-01-01T00:00:00Z", expiresAt: "2026-01-01T01:00:00Z" }))).toBe(1);
+    expect(tokenDays(token({ createdAt: "2026-01-01T00:00:00Z", expiresAt: "2028-01-01T00:00:00Z" }))).toBe(365);
+    expect(tokenDays(token({ expiresAt: null, neverExpires: true }))).toBe(90);
   });
 });

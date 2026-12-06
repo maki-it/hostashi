@@ -137,16 +137,7 @@ func (s *Service) CreateToken(ctx context.Context, userID int64, req TokenReques
 		return NewToken{}, fmt.Errorf("auth: %w", err)
 	}
 
-	// A token never grants more than its owner (ADR-0035): only the scopes
-	// of the owner's role, only sites the owner reaches.
-	useful := authz.RoleScopes(authz.Role(owner.Role))
-	for _, sc := range scopes {
-		if !slices.Contains(useful, sc) {
-			return NewToken{}, fmt.Errorf("%w: the scope %q is not available to the role %s", ErrInvalidToken, sc, owner.Role)
-		}
-	}
-
-	if err := s.checkTokenSites(ctx, owner, req.Sites); err != nil {
+	if err := s.checkTokenGrant(ctx, owner, scopes, req.Sites); err != nil {
 		return NewToken{}, err
 	}
 
@@ -163,13 +154,11 @@ func (s *Service) CreateToken(ctx context.Context, userID int64, req TokenReques
 		return NewToken{}, fmt.Errorf("%w: lifetime must be 1 to %d days", ErrInvalidToken, DefaultTokenDays)
 	}
 
-	raw := make([]byte, tokenSecretBytes)
-	if _, err := rand.Read(raw); err != nil {
-		return NewToken{}, fmt.Errorf("auth: %w", err)
+	secret, body, err := newTokenSecret()
+	if err != nil {
+		return NewToken{}, err
 	}
 
-	body := base64.RawURLEncoding.EncodeToString(raw)
-	secret := TokenPrefix + body
 	now := s.now()
 
 	t := store.APIToken{
@@ -199,18 +188,182 @@ func (s *Service) CreateToken(ctx context.Context, userID int64, req TokenReques
 		return NewToken{}, fmt.Errorf("auth: %w", err)
 	}
 
-	expires := "never"
-	if t.ExpiresAt != nil {
-		expires = t.ExpiresAt.Format(time.RFC3339)
-	}
-
 	_ = s.st.Audit(ctx, &userID, "token.create", t.Name, map[string]string{
-		"id": strconv.FormatInt(t.ID, 10), "scopes": strings.Join(t.Scopes, " "), "expires": expires, "ip": ip,
+		"id": strconv.FormatInt(t.ID, 10), "scopes": strings.Join(t.Scopes, " "), "expires": tokenExpiresAudit(t.ExpiresAt), "ip": ip,
 		"sites": tokenSitesAudit(t.Sites),
 	})
 	s.notify(ctx, AccountEvent{UserID: userID, Kind: EventTokenCreated, Name: t.Name, IP: ip})
 
 	return NewToken{Secret: secret, Token: t}, nil
+}
+
+// newTokenSecret returns a fresh secret and its body without TokenPrefix.
+func newTokenSecret() (secret, body string, err error) {
+	raw := make([]byte, tokenSecretBytes)
+	if _, err := rand.Read(raw); err != nil {
+		return "", "", fmt.Errorf("auth: %w", err)
+	}
+
+	body = base64.RawURLEncoding.EncodeToString(raw)
+
+	return TokenPrefix + body, body, nil
+}
+
+func tokenExpiresAudit(t *time.Time) string {
+	if t == nil {
+		return "never"
+	}
+
+	return t.Format(time.RFC3339)
+}
+
+// checkTokenGrant refuses scopes or sites beyond the owner. A token never
+// grants more than its owner (ADR-0035): only the scopes of the owner's
+// role, only sites the owner reaches.
+func (s *Service) checkTokenGrant(ctx context.Context, owner store.User, scopes, sites []string) error {
+	useful := authz.RoleScopes(authz.Role(owner.Role))
+	for _, sc := range scopes {
+		if !slices.Contains(useful, sc) {
+			return fmt.Errorf("%w: the scope %q is not available to the role %s", ErrInvalidToken, sc, owner.Role)
+		}
+	}
+
+	return s.checkTokenSites(ctx, owner, sites)
+}
+
+// RotateRequest changes a token while it gets a new secret. Every field
+// left at its zero value keeps what the token has.
+type RotateRequest struct {
+	// Scopes replace the token's scopes; nil keeps them.
+	Scopes []string
+	// SetSites replaces the token's site list with Sites (nil: every
+	// site); false keeps it.
+	SetSites bool
+	Sites    []string
+	// Days is the new lifetime, 1..DefaultTokenDays, counted from now. 0
+	// keeps the lifetime the token had, in whole days.
+	Days int
+	// Unlimited makes the token never expire (true) or expire (false);
+	// nil keeps whether it expires.
+	Unlimited *bool
+}
+
+// keptDays is the lifetime of a token in whole days, 1..DefaultTokenDays,
+// for a rotation that keeps it.
+func keptDays(t store.APIToken) int {
+	if t.ExpiresAt == nil {
+		return DefaultTokenDays
+	}
+
+	days := int((t.ExpiresAt.Sub(t.CreatedAt) + 12*time.Hour) / (24 * time.Hour))
+
+	return min(max(days, 1), DefaultTokenDays)
+}
+
+// RotateToken gives one of the user's tokens a new secret, returned once
+// (ADR-0018 Addendum 1). The old secret stops working at once. The token
+// keeps its id and name, and its scopes, sites and lifetime unless req
+// changes them, within what the owner's role and grants allow now. An
+// expired token can be rotated; a revoked one cannot.
+func (s *Service) RotateToken(ctx context.Context, userID, id int64, req RotateRequest, ip string) (NewToken, error) {
+	cur, err := s.st.APITokenOfUser(ctx, userID, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return NewToken{}, ErrTokenNotFound
+	}
+
+	if err != nil {
+		return NewToken{}, fmt.Errorf("auth: %w", err)
+	}
+
+	if cur.RevokedAt != nil {
+		return NewToken{}, fmt.Errorf("%w: a revoked token cannot be rotated; create a new one", ErrInvalidToken)
+	}
+
+	scopes := cur.Scopes
+	if req.Scopes != nil {
+		if scopes, err = normalizeScopes(req.Scopes); err != nil {
+			return NewToken{}, err
+		}
+	}
+
+	sites := cur.Sites
+	if req.SetSites {
+		sites = req.Sites
+	}
+
+	owner, err := s.st.UserByID(ctx, userID)
+	if err != nil {
+		return NewToken{}, fmt.Errorf("auth: %w", err)
+	}
+
+	if err := s.checkTokenGrant(ctx, owner, scopes, sites); err != nil {
+		return NewToken{}, err
+	}
+
+	unlimited := cur.ExpiresAt == nil
+	if req.Unlimited != nil {
+		unlimited = *req.Unlimited
+	}
+
+	if unlimited && req.Days != 0 {
+		return NewToken{}, fmt.Errorf("%w: unlimited cannot be combined with a lifetime", ErrInvalidToken)
+	}
+
+	days := req.Days
+	if days == 0 {
+		days = keptDays(cur)
+	}
+
+	if days < 1 || days > DefaultTokenDays {
+		return NewToken{}, fmt.Errorf("%w: lifetime must be 1 to %d days", ErrInvalidToken, DefaultTokenDays)
+	}
+
+	secret, body, err := newTokenSecret()
+	if err != nil {
+		return NewToken{}, err
+	}
+
+	now := s.now().UTC()
+	next := store.APIToken{Prefix: body[:prefixShown], Scopes: scopes, CreatedAt: now, Sites: sites}
+
+	if !unlimited {
+		exp := now.Add(time.Duration(days) * 24 * time.Hour)
+		next.ExpiresAt = &exp
+	}
+
+	before, after, err := s.st.RotateAPIToken(ctx, userID, id, next, hashToken(secret))
+	if errors.Is(err, store.ErrUnknownTokenSite) {
+		return NewToken{}, fmt.Errorf("%w: no such site", ErrInvalidToken)
+	}
+
+	if errors.Is(err, store.ErrNotFound) {
+		// Revoked or gone since it was read.
+		return NewToken{}, ErrTokenNotFound
+	}
+
+	if err != nil {
+		return NewToken{}, fmt.Errorf("auth: %w", err)
+	}
+
+	detail := map[string]string{
+		"id": strconv.FormatInt(after.ID, 10), "ip": ip,
+		"prefix": TokenPrefix + after.Prefix, "previousPrefix": TokenPrefix + before.Prefix,
+		"scopes": strings.Join(after.Scopes, " "), "expires": tokenExpiresAudit(after.ExpiresAt),
+		"sites": tokenSitesAudit(after.Sites),
+	}
+
+	if !slices.Equal(before.Scopes, after.Scopes) {
+		detail["previousScopes"] = strings.Join(before.Scopes, " ")
+	}
+
+	if (before.Sites == nil) != (after.Sites == nil) || !slices.Equal(before.Sites, after.Sites) {
+		detail["previousSites"] = tokenSitesAudit(before.Sites)
+	}
+
+	_ = s.st.Audit(ctx, &userID, "token.rotate", after.Name, detail)
+	s.notify(ctx, AccountEvent{UserID: userID, Kind: EventTokenRotated, Name: after.Name, IP: ip})
+
+	return NewToken{Secret: secret, Token: after}, nil
 }
 
 // checkTokenSites refuses a site list with a site the owner does not reach,

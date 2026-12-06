@@ -13,6 +13,7 @@ const (
 	EventPasskeyAdded    = "passkey-added"
 	EventPasskeyRemoved  = "passkey-removed"
 	EventTokenCreated    = "token-created"
+	EventTokenRotated    = "token-rotated"
 	EventPasswordChanged = "password-changed"
 )
 

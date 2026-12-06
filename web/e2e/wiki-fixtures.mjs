@@ -770,6 +770,7 @@ const routes = [
   ["GET", /^\/scopes$/, () => ({ scopes })],
   ["GET", /^\/auth\/passkeys$/, () => ({ passkeys: [] })],
   ["GET", /^\/settings\/api-ip-allowlist$/, () => ({ entries: ["198.51.100.0/24", "203.0.113.24/32"] })],
+  ["POST", /^\/tokens\/\d+\/rotate$/, () => ({ ...tokens[2], prefix: "hst_W3nHs8", createdAt: day(0), expiresAt: "2027-02-20T00:00:00Z", lastUsedAt: null, lastUsedIp: "", token: "hst_W3nHs8yUq1LmZ7cTb5Xr0VdK9pNa2EfGj4hRi6oSw3B", warnings: [] })],
   ["POST", /^\/tokens$/, () => ({ ...tokens[0], id: 5, name: "Backup check", scopes: ["backups:read"], sites: null, lastUsedAt: null, lastUsedIp: "", token: "hst_8bXk2mQv7RtLp0wZ4nYc1sDf6gHj9aEuKo3iTq5Vx2M", warnings: [] })],
   ["GET", /^\/account\/email$/, () => ({ email: "kim@example.com", pending: "", mail_enabled: true })],
   ["GET", /^\/account\/notifications$/, () => ({ mail_enabled: true, email: "kim@example.com", categories: [{ id: "backups", enabled: true }, { id: "certificates", enabled: true }, { id: "services", enabled: true }] })],

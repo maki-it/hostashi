@@ -142,6 +142,7 @@ func TestTokenCreationNeedsASessionAndValidInput(t *testing.T) {
 		{method: "POST", path: "/api/v1/tokens", body: `{"name":"x","scopes":["sites:read"]}`},
 		{method: "GET", path: "/api/v1/tokens"},
 		{method: "DELETE", path: "/api/v1/tokens/" + itoa(tok.ID)},
+		{method: "POST", path: "/api/v1/tokens/" + itoa(tok.ID) + "/rotate", body: `{}`},
 		{method: "GET", path: "/api/v1/settings/api-ip-allowlist"},
 		{method: "PUT", path: "/api/v1/settings/api-ip-allowlist", body: `{"entries":[]}`},
 		{method: "POST", path: "/api/v1/auth/totp/enroll"},

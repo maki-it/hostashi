@@ -115,25 +115,33 @@ function toggle(set: Set<string>, name: string, on: boolean): Set<string> {
 /**
  * useGrant loads the scopes the account's role can use and its sites. Every
  * scope but the high-risk ones and the MCP scope starts ticked; those must
- * be chosen on purpose.
+ * be chosen on purpose. With initial, such as the grant of a token to
+ * rotate, the grant starts as given instead, without the scopes the role
+ * no longer has.
  */
-export function useGrant(days = "90") {
+export function useGrant(days = "90", initial?: Grant) {
   const [scopes, setScopes] = useState<Scope[] | null>(null);
   const [sites, setSites] = useState<Site[]>([]);
   const [error, setError] = useState<unknown>(null);
-  const [grant, setGrant] = useState<Grant>({ scopes: new Set(), allSites: true, sites: new Set(), days, unlimited: false });
+  const [grant, setGrant] = useState<Grant>(initial ?? { scopes: new Set(), allSites: true, sites: new Set(), days, unlimited: false });
+  const keep = initial !== undefined;
 
   useEffect(() => {
     listScopes()
       .then((s) => {
         setScopes(s);
-        setGrant((g) => ({ ...g, scopes: new Set(s.filter((x) => !x.highRisk && x.name !== mcpScope).map((x) => x.name)) }));
+        setGrant((g) => ({
+          ...g,
+          scopes: keep
+            ? new Set([...g.scopes].filter((n) => s.some((x) => x.name === n)))
+            : new Set(s.filter((x) => !x.highRisk && x.name !== mcpScope).map((x) => x.name)),
+        }));
       })
       .catch((err: unknown) => setError(err));
     listSites()
       .then(setSites)
       .catch(() => setSites([]));
-  }, []);
+  }, [keep]);
 
   return { scopes, sites, error, grant, setGrant };
 }
