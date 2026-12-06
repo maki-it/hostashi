@@ -57,10 +57,28 @@ func TestGrantAgainstOpenSSH(t *testing.T) {
 	addr := net.JoinHostPort("127.0.0.1", port)
 	cfg := &ssh.ClientConfig{
 		User: "root", Auth: []ssh.AuthMethod{ssh.PublicKeys(signer)},
-		HostKeyCallback: ssh.FixedHostKey(hostKey), Timeout: 10 * time.Second,
+		HostKeyCallback: ssh.FixedHostKey(hostKey), HostKeyAlgorithms: []string{hostKey.Type()},
+		Timeout: 10 * time.Second,
 	}
 
 	dial := func() (*ssh.Client, error) { return ssh.Dial("tcp", addr, cfg) }
+
+	// refused checks that the server turned the key down, not that the
+	// connection failed for another reason such as the host key.
+	refused := func(t *testing.T, what string) {
+		t.Helper()
+
+		c, err := dial()
+		if err == nil {
+			_ = c.Close()
+
+			t.Fatal(what)
+		}
+
+		if !strings.Contains(err.Error(), "unable to authenticate") {
+			t.Fatalf("%s: failed for another reason: %v", what, err)
+		}
+	}
 
 	t.Run("no grant, no login", func(t *testing.T) {
 		k := &Keys{Dir: DefaultDir}
@@ -68,11 +86,7 @@ func TestGrantAgainstOpenSSH(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if c, err := dial(); err == nil {
-			_ = c.Close()
-
-			t.Fatal("logged in without a grant")
-		}
+		refused(t, "logged in without a grant")
 	})
 
 	t.Run("granted address reads, read-only", func(t *testing.T) {
@@ -176,11 +190,7 @@ func TestGrantAgainstOpenSSH(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if c, err := dial(); err == nil {
-			_ = c.Close()
-
-			t.Fatal("logged in from an address that is not granted")
-		}
+		refused(t, "logged in from an address that is not granted")
 	})
 
 	t.Run("expired refused", func(t *testing.T) {
@@ -189,11 +199,7 @@ func TestGrantAgainstOpenSSH(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if c, err := dial(); err == nil {
-			_ = c.Close()
-
-			t.Fatal("logged in after the expiry time")
-		}
+		refused(t, "logged in after the expiry time")
 	})
 
 	t.Run("revoked refused", func(t *testing.T) {
@@ -206,10 +212,6 @@ func TestGrantAgainstOpenSSH(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if c, err := dial(); err == nil {
-			_ = c.Close()
-
-			t.Fatal("logged in after revoke")
-		}
+		refused(t, "logged in after revoke")
 	})
 }
