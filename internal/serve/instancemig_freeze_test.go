@@ -29,6 +29,7 @@ func TestFreezeGuarded(t *testing.T) {
 		"POST /api/v1/auth/login":                        false,
 		"POST /api/v1/auth/logout":                       false,
 		"PUT /api/v1/sites/{name}/maintenance":           false,
+		"POST /api/v1/web/sync":                          false,
 		"POST " + MCPPath:                                false,
 		"PUT /api/v1/migrations/instance/grant":          false,
 		"DELETE /api/v1/migrations/instance/grant":       false,

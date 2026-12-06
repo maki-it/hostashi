@@ -21,7 +21,8 @@ var errFreezeBusy = errors.New("changes started before the freeze are still runn
 
 // freezeAllowed are the changing routes a frozen old panel still serves
 // (ADR-0094 Addendum 1): signing in and out, the maintenance page of a
-// site, and the MCP endpoint, whose tool calls pass this check one by one.
+// site, sending the stored state to the agent again (it changes no row),
+// and the MCP endpoint, whose tool calls pass this check one by one.
 // Everything under freezeAllowedPrefix is the migration itself.
 var freezeAllowed = map[string]bool{
 	"POST /api/v1/auth/login":                true,
@@ -29,6 +30,7 @@ var freezeAllowed = map[string]bool{
 	"POST /api/v1/auth/passkey/login/begin":  true,
 	"POST /api/v1/auth/passkey/login/finish": true,
 	"PUT /api/v1/sites/{name}/maintenance":   true,
+	"POST /api/v1/web/sync":                  true,
 	"POST " + MCPPath:                        true,
 }
 
