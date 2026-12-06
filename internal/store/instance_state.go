@@ -22,7 +22,10 @@ const (
 const (
 	InstanceImporting = "importing"
 	InstanceImported  = "imported"
-	InstanceClosed    = "closed"
+	// InstanceSitesReady: every site has its account, settings and web
+	// state here; files and databases are next.
+	InstanceSitesReady = "sites_ready"
+	InstanceClosed     = "closed"
 )
 
 // InstanceMigration is this server's state of moving an instance, one row

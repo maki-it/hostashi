@@ -3,8 +3,11 @@
 package hosting
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -139,5 +142,87 @@ func TestInstanceCertNamesAndForget(t *testing.T) {
 
 	if pt, err := s.PanelTLS(ctx); err != nil || pt.Live || len(pt.Domains) != 0 {
 		t.Fatalf("panel %+v %v", pt, err)
+	}
+}
+
+// SiteList stands for the agent registry.
+func (f *fakeAgent) SiteList(context.Context) ([]agentapi.SiteInfo, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	out := []agentapi.SiteInfo{}
+	for u := range f.accounts {
+		out = append(out, agentapi.SiteInfo{User: u})
+	}
+
+	return out, nil
+}
+
+func TestMaterializeImported(t *testing.T) {
+	s, ag, st := newService(t)
+	ctx := t.Context()
+
+	cr := &fakeCron{applied: map[string][]agentapi.CronJob{}}
+	s.EnableCron(cr)
+
+	for _, name := range []string{"shop", "blog"} {
+		if _, err := s.Create(ctx, 1, CreateRequest{Name: name, Domains: []string{name + ".example.com"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := s.CreateCronJob(ctx, 1, "shop", CronInput{Schedule: "@daily", Command: "php run.php"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := st.SetInstanceMigrationState(ctx, store.InstanceMigration{Role: store.InstanceTarget, State: store.InstanceImported}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	// The new server: the rows are there, the agent knows only blog (an
+	// earlier run got that far).
+	ag.mu.Lock()
+	ag.accounts = map[string]bool{"blog": true}
+	ag.web = agentapi.WebApplyRequest{}
+	ag.createErr = errors.New("useradd failed")
+	ag.mu.Unlock()
+
+	cr.applied = map[string][]agentapi.CronJob{}
+
+	err := s.MaterializeImported(ctx, nil)
+	if err == nil || !strings.Contains(err.Error(), "site shop: account: useradd failed") {
+		t.Fatalf("failed account: %v", err)
+	}
+
+	if got := ag.live(); got != "[]" {
+		t.Fatalf("web state sent without every account: %s", got)
+	}
+
+	ag.mu.Lock()
+	ag.createErr = nil
+	ag.mu.Unlock()
+
+	var seen []string
+
+	if err := s.MaterializeImported(ctx, func(done, total int, site string) {
+		seen = append(seen, fmt.Sprintf("%d/%d %s", done, total, site))
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if !ag.accounts["shop"] || !ag.accounts["blog"] {
+		t.Fatalf("accounts %v", ag.accounts)
+	}
+
+	if got := ag.live(); got != "[blog=[blog.example.com] shop=[shop.example.com]]" {
+		t.Fatalf("web %s", got)
+	}
+
+	if got := cr.applied["shop"]; len(got) != 1 || !got[0].Paused {
+		t.Fatalf("cron %+v", got)
+	}
+
+	if len(seen) != 2 || seen[1] != "2/2 shop" {
+		t.Fatalf("progress %v", seen)
 	}
 }

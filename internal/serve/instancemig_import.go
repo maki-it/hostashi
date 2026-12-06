@@ -85,6 +85,9 @@ type InstanceImportStatus struct {
 	Error string `json:"error,omitempty"`
 	// Certs is set in the answer of the apply.
 	Certs *InstanceCertsResult `json:"certs,omitempty"`
+	// Sites is the run that builds the imported sites, while one is
+	// known.
+	Sites *InstanceSitesProgress `json:"sites,omitempty"`
 }
 
 // rpcImportJobs is InstanceImportJobs over the agent socket.
@@ -219,6 +222,12 @@ func (m RPCInstanceMigration) ImportStatus(ctx context.Context) (InstanceImportS
 		out.State, out.Error = "", ""
 	}
 
+	if m.Runner != nil {
+		if p := m.Runner.snapshot(); p.Running || p.Total > 0 {
+			out.Sites = &p
+		}
+	}
+
 	job, err := m.jobs().ImportJob(ctx)
 
 	var ae *agentrpc.Error
@@ -345,6 +354,13 @@ func (m RPCInstanceMigration) ApplyImport(ctx context.Context) (InstanceImportSt
 	}
 
 	st.Certs = certs
+
+	// The sites are built in the background; the status follows them.
+	if m.Sites != nil && m.Runner != nil {
+		m.startSites() //nolint:contextcheck // the run outlives the request and runs under the panel context
+		p := m.Runner.snapshot()
+		st.Sites = &p
+	}
 
 	return st, nil
 }
