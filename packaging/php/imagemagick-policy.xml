@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SPDX-License-Identifier: AGPL-3.0-or-later
+
+  ImageMagick security policy for the Imagick PHP extension (ADR-0019
+  Addendum 1). Managed by Hostashi: install.sh writes it to
+  /usr/share/ImageMagick-7/policy.xml and overwrites local changes.
+
+  ImageMagick applies every policy.xml on its configuration path, so the
+  distribution's /etc/ImageMagick-7/policy.xml still applies as well; this
+  file only adds restrictions. Sites parse images that visitors upload, so
+  only the formats web applications need are allowed, nothing may start an
+  external program, and the resource limits are lower than Debian's. The
+  limits of the site's unit (ADR-0015) apply on top.
+-->
+<policymap>
+  <!-- No external programs (Ghostscript, Inkscape, ffmpeg, ...). -->
+  <policy domain="delegate" rights="none" pattern="*"/>
+  <policy domain="filter" rights="none" pattern="*"/>
+  <!-- No "@file" lists of file names. -->
+  <policy domain="path" rights="none" pattern="@*"/>
+  <!-- Every format off, then the image formats of the web, and the
+       built-in blank images that libraries create. -->
+  <policy domain="coder" rights="none" pattern="*"/>
+  <policy domain="coder" rights="read|write" pattern="{GIF,JPEG,JPG,PNG,PNG8,PNG24,PNG32,PNG48,PNG64,PNG00,WEBP,AVIF,HEIC,HEIF,XC,CANVAS,GRADIENT}"/>
+  <!-- Per process. -->
+  <policy domain="resource" name="memory" value="256MiB"/>
+  <policy domain="resource" name="map" value="512MiB"/>
+  <policy domain="resource" name="disk" value="1GiB"/>
+  <policy domain="resource" name="area" value="128MP"/>
+  <policy domain="resource" name="width" value="16KP"/>
+  <policy domain="resource" name="height" value="16KP"/>
+  <policy domain="resource" name="time" value="120"/>
+  <policy domain="resource" name="list-length" value="128"/>
+</policymap>

@@ -141,11 +141,18 @@ php_extra() {
   done
 }
 
-php_pkgs() { local e; for e in fpm cli mysql curl gd mbstring xml zip intl bcmath; do echo "php$1-$e"; done; }
-# phpredis for the object cache (ADR-0045) is installed where apt has it:
-# sury.org builds it for a new PHP version only some time after the release
-# (php8.6-redis is missing at the time of writing).
-redis_pkg() { echo "php$1-redis"; }
+php_pkgs() { local e; for e in fpm cli mysql curl gd mbstring xml zip intl bcmath soap gmp; do echo "php$1-$e"; done; }
+# phpredis for the object cache (ADR-0045) and Imagick (ADR-0019 Addendum
+# 1) are installed where apt has them: sury.org builds them for a new PHP
+# version only some time after the release (php8.6-redis was missing for
+# weeks). install.sh keeps ImageMagick's policy for Imagick.
+opt_pkgs() { local e; for e in redis imagick; do echo "php$1-$e"; done; }
+opt_note() {
+  case "$1" in
+    *-redis) echo "sites on PHP $2 cannot use the object cache";;
+    *) echo "sites on PHP $2 have no ${1##*-} extension";;
+  esac
+}
 has_candidate() { local c; c=$(apt-cache policy "$1" 2>/dev/null | awk '$1 == "Candidate:" { print $2 }'); [ -n "$c" ] && [ "$c" != "(none)" ]; }
 
 sury_source() {
@@ -221,8 +228,9 @@ check() {
   sury_pin "$@" | matches "$SURY_PIN" 644 || { echo "the sury.org pin differs"; return 1; }
   for v in "$@"; do
     for p in $(php_pkgs "$v"); do pkg_installed "$p" || { echo "$p is not installed"; return 1; }; done
-    p=$(redis_pkg "$v")
-    pkg_installed "$p" || ! has_candidate "$p" || { echo "$p is not installed"; return 1; }
+    for p in $(opt_pkgs "$v"); do
+      pkg_installed "$p" || ! has_candidate "$p" || { echo "$p is not installed"; return 1; }
+    done
     grep -qx "$v" "$PHP_STATE" 2>/dev/null || { echo "PHP $v is not recorded"; return 1; }
   done
   if [ -d /run/systemd/system ]; then
@@ -233,7 +241,7 @@ check() {
 }
 
 install_versions() {
-  local v u tmp why extra pkgs=()
+  local v p u tmp why extra pkgs=()
   extra=$(php_extra "$@")
   [ -n "$extra" ] || { say "nothing to install: the versions are the distribution's default"; return 0; }
   no_apt "installing PHP $extra" || return 1
@@ -265,11 +273,13 @@ install_versions() {
   apt_update || return 1
   for v in "$@"; do
     mapfile -t -O "${#pkgs[@]}" pkgs < <(php_pkgs "$v")
-    if has_candidate "$(redis_pkg "$v")"; then
-      pkgs+=("$(redis_pkg "$v")")
-    else
-      say "NOTE: $(redis_pkg "$v") is not available yet: sites on PHP $v cannot use the object cache"
-    fi
+    for p in $(opt_pkgs "$v"); do
+      if has_candidate "$p"; then
+        pkgs+=("$p")
+      else
+        say "NOTE: $p is not available yet: $(opt_note "$p" "$v")"
+      fi
+    done
   done
   say "installing PHP $*"
   apt-get install "${APT_OPTS[@]}" "${pkgs[@]}" || return 1

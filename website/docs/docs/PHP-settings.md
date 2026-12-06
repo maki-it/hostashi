@@ -47,6 +47,22 @@ The values are defaults for the site. The site's own `.user.ini` file or `ini_se
 
 A server snippet on the **Operations › nginx** tab that sets `client_max_body_size` or `fastcgi_read_timeout` itself wins over these values.
 
+## PHP extensions
+
+Every PHP version on the server comes with the same extensions: `mysqli` and `pdo_mysql`, `curl`, `gd`, `imagick`, `mbstring`, `xml`, `zip`, `intl`, `bcmath`, `soap`, `gmp`, `redis` (for the [object cache](Object-cache.md)), `opcache`, `exif`, `fileinfo` and `sodium`. You cannot add or remove extensions per site.
+
+`imagick` and `redis` come from sury.org for the extra PHP versions. sury.org builds them some time after a new PHP version comes out. Until then, sites on that version run without them.
+
+### Imagick
+
+Imagick uses ImageMagick, which reads images that visitors upload. ImageMagick has a long history of security holes, so Hostashi limits it to the image formats of the web:
+
+- **Allowed:** JPEG, PNG, GIF, WebP, AVIF and HEIC/HEIF.
+- **Blocked:** SVG, PDF, PostScript/EPS, MVG, MSL, text and every other format. ImageMagick may not start other programs such as Ghostscript.
+- **Limits per PHP process:** 256 MiB memory, 1 GiB temporary disk, 128 megapixels and 16,000 pixels per side. The site's own limits apply on top.
+
+A plugin that wants a blocked format through Imagick, such as PDF thumbnails or SVG, gets an error. WordPress then falls back to GD or skips the step. The policy is `/usr/share/ImageMagick-7/policy.xml`. The installer writes it again on every run, so local changes do not last.
+
 ## Sites from CloudPanel
 
 The import takes over these settings from the old site's PHP-FPM pool. Values outside the ranges above are set to the nearest allowed value, for example `memory_limit = -1` becomes 4096 MiB. The plan lists every changed value and every pool setting that is not taken over, and says when the old vhost's `client_max_body_size` differs from the new largest request.

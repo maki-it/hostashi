@@ -607,17 +607,27 @@ chk_nginx() {
 do_nginx() { apt_install "${NGINX_PKGS[@]}"; }
 
 # PHP from the distribution (Debian 13: 8.4, Ubuntu 26.04: 8.5) with the
-# extensions of spike S5, and phpredis for the object cache (ADR-0045). The
-# agent runs one FPM master per site.
-PHP_PKGS=(php-fpm php-cli php-mysql php-curl php-gd php-mbstring php-xml php-zip php-intl php-bcmath)
-# phpredis by its versioned name: sury.org's php<version>-redis provide
-# php-redis and make apt remove the distribution's php-redis, while
-# php<distro version>-redis stays (ADR-0036).
-distro_php_redis() {
+# extensions of spike S5, SOAP and GMP (ADR-0019 Addendum 1), phpredis for
+# the object cache (ADR-0045) and Imagick. libheif-plugin-aomenc lets
+# ImageMagick write AVIF, which WordPress uses when the editor supports it.
+# The agent runs one FPM master per site.
+PHP_PKGS=(php-fpm php-cli php-mysql php-curl php-gd php-mbstring php-xml php-zip php-intl php-bcmath php-soap php-gmp libheif-plugin-aomenc)
+# Extensions by their versioned name: sury.org's php<version>-redis and
+# php<version>-imagick provide php-redis and php-imagick and make apt
+# remove the distribution's metapackages, while php<distro version>-<ext>
+# stays (ADR-0036).
+PHP_VERSIONED_EXTS=(redis imagick)
+distro_php_ext() {
   local dep
   dep=$(dpkg-query -W -f='${Depends}' php-fpm 2>/dev/null) || return 1
-  case "$dep" in php[0-9].[0-9]-fpm) dep=${dep#php}; echo "php${dep%-fpm}-redis";; *) return 1;; esac
+  case "$dep" in php[0-9].[0-9]-fpm) dep=${dep#php}; echo "php${dep%-fpm}-$1";; *) return 1;; esac
 }
+# ImageMagick's policy for Imagick (ADR-0019 Addendum 1): only the image
+# formats web apps need, no delegates, lower resource limits. ImageMagick
+# applies every policy.xml on its path; this one is not a conffile, so
+# security updates of ImageMagick never stop at a conffile prompt.
+IM_POLICY_SRC=${HOSTASHI_PHP_SRC:-$HERE/php}/imagemagick-policy.xml
+IM_POLICY=/usr/share/ImageMagick-7/policy.xml
 # Every version the agent may run a site on (agentapi.PHPVersions); a unit
 # template is installed for each, whether the version is installed or not.
 PHP_VERSIONS=(7.4 8.1 8.2 8.3 8.4 8.5 8.6)
@@ -634,8 +644,11 @@ distro_fpm_units() {
 chk_php() {
   local p u
   for p in "${PHP_PKGS[@]}"; do pkg_installed "$p" || { echo "$p not installed"; return 1; }; done
-  p=$(distro_php_redis) || { echo "cannot tell the PHP version of php-fpm"; return 1; }
-  pkg_installed "$p" || { echo "$p not installed"; return 1; }
+  for u in "${PHP_VERSIONED_EXTS[@]}"; do
+    p=$(distro_php_ext "$u") || { echo "cannot tell the PHP version of php-fpm"; return 1; }
+    pkg_installed "$p" || { echo "$p not installed"; return 1; }
+  done
+  file_matches "$IM_POLICY" 0644 root:root <"$IM_POLICY_SRC" || { echo "$IM_POLICY differs"; return 1; }
   for u in $(distro_fpm_units); do
     [ "$(systemctl is-enabled "$u" 2>/dev/null)" != enabled ] || { echo "$u is enabled"; return 1; }
     [ "$(systemctl is-active "$u" 2>/dev/null)" != active ] || { echo "$u is running"; return 1; }
@@ -644,8 +657,11 @@ chk_php() {
 do_php() {
   apt_install "${PHP_PKGS[@]}" || return 1
   local u r
-  r=$(distro_php_redis) || return 1
-  apt_install "$r" || return 1
+  for u in "${PHP_VERSIONED_EXTS[@]}"; do
+    r=$(distro_php_ext "$u") || return 1
+    apt_install "$r" || return 1
+  done
+  write_file "$IM_POLICY" 0644 root:root <"$IM_POLICY_SRC"; [ $? -le 1 ] || return 1
   for u in $(distro_fpm_units); do
     systemctl disable --now "$u" >>"$LOG" 2>&1 || return 1
   done
