@@ -20,6 +20,7 @@ import (
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/dbserver"
+	"github.com/maki-it/hostashi/internal/secrets"
 	"github.com/maki-it/hostashi/internal/statefile"
 )
 
@@ -48,7 +49,7 @@ type Server struct {
 }
 
 // PasswordPurpose is the context of a server's sealed password.
-func PasswordPurpose(id int64) string { return fmt.Sprintf("db-server:%d", id) }
+func PasswordPurpose(id int64) string { return secrets.DBServerContext(id) }
 
 // Config is the connection with the opened password.
 func (s Server) Config(password string) dbserver.Config {

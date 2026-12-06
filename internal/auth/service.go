@@ -347,7 +347,7 @@ func (s *Service) Cleanup(ctx context.Context) error {
 	return nil
 }
 
-func totpContext(userID int64) string { return fmt.Sprintf("totp:user:%d", userID) }
+func totpContext(userID int64) string { return secrets.TOTPContext(userID) }
 
 // secondFactor accepts a current TOTP code (each step once) or an unused
 // recovery code, which is consumed.

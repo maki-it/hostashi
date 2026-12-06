@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/secrets"
 	"github.com/maki-it/hostashi/internal/store"
 )
 
@@ -144,14 +145,14 @@ func (s *Service) Deploy(ctx context.Context, actor int64, name, source string) 
 
 	switch g.Auth {
 	case agentapi.GitAuthToken:
-		b, err := s.gitBox.Open(g.Token, gitContext(site.ID, "token"))
+		b, err := s.gitBox.Open(g.Token, gitContext(site.ID, secrets.GitToken))
 		if err != nil {
 			return store.SiteDeploy{}, fmt.Errorf("hosting: token of site %s: %w", site.Name, err)
 		}
 
 		req.Token = string(b)
 	case agentapi.GitAuthSSH:
-		b, err := s.gitBox.Open(g.SSHKey, gitContext(site.ID, "key"))
+		b, err := s.gitBox.Open(g.SSHKey, gitContext(site.ID, secrets.GitKey))
 		if err != nil {
 			return store.SiteDeploy{}, fmt.Errorf("hosting: deploy key of site %s: %w", site.Name, err)
 		}

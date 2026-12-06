@@ -418,7 +418,7 @@ type DNSProviders struct {
 }
 
 // DNSAccountPurpose is the seal's purpose string of an account.
-func DNSAccountPurpose(id int64) string { return "dns-account:" + strconv.FormatInt(id, 10) }
+func DNSAccountPurpose(id int64) string { return secrets.DNSAccountContext(id) }
 
 // Seal implements DNSAPI.
 func (d DNSProviders) Seal(creds map[string]string, id int64) ([]byte, error) {
