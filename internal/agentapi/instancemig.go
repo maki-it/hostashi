@@ -231,6 +231,7 @@ const InstanceImportDir = "/var/lib/hostashi/instance-import"
 // Steps of the import job, in order.
 const (
 	InstanceStepConnect  = "connect"
+	InstanceStepCerts    = "certs"
 	InstanceStepKey      = "key"
 	InstanceStepManifest = "manifest"
 	InstanceStepSnapshot = "snapshot"
@@ -253,7 +254,8 @@ func (InstanceImportGetRequest) Validate() error { return nil }
 // InstanceImport is the record of the import job. State is ImportQueued,
 // ImportRunning, ImportDone or ImportFailed, Step one of the InstanceStep
 // constants. Bytes counts the snapshot received so far, Size is its size
-// on the old server, Sealed how many secrets were sealed again.
+// on the old server, Sealed how many secrets were sealed again, Certs how
+// many certificate pairs were fetched.
 type InstanceImport struct {
 	State    string    `json:"state"`
 	Step     string    `json:"step,omitempty"`
@@ -264,6 +266,7 @@ type InstanceImport struct {
 	Bytes    int64     `json:"bytes,omitempty"`
 	Size     int64     `json:"size,omitempty"`
 	Sealed   int       `json:"sealed,omitempty"`
+	Certs    int       `json:"certs,omitempty"`
 }
 
 // Operations of the import job (ADR-0094). Get answers ErrNotFound before
@@ -272,3 +275,59 @@ var (
 	InstanceImportStart = agentrpc.Op[InstanceImportStartRequest, InstanceImport]{Name: "instance.import.start"}
 	InstanceImportGet   = agentrpc.Op[InstanceImportGetRequest, InstanceImport]{Name: "instance.import.get"}
 )
+
+// MaxInstanceCerts bounds the certificate pairs of an instance: one per
+// site, one per parked domain and the panel's.
+const MaxInstanceCerts = MaxSites + MaxParked + 1
+
+// InstanceCertsAdoptRequest makes the certificate pairs the import job
+// fetched from the old server live here, for the names the imported panel
+// knows (sites, ParkName, PanelCert). The fetched pairs are removed
+// afterwards, also those not asked for.
+type InstanceCertsAdoptRequest struct {
+	Names []string `json:"names"`
+}
+
+// Validate implements agentrpc.Request.
+func (r InstanceCertsAdoptRequest) Validate() error {
+	if len(r.Names) > MaxInstanceCerts {
+		return fmt.Errorf("at most %d certificates", MaxInstanceCerts)
+	}
+
+	seen := make(map[string]bool, len(r.Names))
+
+	for _, n := range r.Names {
+		if err := ValidateCertName(n); err != nil {
+			return err
+		}
+
+		if seen[n] {
+			return fmt.Errorf("certificate %s twice", n)
+		}
+
+		seen[n] = true
+	}
+
+	return nil
+}
+
+// InstanceCert is the outcome for one name: the certificate now live, or
+// why it was not taken (Error, a fixed text). A name without a fetched
+// pair has Missing set.
+type InstanceCert struct {
+	Name     string    `json:"name"`
+	Domains  []string  `json:"domains,omitempty"`
+	NotAfter time.Time `json:"notAfter,omitzero"`
+	Trusted  bool      `json:"trusted,omitempty"`
+	Missing  bool      `json:"missing,omitempty"`
+	Error    string    `json:"error,omitempty"`
+}
+
+// InstanceCertsAdopted answers instance.certs.adopt in the order asked.
+type InstanceCertsAdopted struct {
+	Certs []InstanceCert `json:"certs"`
+}
+
+// InstanceCertsAdopt answers ErrNotFound when no fetched pairs wait, for
+// example because an earlier call took them (ADR-0094).
+var InstanceCertsAdopt = agentrpc.Op[InstanceCertsAdoptRequest, InstanceCertsAdopted]{Name: "instance.certs.adopt"}

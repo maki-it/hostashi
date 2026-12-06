@@ -103,3 +103,34 @@ func (s *Store) InstanceHeld(ctx context.Context) (bool, error) {
 
 	return m.Role == InstanceTarget && m.State != InstanceImporting && m.State != InstanceClosed, nil
 }
+
+// ForgetCerts drops the certificates of sites and parked domains whose
+// pair did not reach this server in an instance migration (ADR-0094): the
+// dates and names go, the source stays, so a Let's Encrypt certificate is
+// requested again after the close and an own one waits for an upload.
+func (s *Store) ForgetCerts(ctx context.Context, sites []string, parked []int64, now time.Time) error {
+	tx, err := s.w.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	defer func() { _ = tx.Rollback() }()
+
+	for _, name := range sites {
+		if _, err := tx.ExecContext(ctx, `UPDATE sites SET tls_domains = '', tls_not_after = 0, tls_live = 0, updated_at = ? WHERE name = ?`, now.Unix(), name); err != nil {
+			return fmt.Errorf("store: %w", err)
+		}
+	}
+
+	for _, id := range parked {
+		if _, err := tx.ExecContext(ctx, `UPDATE parked_domains SET tls_not_after = 0, tls_live = 0, updated_at = ? WHERE id = ?`, now.Unix(), id); err != nil {
+			return fmt.Errorf("store: %w", err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	return nil
+}

@@ -651,7 +651,7 @@ func Run(ctx context.Context, cfg Config) error {
 	deps.CloudPanelSource = RPCCloudPanelSource{C: client}
 	deps.InstanceMigration = RPCInstanceMigration{
 		C: client, DB: st, Dir: InstanceExportDir(cfg.DBPath), Version: cfg.Version,
-		Panel: st, ImportDir: InstanceImportDir(cfg.DBPath),
+		Panel: st, ImportDir: InstanceImportDir(cfg.DBPath), Certs: deps.Sites,
 	}
 
 	deps.Sites.EnableCron(hosting.RPCAgent{C: client})

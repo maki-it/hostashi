@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
+	"github.com/maki-it/hostashi/internal/certs"
 	"github.com/maki-it/hostashi/internal/cpsource"
 	"github.com/maki-it/hostashi/internal/instancemig"
 	"github.com/maki-it/hostashi/internal/migratekey"
@@ -120,7 +122,8 @@ func TestInstanceImportOps(t *testing.T) {
 	src := &cpsource.Source{Dir: filepath.Join(t.TempDir(), "instance-source"), Comment: "hostashi-migrate"}
 	units := &fakeImportUnits{}
 	imp := &instancemig.ImportAgent{Dir: filepath.Join(t.TempDir(), "instance-import"), Source: src, Units: units}
-	c, _ := startSiteAgentCfg(t, Config{InstanceSource: src, InstanceImport: imp})
+	st := &certs.Store{Dir: filepath.Join(t.TempDir(), "tls")}
+	c, _ := startSiteAgentCfg(t, Config{InstanceSource: src, InstanceImport: imp, Certs: st})
 	ctx := context.Background()
 
 	_, err := agentapi.InstanceImportGet.Call(ctx, c, agentapi.InstanceImportGetRequest{})
@@ -159,5 +162,37 @@ func TestInstanceImportOps(t *testing.T) {
 	r, err = agentapi.InstanceImportGet.Call(ctx, c, agentapi.InstanceImportGetRequest{})
 	if err != nil || r.State != agentapi.ImportQueued {
 		t.Fatalf("get %+v %v", r, err)
+	}
+
+	// Nothing fetched yet.
+	_, err = agentapi.InstanceCertsAdopt.Call(ctx, c, agentapi.InstanceCertsAdoptRequest{Names: []string{"shop"}})
+	wantCode(t, err, agentrpc.CodeNotFound)
+
+	_, err = agentapi.InstanceCertsAdopt.Call(ctx, c, agentapi.InstanceCertsAdoptRequest{Names: []string{"../shop"}})
+	wantCode(t, err, agentrpc.CodeInvalidArgument)
+
+	_, err = agentapi.InstanceCertsAdopt.Call(ctx, c, agentapi.InstanceCertsAdoptRequest{Names: []string{"shop", "shop"}})
+	wantCode(t, err, agentrpc.CodeInvalidArgument)
+
+	chain, key := selfSigned(t, "shop.example.com")
+	pair := filepath.Join(imp.Dir, "tls", "shop")
+
+	if err := os.MkdirAll(pair, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	for f, b := range map[string]string{"key.pem": key, "cert.pem": chain} {
+		if err := os.WriteFile(filepath.Join(pair, f), []byte(b), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := agentapi.InstanceCertsAdopt.Call(ctx, c, agentapi.InstanceCertsAdoptRequest{Names: []string{"shop", agentapi.PanelCert}})
+	if err != nil || len(got.Certs) != 2 || got.Certs[0].Error != "" || got.Certs[0].Missing || got.Certs[0].NotAfter.IsZero() || !got.Certs[1].Missing {
+		t.Fatalf("adopt %+v %v", got, err)
+	}
+
+	if ok, err := st.Covers("shop", []string{"shop.example.com"}); err != nil || !ok {
+		t.Fatalf("not live: %v %v", ok, err)
 	}
 }

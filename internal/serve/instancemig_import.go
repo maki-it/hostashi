@@ -47,6 +47,30 @@ type InstanceImportJobs interface {
 	Source(ctx context.Context) (agentapi.InstanceSourceInfo, error)
 	// Offers returns the storage pools and the installed PHP versions.
 	Offers(ctx context.Context) (pools, php []string, err error)
+	AdoptCerts(ctx context.Context, names []string) (agentapi.InstanceCertsAdopted, error)
+}
+
+// InstanceCerts is the certificate state of the imported panel
+// (hosting.Service).
+type InstanceCerts interface {
+	InstanceCertNames(ctx context.Context) ([]string, error)
+	ForgetCerts(ctx context.Context, names []string) error
+}
+
+// InstanceCertsResult tells how many of the old server's certificates are
+// live here. Missing and Failed name those that are not, with the reason
+// for Failed; their sites go without HTTPS until the renewal after the
+// close or an upload.
+type InstanceCertsResult struct {
+	Adopted int                  `json:"adopted"`
+	Missing []string             `json:"missing"`
+	Failed  []InstanceCertFailed `json:"failed"`
+}
+
+// InstanceCertFailed is a certificate the agent refused.
+type InstanceCertFailed struct {
+	Name  string `json:"name"`
+	Error string `json:"error"`
 }
 
 // InstanceImportStatus is the new server's view of the import: its state
@@ -57,6 +81,10 @@ type InstanceImportStatus struct {
 	Job      *agentapi.InstanceImport `json:"job,omitempty"`
 	Manifest *instancemig.Manifest    `json:"manifest,omitempty"`
 	Problems []instancemig.Problem    `json:"problems"`
+	// Error is the last step after the import that failed.
+	Error string `json:"error,omitempty"`
+	// Certs is set in the answer of the apply.
+	Certs *InstanceCertsResult `json:"certs,omitempty"`
 }
 
 // rpcImportJobs is InstanceImportJobs over the agent socket.
@@ -72,6 +100,10 @@ func (j rpcImportJobs) ImportJob(ctx context.Context) (agentapi.InstanceImport, 
 
 func (j rpcImportJobs) Source(ctx context.Context) (agentapi.InstanceSourceInfo, error) {
 	return agentapi.InstanceSourceGet.Call(ctx, j.c, agentapi.InstanceSourceGetRequest{})
+}
+
+func (j rpcImportJobs) AdoptCerts(ctx context.Context, names []string) (agentapi.InstanceCertsAdopted, error) {
+	return agentapi.InstanceCertsAdopt.Call(ctx, j.c, agentapi.InstanceCertsAdoptRequest{Names: names})
 }
 
 func (j rpcImportJobs) Offers(ctx context.Context) ([]string, []string, error) {
@@ -182,9 +214,9 @@ func (m RPCInstanceMigration) ImportStatus(ctx context.Context) (InstanceImportS
 		return InstanceImportStatus{}, err
 	}
 
-	out := InstanceImportStatus{State: st.State, Problems: []instancemig.Problem{}}
+	out := InstanceImportStatus{State: st.State, Error: st.Error, Problems: []instancemig.Problem{}}
 	if st.Role == store.InstanceSource {
-		out.State = ""
+		out.State, out.Error = "", ""
 	}
 
 	job, err := m.jobs().ImportJob(ctx)
@@ -300,5 +332,59 @@ func (m RPCInstanceMigration) ApplyImport(ctx context.Context) (InstanceImportSt
 
 	st.State = instanceImported
 
+	// The panel state is in; a failure from here on is recorded, not
+	// answered, and the certificates wait on the agent for another try.
+	certs, err := m.adoptCerts(ctx)
+	if err != nil {
+		row.Error = "certificates: " + err.Error()
+		if serr := m.Panel.SetInstanceMigrationState(context.WithoutCancel(ctx), row, time.Now()); serr != nil {
+			return st, errors.Join(err, serr)
+		}
+
+		st.Error = row.Error
+	}
+
+	st.Certs = certs
+
 	return st, nil
+}
+
+// adoptCerts makes the certificates the job fetched live for the names
+// the imported state expects, and forgets those that did not come.
+func (m RPCInstanceMigration) adoptCerts(ctx context.Context) (*InstanceCertsResult, error) {
+	if m.Certs == nil {
+		return nil, nil
+	}
+
+	names, err := m.Certs.InstanceCertNames(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	got, err := m.jobs().AdoptCerts(ctx, names)
+	if err != nil {
+		return nil, err
+	}
+
+	res := &InstanceCertsResult{Missing: []string{}, Failed: []InstanceCertFailed{}}
+	gone := []string{}
+
+	for _, c := range got.Certs {
+		switch {
+		case c.Missing:
+			res.Missing = append(res.Missing, c.Name)
+			gone = append(gone, c.Name)
+		case c.Error != "":
+			res.Failed = append(res.Failed, InstanceCertFailed{Name: c.Name, Error: c.Error})
+			gone = append(gone, c.Name)
+		default:
+			res.Adopted++
+		}
+	}
+
+	if err := m.Certs.ForgetCerts(ctx, gone); err != nil {
+		return res, err
+	}
+
+	return res, nil
 }

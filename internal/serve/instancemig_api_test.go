@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -30,12 +31,27 @@ import (
 // localInstanceMigration runs both sides in the test process: the agent's
 // packages directly instead of over the socket.
 type localInstanceMigration struct {
-	keys *migratekey.Keys
-	src  *cpsource.Source
-	db   *store.Store
-	dir  string
-	imp  string
-	jobs *fakeImportJobs
+	keys  *migratekey.Keys
+	src   *cpsource.Source
+	db    *store.Store
+	dir   string
+	imp   string
+	jobs  *fakeImportJobs
+	certs *fakeInstanceCerts
+}
+
+// fakeInstanceCerts stands for the imported panel's certificate state.
+type fakeInstanceCerts struct {
+	names  []string
+	forgot []string
+}
+
+func (f *fakeInstanceCerts) InstanceCertNames(context.Context) ([]string, error) { return f.names, nil }
+
+func (f *fakeInstanceCerts) ForgetCerts(_ context.Context, names []string) error {
+	f.forgot = append(f.forgot, names...)
+
+	return nil
 }
 
 // fakeImportJobs stands for the agent's import job: the test puts the
@@ -46,6 +62,16 @@ type fakeImportJobs struct {
 	started int
 	pools   []string
 	php     []string
+	// adopted answers instance.certs.adopt unless adoptErr is set.
+	adopted  []agentapi.InstanceCert
+	adoptErr error
+	asked    []string
+}
+
+func (f *fakeImportJobs) AdoptCerts(_ context.Context, names []string) (agentapi.InstanceCertsAdopted, error) {
+	f.asked = names
+
+	return agentapi.InstanceCertsAdopted{Certs: f.adopted}, f.adoptErr
 }
 
 func (f *fakeImportJobs) StartImport(context.Context) (agentapi.InstanceImport, error) {
@@ -111,6 +137,7 @@ func newLocalInstanceMigration(t *testing.T, db *store.Store) *localInstanceMigr
 		imp:  filepath.Join(base, "instance-import"),
 	}
 	l.jobs = &fakeImportJobs{l: l, pools: []string{"default"}, php: []string{"8.4"}}
+	l.certs = &fakeInstanceCerts{}
 
 	return l
 }
@@ -128,7 +155,7 @@ func (l *localInstanceMigration) Revoke(context.Context) (agentapi.InstanceMigra
 }
 
 func (l *localInstanceMigration) rpc() RPCInstanceMigration {
-	return RPCInstanceMigration{DB: l.db, Dir: l.dir, Version: "1.0.0-test", Panel: l.db, ImportDir: l.imp, Jobs: l.jobs}
+	return RPCInstanceMigration{DB: l.db, Dir: l.dir, Version: "1.0.0-test", Panel: l.db, ImportDir: l.imp, Jobs: l.jobs, Certs: l.certs}
 }
 
 func (l *localInstanceMigration) Export(ctx context.Context) (instancemig.Manifest, error) {
@@ -427,8 +454,23 @@ func TestInstanceImportOverHTTP(t *testing.T) {
 		t.Fatalf("ready: %+v", st)
 	}
 
-	if st = importStatus(t, e, c, "POST", imp+"/apply", http.StatusOK); st.State != instanceImported {
-		t.Fatalf("apply: %+v", st)
+	// The old server's certificates: one live, one never fetched, one
+	// refused by the agent.
+	e.instance.certs.names = []string{"shop", agentapi.PanelCert, "_park-3"}
+	e.instance.jobs.adopted = []agentapi.InstanceCert{
+		{Name: "shop", Domains: []string{"shop.example.com"}, NotAfter: time.Now().Add(time.Hour)},
+		{Name: agentapi.PanelCert, Missing: true},
+		{Name: "_park-3", Error: "certs: certificate is not valid now"},
+	}
+
+	st = importStatus(t, e, c, "POST", imp+"/apply", http.StatusOK)
+	if st.State != instanceImported || st.Error != "" || st.Certs == nil || st.Certs.Adopted != 1 ||
+		!slices.Equal(st.Certs.Missing, []string{agentapi.PanelCert}) || len(st.Certs.Failed) != 1 || st.Certs.Failed[0].Name != "_park-3" {
+		t.Fatalf("apply: %+v %+v", st, st.Certs)
+	}
+
+	if !slices.Equal(e.instance.jobs.asked, e.instance.certs.names) || !slices.Equal(e.instance.certs.forgot, []string{agentapi.PanelCert, "_park-3"}) {
+		t.Fatalf("asked %v, forgot %v", e.instance.jobs.asked, e.instance.certs.forgot)
 	}
 
 	// The accounts are the old server's now: this session is gone.
@@ -487,5 +529,40 @@ func TestInstanceImportRefusesPanelWithSites(t *testing.T) {
 
 	if e.instance.jobs.started != 0 {
 		t.Fatal("job started on a panel with sites")
+	}
+}
+
+func TestInstanceImportKeepsImportWhenCertificatesFail(t *testing.T) {
+	e, _ := newFullAPIMux(t)
+	c := e.adminCookie(t)
+
+	const imp = "/api/v1/migrations/instance/import"
+
+	if rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/migrations/instance/source", cookie: c, body: `{"host":"203.0.113.7","port":22}`}); rec.Code != http.StatusOK {
+		t.Fatalf("source: %d %s", rec.Code, rec.Body)
+	}
+
+	importStatus(t, e, c, "POST", imp, http.StatusOK)
+	prepareOldPanel(t, e.instance, "1.0.0-test")
+
+	e.instance.certs.names = []string{"shop"}
+	e.instance.jobs.adoptErr = &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "no certificates fetched from the old server wait"}
+
+	st := importStatus(t, e, c, "POST", imp+"/apply", http.StatusOK)
+	if st.State != instanceImported || !strings.Contains(st.Error, "certificates:") || st.Certs != nil {
+		t.Fatalf("apply: %+v", st)
+	}
+
+	if len(e.instance.certs.forgot) != 0 {
+		t.Fatalf("forgot %v without an answer", e.instance.certs.forgot)
+	}
+
+	row, err := e.st.InstanceMigrationState(t.Context())
+	if err != nil || row.State != instanceImported || !strings.Contains(row.Error, "no certificates fetched") {
+		t.Fatalf("row %+v %v", row, err)
+	}
+
+	if got, err := e.instance.ImportStatus(t.Context()); err != nil || got.Error != row.Error {
+		t.Fatalf("status %+v %v", got, err)
 	}
 }

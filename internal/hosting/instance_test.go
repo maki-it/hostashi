@@ -4,6 +4,7 @@ package hosting
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -83,5 +84,60 @@ func TestInstanceMigrationHoldsCertificatesAndCron(t *testing.T) {
 
 	if got := cr.applied["blog"]; len(got) != 1 || got[0].Paused {
 		t.Fatalf("cron after close: %+v", got)
+	}
+}
+
+func TestInstanceCertNamesAndForget(t *testing.T) {
+	s, _, st := newService(t)
+	ctx := t.Context()
+	now := time.Now()
+
+	for _, name := range []string{"shop", "blog"} {
+		if _, err := s.Create(ctx, 1, CreateRequest{Name: name, Domains: []string{name + ".example.com"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := st.SetSiteCert(ctx, "shop", []string{"shop.example.com"}, now.Add(time.Hour), now); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, err := st.PutParked(ctx, "old.example.com", 0, 0, true, now); err != nil {
+		t.Fatal(err)
+	}
+
+	p, err := st.ParkedDomain(ctx, "old.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := st.SetParkedCert(ctx, p.ID, now.Add(time.Hour), now); err != nil {
+		t.Fatal(err)
+	}
+
+	s.panelDomain = "panel.example.com"
+	if err := s.savePanelTLS(ctx, PanelTLS{Domains: []string{"panel.example.com"}, NotAfter: now.Add(time.Hour), Live: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	names, err := s.InstanceCertNames(ctx)
+	if err != nil || !slices.Equal(names, []string{"shop", agentapi.ParkName(p.ID), agentapi.PanelCert}) {
+		t.Fatalf("names %v %v", names, err)
+	}
+
+	if err := s.ForgetCerts(ctx, names); err != nil {
+		t.Fatal(err)
+	}
+
+	if names, err := s.InstanceCertNames(ctx); err != nil || len(names) != 0 {
+		t.Fatalf("after forget %v %v", names, err)
+	}
+
+	if site, _ := s.Get(ctx, "shop"); len(site.TLSDomains) != 0 || site.TLSLive {
+		t.Fatalf("site %+v", site)
+	}
+
+	if pt, err := s.PanelTLS(ctx); err != nil || pt.Live || len(pt.Domains) != 0 {
+		t.Fatalf("panel %+v %v", pt, err)
 	}
 }
