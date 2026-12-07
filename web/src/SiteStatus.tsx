@@ -24,6 +24,7 @@ import {
 } from "@phosphor-icons/react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { certErrorSummary } from "./CertError";
 import { formatCount, formatDate } from "./format";
 import { everyText, exclusionOf, getBackups, siteBackups, siteSnapshots, type BackupInfo, type SiteBackups } from "./backups";
 import { canClone } from "./Clone";
@@ -165,7 +166,7 @@ export function StatusTiles({ site, groups, admin }: { site: Site; groups: SiteG
               : t("sites.tiles.issuing")
             : t("sites.tiles.off")
       }
-      sub={tls.active ? (tls.hsts ? t("sites.tiles.withHsts") : t("sites.tiles.withoutHsts")) : tls.error || (tls.enabled ? "" : t("sites.tiles.plainHttp"))}
+      sub={tls.active ? (tls.hsts ? t("sites.tiles.withHsts") : t("sites.tiles.withoutHsts")) : tls.error ? certErrorSummary(t, tls.error) : tls.enabled ? "" : t("sites.tiles.plainHttp")}
     />,
   );
 

@@ -3,6 +3,7 @@
 import { ArrowLeft, Globe, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
 import { createContext, useCallback, useContext, useEffect, useState, type FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { CertErrorNotice, certErrorSummary } from "./CertError";
 import { CertificateCard } from "./Certificate";
 import i18n from "./i18n";
 import { parkedCertBase } from "./certs";
@@ -200,7 +201,7 @@ function ParkedView({ query = new URLSearchParams(), onQuery = () => undefined }
     return (
       <>
         <PageHead title={p.domain} description={<Trans i18nKey="parked.parkedSince" components={{ time: <RelTime iso={p.createdAt} /> }} />} actions={listLink} />
-        <TLSNotice tls={p.tls} />
+        <TLSNotice tls={p.tls} domain={p.domain} />
         <Card title={t("parked.edit.card")}>
           <EditForm key={p.domain + p.updatedAt} parked={p} pages={pages} onCancel={() => set({ edit: "" })} onSaved={changed} />
         </Card>
@@ -280,7 +281,7 @@ function ParkedView({ query = new URLSearchParams(), onQuery = () => undefined }
                 <Trans i18nKey="parked.https.expires" components={{ time: <RelTime iso={p.tls.notAfter} /> }} />
               </p>
             )}
-            {h.rank === 0 && <p className="ui-hint ui-flush">{p.tls.error}</p>}
+            {h.rank === 0 && p.tls.error && <p className="ui-hint ui-flush">{certErrorSummary(t, p.tls.error, p.domain)}</p>}
           </div>
         );
       },
@@ -364,14 +365,12 @@ function ParkedView({ query = new URLSearchParams(), onQuery = () => undefined }
   );
 }
 
-function TLSNotice({ tls }: { tls: ParkedTLS }) {
+function TLSNotice({ tls, domain }: { tls: ParkedTLS; domain: string }) {
   const { t } = useTranslation();
   if (!tls.enabled || tls.active) return null;
   if (tls.error) {
     return (
-      <Notice tone="err" title={t("parked.tls.failed", { error: tls.error })}>
-        {t("parked.tls.failedText")}
-      </Notice>
+      <CertErrorNotice error={tls.error} domain={domain} />
     );
   }
   return <Notice tone="warn" title={t("parked.tls.waiting")} />;

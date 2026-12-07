@@ -224,8 +224,6 @@
     "systemNameTip": "Linux-Benutzer, Home-Ordner und SSH-Login",
     "systemName": "Systemname <code>{{name}}</code>",
     "openTip": "Site in neuem Tab öffnen",
-    "certFailed": "Das Zertifikat konnte nicht ausgestellt werden",
-    "certFailedText": "Letzter Versuch fehlgeschlagen: {{error}}. Hostashi versucht es innerhalb einer Stunde erneut.",
     "readOnly": "Nur lesen",
     "readOnlyStaff": "Ein Admin oder Manager ändert diese Einstellungen.",
     "readOnlyAdmin": "Ein Admin ändert diese Einstellungen."

@@ -224,8 +224,6 @@
     "systemNameTip": "Linux user, home folder and SSH login",
     "systemName": "System name <code>{{name}}</code>",
     "openTip": "Open the site in a new tab",
-    "certFailed": "The certificate could not be issued",
-    "certFailedText": "Last attempt failed: {{error}}. Hostashi tries again within an hour.",
     "readOnly": "Read only",
     "readOnlyStaff": "An administrator or manager changes these settings.",
     "readOnlyAdmin": "An administrator changes these settings."

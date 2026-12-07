@@ -18,8 +18,6 @@
     "expires": "Zertifikat läuft <time/> ab"
   },
   "tls": {
-    "failed": "Der letzte Zertifikatsversuch ist fehlgeschlagen: {{error}}",
-    "failedText": "Hostashi versucht es innerhalb einer Stunde erneut. Prüfe, ob die Domain auf diesen Server zeigt.",
     "waiting": "Wartet auf das Zertifikat. Bis dahin wird die Domain über HTTP ausgeliefert."
   },
   "edit": {

@@ -120,7 +120,7 @@ describe("Parked", () => {
 
   it("shows a failed certificate, changes and unparks a domain", async () => {
     const user = userEvent.setup();
-    let list = [parkedDomain("old.example", { enabled: true, active: false, notAfter: null, error: "no DNS record", failedAt: "2026-11-19T09:00:00Z" })];
+    let list = [parkedDomain("old.example", { enabled: true, active: false, notAfter: null, error: "acme: resolver: one or more domains had a problem: [old.example: invalid authorization: acme: error: 400 :: urn:ietf:params:acme:error:dns :: DNS problem: NXDOMAIN looking up A for old.example - check that a DNS record exists for this domain]", failedAt: "2026-11-19T09:00:00Z" })];
     const calls = mockFetch({
       "GET /api/v1/parked-domains": () => ({ body: { parkedDomains: list } }),
       "GET /api/v1/status-pages": { body: { pages } },

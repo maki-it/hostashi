@@ -18,8 +18,6 @@
     "expires": "Certificate expires <time/>"
   },
   "tls": {
-    "failed": "The last certificate attempt failed: {{error}}",
-    "failedText": "Hostashi tries again within an hour. Check that the domain points to this server.",
     "waiting": "Waiting for the certificate. The domain is served over HTTP until it is there."
   },
   "edit": {

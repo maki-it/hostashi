@@ -6,6 +6,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { CertErrorNotice } from "./CertError";
 import { hadWWW, newNames, planPrimaryChange, uncovered, waitsForCertificate, wpSearchReplace, type DomainPlan } from "./domains";
 import i18n from "./i18n";
 import { formatHash } from "./routes";
@@ -227,11 +228,7 @@ export function PendingDomainsNotice({ site, onChange }: { site: Site; onChange:
           )}
         </dl>
         {p.error ? (
-          <Notice tone="warn" title={t("siteDomains.pending.failed")}>
-            <span className="ui-mono">{p.error}</span>
-            <br />
-            {t("siteDomains.pending.checkDNS")}
-          </Notice>
+          <CertErrorNotice tone="warn" error={p.error} domain={p.domains[0] ?? ""} />
         ) : (
           <Notice tone="info" title={t("siteDomains.pending.getting")} />
         )}
