@@ -3,6 +3,7 @@
 package store
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -117,5 +118,118 @@ func TestManagedCronJob(t *testing.T) {
 	// One managed job of a kind per site.
 	if _, err := s.InsertCronJob(ctx, CronJob{SiteID: site.ID, Schedule: "@daily", Command: "wp", Managed: CronManagedWordPress}, 5, now); err == nil {
 		t.Fatal("second managed job")
+	}
+}
+
+// A deleted job's id is not given to a new one: the job's units and the
+// journal entries of its runs are named after it.
+func TestCronJobIDsNotReused(t *testing.T) {
+	s := open(t, dbPath(t))
+	ctx := t.Context()
+	now := time.Unix(2_000_000, 0)
+
+	site, err := s.CreateSite(ctx, "blog", "default", "", []string{"blog.example.com"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	a, err := s.InsertCronJob(ctx, CronJob{SiteID: site.ID, Schedule: "@hourly", Command: "a"}, 5, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.DeleteCronJob(ctx, site.ID, a.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	b, err := s.InsertCronJob(ctx, CronJob{SiteID: site.ID, Schedule: "@hourly", Command: "b"}, 5, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if b.ID <= a.ID {
+		t.Fatalf("new job got id %d after deleted job %d", b.ID, a.ID)
+	}
+
+	// Restoring a job with its id after a failed apply still works and
+	// moves the sequence on.
+	if err := s.RestoreCronJob(ctx, CronJob{ID: b.ID + 10, SiteID: site.ID, Schedule: "@daily", Command: "c", CreatedAt: now, UpdatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+
+	c, err := s.InsertCronJob(ctx, CronJob{SiteID: site.ID, Schedule: "@hourly", Command: "d"}, 5, now)
+	if err != nil || c.ID <= b.ID+10 {
+		t.Fatalf("after restore %+v %v", c, err)
+	}
+}
+
+// Migration 0088 keeps every job with its id, schedule and managed kind,
+// and the next job gets an id above all of them.
+func TestCronJobIDsMigration(t *testing.T) {
+	migrations = migrationsBefore(t, "cron_job_ids")
+
+	t.Cleanup(func() { migrations = embedded })
+
+	p := dbPath(t)
+	ctx := context.Background()
+
+	s, err := Open(ctx, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Unix(2_000_000, 0)
+
+	site, err := s.CreateSite(ctx, "blog", "default", "", []string{"blog.example.com"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	nice := 3
+
+	a, err := s.InsertCronJob(ctx, CronJob{SiteID: site.ID, Schedule: "@hourly", Command: "a", Nice: &nice, TimeoutSec: 120, Paused: true}, 5, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.RawExec(ctx, `INSERT INTO cron_jobs (id, site_id, schedule, command, managed, created_at, updated_at) VALUES (7, ?, '* * * * *', 'wp cron', 'wordpress', 1, 2)`, site.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	_ = s.Close()
+	migrations = embedded
+	s = open(t, p)
+
+	got, err := s.CronJob(ctx, site.ID, a.ID)
+	if err != nil || got.Command != "a" || got.Nice == nil || *got.Nice != 3 || got.TimeoutSec != 120 || !got.Paused || !got.CreatedAt.Equal(now) {
+		t.Fatalf("job a after migration %+v %v", got, err)
+	}
+
+	m, err := s.ManagedCronJob(ctx, site.ID, "wordpress")
+	if err != nil || m.ID != 7 || m.Command != "wp cron" {
+		t.Fatalf("managed job after migration %+v %v", m, err)
+	}
+
+	// The unique index on the managed kind is back.
+	if err := s.RawExec(ctx, `INSERT INTO cron_jobs (site_id, schedule, command, managed, created_at, updated_at) VALUES (?, '@daily', 'x', 'wordpress', 1, 2)`, site.ID); err == nil {
+		t.Fatal("second managed job accepted")
+	}
+
+	if _, err := s.DeleteCronJob(ctx, site.ID, 7); err != nil {
+		t.Fatal(err)
+	}
+
+	n, err := s.InsertCronJob(ctx, CronJob{SiteID: site.ID, Schedule: "@hourly", Command: "n"}, 5, now)
+	if err != nil || n.ID != 8 {
+		t.Fatalf("next id after migration %+v %v", n, err)
+	}
+
+	// The jobs still go with their site.
+	if err := s.DeleteSite(ctx, "blog"); err != nil {
+		t.Fatal(err)
+	}
+
+	if jobs, err := s.CronJobs(ctx, site.ID); err != nil || len(jobs) != 0 {
+		t.Fatalf("jobs of a deleted site %+v %v", jobs, err)
 	}
 }
