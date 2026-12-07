@@ -31,12 +31,14 @@ func (s *stubCron) CronRun(context.Context, string, int64) error {
 	return nil
 }
 
+// The stub reports times after the jobs were created: earlier ones would be
+// hidden as runs of a deleted job with the same id.
 func (s *stubCron) CronStatus(_ context.Context, site string) (agentapi.CronSiteStatus, error) {
 	exit := 0
 	out := agentapi.CronSiteStatus{Site: site, Jobs: []agentapi.CronJobStatus{}}
 
 	for _, j := range s.applied[site] {
-		out.Jobs = append(out.Jobs, agentapi.CronJobStatus{ID: j.ID, Result: "success", ExitStatus: &exit, LastStart: 1700000000, Next: 1700003600})
+		out.Jobs = append(out.Jobs, agentapi.CronJobStatus{ID: j.ID, Result: "success", ExitStatus: &exit, LastStart: 2000000000, Next: 2000003600})
 	}
 
 	return out, nil
@@ -60,8 +62,8 @@ func (s *stubCron) CronRuns(context.Context, string, int64) (agentapi.CronJobRun
 	two := 2
 
 	return agentapi.CronJobRuns{Runs: []agentapi.CronRunEntry{
-		{Invocation: "fedcba9876543210fedcba9876543210", Start: 1795885672140810, Running: true},
-		{Invocation: stubRun, Start: 1795880604914769, End: 1795880605100000, Result: "exit-code", ExitStatus: &two},
+		{Invocation: "fedcba9876543210fedcba9876543210", Start: 2000085672140810, Running: true},
+		{Invocation: stubRun, Start: 2000080604914769, End: 2000080605100000, Result: "exit-code", ExitStatus: &two},
 	}}, nil
 }
 
@@ -121,7 +123,7 @@ func TestCronOverHTTP(t *testing.T) {
 	}
 
 	rec = e.do(t, reqOpts{method: "GET", path: path + "/runs", cookie: c})
-	if want := `{"runs":[{"id":"fedcba9876543210fedcba9876543210","start":1795885672,"running":true},{"id":"` + stubRun + `","start":1795880604,"end":1795880605,"running":false,"result":"exit-code","exitStatus":2}]}`; rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != want {
+	if want := `{"runs":[{"id":"fedcba9876543210fedcba9876543210","start":2000085672,"running":true},{"id":"` + stubRun + `","start":2000080604,"end":2000080605,"running":false,"result":"exit-code","exitStatus":2}]}`; rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != want {
 		t.Fatalf("runs: %d %s", rec.Code, rec.Body)
 	}
 

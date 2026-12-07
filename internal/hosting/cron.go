@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
@@ -351,11 +352,43 @@ func (s *Service) RunCronJob(ctx context.Context, actor int64, site string, id i
 
 // CronStatus reads the last and next runs of a site's jobs from the agent.
 func (s *Service) CronStatus(ctx context.Context, site string) (agentapi.CronSiteStatus, error) {
-	if _, err := s.cronSite(ctx, site); err != nil {
+	st, err := s.cronSite(ctx, site)
+	if err != nil {
 		return agentapi.CronSiteStatus{}, err
 	}
 
-	return s.cron.CronStatus(ctx, site)
+	jobs, err := s.st.CronJobs(ctx, st.ID)
+	if err != nil {
+		return agentapi.CronSiteStatus{}, err
+	}
+
+	out, err := s.cron.CronStatus(ctx, site)
+	if err != nil {
+		return out, err
+	}
+
+	created := make(map[int64]int64, len(jobs))
+	for _, j := range jobs {
+		created[j.ID] = j.CreatedAt.Unix()
+	}
+
+	for i := range out.Jobs {
+		forgetOlderRun(&out.Jobs[i], created[out.Jobs[i].ID])
+	}
+
+	return out, nil
+}
+
+// forgetOlderRun clears the last run of a job when it started before the
+// job was created (Unix seconds). Unit names hold the job id, and a
+// database from before migration 0088 could give a new job the id of a
+// deleted one; systemd then still reports the deleted job's last run.
+func forgetOlderRun(js *agentapi.CronJobStatus, created int64) {
+	if js.LastStart == 0 || js.LastStart >= created {
+		return
+	}
+
+	js.Result, js.ExitStatus, js.LastStart, js.LastEnd = "", nil, 0, 0
 }
 
 // CronOutput reads what one run of a job wrote: the last run when
@@ -366,7 +399,7 @@ func (s *Service) CronOutput(ctx context.Context, site string, id int64, invocat
 		return agentapi.CronJobOutput{}, ErrCronRunNotFound
 	}
 
-	if err := s.cronJob(ctx, site, id); err != nil {
+	if _, err := s.cronJob(ctx, site, id); err != nil {
 		return agentapi.CronJobOutput{}, err
 	}
 
@@ -381,27 +414,51 @@ func (s *Service) CronOutput(ctx context.Context, site string, id int64, invocat
 // CronRuns lists the last runs of a job, newest first (ADR-0028 Addendum
 // 2). Not audited, like CronOutput.
 func (s *Service) CronRuns(ctx context.Context, site string, id int64) (agentapi.CronJobRuns, error) {
-	if err := s.cronJob(ctx, site, id); err != nil {
+	j, err := s.cronJob(ctx, site, id)
+	if err != nil {
 		return agentapi.CronJobRuns{}, err
 	}
 
-	return s.cron.CronRuns(ctx, site, id)
+	runs, err := s.cron.CronRuns(ctx, site, id)
+	if err != nil {
+		return runs, err
+	}
+
+	runs.Runs = runsSince(runs.Runs, j.CreatedAt)
+
+	return runs, nil
 }
 
-// cronJob checks that the site has cron jobs and the job.
-func (s *Service) cronJob(ctx context.Context, site string, id int64) error {
+// runsSince keeps the runs that started at or after the second the job was
+// created. The journal keeps the runs of a deleted job under its unit
+// name, and a database from before migration 0088 could give a new job
+// the same id, so the new job would list them as its own.
+func runsSince(runs []agentapi.CronRunEntry, created time.Time) []agentapi.CronRunEntry {
+	from := created.Unix() * 1_000_000 // runs are in Unix microseconds
+	out := make([]agentapi.CronRunEntry, 0, len(runs))
+
+	for _, r := range runs {
+		if r.Start >= from {
+			out = append(out, r)
+		}
+	}
+
+	return out
+}
+
+// cronJob checks that the site has cron jobs and returns the job.
+func (s *Service) cronJob(ctx context.Context, site string, id int64) (store.CronJob, error) {
 	st, err := s.cronSite(ctx, site)
 	if err != nil {
-		return err
+		return store.CronJob{}, err
 	}
 
-	if _, err := s.st.CronJob(ctx, st.ID, id); errors.Is(err, store.ErrNotFound) {
-		return ErrCronNotFound
-	} else if err != nil {
-		return err
+	j, err := s.st.CronJob(ctx, st.ID, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return store.CronJob{}, ErrCronNotFound
 	}
 
-	return nil
+	return j, err
 }
 
 // SyncCron sends the jobs of every active site again, for example after

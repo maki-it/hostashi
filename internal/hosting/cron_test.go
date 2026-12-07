@@ -17,6 +17,9 @@ type fakeCron struct {
 	runs    []string
 	outputs []string
 	fail    error
+	// history and status are what the agent reports, as systemd would.
+	history []agentapi.CronRunEntry
+	status  []agentapi.CronJobStatus
 }
 
 func (f *fakeCron) CronApply(_ context.Context, req agentapi.CronApplyRequest) error {
@@ -36,7 +39,7 @@ func (f *fakeCron) CronRun(_ context.Context, site string, _ int64) error {
 }
 
 func (f *fakeCron) CronStatus(_ context.Context, site string) (agentapi.CronSiteStatus, error) {
-	return agentapi.CronSiteStatus{Site: site, Jobs: []agentapi.CronJobStatus{}}, f.fail
+	return agentapi.CronSiteStatus{Site: site, Jobs: append([]agentapi.CronJobStatus{}, f.status...)}, f.fail
 }
 
 func (f *fakeCron) CronOutput(_ context.Context, site string, _ int64, inv string) (agentapi.CronJobOutput, error) {
@@ -52,7 +55,7 @@ func (f *fakeCron) CronOutput(_ context.Context, site string, _ int64, inv strin
 func (f *fakeCron) CronRuns(_ context.Context, site string, _ int64) (agentapi.CronJobRuns, error) {
 	f.outputs = append(f.outputs, "runs "+site)
 
-	return agentapi.CronJobRuns{Runs: []agentapi.CronRunEntry{}}, f.fail
+	return agentapi.CronJobRuns{Runs: append([]agentapi.CronRunEntry{}, f.history...)}, f.fail
 }
 
 func TestCronJobs(t *testing.T) {
@@ -188,5 +191,79 @@ func TestCronJobs(t *testing.T) {
 	var n int
 	if err := st.RawCount(ctx, `SELECT count(*) FROM audit_log WHERE detail LIKE ?`, "%wp-cron%", &n); err != nil || n != 0 {
 		t.Fatalf("command in audit log: %d %v", n, err)
+	}
+}
+
+// Runs that started before a job was created belong to a deleted job that
+// had the same id, and so the same unit name: they are not the new job's.
+func TestCronRunsOfOlderJobHidden(t *testing.T) {
+	s, _, _ := newService(t)
+	ctx := t.Context()
+
+	if _, err := s.Create(ctx, 1, CreateRequest{Name: "shop", Domains: []string{"shop.example.com"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	ag := &fakeCron{applied: map[string][]agentapi.CronJob{}}
+	s.EnableCron(ag)
+
+	j, err := s.CreateCronJob(ctx, 1, "shop", CronInput{Schedule: "@hourly", Command: "php new.php"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	created := j.CreatedAt.Unix()
+	us := func(sec int64) int64 { return sec * 1_000_000 }
+	exit := 1
+
+	ag.history = []agentapi.CronRunEntry{ // newest first
+		{Invocation: "33333333333333333333333333333333", Start: us(created + 60)},
+		{Invocation: "22222222222222222222222222222222", Start: us(created)},
+		{Invocation: "11111111111111111111111111111111", Start: us(created) - 1, End: us(created), Result: "exit-code", ExitStatus: &exit},
+		{Invocation: "00000000000000000000000000000000", Start: us(created - 3600)},
+	}
+
+	runs, err := s.CronRuns(ctx, "shop", j.ID)
+	if err != nil || len(runs.Runs) != 2 || runs.Runs[0].Invocation[0] != '3' || runs.Runs[1].Invocation[0] != '2' {
+		t.Fatalf("runs %+v %v", runs, err)
+	}
+
+	// Only older runs: an empty list, not null.
+	ag.history = ag.history[2:]
+
+	if runs, err := s.CronRuns(ctx, "shop", j.ID); err != nil || runs.Runs == nil || len(runs.Runs) != 0 {
+		t.Fatalf("only older runs %+v %v", runs, err)
+	}
+
+	// The last run that systemd reports from before the job is cleared;
+	// the job's own last run and the next run stay.
+	ag.status = []agentapi.CronJobStatus{
+		{ID: j.ID, Result: "exit-code", ExitStatus: &exit, LastStart: created - 10, LastEnd: created - 5, Next: created + 3600},
+	}
+
+	st, err := s.CronStatus(ctx, "shop")
+	if err != nil || len(st.Jobs) != 1 {
+		t.Fatalf("status %+v %v", st, err)
+	}
+
+	if got := st.Jobs[0]; got.LastStart != 0 || got.LastEnd != 0 || got.Result != "" || got.ExitStatus != nil || got.Next != created+3600 {
+		t.Fatalf("older last run kept %+v", got)
+	}
+
+	ag.status[0].LastStart, ag.status[0].LastEnd = created+1, created+2
+
+	if st, err := s.CronStatus(ctx, "shop"); err != nil || st.Jobs[0].LastStart != created+1 || st.Jobs[0].Result != "exit-code" {
+		t.Fatalf("own last run %+v %v", st, err)
+	}
+
+	// A failing agent is reported as before.
+	ag.fail = errDown
+
+	if _, err := s.CronRuns(ctx, "shop", j.ID); !errors.Is(err, errDown) {
+		t.Fatalf("runs with agent down: %v", err)
+	}
+
+	if _, err := s.CronStatus(ctx, "shop"); !errors.Is(err, errDown) {
+		t.Fatalf("status with agent down: %v", err)
 	}
 }
