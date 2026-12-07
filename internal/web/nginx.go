@@ -1232,6 +1232,7 @@ func (n *Nginx) Render(d Desired, gen int) (Files, error) {
 	f := Files{Content: map[string][]byte{}, Meta: map[string][]byte{}}
 
 	var b bytes.Buffer
+
 	ai := ""
 	if slices.ContainsFunc(d.Sites, func(s Site) bool { return !s.Disabled && s.Hardening.AICrawlers != agentapi.AICrawlersOff }) {
 		ai = aiCrawlerRe

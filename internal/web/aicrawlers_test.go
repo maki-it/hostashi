@@ -172,7 +172,7 @@ func TestAICrawlersServed(t *testing.T) {
 		{"/", browser, http.StatusOK},
 		{"/?q=1", browser, http.StatusOK},
 		{"/", gptBot, http.StatusForbidden},
-		{"/immobilien/?ort=x", gptBot, http.StatusForbidden},
+		{"/search/?place=x", gptBot, http.StatusForbidden},
 		{"/wp-login.php", gptBot, http.StatusForbidden},
 		{"/robots.txt", gptBot, http.StatusOK},
 		{"/robots.txt", browser, http.StatusOK},
