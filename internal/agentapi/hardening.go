@@ -39,6 +39,49 @@ type WebHardening struct {
 	// ".tar.gz" (ADR-0017 Addendum 2). Lowercase; nginx compares them
 	// without case.
 	DenyExtensions []string `json:"denyExtensions,omitempty"`
+	// AICrawlers is what nginx does with the AI crawlers of
+	// AICrawlerAgents (ADR-0095): AICrawlersOff, AICrawlersLimit or
+	// AICrawlersBlock.
+	AICrawlers string `json:"aiCrawlers,omitempty"`
+}
+
+// Values of WebHardening.AICrawlers (ADR-0095).
+const (
+	// AICrawlersOff treats AI crawlers like every other visitor.
+	AICrawlersOff = ""
+	// AICrawlersLimit lets all AI crawlers together make AICrawlerRate
+	// requests per minute to the site, with a burst of AICrawlerBurst,
+	// and answers 429 above it.
+	AICrawlersLimit = "limit"
+	// AICrawlersBlock answers 403 to AI crawlers.
+	AICrawlersBlock = "block"
+)
+
+// Rate limit of AICrawlersLimit: requests per minute for all AI crawlers
+// of a site together, and the requests above the rate let through at once.
+const (
+	AICrawlerRate  = 60
+	AICrawlerBurst = 10
+)
+
+// AICrawlerAgents are the User-Agent tokens of AI crawlers that
+// WebHardening.AICrawlers acts on (ADR-0095), from the vendors'
+// documentation. nginx matches them as whole words, without case.
+// Google-Extended and Applebot-Extended are robots.txt tokens only and
+// never appear in a request, so they are not here.
+var AICrawlerAgents = []string{
+	// OpenAI
+	"GPTBot", "OAI-SearchBot", "ChatGPT-User",
+	// Anthropic
+	"ClaudeBot", "Claude-User", "Claude-SearchBot", "anthropic-ai",
+	// Perplexity
+	"PerplexityBot", "Perplexity-User",
+	// Common Crawl, ByteDance, Amazon
+	"CCBot", "Bytespider", "Amazonbot",
+	// Meta
+	"meta-externalagent", "meta-externalfetcher",
+	// Others
+	"cohere-ai", "Diffbot", "DuckAssistBot", "MistralAI-User", "YouBot",
 }
 
 // MaxHardeningPaths bounds each path list of WebHardening.
@@ -106,12 +149,19 @@ func ValidateExtension(e string) error {
 
 // IsZero reports whether no rule beyond the fixed ones is set.
 func (h WebHardening) IsZero() bool {
-	return !h.ConfigFiles && len(h.NoPHPDirs) == 0 && len(h.DenyDirs) == 0 && len(h.DenyFiles) == 0 && len(h.LimitFiles) == 0 && len(h.DenyExtensions) == 0
+	return !h.ConfigFiles && len(h.NoPHPDirs) == 0 && len(h.DenyDirs) == 0 && len(h.DenyFiles) == 0 && len(h.LimitFiles) == 0 && len(h.DenyExtensions) == 0 &&
+		h.AICrawlers == AICrawlersOff
 }
 
 // Validate checks every path list. php tells whether the site runs PHP,
 // which NoPHPDirs and LimitFiles need.
 func (h WebHardening) Validate(php bool) error {
+	switch h.AICrawlers {
+	case AICrawlersOff, AICrawlersLimit, AICrawlersBlock:
+	default:
+		return fmt.Errorf("hardening: AI crawlers %q: use %q, %q or nothing", h.AICrawlers, AICrawlersLimit, AICrawlersBlock)
+	}
+
 	if !php && (len(h.NoPHPDirs) > 0 || len(h.LimitFiles) > 0) {
 		return errors.New("hardening: folders without PHP and rate limited files need PHP")
 	}

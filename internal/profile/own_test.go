@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/maki-it/hostashi/internal/agentapi"
 )
 
 // own is a copy of WordPress with another name, as the panel's copy
@@ -22,6 +24,7 @@ func own(t *testing.T) Profile {
 	p.Name, p.Title = "agency-wp", "Agency WordPress"
 	p.Cron = []Cron{{Schedule: "*/5 * * * *", Command: "php wp-cron.php", Note: "WordPress cron."}}
 	p.Hardening.DenyExtensions = []string{".sh", ".tar.gz"}
+	p.Hardening.AICrawlers = agentapi.AICrawlersLimit
 
 	return Normalize(p)
 }
@@ -90,7 +93,8 @@ func TestYAMLRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !strings.HasPrefix(string(out), "version: 1\n") || !strings.Contains(string(out), "minPhp: \"7.4\"") || !strings.Contains(string(out), "denyExtensions:") {
+	if !strings.HasPrefix(string(out), "version: 1\n") || !strings.Contains(string(out), "minPhp: \"7.4\"") || !strings.Contains(string(out), "denyExtensions:") ||
+		!strings.Contains(string(out), "aiCrawlers: limit") {
 		t.Errorf("export:\n%s", out)
 	}
 

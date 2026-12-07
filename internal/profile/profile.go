@@ -197,11 +197,15 @@ type Overrides struct {
 	LimitFiles  *[]string `json:"limitFiles,omitempty"`
 	// DenyExtensions are the blocked file endings (ADR-0017 Addendum 2).
 	DenyExtensions *[]string `json:"denyExtensions,omitempty"`
+	// AICrawlers is what nginx does with AI crawlers (ADR-0095); a
+	// pointer to "" turns off what the profile sets.
+	AICrawlers *string `json:"aiCrawlers,omitempty"`
 }
 
 // IsZero reports whether the site follows its profile in everything.
 func (o Overrides) IsZero() bool {
-	return o.ConfigFiles == nil && o.NoPHPDirs == nil && o.DenyDirs == nil && o.DenyFiles == nil && o.LimitFiles == nil && o.DenyExtensions == nil
+	return o.ConfigFiles == nil && o.NoPHPDirs == nil && o.DenyDirs == nil && o.DenyFiles == nil && o.LimitFiles == nil && o.DenyExtensions == nil &&
+		o.AICrawlers == nil
 }
 
 // Diff returns the overrides that turn base into want: only the values
@@ -233,6 +237,11 @@ func Diff(base, want agentapi.WebHardening) Overrides {
 	o.LimitFiles = list(base.LimitFiles, want.LimitFiles)
 	o.DenyExtensions = list(base.DenyExtensions, want.DenyExtensions)
 
+	if base.AICrawlers != want.AICrawlers {
+		v := want.AICrawlers
+		o.AICrawlers = &v
+	}
+
 	return o
 }
 
@@ -253,6 +262,10 @@ func Effective(p Profile, o Overrides, php bool) agentapi.WebHardening {
 		if f.src != nil {
 			*f.dst = slices.Clone(*f.src)
 		}
+	}
+
+	if o.AICrawlers != nil {
+		h.AICrawlers = *o.AICrawlers
 	}
 
 	if !php {

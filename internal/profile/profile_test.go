@@ -113,3 +113,51 @@ func TestPHPAtLeast(t *testing.T) {
 		}
 	}
 }
+
+// The AI crawler level (ADR-0095) is an override like every other rule,
+// and a site can turn off what its profile sets.
+func TestDiffAndEffectiveAICrawlers(t *testing.T) {
+	p, _ := Builtin(WordPress)
+	if p.Hardening.AICrawlers != agentapi.AICrawlersOff {
+		t.Fatalf("built-in profile sets %q", p.Hardening.AICrawlers)
+	}
+
+	want := p.Hardening
+	want.AICrawlers = agentapi.AICrawlersLimit
+
+	o := Diff(p.Hardening, want)
+	if o.AICrawlers == nil || *o.AICrawlers != agentapi.AICrawlersLimit || o.IsZero() {
+		t.Fatalf("diff: %+v", o)
+	}
+
+	if o.LimitFiles != nil || o.ConfigFiles != nil {
+		t.Errorf("diff touched other rules: %+v", o)
+	}
+
+	if h := Effective(p, o, true); h.AICrawlers != agentapi.AICrawlersLimit {
+		t.Errorf("effective: %q", h.AICrawlers)
+	}
+
+	// Without PHP the level stays: it does not need PHP.
+	if h := Effective(p, o, false); h.AICrawlers != agentapi.AICrawlersLimit {
+		t.Errorf("effective without PHP: %q", h.AICrawlers)
+	}
+
+	// A profile that blocks, and a site that turns it off.
+	p.Hardening.AICrawlers = agentapi.AICrawlersBlock
+	off := p.Hardening
+	off.AICrawlers = agentapi.AICrawlersOff
+
+	o = Diff(p.Hardening, off)
+	if o.AICrawlers == nil || *o.AICrawlers != "" {
+		t.Fatalf("diff to off: %+v", o)
+	}
+
+	if h := Effective(p, o, true); h.AICrawlers != agentapi.AICrawlersOff {
+		t.Errorf("effective off: %q", h.AICrawlers)
+	}
+
+	if !Diff(p.Hardening, p.Hardening).IsZero() {
+		t.Error("no change is not zero")
+	}
+}

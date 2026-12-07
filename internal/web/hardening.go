@@ -65,12 +65,50 @@ const hardeningSrc = `{{define "hardening"}}
     # At most {{$.HD.Rate}} requests per minute per address (ADR-0017).
     location = /{{.}} {
         limit_req zone={{$.HD.Zone}} burst={{$.HD.Burst}} nodelay;
+        {{- if $.HD.AIZone}}
+        # nginx inherits no limit_req into a location with its own (ADR-0095).
+        limit_req zone={{$.HD.AIZone}} burst={{$.HD.AIBurst}} nodelay;
+        {{- end}}
         limit_req_status 429;
         {{- template "phpbody" $}}
     }
     {{- end}}
     {{- end}}
 {{- end}}`
+
+// aiCrawlerSrc renders the AI crawler rule of a site (ADR-0095) at the
+// level of its server block, so it applies to every location; locations
+// with their own limit_req repeat the limit (hardeningSrc). The variable
+// $hostashi_ai_crawler_req of the main configuration is empty for other
+// visitors and for robots.txt and ACME challenges, which stay open.
+const aiCrawlerSrc = `{{define "aicrawlers"}}
+    {{- with .}}
+    {{- if .AIBlock}}
+
+    # AI crawlers are refused (ADR-0095).
+    if ($hostashi_ai_crawler_req) {
+        return 403;
+    }
+    {{- else if .AIZone}}
+
+    # At most {{.AIRate}} requests per minute by all AI crawlers together (ADR-0095).
+    limit_req zone={{.AIZone}} burst={{.AIBurst}} nodelay;
+    limit_req_status 429;
+    {{- end}}
+    {{- end}}
+{{- end}}`
+
+// aiCrawlerRe matches the User-Agent of every AI crawler in
+// agentapi.AICrawlerAgents as a whole word, for a case-insensitive map
+// entry of the main configuration.
+var aiCrawlerRe = func() string {
+	alts := make([]string, 0, len(agentapi.AICrawlerAgents))
+	for _, a := range agentapi.AICrawlerAgents {
+		alts = append(alts, regexp.QuoteMeta(strings.ToLower(a)))
+	}
+
+	return `(?:^|[^a-z0-9_-])(?:` + strings.Join(alts, "|") + `)(?:[^a-z0-9_-]|$)`
+}()
 
 // hardeningView is what the hardening template renders for one site.
 type hardeningView struct {
@@ -79,6 +117,11 @@ type hardeningView struct {
 	// Zone is the site's rate limit zone, empty without LimitFiles.
 	Zone        string
 	Rate, Burst int
+	// AIZone is the site's rate limit zone for AI crawlers, empty unless
+	// they are limited; AIBlock refuses them (ADR-0095).
+	AIZone          string
+	AIRate, AIBurst int
+	AIBlock         bool
 }
 
 // configFileRe matches the names in agentapi.ConfigFileSuffixes.
@@ -123,6 +166,14 @@ func newHardeningView(s Site) *hardeningView {
 		// The folder itself too: without it, nginx would answer /folder
 		// with a redirect to /folder/ and so reveal it.
 		v.DenyDirsRe = "^/" + quotedAlts(h.DenyDirs) + "(?:/|$)"
+	}
+
+	switch h.AICrawlers {
+	case agentapi.AICrawlersBlock:
+		v.AIBlock = true
+	case agentapi.AICrawlersLimit:
+		v.AIZone = "hostashi_ai_" + hex.EncodeToString([]byte(s.User))
+		v.AIRate, v.AIBurst = agentapi.AICrawlerRate, agentapi.AICrawlerBurst
 	}
 
 	if s.PHPSocket != "" {
