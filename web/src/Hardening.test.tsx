@@ -34,7 +34,7 @@ const view = (profile: string, hardening: WebHardening, changed = false): SitePr
   hardening,
   defaults: profiles.find((p) => p.name === profile)!.hardening,
   changed,
-  choices: { profiles, configFileSuffixes: [".sql", ".bak", "~"], limitPerMinute: 12, limitBurst: 10, maxPaths: 20 },
+  choices: { profiles, configFileSuffixes: [".sql", ".bak", "~"], limitPerMinute: 12, limitBurst: 10, maxPaths: 20, aiCrawlerAgents: ["GPTBot", "ClaudeBot"], aiCrawlerPerMinute: 60, aiCrawlerBurst: 10 },
 });
 const path = "/api/v1/sites/blog/profile";
 
@@ -51,6 +51,12 @@ describe("hardening form", () => {
     expect(fromHardeningForm(toHardeningForm({ denyExtensions: [".sh", ".zip"] }), false)).toEqual({ denyExtensions: [".sh", ".zip"] });
   });
 
+  it("keeps the AI crawler level, also without PHP", () => {
+    expect(fromHardeningForm(toHardeningForm({ aiCrawlers: "limit" }), false)).toEqual({ aiCrawlers: "limit" });
+    expect(fromHardeningForm(toHardeningForm({ aiCrawlers: "block" }), true)).toEqual({ aiCrawlers: "block" });
+    expect(toHardeningForm({}).aiCrawlers).toBe("");
+  });
+
   it("round-trips rules and drops the PHP ones without PHP", () => {
     expect(fromHardeningForm(toHardeningForm(wp), true)).toEqual(wp);
     expect(fromHardeningForm(toHardeningForm({}), true)).toEqual({});
@@ -59,6 +65,33 @@ describe("hardening form", () => {
 });
 
 describe("HardeningCard", () => {
+  it("slows down AI crawlers and turns it off again", async () => {
+    const calls = mockFetch({
+      ["GET " + path]: { body: view("php", { configFiles: true }) },
+      ["PUT " + path]: (body) => {
+        const b = body as { profile: string; hardening?: WebHardening };
+        return { body: view(b.profile, b.hardening ?? { configFiles: true }, b.hardening !== undefined) };
+      },
+    });
+    const user = userEvent.setup();
+    render(<HardeningCard site={site} />);
+
+    const off = await screen.findByRole("radio", { name: /Treat like everyone else/ });
+    expect(off).toBeChecked();
+    expect(screen.getByText("GPTBot")).toBeInTheDocument();
+    expect(screen.getByText(/at most 60 requests per minute, 10 more at once/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("radio", { name: /Slow down/ }));
+    await user.click(screen.getByRole("button", { name: "Save profile and rules" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Saved.");
+    expect(calls.at(-1)).toEqual({ method: "PUT", path, body: { profile: "php", hardening: { configFiles: true, aiCrawlers: "limit" } } });
+    expect(screen.getByRole("radio", { name: /Slow down/ })).toBeChecked();
+
+    await user.click(screen.getByRole("radio", { name: /Treat like everyone else/ }));
+    await user.click(screen.getByRole("button", { name: "Save profile and rules" }));
+    await waitFor(() => expect(calls.at(-1)).toEqual({ method: "PUT", path, body: { profile: "php", hardening: { configFiles: true } } }));
+  });
+
   it("switches to WordPress and allows xmlrpc.php again", async () => {
     const calls = mockFetch({
       ["GET " + path]: { body: view("php", { configFiles: true }) },

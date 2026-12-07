@@ -71,6 +71,25 @@ Gesperrte Dateiendungen beginnen mit einem Punkt und enthalten Kleinbuchstaben, 
 
 Versteckte Dateien und Ordner wie `.git`, `.env` oder `.htaccess` sind immer mit 404 gesperrt, egal welches Profil. `/.well-known` bleibt offen, damit Let's Encrypt und andere Prüfungen weiter funktionieren.
 
+## KI-Crawler {#ai-crawlers}
+
+KI-Crawler können eine Site mit sehr vielen Anfragen belasten, etwa wenn sie jede Kombination eines Suchformulars oder einer Filterliste durchprobieren. Jede dieser Seiten läuft durch PHP, und der [Seiten-Cache](Page-cache.md) hilft nicht, weil jede Kombination eine neue Adresse ist. **KI-Crawler** in der Härtungskarte legt fest, was nginx mit ihnen macht:
+
+| Auswahl | Was nginx macht |
+|---------|-----------------|
+| **Wie alle anderen behandeln** (Standard) | keine eigene Regel |
+| **Bremsen** | alle KI-Crawler zusammen höchstens 60 Anfragen pro Minute an die Site, 10 weitere auf einmal, danach 429; Antworten in KI-Suchen bleiben möglich |
+| **Sperren** | 403 für KI-Crawler; die Site taucht dann auch nicht mehr in den KI-Suchen dieser Anbieter auf |
+
+Hostashi erkennt sie am Namen in ihrem User-Agent: `GPTBot`, `OAI-SearchBot`, `ChatGPT-User`, `ClaudeBot`, `Claude-User`, `Claude-SearchBot`, `anthropic-ai`, `PerplexityBot`, `Perplexity-User`, `CCBot`, `Bytespider`, `Amazonbot`, `meta-externalagent`, `meta-externalfetcher`, `cohere-ai`, `Diffbot`, `DuckAssistBot`, `MistralAI-User` und `YouBot`. Die Liste kommt mit Hostashi und wird mit den Releases aktualisiert. Normale Besucher und Suchmaschinen wie Googlebot oder Bingbot sind nie betroffen.
+
+- `robots.txt` und Let's-Encrypt-Prüfungen bleiben immer erreichbar, damit Crawler die Regeln der Site weiter lesen können.
+- Crawler, die sich als Browser ausgeben, erkennt die Regel nicht. Dagegen hilft ein CDN oder die [Firewall](Firewall.md).
+- Die Auswahl gehört zu den Regeln des Profils: Eigene Profile können sie setzen (`aiCrawlers: limit` oder `block` im YAML), und der User der Site darf sie für die eigene Site ändern.
+- Sie gilt für statische und PHP-Sites. Reverse-Proxy- und App-Sites haben keine Härtungsregeln.
+
+Hat die Site eine eigene `robots.txt`, ist ein `Disallow` für Such- und Filteradressen zusätzlich der höfliche Weg. Crawler lesen sie aber erst nach einiger Zeit neu, und nicht jeder hält sich daran.
+
 ## Eigene Profile {#own-profiles}
 
 Admins können eigene Profile erstellen, zum Beispiel ein WordPress-Profil, das zusätzlich `readme.html` sperrt, oder ein statisches Profil, das `htdocs/dist` ausliefert. Ein eigenes Profil hat dieselben Werte wie ein mitgeliefertes und keinen nginx-Text.

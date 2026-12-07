@@ -177,6 +177,32 @@ export function HardeningCard({ site }: { site: Site }) {
             )}
           </div>
         </fieldset>
+        <fieldset className="ui-fieldset ui-stack" disabled={busy}>
+          <legend>{t("hardening.ai.title")}</legend>
+          <p className="ui-hint">{t("hardening.ai.intro")}</p>
+          {(["", "limit", "block"] as const).map((v) => (
+            <label key={v || "off"} className="ui-check">
+              <input type="radio" name={site.name + "-ai"} checked={form.aiCrawlers === v} onChange={() => set({ aiCrawlers: v })} />
+              <span>
+                {t(`hardening.ai.${v || "off"}`)}
+                <span className="ui-hint">
+                  {" "}
+                  {t(`hardening.ai.${v || "off"}Hint`, { perMinute: choices.aiCrawlerPerMinute, burst: choices.aiCrawlerBurst })}
+                </span>
+              </span>
+            </label>
+          ))}
+          <p className="ui-hint">
+            {t("hardening.ai.agents")}{" "}
+            {choices.aiCrawlerAgents.map((a, i) => (
+              <Fragment key={a}>
+                {i > 0 && " "}
+                <code>{a}</code>
+              </Fragment>
+            ))}
+          </p>
+          <p className="ui-hint">{t("hardening.ai.limits")}</p>
+        </fieldset>
         <ServerBlock site={site.name} profile={profile} form={form} php={php} />
         {error && <Notice tone="err" title={error} />}
         {done && <Notice tone="ok" title={done} />}
