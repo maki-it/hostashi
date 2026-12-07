@@ -7882,6 +7882,21 @@
       "Profiles": {
         "additionalProperties": false,
         "properties": {
+          "aiCrawlerAgents": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "aiCrawlerBurst": {
+            "type": "integer"
+          },
+          "aiCrawlerPerMinute": {
+            "type": "integer"
+          },
           "configFileSuffixes": {
             "items": {
               "type": "string"
@@ -7911,6 +7926,9 @@
           }
         },
         "required": [
+          "aiCrawlerAgents",
+          "aiCrawlerBurst",
+          "aiCrawlerPerMinute",
           "configFileSuffixes",
           "limitBurst",
           "limitPerMinute",
