@@ -7,9 +7,10 @@
 # this workflow downloads that file from the release, checks that it says
 # the same version, and opens (or updates) a pull request from the branch
 # automation/adminer-version that replaces the file and its checksum.
-# Adminer publishes no signature, so nothing is merged automatically: a
-# maintainer reviews the release notes and merges, and the next Hostashi
-# release ships the new file.
+# Adminer publishes no signature. The pull request still merges by itself
+# once every check, including both installer tests, is green
+# (pin-auto-merge.yml, ADR-0077 addendum 1, Kim 2026-12-07); the next
+# Hostashi release ships the new file.
 #
 # The pull request comes from the automation app (AUTOMATION_APP_CLIENT_ID,
 # AUTOMATION_APP_PRIVATE_KEY), so its pull_request checks start by
@@ -47,6 +48,8 @@ jobs:
       contents: write
       pull-requests: write
       actions: write
+    outputs:
+      opened: ${{ steps.pr.outputs.opened }}
     steps:
       # Pushes and pull requests of the app start their checks without
       # approval (see the top of this file).
@@ -96,6 +99,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           git diff --stat
       - name: Open or update the pull request
+        id: pr
         if: github.event_name != 'pull_request' && steps.check.outputs.new != ''
         env:
           GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
@@ -124,14 +128,9 @@ jobs:
             echo
             echo "Adminer $CUR → $NEW: \`adminer-$NEW-en.php\` from the GitHub release [$TAG](https://github.com/$UPSTREAM/releases/tag/$TAG), checked $(date -u +%F). The new SHA-256 is in \`packaging/adminer/SHA256SUMS\`."
             echo
-            echo "## Before merging"
+            echo "## Merge"
             echo
-            echo "- [ ] Read the [release notes](https://github.com/$UPSTREAM/releases/tag/$TAG): security fixes, changed plugin or driver APIs that \`tool.php\` and \`index.php\` use."
-            echo "- [ ] The Go, Web, REUSE and Licenses runs on this branch are green, including both installer tests (they check the installed file against SHA256SUMS)."
-            echo "- [ ] Look at the database tool in the panel (theme in \`adminer.css\`)."
-            echo "- [ ] Update the version in ADR-0038 and ADR-0051 if they name it."
-            echo
-            echo "Adminer publishes no signature: this pull request is never merged automatically."
+            echo "This pull request merges by itself once every check is green, including both installer tests, which check the installed file against SHA256SUMS (ADR-0077 addendum 1). Adminer publishes no signature, so nobody reads the [release notes](https://github.com/$UPSTREAM/releases/tag/$TAG) before the merge; close the pull request or disable this workflow to stop it."
           } > "$RUNNER_TEMP/body.md"
 
           pr=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number')
@@ -141,6 +140,9 @@ jobs:
           else
             gh pr edit "$pr" --repo "$REPO" --title "$title" --body-file "$RUNNER_TEMP/body.md"
           fi
+          # Only a pull request this run opened or updated merges by itself:
+          # one a maintainer closed stays closed.
+          echo "opened=yes" >> "$GITHUB_OUTPUT"
 
           # GITHUB_TOKEN starts no pull_request checks without approval:
           # start them on the branch here.
@@ -149,3 +151,22 @@ jobs:
               gh workflow run "$wf" --repo "$REPO" --ref "$BRANCH"
             done
           fi
+
+  merge:
+    name: Merge when green
+    needs: check
+    if: github.event_name != 'pull_request' && needs.check.outputs.opened == 'yes'
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+      checks: read
+    uses: ./.github/workflows/pin-auto-merge.yml
+    with:
+      branch: automation/adminer-version
+      files: packaging/adminer/adminer.php packaging/adminer/SHA256SUMS
+      note: "a new Adminer release, checked against its version and SHA256SUMS (ADR-0077 addendum 1)"
+      # Adminer ships in the hostashi package, not in hostashi-runtimes.
+      runtimes: false
+    secrets:
+      AUTOMATION_APP_PRIVATE_KEY: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}

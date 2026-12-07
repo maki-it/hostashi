@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Merges the open pull request of a pin workflow (Node versions, Python
-# versions) by itself, once every check on its head commit is green
-# (ADR-0077 part 1, Kim 2026-11-26). The caller runs it only when its tool
-# said the change is a newer patch release or build of lines that are
-# already pinned (-auto-merge); new lines and changed end dates wait for a
-# maintainer. This is not GitHub's auto-merge: the rules live in this file.
+# Merges the open pull request of a pin workflow by itself, once every
+# check on its head commit is green. Node.js and Python call it only when
+# their tool said the change is a newer patch release or build of lines
+# that are already pinned (-auto-merge); new lines and changed end dates
+# wait for a maintainer (ADR-0077 part 1, Kim 2026-11-26). Adminer and
+# WP-CLI call it for every new release (ADR-0077 addendum 1, Kim
+# 2026-12-07). This is not GitHub's auto-merge: the rules live in this file.
 #
 # It refuses when the pull request changes any file outside `files`, when a
 # check failed or is still running after the wait, or when the branch moved
@@ -24,6 +25,16 @@ on:
         description: the only files the pull request may change, separated by spaces
         required: true
         type: string
+      note:
+        description: why the workflow may merge this pull request, for the comment after the merge
+        required: false
+        type: string
+        default: "only patch releases or builds of lines that were already pinned (ADR-0077)"
+      runtimes:
+        description: publish the runtimes suite after the merge (the pin is part of hostashi-runtimes)
+        required: false
+        type: boolean
+        default: true
     secrets:
       AUTOMATION_APP_PRIVATE_KEY:
         description: private key of the automation app (optional)
@@ -65,6 +76,8 @@ jobs:
           REPO: ${{ github.repository }}
           BRANCH: ${{ inputs.branch }}
           FILES: ${{ inputs.files }}
+          NOTE: ${{ inputs.note }}
+          RUNTIMES: ${{ inputs.runtimes }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -132,8 +145,10 @@ jobs:
             echo "::error::#$pr was not merged (state and in queue: $state)"; exit 1
           fi
           gh api -X DELETE "repos/$REPO/git/refs/heads/$BRANCH" >/dev/null 2>&1 || true
-          gh pr comment "$pr" --repo "$REPO" --body "Merged by the pin workflow after every check on $sha passed (ADR-0077): only patch releases or builds of lines that were already pinned. Run: $RUN_URL"
+          gh pr comment "$pr" --repo "$REPO" --body "Merged by the pin workflow after every check on $sha passed: $NOTE. Run: $RUN_URL"
           echo "Merged #$pr" | tee -a "$GITHUB_STEP_SUMMARY"
           # A merge with GITHUB_TOKEN starts no push workflows: publish the
           # new pins in the runtimes suite (ADR-0077 part 2).
-          gh workflow run runtimes.yml --repo "$REPO" --ref main
+          if [ "$RUNTIMES" = true ]; then
+            gh workflow run runtimes.yml --repo "$REPO" --ref main
+          fi

@@ -4,8 +4,9 @@
 # of a new release must match the .sha512 file published next to it. When
 # it finds one it opens (or updates) a pull request from the branch
 # automation/wpcli-version that updates the pin in
-# internal/agentapi/wpcli.go. Nothing is merged automatically: a
-# maintainer reviews and merges. The merge rebuilds the package
+# internal/agentapi/wpcli.go. The pull request merges by itself once every
+# check is green (pin-auto-merge.yml, ADR-0077 addendum 1, Kim
+# 2026-12-07). The merge rebuilds the package
 # hostashi-runtimes (runtimes.yml) and mirrors the phar on get.hostashi.com,
 # so servers get the new pin through apt without a Hostashi release
 # (ADR-0069 addendum 2); hostashi-wpcli-install.service downloads it on the
@@ -47,6 +48,8 @@ jobs:
       contents: write
       pull-requests: write
       actions: write
+    outputs:
+      opened: ${{ steps.pr.outputs.opened }}
     steps:
       # Pushes and pull requests of the app start their checks without
       # approval (see the top of this file).
@@ -78,6 +81,7 @@ jobs:
       - name: Run the tests the change affects
         run: go test ./internal/agentapi/ ./internal/wpinstall/ ./tools/wpcliversions/
       - name: Open or update the pull request
+        id: pr
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
@@ -110,13 +114,9 @@ jobs:
             echo
             echo "Source: the latest release of wp-cli/wp-cli and its .sha512 file, checked $(date -u +%F)."
             echo
-            echo "## Before merging"
+            echo "## Merge"
             echo
-            echo "- [ ] The Go, Web, REUSE and Licenses runs on this branch are green, including both installer tests."
-            echo "- [ ] The WP-CLI changelog has nothing that breaks the quick install."
-            echo "- [ ] After the merge the Runtimes workflow is green: servers get the pin through hostashi-runtimes, no release needed."
-            echo
-            echo "This pull request is never merged automatically."
+            echo "This pull request merges by itself once every check is green, including both installer tests (ADR-0077 addendum 1). The merge starts the Runtimes workflow: servers get the pin through hostashi-runtimes, no release needed. Close the pull request or disable this workflow to stop it."
           } > "$RUNNER_TEMP/body.md"
 
           pr=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number')
@@ -126,6 +126,9 @@ jobs:
           else
             gh pr edit "$pr" --repo "$REPO" --title "$title" --body-file "$RUNNER_TEMP/body.md"
           fi
+          # Only a pull request this run opened or updated merges by itself:
+          # one a maintainer closed stays closed.
+          echo "opened=yes" >> "$GITHUB_OUTPUT"
 
           # GITHUB_TOKEN starts no pull_request checks without approval:
           # start them on the branch here.
@@ -134,3 +137,20 @@ jobs:
               gh workflow run "$wf" --repo "$REPO" --ref "$BRANCH"
             done
           fi
+
+  merge:
+    name: Merge when green
+    needs: check
+    if: github.event_name != 'pull_request' && needs.check.outputs.opened == 'yes'
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+      checks: read
+    uses: ./.github/workflows/pin-auto-merge.yml
+    with:
+      branch: automation/wpcli-version
+      files: internal/agentapi/wpcli.go
+      note: "a new WP-CLI release, checked against its published SHA-512 (ADR-0077 addendum 1)"
+    secrets:
+      AUTOMATION_APP_PRIVATE_KEY: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}

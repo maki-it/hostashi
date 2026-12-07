@@ -517,7 +517,7 @@ These questions were asked before the first line of code. They are all answered:
 
 ## ADR-0077 Automatic security updates for pinned runtimes
 
-**Full text (status Accepted, 2026-11-26, by Kim):** [adr/0077](adr/0077-automatic-security-updates-for-pinned-runtimes.md). Summary: pin workflows for Node.js and CPython merge their own PR for patch releases of known lines after the upstream signature check and green checks; pins ship as signed data in a new apt suite `runtimes` (package `hostashi-runtimes`, on by default in unattended-upgrades, own signing key); a twice-daily vulnerability check against the latest release opens an issue; an Adminer watcher opens PRs. `--auto-update` stays opt-in. Decided by Kim on 2026-11-26: 1B, 2C, 3B.
+**Full text (status Accepted, 2026-11-26, by Kim):** [adr/0077](adr/0077-automatic-security-updates-for-pinned-runtimes.md). Summary: pin workflows for Node.js and CPython merge their own PR for patch releases of known lines after the upstream signature check and green checks; pins ship as signed data in a new apt suite `runtimes` (package `hostashi-runtimes`, on by default in unattended-upgrades, own signing key); a twice-daily vulnerability check against the latest release opens an issue; an Adminer watcher opens PRs. `--auto-update` stays opt-in. Decided by Kim on 2026-11-26: 1B, 2C, 3B. Addendum 1 (Accepted, Kim, 2026-12-07): Adminer and WP-CLI pull requests merge themselves for every new release once all checks are green, with the same guards (pin files only, green checks, merge queue); PHP and proxy ranges stay manual.
 
 ## ADR-0078 fail2ban bans in the panel
 
