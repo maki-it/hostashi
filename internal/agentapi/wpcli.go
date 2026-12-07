@@ -12,10 +12,10 @@ type WPCLIRelease struct {
 	SHA512 string
 }
 
-// WPCLI is the WP-CLI release Hostashi installs. Checked on 2026-11-25
-// against wp-cli-2.12.0.phar.sha512 of the GitHub release, which matches
+// WPCLI is the WP-CLI release Hostashi installs. Checked on 2026-12-07
+// against wp-cli-3.0.1.phar.sha512 of the GitHub release, which matches
 // the stable build in wp-cli/builds.
 var WPCLI = WPCLIRelease{
-	Version: "2.12.0",
-	SHA512:  "be928f6b8ca1e8dfb9d2f4b75a13aa4aee0896f8a9a0a1c45cd5d2c98605e6172e6d014dda2e27f88c98befc16c040cbb2bd1bfa121510ea5cdf5f6a30fe8832",
+	Version: "3.0.1",
+	SHA512:  "1483f4d6e463633adf961044b8dee3d231e74a5b44351cc37705ae42d48314262bd8f026218347211fab8b515d270f678d9665b97359de90c050403c70b6b66d",
 }
