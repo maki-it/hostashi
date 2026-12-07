@@ -3,7 +3,7 @@ tags:
   - Sicherheit
   - WordPress
   - PHP
-source_hash: 3df2e30006fa
+source_hash: 083460d15420
 ---
 
 # Anwendungsprofile und Härtung
