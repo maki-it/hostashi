@@ -119,3 +119,35 @@ So a Node.js security release reaches a server only after three manual steps: me
 3. ~~Part 3: daily vulnerability check against the latest release (3B), and `--auto-update` stays opt-in?~~ Decided (Kim, 2026-11-26): 3B, `--auto-update` stays opt-in.
 
 The ADR as a whole was accepted by Kim on 2026-11-26.
+
+## Addendum 1: Adminer and WP-CLI merge themselves (2026-12-07)
+
+**Status:** Accepted (Kim, 2026-12-07, decision card). Kim asked why the Adminer pull request #934 did not merge by itself, and chose that Adminer and WP-CLI updates merge themselves for every new release, without a waiting period (Kim, 2026-12-07, decision card).
+
+**Context**
+
+- Part 1 lets only Node.js and CPython pins merge themselves, because an upstream signature or attestation is checked first. WP-CLI and Adminer stayed manual [V: `wpcli-version.yml`, `adminer-version.yml` before this addendum].
+- WP-CLI: the phar must match the `.sha512` file published next to it in the same GitHub release; there is no signature [V: `tools/wpcliversions`]. The pin reaches servers through `hostashi-runtimes` without a Hostashi release (ADR-0069 addendum 2).
+- Adminer: no signature and no checksum file. The workflow checks that the downloaded file says the expected version and is a PHP file, and pins its SHA-256 [V: `adminer-version.yml`]. The file ships in the `hostashi` package, so it reaches servers only with Kim's next tag.
+- Adminer runs in its own PHP-FPM pool under its own user on its own port and gets a temporary MariaDB user per opening (ADR-0038), so a bad Adminer file reaches the databases a user opens, not the panel's origin [V: ADR-0038].
+
+**Options**
+
+| Option | Summary | Assessment |
+|--------|---------|------------|
+| A. Patch releases only, 48 h after the upstream release | Most compromised releases are found and pulled within a day or two | Recommended by Claude; one more rule in each workflow |
+| **B. Every new release, at once** | No human step and no delay | Chosen by Kim; a compromised upstream release (or a compromised maintainer account) lands on `main` without a look |
+| C. Keep manual | A human reads the release notes | Every update needs a merge by hand, which is what Kim wants to stop |
+
+**Decision**
+
+- B: `adminer-version.yml` and `wpcli-version.yml` call `pin-auto-merge.yml` after they opened or updated their pull request. The same guards apply as for Node.js and CPython: the diff changes only the pin files, every check on the head commit is green (including both installer tests), and the branch did not move while it waited; it adds the pull request to the merge queue with the app token.
+- WP-CLI: files `internal/agentapi/wpcli.go`; the merge starts the Runtimes workflow as before.
+- Adminer: files `packaging/adminer/adminer.php` and `packaging/adminer/SHA256SUMS`; no Runtimes run, the next Hostashi release ships it.
+- A pull request a maintainer closed is not reopened or merged; a run that only finds the same change on the branch does not try again.
+- PHP versions and the proxy ranges stay manual.
+
+**Consequences**
+
+- Supply chain: for Adminer and WP-CLI the only protection before `main` is the CI tests. WP-CLI then reaches every server through `hostashi-runtimes` within about a day; Adminer only with a release, where Kim still sees the change list [A: low likelihood, high impact]. Kim can stop it by closing the pull request or disabling the workflow.
+- Changes in Adminer that break the theme (`adminer.css`) or the wrapper (`tool.php`, `index.php`) are caught only as far as the installer tests reach.
