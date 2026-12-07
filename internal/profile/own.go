@@ -186,6 +186,8 @@ type yamlHardening struct {
 	// DenyExtensions was added after version 1 came out; it is optional,
 	// so files without it stay valid.
 	DenyExtensions []string `yaml:"denyExtensions,omitempty"`
+	// AICrawlers (ADR-0095) is optional for the same reason.
+	AICrawlers string `yaml:"aiCrawlers,omitempty"`
 }
 
 type yamlCron struct {
@@ -202,6 +204,7 @@ func ExportYAML(p Profile) ([]byte, error) {
 		Hardening: yamlHardening{
 			ConfigFiles: p.Hardening.ConfigFiles, NoPHPDirs: p.Hardening.NoPHPDirs, DenyDirs: p.Hardening.DenyDirs,
 			DenyFiles: p.Hardening.DenyFiles, LimitFiles: p.Hardening.LimitFiles, DenyExtensions: p.Hardening.DenyExtensions,
+			AICrawlers: p.Hardening.AICrawlers,
 		},
 		PageCache: p.PageCache, Checklist: p.Checklist,
 	}
@@ -266,6 +269,7 @@ func ImportYAML(in []byte) (Profile, error) {
 		Hardening: agentapi.WebHardening{
 			ConfigFiles: d.Hardening.ConfigFiles, NoPHPDirs: d.Hardening.NoPHPDirs, DenyDirs: d.Hardening.DenyDirs,
 			DenyFiles: d.Hardening.DenyFiles, LimitFiles: d.Hardening.LimitFiles, DenyExtensions: d.Hardening.DenyExtensions,
+			AICrawlers: d.Hardening.AICrawlers,
 		},
 	}
 

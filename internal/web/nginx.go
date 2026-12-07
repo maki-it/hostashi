@@ -299,6 +299,20 @@ http {
         default upgrade;
         "" "";
     }
+    {{- if .AI}}
+    # AI crawlers (ADR-0095): 1 for the User-Agents of known AI crawlers,
+    # and the key of the sites' rules, which leaves robots.txt and ACME
+    # challenges open.
+    map $http_user_agent $hostashi_ai_crawler {
+        default "";
+        "~*{{.AI}}" 1;
+    }
+    map "$hostashi_ai_crawler$uri" $hostashi_ai_crawler_req {
+        default "";
+        "~^1/(?:robots\.txt$|\.well-known/acme-challenge/)" "";
+        "~^1/" 1;
+    }
+    {{- end}}
     # Access log of a site behind a trusted proxy (ADR-0059): nginx's
     # "combined" plus the address of the proxy the request came through.
     log_format hostashi_realip '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" proxy=$realip_remote_addr';
@@ -691,6 +705,11 @@ var siteTmpl = template.Must(template.Must(template.Must(template.Must(withPageL
 
 # Rate limit of the site's hardening rules (ADR-0017): per client address.
 limit_req_zone $binary_remote_addr zone={{.Zone}}:1m rate={{.Rate}}r/m;
+{{- end}}{{if .AIZone}}
+
+# Rate limit of AI crawlers (ADR-0095): one key for all of them, none for
+# other visitors.
+limit_req_zone $hostashi_ai_crawler_req zone={{.AIZone}}:1m rate={{.AIRate}}r/m;
 {{- end}}{{end}}
 {{- with .Expires}}
 
@@ -734,6 +753,7 @@ server {
     server_name{{range $.Serve}} {{.}}{{end}};
     {{- template "realip" $.RealIP}}
     {{- template "access" $.A}}
+    {{- template "aicrawlers" $.HD}}
     {{- if .N.SiteLogDir}}
     access_log {{.N.SiteLogDir}}/{{.S.User}}/access.log{{if $.RealIP}} hostashi_realip{{end}};
     access_log {{.N.SiteLogDir}}/{{.S.User}}/traffic.log hostashi_traffic buffer=32k flush=5s;
@@ -792,6 +812,7 @@ server {
     server_name{{range $.Serve}} {{.}}{{end}};
     {{- template "realip" $.RealIP}}
     {{- template "access" $.A}}
+    {{- template "aicrawlers" $.HD}}
     {{- if .N.SiteLogDir}}
     access_log {{.N.SiteLogDir}}/{{.S.User}}/access.log{{if $.RealIP}} hostashi_realip{{end}};
     access_log {{.N.SiteLogDir}}/{{.S.User}}/traffic.log hostashi_traffic buffer=32k flush=5s;
@@ -1039,7 +1060,7 @@ server {
     {{- end}}
 }
 {{- template "www" .}}
-`).Parse(cacheSrc)).Parse(siteHdrsSrc)).Parse(realIPSrc + accessMapSrc + accessSrc + accessOpenSrc)).Parse(wwwSrc + hardeningSrc + phpBodySrc))
+`).Parse(cacheSrc)).Parse(siteHdrsSrc)).Parse(realIPSrc + accessMapSrc + accessSrc + accessOpenSrc)).Parse(wwwSrc + hardeningSrc + aiCrawlerSrc + phpBodySrc))
 
 // phpBodySrc is the body of a location that passes a PHP file to the
 // site's pool, for "location ~ \.php$" and the rate limited files of the
@@ -1211,7 +1232,13 @@ func (n *Nginx) Render(d Desired, gen int) (Files, error) {
 	f := Files{Content: map[string][]byte{}, Meta: map[string][]byte{}}
 
 	var b bytes.Buffer
-	if err := mainTmpl.Execute(&b, map[string]any{"N": n, "Types": compressTypes, "Control": controlHost, "PageDomain": pageDomainRe}); err != nil {
+
+	ai := ""
+	if slices.ContainsFunc(d.Sites, func(s Site) bool { return !s.Disabled && s.Hardening.AICrawlers != agentapi.AICrawlersOff }) {
+		ai = aiCrawlerRe
+	}
+
+	if err := mainTmpl.Execute(&b, map[string]any{"N": n, "Types": compressTypes, "Control": controlHost, "PageDomain": pageDomainRe, "AI": ai}); err != nil {
 		return Files{}, fmt.Errorf("web: render nginx.conf: %w", err)
 	}
 

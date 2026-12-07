@@ -11333,6 +11333,9 @@
       "WebHardening": {
         "additionalProperties": false,
         "properties": {
+          "aiCrawlers": {
+            "type": "string"
+          },
           "configFiles": {
             "type": "boolean"
           },
@@ -11387,6 +11390,9 @@
       "WebHardeningInput": {
         "additionalProperties": false,
         "properties": {
+          "aiCrawlers": {
+            "type": "string"
+          },
           "configFiles": {
             "type": "boolean"
           },
