@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Leftovers, leftoversChanged, noConfigPollMs, suggest, WPConfigForm } from "./ImportFinish";
@@ -136,8 +136,9 @@ describe("WPConfigForm", () => {
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ database: "blog_wp", user: "blog_wp" });
     expect(await screen.findByText("wp-config.php now uses blog_wp as blog_wp on localhost.", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByText(".hostashi/import/wp-config-20261203T121500Z.php")).toBeInTheDocument();
-    // The kept copy is a leftover now.
-    expect(changed).toEqual(["blog"]);
+    // The kept copy is a leftover now. The event comes from an effect that
+    // runs after the notice is on screen, so wait for it.
+    await waitFor(() => expect(changed).toEqual(["blog"]));
     window.removeEventListener("hostashi:leftovers-changed", on);
   });
 
@@ -164,8 +165,13 @@ describe("WPConfigForm", () => {
       "GET /api/v1/databases": { body: dbs },
       "GET /api/v1/migrations/cloudpanel/imports?site=blog": { body: imports },
     });
+    const listen = vi.spyOn(window, "addEventListener");
     render(<WPConfigForm site="blog" />);
     expect(await screen.findByText(/^No wp-config.php in htdocs\./)).toBeInTheDocument();
+    // The form listens from an effect that runs after the notice is on
+    // screen; an event sent before that is lost.
+    await waitFor(() => expect(listen).toHaveBeenCalledWith("hostashi:leftovers-changed", expect.any(Function)));
+    listen.mockRestore();
     config = true;
     // Another site's swap is not this form's business.
     act(() => leftoversChanged("shop"));
