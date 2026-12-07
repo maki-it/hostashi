@@ -138,7 +138,7 @@ function ListHarness({ initial = "", role = "admin", maxSites = 0 }: { initial?:
   return <Sites query={query} onQuery={setQuery} role={role} maxSites={maxSites} />;
 }
 
-const shop: Site = { ...blog, name: "shop", php: "", domains: ["shop.example.com"], tls: { ...noTLS, enabled: true, error: "no DNS record" } };
+const shop: Site = { ...blog, name: "shop", php: "", domains: ["shop.example.com"], tls: { ...noTLS, enabled: true, error: "acme: resolver: one or more domains had a problem: [blog.example: invalid authorization: acme: error: 400 :: urn:ietf:params:acme:error:dns :: DNS problem: NXDOMAIN looking up A for blog.example - check that a DNS record exists for this domain]" } };
 
 describe("Sites", () => {
   const rowNames = () =>
@@ -941,9 +941,9 @@ describe("SitePage", () => {
   });
 
   it("explains a failed certificate", async () => {
-    mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [{ ...blog, tls: { ...noTLS, enabled: true, error: "no DNS record" } }] } } });
+    mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [{ ...blog, tls: { ...noTLS, enabled: true, error: "acme: resolver: one or more domains had a problem: [blog.example: invalid authorization: acme: error: 400 :: urn:ietf:params:acme:error:dns :: DNS problem: NXDOMAIN looking up A for blog.example - check that a DNS record exists for this domain]" } }] } } });
     render(<PageHarness />);
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Last attempt failed: no DNS record/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/The last certificate attempt failed: no DNS record/);
   });
 
   it("says when the site does not exist", async () => {

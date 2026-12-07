@@ -21,8 +21,6 @@
     "intro": "Die Site bleibt mit ihren bisherigen Domains auf HTTPS, bis ein Zertifikat für die neuen da ist.",
     "requested": "Angefordert",
     "label": "Ausstehende Domains",
-    "failed": "Das Zertifikat ließ sich noch nicht holen. Das Panel versucht es innerhalb einer Stunde erneut.",
-    "checkDNS": "Prüfe, ob das DNS jedes neuen Namens auf diesen Server zeigt.",
     "getting": "Zertifikat wird geholt. Das dauert meist weniger als eine Minute.",
     "rewrite": "Sobald die Änderung live ist, werden die WordPress-Adressen auf die neue Hauptdomain umgestellt.",
     "hsts": "HSTS ist an: Browser, die diese Site kennen, lehnen reines HTTP ab. Ohne Warten ist die Site für sie also nicht erreichbar, bis das Zertifikat da ist.",

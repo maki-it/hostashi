@@ -79,5 +79,40 @@
     "encrypted": "Der Schlüssel ist mit einer Passphrase geschützt. Entferne sie zuerst (openssl pkey -in key.pem -out plain.pem).",
     "keyPEM": "Füge den privaten Schlüssel im PEM-Format ein, beginnend mit -----BEGIN PRIVATE KEY-----.",
     "keySize": "Der Schlüssel ist zu groß (höchstens 16 KiB)."
+  },
+  "problem": {
+    "title": "Der letzte Zertifikatsversuch ist fehlgeschlagen: {{summary}}",
+    "retry": "Hostashi versucht es innerhalb einer Stunde erneut.",
+    "raw": "Technische Meldung",
+    "copy": "Technische Meldung kopieren",
+    "more_one": "Bei {{count}} weiteren Namen gab es ebenfalls ein Problem.",
+    "more_other": "Bei {{count}} weiteren Namen gab es ebenfalls ein Problem.",
+    "short": {
+      "elsewhere": "die Domain zeigt auf einen anderen Server",
+      "notFound": "Prüfdatei nicht gefunden",
+      "dns": "kein DNS-Eintrag",
+      "connection": "keine Verbindung auf Port 80",
+      "tls": "die Weiterleitung auf HTTPS ist fehlgeschlagen",
+      "rateLimited": "Limit von Let's Encrypt erreicht",
+      "caa": "ein CAA-Eintrag verbietet Let's Encrypt",
+      "rejected": "Let's Encrypt lehnt diesen Namen ab",
+      "txt": "TXT-Eintrag nicht gefunden (DNS-Prüfung)",
+      "unreachable": "Let's Encrypt war nicht erreichbar",
+      "other": "es wurde kein Zertifikat ausgestellt"
+    },
+    "hint": {
+      "elsewhere": "Let's Encrypt hat {{ip}} nach {{domain}} gefragt und die Antwort von {{host}} bekommen, einem anderen Server. Richte den A- und AAAA-Eintrag von {{domain}} auf diesen Server.",
+      "notFound": "Let's Encrypt hat {{ip}} nach {{domain}} gefragt und dort die Prüfdatei nicht gefunden. Prüfe, ob die Domain auf diesen Server zeigt und kein Proxy oder keine Weiterleitung davor die Anfrage abfängt.",
+      "dns": "{{domain}} hat keinen A- oder AAAA-Eintrag. Lege einen an, der auf diesen Server zeigt.",
+      "connection": "Let's Encrypt hat {{ip}} auf Port 80 nicht erreicht. Prüfe, ob die Domain auf diesen Server zeigt und eine Firewall Port 80 durchlässt.",
+      "tls": "Die Domain leitet auf HTTPS weiter und diese Verbindung ist fehlgeschlagen. Prüfe die Weiterleitung und den Server dahinter.",
+      "rateLimited": "Zu viele Versuche oder Zertifikate für diesen Namen in kurzer Zeit. Nach einer Weile lässt Let's Encrypt wieder mehr zu.",
+      "caa": "Ein CAA-Eintrag der Domain erlaubt Let's Encrypt nicht. Ergänze letsencrypt.org oder entferne den Eintrag.",
+      "rejected": "Let's Encrypt stellt für diesen Namen keine Zertifikate aus.",
+      "txt": "Der TXT-Eintrag der DNS-Prüfung ist nicht rechtzeitig aufgetaucht. Prüfe das DNS-Konto und ob die Zone stimmt.",
+      "unreachable": "Dieser Server hat Let's Encrypt nicht erreicht. Prüfe seine ausgehende Verbindung.",
+      "other": "Mehr steht in der technischen Meldung."
+    },
+    "someServer": "den Server"
   }
 }

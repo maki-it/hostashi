@@ -79,5 +79,40 @@
     "encrypted": "The key is protected by a passphrase. Remove it first (openssl pkey -in key.pem -out plain.pem).",
     "keyPEM": "Paste the private key in PEM form, starting with -----BEGIN PRIVATE KEY-----.",
     "keySize": "The key is too large (at most 16 KiB)."
+  },
+  "problem": {
+    "title": "The last certificate attempt failed: {{summary}}",
+    "retry": "Hostashi tries again within an hour.",
+    "raw": "Technical message",
+    "copy": "Copy the technical message",
+    "more_one": "{{count}} more name had a problem too.",
+    "more_other": "{{count}} more names had a problem too.",
+    "short": {
+      "elsewhere": "the domain points to another server",
+      "notFound": "check file not found",
+      "dns": "no DNS record",
+      "connection": "no connection on port 80",
+      "tls": "the redirect to HTTPS failed",
+      "rateLimited": "Let's Encrypt rate limit reached",
+      "caa": "a CAA record forbids Let's Encrypt",
+      "rejected": "Let's Encrypt refuses this name",
+      "txt": "TXT record not found (DNS check)",
+      "unreachable": "Let's Encrypt could not be reached",
+      "other": "no certificate was issued"
+    },
+    "hint": {
+      "elsewhere": "Let's Encrypt asked {{ip}} for {{domain}} and got its answer from {{host}}, another server. Point the A and AAAA records of {{domain}} to this server.",
+      "notFound": "Let's Encrypt asked {{ip}} for {{domain}} and did not find the check file there. Check that the domain points to this server and that no proxy or redirect in front of it catches the request.",
+      "dns": "{{domain}} has no A or AAAA record. Add one that points to this server.",
+      "connection": "Let's Encrypt could not reach {{ip}} on port 80. Check that the domain points to this server and that a firewall lets port 80 through.",
+      "tls": "The domain redirects to HTTPS and that connection failed. Check the redirect and the server behind it.",
+      "rateLimited": "Too many attempts or certificates for this name in a short time. Let's Encrypt allows more after a while.",
+      "caa": "A CAA record of the domain does not allow Let's Encrypt. Add letsencrypt.org to it or remove it.",
+      "rejected": "Let's Encrypt does not issue certificates for this name.",
+      "txt": "The TXT record of the DNS check did not show up in time. Check the DNS account and that the zone is the right one.",
+      "unreachable": "This server could not reach Let's Encrypt. Check its outbound connection.",
+      "other": "The technical message says more."
+    },
+    "someServer": "the server"
   }
 }

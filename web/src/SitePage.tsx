@@ -3,6 +3,7 @@
 import { ArrowSquareOut, MapPinPlus } from "@phosphor-icons/react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { CertErrorNotice } from "./CertError";
 import { formatDate } from "./format";
 import { backupMessage, listDeleted, markRemoval, siteSnapshots } from "./backups";
 import { CertificateCard } from "./Certificate";
@@ -298,9 +299,7 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
       </div>
       {error && <Notice tone="err" title={error} />}
       {site.tls.enabled && !site.tls.active && site.tls.error && (
-        <Notice tone="err" title={t("sites.page.certFailed")}>
-          {t("sites.page.certFailedText", { error: site.tls.error })}
-        </Notice>
+        <CertErrorNotice error={site.tls.error} domain={site.tls.domains[0] ?? ""} />
       )}
       {ready ? (
         <SitePanel site={site.name} groups={groups} active={active} onTab={onTab}>

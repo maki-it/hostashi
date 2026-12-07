@@ -181,10 +181,10 @@ describe("StatusTiles", () => {
 
   it("marks a certificate that failed", () => {
     routes();
-    render(<StatusTiles site={{ ...blog, tls: { ...blog.tls, active: false, error: "no DNS record" } }} groups={groupsForSite(blog)} admin={false} />);
+    render(<StatusTiles site={{ ...blog, tls: { ...blog.tls, active: false, error: "acme: resolver: one or more domains had a problem: [blog.example: invalid authorization: acme: error: 400 :: urn:ietf:params:acme:error:dns :: DNS problem: NXDOMAIN looking up A for blog.example - check that a DNS record exists for this domain]" } }} groups={groupsForSite(blog)} admin={false} />);
     const https = screen.getByRole("link", { name: /HTTPS/ });
     expect(https).toHaveTextContent("Certificate failed");
-    expect(https).toHaveTextContent("no DNS record");
+    expect(https).toHaveTextContent("No DNS record");
     expect(https).toHaveAttribute("data-tone", "err");
   });
 });

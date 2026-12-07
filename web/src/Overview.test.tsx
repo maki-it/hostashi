@@ -25,7 +25,7 @@ const site = (name: string, extra: Partial<Site> = {}): Site => ({
   updatedAt: "2026-11-19T08:00:00Z",
   ...extra,
 });
-const broken = site("wiki", { tls: { enabled: true, active: false, hsts: false, domains: [], notAfter: null, error: "no DNS record" } });
+const broken = site("wiki", { tls: { enabled: true, active: false, hsts: false, domains: [], notAfter: null, error: "acme: resolver: one or more domains had a problem: [wiki.example: invalid authorization: acme: error: 400 :: urn:ietf:params:acme:error:dns :: DNS problem: NXDOMAIN looking up A for wiki.example - check that a DNS record exists for this domain]" } });
 const doctor: DoctorReport = {
   status: "fail",
   checkedAt: "2026-11-20T09:30:00Z",
@@ -76,7 +76,7 @@ describe("attention", () => {
     const items = attention({ sites: [site("shop"), broken] });
     expect(items).toHaveLength(1);
     expect(items[0]!.href).toBe("#/sites/wiki/domains");
-    expect(items[0]!.detail).toBe("no DNS record");
+    expect(items[0]!.detail).toBe("No DNS record");
   });
 });
 

@@ -3,6 +3,7 @@
 import { ArrowRight } from "@phosphor-icons/react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { certErrorSummary } from "./CertError";
 import type { User } from "./auth";
 import { daysLeft } from "./certs";
 import { ServerDashboard } from "./Dashboard";
@@ -107,7 +108,7 @@ export function attention(d: Data): Item[] {
         tone: "err",
         word: failed,
         title: t("overview.attention.siteNoCert", { site: s.name }),
-        detail: s.tls.error,
+        detail: certErrorSummary(t, s.tls.error),
         href: formatHash({ page: "sites", site: { name: s.name, tab: "domains" } }),
         link: t("overview.attention.openDomains"),
       });
@@ -185,7 +186,7 @@ export function attention(d: Data): Item[] {
       tone: "err",
       word: failed,
       title: t("overview.attention.parkedNoCert", { domain: p.domain }),
-      detail: p.tls.error,
+      detail: certErrorSummary(t, p.tls.error, p.domain),
       href: formatHash({ page: "parked", query: new URLSearchParams({ edit: p.domain }) }),
       link: "Open " + p.domain,
     });
