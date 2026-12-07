@@ -1,6 +1,6 @@
 # ADR-0095 Slowing down or blocking AI crawlers per site
 
-**Status:** Proposed. **Date drafted:** 2026-12-07. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0005 (nginx), ADR-0017 (hardening rules, part 4), ADR-0021 (fail2ban), ADR-0029 (nginx snippets), ADR-0035 (roles), ADR-0046 (page cache), ADR-0059 (real client IP), ADR-0063 (resource usage per site), ADR-0069 (application profiles), ADR-0089 (scanner jail, rejected).
+**Status:** Accepted (Kim, 2026-12-07). **Date drafted:** 2026-12-07. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0005 (nginx), ADR-0017 (hardening rules, part 4), ADR-0021 (fail2ban), ADR-0029 (nginx snippets), ADR-0035 (roles), ADR-0046 (page cache), ADR-0059 (real client IP), ADR-0063 (resource usage per site), ADR-0069 (application profiles), ADR-0089 (scanner jail, rejected).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
