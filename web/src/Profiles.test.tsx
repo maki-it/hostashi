@@ -29,7 +29,7 @@ const agency: Profile = {
   builtin: false,
 };
 const list = (profiles: Profile[]) => ({
-  "GET /api/v1/profiles": { body: { profiles, configFileSuffixes: [".sql"], limitPerMinute: 12, limitBurst: 10, maxPaths: 20 } },
+  "GET /api/v1/profiles": { body: { profiles, configFileSuffixes: [".sql"], limitPerMinute: 12, limitBurst: 10, maxPaths: 20, aiCrawlerAgents: ["GPTBot", "ClaudeBot"], aiCrawlerPerMinute: 60, aiCrawlerBurst: 10 } },
 });
 
 function Harness({ initial = "" }: { initial?: string }) {

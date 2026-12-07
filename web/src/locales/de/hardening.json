@@ -30,5 +30,17 @@
     "hint": "Nur zum Lesen, mit Profil und Regeln von oben im aktuellen Stand, gespeichert oder nicht. Pfade unter <code>/placeholder</code> stehen für die des Servers; Passwort-Hashes werden nie gezeigt.",
     "label": "Server-Block",
     "loading": "Wird geladen…"
+  },
+  "ai": {
+    "title": "KI-Crawler",
+    "intro": "Bekannte KI-Crawler können eine Site mit sehr vielen Anfragen belasten, etwa wenn sie jede Kombination einer Suche durchprobieren. Normale Besucher und Suchmaschinen wie Google sind nie betroffen.",
+    "off": "Wie alle anderen behandeln",
+    "offHint": "Keine eigene Regel.",
+    "limit": "Bremsen",
+    "limitHint": "Alle KI-Crawler zusammen höchstens {{perMinute}} Anfragen pro Minute, {{burst}} weitere auf einmal; danach 429. Antworten in KI-Suchen bleiben möglich.",
+    "block": "Sperren",
+    "blockHint": "KI-Crawler bekommen 403. Die Site taucht dann auch nicht mehr in den KI-Suchen dieser Anbieter auf.",
+    "agents": "Erkannt am User-Agent:",
+    "limits": "robots.txt bleibt immer erreichbar. Crawler, die sich als Browser ausgeben, erkennt diese Regel nicht."
   }
 }

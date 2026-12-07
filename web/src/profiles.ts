@@ -13,7 +13,12 @@ export type WebHardening = {
   denyFiles?: string[];
   limitFiles?: string[];
   denyExtensions?: string[];
+  aiCrawlers?: AICrawlers;
 };
+
+// AICrawlers is what nginx does with known AI crawlers (ADR-0095): "" lets
+// them through like everyone, "limit" slows them down, "block" refuses them.
+export type AICrawlers = "" | "limit" | "block";
 
 export type Profile = {
   name: string;
@@ -34,6 +39,9 @@ export type ProfileChoices = {
   limitPerMinute: number;
   limitBurst: number;
   maxPaths: number;
+  aiCrawlerAgents: string[];
+  aiCrawlerPerMinute: number;
+  aiCrawlerBurst: number;
 };
 
 export type SiteProfileView = {
@@ -74,6 +82,7 @@ export type HardeningForm = {
   denyFiles: string;
   limitFiles: string;
   denyExtensions: string;
+  aiCrawlers: AICrawlers;
 };
 
 const join = (l?: string[]) => (l ?? []).join("\n");
@@ -86,6 +95,7 @@ export function toHardeningForm(h: WebHardening): HardeningForm {
     denyFiles: join(h.denyFiles),
     limitFiles: join(h.limitFiles),
     denyExtensions: join(h.denyExtensions),
+    aiCrawlers: h.aiCrawlers ?? "",
   };
 }
 
@@ -129,6 +139,7 @@ export function fromHardeningForm(f: HardeningForm, php: boolean): WebHardening 
   }
   const endings = parseEndings(f.denyExtensions);
   if (endings.length > 0) h.denyExtensions = endings;
+  if (f.aiCrawlers !== "") h.aiCrawlers = f.aiCrawlers;
   return h;
 }
 

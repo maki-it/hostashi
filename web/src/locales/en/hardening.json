@@ -30,5 +30,17 @@
     "hint": "Read only, with the profile and rules above as they are now, saved or not. Paths below <code>/placeholder</code> stand for the server's own; password hashes are never shown.",
     "label": "Server block",
     "loading": "Loading…"
+  },
+  "ai": {
+    "title": "AI crawlers",
+    "intro": "Known AI crawlers can load a site with a great many requests, for example when they try every combination of a search. Ordinary visitors and search engines such as Google are never affected.",
+    "off": "Treat like everyone else",
+    "offHint": "No rule of their own.",
+    "limit": "Slow down",
+    "limitHint": "All AI crawlers together get at most {{perMinute}} requests per minute, {{burst}} more at once; 429 after that. Answers in AI search stay possible.",
+    "block": "Block",
+    "blockHint": "AI crawlers get 403. The site then also drops out of these vendors' AI search.",
+    "agents": "Recognized by their User-Agent:",
+    "limits": "robots.txt always stays reachable. Crawlers that pose as a browser are not caught by this rule."
   }
 }

@@ -27,12 +27,18 @@ type profilesJSON struct {
 	LimitPerMinute int `json:"limitPerMinute"`
 	LimitBurst     int `json:"limitBurst"`
 	MaxPaths       int `json:"maxPaths"`
+	// AICrawlerAgents are the crawlers the aiCrawlers rule acts on, and
+	// AICrawlerPerMinute and AICrawlerBurst its rate limit (ADR-0095).
+	AICrawlerAgents    []string `json:"aiCrawlerAgents"`
+	AICrawlerPerMinute int      `json:"aiCrawlerPerMinute"`
+	AICrawlerBurst     int      `json:"aiCrawlerBurst"`
 }
 
 func newProfilesJSON(ps []profile.Profile) profilesJSON {
 	return profilesJSON{
 		Profiles: ps, ConfigFileSuffixes: agentapi.ConfigFileSuffixes,
 		LimitPerMinute: agentapi.LimitRate, LimitBurst: agentapi.LimitBurst, MaxPaths: agentapi.MaxHardeningPaths,
+		AICrawlerAgents: agentapi.AICrawlerAgents, AICrawlerPerMinute: agentapi.AICrawlerRate, AICrawlerBurst: agentapi.AICrawlerBurst,
 	}
 }
 

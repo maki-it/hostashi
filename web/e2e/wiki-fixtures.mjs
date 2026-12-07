@@ -588,6 +588,9 @@ const allProfiles = {
   limitPerMinute: 12,
   limitBurst: 10,
   maxPaths: 20,
+  aiCrawlerAgents: ["GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-User", "Claude-SearchBot", "anthropic-ai", "PerplexityBot", "Perplexity-User", "CCBot", "Bytespider", "Amazonbot", "meta-externalagent", "meta-externalfetcher", "cohere-ai", "Diffbot", "DuckAssistBot", "MistralAI-User", "YouBot"],
+  aiCrawlerPerMinute: 60,
+  aiCrawlerBurst: 10,
 };
 const profileChoices = {
   profiles: profileList.filter((p) => p.type === "php"),
@@ -595,6 +598,9 @@ const profileChoices = {
   limitPerMinute: 12,
   limitBurst: 10,
   maxPaths: 20,
+  aiCrawlerAgents: ["GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-User", "Claude-SearchBot", "anthropic-ai", "PerplexityBot", "Perplexity-User", "CCBot", "Bytespider", "Amazonbot", "meta-externalagent", "meta-externalfetcher", "cohere-ai", "Diffbot", "DuckAssistBot", "MistralAI-User", "YouBot"],
+  aiCrawlerPerMinute: 60,
+  aiCrawlerBurst: 10,
 };
 
 // Cron jobs of blog: WP-Cron every 5 minutes and a nightly export that
@@ -837,7 +843,7 @@ const routes = [
   })],
   ["GET", /^\/sites\/[^/]+\/profile$/, () => ({
     profile: "wordpress",
-    hardening: { configFiles: true, noPhpDirs: ["wp-content/uploads"], denyFiles: ["readme.html"], limitFiles: ["wp-login.php"], denyExtensions: [".sh", ".zip"] },
+    hardening: { configFiles: true, noPhpDirs: ["wp-content/uploads"], denyFiles: ["readme.html"], limitFiles: ["wp-login.php"], denyExtensions: [".sh", ".zip"], aiCrawlers: "limit" },
     defaults: profileList[2].hardening,
     changed: true,
     choices: profileChoices,

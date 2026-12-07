@@ -348,7 +348,7 @@ describe("Sites", () => {
     const calls = mockFetch({
       ...php,
       "GET /api/v1/sites": { body: { sites: [] } },
-      "GET /api/v1/profiles": { body: { profiles, configFileSuffixes: [], limitPerMinute: 12, limitBurst: 10, maxPaths: 20 } },
+      "GET /api/v1/profiles": { body: { profiles, configFileSuffixes: [], limitPerMinute: 12, limitBurst: 10, maxPaths: 20, aiCrawlerAgents: ["GPTBot", "ClaudeBot"], aiCrawlerPerMinute: 60, aiCrawlerBurst: 10 } },
       "POST /api/v1/sites": { status: 201, body: { ...blog, tls: noTLS } },
     });
     render(<ListHarness initial="new=1" />);
@@ -387,7 +387,7 @@ describe("Sites", () => {
     const calls = mockFetch({
       ...php,
       "GET /api/v1/sites": { body: { sites: [] } },
-      "GET /api/v1/profiles": { body: { profiles, configFileSuffixes: [], limitPerMinute: 12, limitBurst: 10, maxPaths: 20 } },
+      "GET /api/v1/profiles": { body: { profiles, configFileSuffixes: [], limitPerMinute: 12, limitBurst: 10, maxPaths: 20, aiCrawlerAgents: ["GPTBot", "ClaudeBot"], aiCrawlerPerMinute: 60, aiCrawlerBurst: 10 } },
       "POST /api/v1/sites": { status: 201, body: { ...blog, php: "", tls: noTLS } },
     });
     render(<ListHarness initial="new=1" />);

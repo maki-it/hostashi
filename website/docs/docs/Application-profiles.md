@@ -70,6 +70,25 @@ Blocked file endings start with a dot and hold lowercase letters, digits and dot
 
 Hidden files and folders such as `.git`, `.env` or `.htaccess` are always blocked with 404, whatever the profile. `/.well-known` stays open, so Let's Encrypt and other checks keep working.
 
+## AI crawlers
+
+AI crawlers can load a site with a great many requests, for example when they try every combination of a search form or a filter list. Each of those pages runs PHP, and the [page cache](Page-cache.md) doesn't help because every combination is a new address. **AI crawlers** in the hardening card chooses what nginx does with them:
+
+| Choice | What nginx does |
+|--------|-----------------|
+| **Treat like everyone else** (default) | nothing of its own |
+| **Slow down** | all AI crawlers together get at most 60 requests per minute to the site, 10 more at once, then 429; answers in AI search stay possible |
+| **Block** | 403 for AI crawlers; the site then also drops out of these vendors' AI search |
+
+Hostashi recognizes them by the name in their User-Agent: `GPTBot`, `OAI-SearchBot`, `ChatGPT-User`, `ClaudeBot`, `Claude-User`, `Claude-SearchBot`, `anthropic-ai`, `PerplexityBot`, `Perplexity-User`, `CCBot`, `Bytespider`, `Amazonbot`, `meta-externalagent`, `meta-externalfetcher`, `cohere-ai`, `Diffbot`, `DuckAssistBot`, `MistralAI-User` and `YouBot`. The list comes with Hostashi and is updated with its releases. Ordinary visitors and search engines such as Googlebot or Bingbot are never affected.
+
+- `robots.txt` and Let's Encrypt challenges always stay reachable, so crawlers can still read the site's own rules.
+- Crawlers that pose as a browser are not caught. Against those, use a CDN or the [firewall](Firewall.md).
+- The choice is part of the profile's rules: own profiles can set it (`aiCrawlers: limit` or `block` in YAML), and the site's user may change it for their own site.
+- It applies to static and PHP sites. Reverse proxy and app sites have no hardening rules.
+
+If the site has its own `robots.txt`, a `Disallow` for search and filter addresses is the polite way as well, but crawlers only read it again after a while, and not every crawler honours it.
+
 ## Own profiles
 
 Admins can make their own profiles, for example a WordPress profile that also blocks `readme.html`, or a static profile that serves `htdocs/dist`. An own profile has the same values as a built-in one and no nginx text.
