@@ -47,6 +47,20 @@ Unter den Diagrammen teilt die Karte **Speicheraufteilung** den Arbeitsspeicher 
 
 PHP startet seine Worker, wenn Anfragen kommen, und stoppt sie nach 10 Sekunden ohne Anfrage. Die Worker einer langsamen Seite erscheinen, während sie lädt. Gelistet werden die 100 größten Prozesse.
 
+## Speicher pro Request
+
+Bei PHP-Sites zeigt die Karte **Speicher pro Request** darunter, welche Requests in der letzten Stunde oder den letzten 24 Stunden den meisten Speicher gebraucht haben. So findest du eine Seite, einen Export oder eine Admin-Ansicht, die nah an das PHP-Speicherlimit kommt.
+
+![Die Karte „Speicher pro Request“ einer Site](images/site-php-requests.png)
+
+- Die Zeile oben zählt die PHP-Requests im Zeitraum und nennt Median und höchsten Spitzenspeicher, daneben das `memory_limit` der Site aus den [PHP-Einstellungen](PHP-settings.md).
+- Die Tabelle listet die 50 Requests mit dem höchsten Spitzenspeicher: Methode und Pfad, Status, Spitzenspeicher mit Balken im Verhältnis zu `memory_limit`, Dauer, CPU und wann er endete. Requests ab 80 % des Limits sind als **nahe am Limit** markiert.
+- **Spitzenspeicher** ist, was PHP für den Request selbst angefordert hat, also der Wert, den `memory_limit` zählt. OPcache und geteilter Speicher stecken nicht darin; sie stehen in der **Speicheraufteilung**.
+- Ein Request erscheint, sobald er fertig ist. Ein Request, der noch läuft, steht oben unter **Nach Prozess**; einer, den das Speicherlimit des Servers beendet hat, steht im PHP-Fehlerlog unter [Logs](Site-logs.md).
+- Requests, die der Seiten-Cache beantwortet, erreichen PHP nicht und werden nicht gezählt. Requests, die nicht über den Webserver der Site kommen, zeigen **nicht über den Webserver** statt eines Pfads.
+
+Die Pfade haben keinen Query-String, Tokens und Suchbegriffe bleiben also draußen. PHP-FPM schreibt pro Request eine Zeile nach `/var/log/hostashi/php/SITE/requests.log` (Zeit, Methode, Status, Dauer, Spitzenspeicher, CPU, Pfad; keine Adresse). Die Datei rotiert mit dem PHP-Fehlerlog und wird so lange aufbewahrt wie die anderen Logs. Die Karte liest höchstens die letzten 64 MiB davon, etwa 500.000 Requests; hatte eine stark besuchte Site in 24 Stunden mehr, sagt sie, dass die ältesten fehlen.
+
 ## Sites nach Auslastung {#sites-by-usage}
 
 Die **Übersicht** zeigt Admins unter der Serverlast die Karte **Sites nach Auslastung**. Jede Zeile ist eine Site im gewählten Zeitraum: durchschnittliche und höchste CPU, durchschnittlicher und höchster Arbeitsspeicher, Web-Traffic mit der Zahl der Anfragen und Platten-I/O.
@@ -63,5 +77,6 @@ Die letzte Stunde wird im Speicher gehalten; 5-Minuten-Durchschnitte bleiben 48 
 
 - `GET /api/v1/sites/NAME/usage?range=1h` (oder `24h`, `7d`, `30d`), Scope `sites:read`. `cpu` ist in Prozent eines Kerns; `cpus` sind die Kerne des Servers und `cores` die Kerne, die die Site nutzen darf.
 - `GET /api/v1/sites/NAME/memory`, Scope `sites:read`: die Aufteilung der **Speicheraufteilung**, alle Größen in Bytes. `processes`, `opcache`, `shared`, `cache` und `kernel` ergeben zusammen `inUse`; jede PHP-Unit in `units` hat `opcacheMax`; `processList` enthält die Prozesse.
+- `GET /api/v1/sites/NAME/php-requests?window=1h` (oder `24h`), Scope `sites:read`: **Speicher pro Request**. `count`, `medianBytes` und `maxBytes` für den Zeitraum, `top` mit den 50 schwersten Requests (`memoryBytes`, `durationMicros`, `cpuPercent`, `path`, `status`) und `memoryLimit`. Das MCP-Tool `get_site_php_requests` liefert dasselbe.
 - `GET /api/v1/usage/sites?range=24h&sort=cpu` (oder `memory`, `traffic`, `io`), Admins, Scope `services:read`.
 - [`/metrics`](Metrics.md) hat `hostashi_site_cpu_seconds_total`, `hostashi_site_memory_bytes`, `hostashi_site_tasks`, `hostashi_site_io_bytes_total`, `hostashi_site_http_bytes_total` und `hostashi_site_http_requests_total`, jeweils mit dem Label `site`.
