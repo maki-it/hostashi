@@ -103,7 +103,7 @@ func (r Reader) Read(site string, window time.Duration, now time.Time) (agentapi
 // lines at or after since to agg. It returns the time of the first line it
 // parsed (zero for none) and how many bytes it read.
 func readTail(path string, budget int64, since time.Time, agg *aggregate) (time.Time, int64, error) {
-	f, err := os.Open(path) //nolint:gosec // path is Dir, a checked site name and a constant
+	f, err := os.Open(path)
 	if err != nil {
 		return time.Time{}, 0, err
 	}
@@ -132,7 +132,7 @@ func readTail(path string, budget int64, since time.Time, agg *aggregate) (time.
 		agg.truncated = true
 
 		if err := skipLine(br); err != nil {
-			return time.Time{}, size - start, nil //nolint:nilerr // EOF: nothing after the fragment
+			return time.Time{}, size - start, nil
 		}
 	}
 
@@ -214,7 +214,7 @@ func (r raw) request() agentapi.PHPRequest {
 	out := r.req
 	out.Method = string(r.method)
 
-	if p := r.path; len(p) > 0 && !(len(p) == 1 && p[0] == '-') {
+	if p := r.path; len(p) > 0 && (len(p) != 1 || p[0] != '-') {
 		// "-": no nginx parameter, a request that did not come through a site.
 		out.Path = string(p[:min(len(p), MaxPath)])
 	}
@@ -236,6 +236,7 @@ func parseRaw(line []byte) (raw, bool) {
 	var f [6][]byte
 
 	rest := line
+
 	for i := range f {
 		var ok bool
 

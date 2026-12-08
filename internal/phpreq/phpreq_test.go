@@ -69,6 +69,7 @@ func TestReadTopAndWindow(t *testing.T) {
 	var b strings.Builder
 
 	b.WriteString(line(2*time.Hour, 900<<20, "/old")) // outside 1 h, inside 24 h
+
 	for i := range 120 {
 		b.WriteString(line(30*time.Minute, uint64(i+1)<<20, fmt.Sprintf("/p%d", i+1)))
 	}
