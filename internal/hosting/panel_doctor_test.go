@@ -8,6 +8,13 @@ import (
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/doctor"
+)
+
+// Failed attempts as lego reports them; the check says them in a few words.
+const (
+	panelNXDOMAIN  = "acme: resolver: one or more domains had a problem: [panel.example.com: invalid authorization: acme: error: 400 :: urn:ietf:params:acme:error:dns :: DNS problem: NXDOMAIN looking up A for panel.example.com - check that a DNS record exists for this domain]"
+	panelElsewhere = "acme: resolver: one or more domains had a problem: [panel.example.com: invalid authorization: acme: error: 403 :: urn:ietf:params:acme:error:unauthorized :: 198.51.100.13: Invalid response from http://other.example.net/.well-known/acme-challenge/abc: 404]"
 )
 
 func TestPanelTLSDoctor(t *testing.T) {
@@ -40,8 +47,9 @@ func TestPanelTLSDoctor(t *testing.T) {
 		{"soon", PanelTLS{NotAfter: days(20)}, agentapi.DoctorWarn, "(20 days)"},
 		{"very soon", PanelTLS{NotAfter: days(3)}, agentapi.DoctorFail, "(3 days)"},
 		{"expired", PanelTLS{NotAfter: now.Add(-time.Hour)}, agentapi.DoctorFail, "expired on 2026-11-25"},
-		{"renewal failed", PanelTLS{NotAfter: days(60), Error: "acme: NXDOMAIN\nmore"}, agentapi.DoctorWarn, "last renewal failed: acme: NXDOMAIN"},
-		{"never issued", PanelTLS{Error: "acme: timeout"}, agentapi.DoctorFail, "no certificate for panel.example.com: acme: timeout"},
+		{"renewal failed", PanelTLS{NotAfter: days(60), Error: panelNXDOMAIN}, agentapi.DoctorWarn, "last renewal failed: no DNS record"},
+		{"never issued", PanelTLS{Error: panelElsewhere}, agentapi.DoctorFail, "no certificate for panel.example.com: the domain points to another server (198.51.100.13)"},
+		{"unknown error", PanelTLS{Error: "agent: write certificate: disk full\nmore"}, agentapi.DoctorFail, "no certificate for panel.example.com: no certificate was issued"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := s.savePanelTLS(ctx, tc.tls); err != nil {
@@ -56,6 +64,10 @@ func TestPanelTLSDoctor(t *testing.T) {
 			c := got[0]
 			if c.ID != "panel.tls" || c.Site != "" || c.Status != tc.status || !strings.Contains(c.Summary, tc.want) || strings.Contains(c.Summary, "more") {
 				t.Fatalf("check %+v", c)
+			}
+
+			if de, _ := doctor.German(c); tc.tls.Error != "" && (strings.Contains(de, "acme") || !strings.Contains(de, "Zertifikat")) {
+				t.Fatalf("German summary %q", de)
 			}
 
 			if (c.Status == agentapi.DoctorOK) != (c.Hint == "") || (c.Hint != "" && !strings.Contains(c.Hint, "System")) {

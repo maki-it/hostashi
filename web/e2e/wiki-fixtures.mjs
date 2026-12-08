@@ -922,7 +922,7 @@ const routes = [
     checkedAt: day(0),
     counts: { ok: 3, warn: 1, fail: 0 },
     checks: [
-      { id: "panel.tls", status: "warn", summary: "certificate for panel.example.com valid until 2026-12-10 (17 days); the last renewal failed: acme: no DNS record for panel.example.com", hint: "See System → Panel certificate. Let's Encrypt needs the panel's host name to point at this server; an own certificate is never renewed automatically: upload a new one." },
+      { id: "panel.tls", status: "warn", summary: "certificate for panel.example.com valid until 2026-12-10 (17 days); the last renewal failed: no DNS record", hint: "See System → Panel certificate. Let's Encrypt needs the panel's host name to point at this server; an own certificate is never renewed automatically: upload a new one." },
       { id: "system.disk", status: "ok", summary: "31.2 GiB of 38.0 GiB free" },
       { id: "service.nginx", status: "ok", summary: "nginx is running" },
       { id: "site.tls", site: "blog", status: "ok", summary: "certificate valid until 2027-02-14 (81 days)" },
