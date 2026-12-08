@@ -191,6 +191,8 @@ func (p Problem) Short(german bool) string {
 		extra = []string{p.Status, p.IP}
 	case Elsewhere, Connection:
 		extra = []string{p.IP}
+	case DNS, TLS, RateLimited, CAA, Rejected, TXT, Unreachable, Other:
+		// The words say it all.
 	}
 
 	var tail []string
