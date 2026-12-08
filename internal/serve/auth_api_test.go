@@ -132,6 +132,7 @@ func newAPIWithAgent(t *testing.T, ag hosting.Agent) *apiEnv {
 	deps.Monitor = mon
 	deps.Usage = mon
 	deps.Memory = sa
+	deps.PHPRequests = sa
 	sys := newStubSystem()
 	deps.System = sys
 	deps.AuditLog = st

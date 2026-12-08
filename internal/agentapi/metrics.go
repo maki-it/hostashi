@@ -3,6 +3,8 @@
 package agentapi
 
 import (
+	"fmt"
+	"slices"
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentrpc"
@@ -181,3 +183,60 @@ type SiteMemoryResponse struct {
 // processes (/proc/<pid>/smaps_rollup), and the OPcache segment of each
 // PHP master (/proc/<pid>/maps and map_files, ADR-0090). It only reads.
 var SiteMemory = agentrpc.Op[SiteMemoryRequest, SiteMemoryResponse]{Name: "sites.memory"}
+
+// PHPRequestWindows are the time windows sites.php.requests reads, in
+// seconds (ADR-0096).
+var PHPRequestWindows = []int64{3600, 86400}
+
+// PHPRequestsRequest names the site and the window, in seconds, of the
+// requests to read.
+type PHPRequestsRequest struct {
+	Site          string `json:"site"`
+	WindowSeconds int64  `json:"windowSeconds"`
+}
+
+// Validate implements agentrpc's validation.
+func (r PHPRequestsRequest) Validate() error {
+	if err := ValidateSiteUser(r.Site); err != nil {
+		return err
+	}
+
+	if !slices.Contains(PHPRequestWindows, r.WindowSeconds) {
+		return fmt.Errorf("windowSeconds: must be one of %v", PHPRequestWindows)
+	}
+
+	return nil
+}
+
+// PHPRequest is one finished PHP request from the pool's request log. The
+// site's own code can write to that log, so the values are the site's
+// data, bounded by the agent.
+type PHPRequest struct {
+	At             time.Time `json:"at"`
+	Method         string    `json:"method"`
+	Path           string    `json:"path"` // without query string; "" when unknown
+	Status         int       `json:"status"`
+	DurationMicros uint64    `json:"durationMicros"`
+	MemoryBytes    uint64    `json:"memoryBytes"` // PHP's peak memory, what memory_limit counts
+	CPUPercent     float64   `json:"cpuPercent"`
+}
+
+// PHPRequestsResponse sums up the PHP requests of a site in a window and
+// lists the ones with the highest peak memory.
+type PHPRequestsResponse struct {
+	At            time.Time    `json:"at"`
+	WindowSeconds int64        `json:"windowSeconds"`
+	Count         int          `json:"count"`
+	MedianBytes   uint64       `json:"medianBytes"`
+	MaxBytes      uint64       `json:"maxBytes"`
+	Top           []PHPRequest `json:"top"`
+	// Skipped counts lines that did not parse.
+	Skipped int `json:"skipped"`
+	// Truncated is true when the log held more than one read takes; the
+	// oldest requests of the window are then missing.
+	Truncated bool `json:"truncated"`
+}
+
+// SitePHPRequests reads the request log of a site's PHP pool (ADR-0096).
+// It only reads.
+var SitePHPRequests = agentrpc.Op[PHPRequestsRequest, PHPRequestsResponse]{Name: "sites.php.requests"}
