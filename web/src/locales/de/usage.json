@@ -95,5 +95,28 @@
     "pid": "PID {{pid}}",
     "live": "aktualisiert alle 5 s",
     "endedHint": "Datei-Cache und geteilter Speicher, den beendete Prozesse hinterlassen haben, etwa Cronjobs, Deploys, ein Import oder ein gestoppter PHP-Pool. Der Kernel gibt ihn als Erstes frei, wenn Speicher knapp wird."
+  },
+  "req": {
+    "title": "Speicher pro Request",
+    "windowLabel": "Zeitraum",
+    "request": "Request",
+    "memory": "Spitzenspeicher",
+    "duration": "Dauer",
+    "cpu": "CPU",
+    "at": "Wann",
+    "status": "Status {{status}}",
+    "noPath": "nicht über den Webserver",
+    "nearLimit": "nahe am Limit",
+    "ofLimit": "{{percent}} % des Speicherlimits {{limit}}",
+    "summary1h_one": "{{countText}} PHP-Request in der letzten Stunde, Median {{median}}, höchster {{max}}",
+    "summary1h_other": "{{countText}} PHP-Requests in der letzten Stunde, Median {{median}}, höchster {{max}}",
+    "summary24h_one": "{{countText}} PHP-Request in den letzten 24 Stunden, Median {{median}}, höchster {{max}}",
+    "summary24h_other": "{{countText}} PHP-Requests in den letzten 24 Stunden, Median {{median}}, höchster {{max}}",
+    "limit": "· Speicherlimit {{limit}}",
+    "none1h": "In der letzten Stunde gab es keinen PHP-Request.",
+    "none24h": "In den letzten 24 Stunden gab es keinen PHP-Request.",
+    "hint": "Spitzenspeicher ist, was PHP für den Request selbst angefordert hat, also der Wert, den memory_limit zählt. OPcache und geteilter Speicher stehen in der Aufteilung oben. Ein Request erscheint, sobald er fertig ist; Requests, die der Seiten-Cache beantwortet, erreichen PHP nicht.",
+    "topOnly": "Aufgelistet sind nur die {{count}} Requests mit dem meisten Speicher.",
+    "truncated": "Die Site hatte mehr Requests, als ein Lesevorgang erfasst. Die ältesten dieses Zeitraums fehlen daher."
   }
 }

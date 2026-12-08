@@ -128,3 +128,35 @@ export type SiteMemory = MemoryParts & {
 };
 
 export const getSiteMemory = (site: string) => request<SiteMemory>("GET", `/sites/${encodeURIComponent(site)}/memory`);
+
+// PHPRequest is one finished PHP request from the site's request log
+// (ADR-0096). memoryBytes is PHP's peak memory, what memory_limit counts;
+// OPcache and shared memory are not in it.
+export type PHPRequest = {
+  at: string;
+  method: string;
+  path: string; // without query string; "" when the request did not come through the site's web server
+  status: number;
+  durationMicros: number;
+  memoryBytes: number;
+  cpuPercent: number;
+};
+
+export type PHPRequestWindow = "1h" | "24h";
+export const phpRequestWindows: PHPRequestWindow[] = ["1h", "24h"];
+
+export type SitePHPRequests = {
+  site: string;
+  at: string;
+  windowSeconds: number;
+  count: number;
+  medianBytes: number;
+  maxBytes: number;
+  top: PHPRequest[]; // the heaviest first, at most 50
+  skipped: number; // log lines that did not parse
+  truncated: boolean; // the log held more than one read takes
+  memoryLimit: number; // the site's memory_limit from the panel, in bytes
+};
+
+export const getSitePHPRequests = (site: string, window: PHPRequestWindow) =>
+  request<SitePHPRequests>("GET", `/sites/${encodeURIComponent(site)}/php-requests?window=${window}`);
