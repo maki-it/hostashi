@@ -208,4 +208,20 @@ describe("PanelCertificate", () => {
     expect(card.getByRole("button", { name: "Upload certificate" })).toBeInTheDocument();
     expect(card.queryByRole("button", { name: /Delete/ })).toBeNull();
   });
+
+  it("explains a failed attempt for the panel address", async () => {
+    const raw =
+      "acme: resolver: one or more domains had a problem: [panel.example.com: invalid authorization: acme: error: 400 :: urn:ietf:params:acme:error:dns :: DNS problem: NXDOMAIN looking up A for panel.example.com - check that a DNS record exists for this domain]";
+    mockFetch({
+      "GET /api/v1/panel/tls": {
+        body: { enabled: true, domain: "panel.example.com", active: false, domains: [], notAfter: null, error: raw, source: "letsencrypt", certSource: "", trusted: true, renewPending: false },
+      },
+      "GET /api/v1/panel/tls/certificate": { body: { certificate: null } },
+    });
+    render(<PanelCertificate />);
+    const card = within(await screen.findByRole("region", { name: "Panel certificate (panel.example.com)" }));
+    expect(card.getByRole("alert")).toHaveTextContent("The last certificate attempt failed: no DNS record");
+    expect(card.getByRole("alert")).toHaveTextContent("panel.example.com has no A or AAAA record.");
+    expect(card.getByText(raw).closest("details")).not.toHaveAttribute("open");
+  });
 });

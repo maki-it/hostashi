@@ -64,7 +64,7 @@ Shown when the panel has its own host name (see [Install](Install.md)). It works
 
 ![The panel certificate and the real IP setting on the System page](images/system-panel.png)
 
-The **Health** page warns about the certificate as **Panel certificate**: 21 days before it expires, as a failure 7 days before, and when getting or renewing it failed. The row links back to this page. Admins also get an email (see [Email notifications](Email-notifications.md)).
+The **Health** page warns about the certificate as **Panel certificate**: 21 days before it expires, as a failure 7 days before, and when getting or renewing it failed. It names the reason in a few words, such as "no DNS record". The row links back to this page, where the card says what to do and shows the full message of Let's Encrypt under **Technical message**. Admins also get an email (see [Email notifications](Email-notifications.md)).
 
 ![A warning about the panel certificate on the Health page](images/health-panel-tls.png)
 

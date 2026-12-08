@@ -65,7 +65,7 @@ Erscheint, wenn das Panel einen eigenen Hostnamen hat (siehe [Installation](Inst
 
 ![Das Panel-Zertifikat und die Einstellung zur echten IP auf der Seite „System“](images/system-panel.png)
 
-Die Seite **Zustand** warnt vor dem Zertifikat als **Panel-Zertifikat**: 21 Tage vor Ablauf, als Fehler 7 Tage vorher und wenn das Holen oder Erneuern fehlgeschlagen ist. Die Zeile verlinkt zurück auf diese Seite. Admins bekommen außerdem eine E-Mail (siehe [E-Mail-Benachrichtigungen](Email-notifications.md)).
+Die Seite **Zustand** warnt vor dem Zertifikat als **Panel-Zertifikat**: 21 Tage vor Ablauf, als Fehler 7 Tage vorher und wenn das Holen oder Erneuern fehlgeschlagen ist. Sie nennt den Grund in wenigen Worten, etwa „kein DNS-Eintrag“. Die Zeile verlinkt zurück auf diese Seite; dort sagt die Karte, was zu tun ist, und zeigt unter **Technische Meldung** die vollständige Meldung von Let's Encrypt. Admins bekommen außerdem eine E-Mail (siehe [E-Mail-Benachrichtigungen](Email-notifications.md)).
 
 ![Eine Warnung zum Panel-Zertifikat auf der Seite „Zustand“](images/health-panel-tls.png)
 

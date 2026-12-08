@@ -22,6 +22,7 @@ import {
   type CertState,
   type CertUpload,
 } from "./certs";
+import { CertErrorNotice } from "./CertError";
 import { formatHash } from "./routes";
 import { siteMessage } from "./sites";
 import { Badge, Button, Card, CopyButton, CopyValue, Field, IconButton, Notice } from "./ui";
@@ -42,6 +43,8 @@ type Props = {
    * admins. Left out for parked domains, which use HTTP only.
    */
   challenge?: { editable: boolean };
+  /** The last failed attempt, shown at the top of the card (the panel's own address). */
+  failure?: { error: string; domain: string; tone: "err" | "warn" };
   onChange: () => Promise<void>;
 };
 type Mode = "" | "upload" | "csr" | "delete";
@@ -55,7 +58,7 @@ const emptyUpload: CertUpload = { certificate: "", chain: "", key: "", allowUntr
 // CertificateCard shows the live certificate of a site, a parked domain or
 // the panel and its actions (ADR-0039): renew now, upload an own
 // certificate, create a CSR, delete.
-export function CertificateCard({ base, name, tls, deletable = true, offHint, title, challenge, onChange }: Props) {
+export function CertificateCard({ base, name, tls, deletable = true, offHint, title, challenge, failure, onChange }: Props) {
   const { t } = useTranslation();
   const [info, setInfo] = useState<CertInfo | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -152,6 +155,7 @@ export function CertificateCard({ base, name, tls, deletable = true, offHint, ti
       }
     >
       <div className="ui-stack">
+        {failure && <CertErrorNotice error={failure.error} domain={failure.domain} tone={failure.tone} />}
         <fieldset className="ui-fieldset ui-stack-tight">
           <legend>{t("certificate.source.legend")}</legend>
           <label className="ui-check">
@@ -431,6 +435,7 @@ export function PanelCertificate() {
       tls={{ ...tls, enabled: true }}
       deletable={false}
       challenge={{ editable: true }}
+      {...(tls.error && { failure: { error: tls.error, domain: tls.domain, tone: tls.notAfter ? "warn" : "err" } })}
       onChange={load}
     />
   );

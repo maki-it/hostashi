@@ -6,9 +6,9 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"strings"
 	"time"
 
+	"github.com/maki-it/hostashi/internal/acmeerr"
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/doctor"
 )
@@ -44,7 +44,10 @@ func panelTLSCheck(p PanelTLS, now time.Time) agentapi.DoctorCheck {
 	const hint = "paneltls.hint"
 
 	if p.NotAfter.IsZero() {
-		return doctor.New(agentapi.DoctorFail, id, "paneltls.none", hint, doctor.P{"domain": p.Domain, "error": firstErrLine(p.Error)})
+		params := doctor.P{"domain": p.Domain}
+		addCertError(params, p.Error)
+
+		return doctor.New(agentapi.DoctorFail, id, "paneltls.none", hint, params)
 	}
 
 	left := p.NotAfter.Sub(now)
@@ -59,7 +62,7 @@ func panelTLSCheck(p PanelTLS, now time.Time) agentapi.DoctorCheck {
 	case days < doctor.CertWarnDays:
 		return doctor.New(agentapi.DoctorWarn, id, "paneltls.valid", hint, params)
 	case p.Error != "":
-		params["error"] = firstErrLine(p.Error)
+		addCertError(params, p.Error)
 
 		return doctor.New(agentapi.DoctorWarn, id, "paneltls.renewfail", hint, params)
 	}
@@ -67,8 +70,10 @@ func panelTLSCheck(p PanelTLS, now time.Time) agentapi.DoctorCheck {
 	return doctor.New(agentapi.DoctorOK, id, "paneltls.valid", "", params)
 }
 
-func firstErrLine(s string) string {
-	s, _, _ = strings.Cut(strings.TrimSpace(s), "\n")
-
-	return s
+// addCertError puts the reason of a failed attempt into params, in a few
+// words and in both languages; System → Panel certificate shows the whole
+// message of Let's Encrypt.
+func addCertError(params doctor.P, raw string) {
+	p := acmeerr.Explain(raw)
+	params["error"], params["error@de"] = p.Short(false), p.Short(true)
 }
