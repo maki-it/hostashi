@@ -2,7 +2,7 @@
 tags:
   - Monitoring
   - Leistung
-source_hash: ba754ed1df78
+source_hash: 508cd6401a1e
 ---
 
 # Site-Nutzung
@@ -47,7 +47,7 @@ Unter den Diagrammen teilt die Karte **Speicheraufteilung** den Arbeitsspeicher 
 
 PHP startet seine Worker, wenn Anfragen kommen, und stoppt sie nach 10 Sekunden ohne Anfrage. Die Worker einer langsamen Seite erscheinen, während sie lädt. Gelistet werden die 100 größten Prozesse.
 
-## Speicher pro Request
+## Speicher pro Request {#memory-per-request}
 
 Bei PHP-Sites zeigt die Karte **Speicher pro Request** darunter, welche Requests in der letzten Stunde oder den letzten 24 Stunden den meisten Speicher gebraucht haben. So findest du eine Seite, einen Export oder eine Admin-Ansicht, die nah an das PHP-Speicherlimit kommt.
 
