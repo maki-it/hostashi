@@ -1925,6 +1925,13 @@ html:has(.ui-files) {
   border-radius: 2px;
   background: var(--series-1);
 }
+.ui-usage-bar-warn > span {
+  background: var(--warn);
+}
+/* The method and path of a PHP request (ADR-0096): long paths wrap. */
+.ui-req-path code {
+  overflow-wrap: anywhere;
+}
 /* A site's memory split into its parts (Usage tab). Processes and shared
    memory use the chart series; the file cache is hatched, as the kernel can
    free it, and kernel memory is neutral. */

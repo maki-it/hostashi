@@ -51,6 +51,7 @@ import (
 	"github.com/maki-it/hostashi/internal/php"
 	"github.com/maki-it/hostashi/internal/phpctl"
 	"github.com/maki-it/hostashi/internal/phpinstall"
+	"github.com/maki-it/hostashi/internal/phpreq"
 	"github.com/maki-it/hostashi/internal/purgeunit"
 	"github.com/maki-it/hostashi/internal/pythoninstall"
 	"github.com/maki-it/hostashi/internal/resticctl"
@@ -395,12 +396,17 @@ func NewServer(cfg Config, serveUID uint32) *agentrpc.Server {
 			root = sitestats.DefaultCgroupRoot
 		}
 
-		var traffic *sitetraffic.Counter
+		var (
+			traffic  *sitetraffic.Counter
+			requests *phpreq.Reader
+		)
+
 		if cfg.Logs != nil {
 			traffic = &sitetraffic.Counter{Dir: cfg.Logs.SiteLogDir, Open: cfg.Logs.OpenFile}
+			requests = &phpreq.Reader{Dir: cfg.Logs.PHPLogDir}
 		}
 
-		(&statsOps{h: h, disk: disk, cgroupRoot: root, traffic: traffic}).register(s)
+		(&statsOps{h: h, disk: disk, cgroupRoot: root, traffic: traffic, requests: requests}).register(s)
 	}
 
 	toolLog := cfg.Log

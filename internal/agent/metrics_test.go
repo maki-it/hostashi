@@ -14,6 +14,7 @@ import (
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/php"
+	"github.com/maki-it/hostashi/internal/sitelogs"
 	"github.com/maki-it/hostashi/internal/sitestats"
 )
 
@@ -176,5 +177,49 @@ func TestSiteMemory(t *testing.T) {
 
 	if _, err := agentapi.SiteMemory.Call(ctx, c, agentapi.SiteMemoryRequest{Site: "../etc"}); !errors.As(err, &ae) || ae.Code != agentrpc.CodeInvalidArgument {
 		t.Fatalf("bad name: %v", err)
+	}
+}
+
+func TestSitePHPRequests(t *testing.T) {
+	dir := t.TempDir()
+	logs := &sitelogs.Reader{SiteLogDir: filepath.Join(dir, "nginx"), PHPLogDir: filepath.Join(dir, "php")}
+
+	c, _ := startSiteAgentCfg(t, Config{Disk: &sitestats.DiskCache{}, CgroupRoot: t.TempDir(), Logs: logs})
+	ctx := context.Background()
+
+	if _, err := agentapi.SiteCreate.Call(ctx, c, agentapi.SiteCreateRequest{User: "shop"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// No log yet: an empty answer.
+	res, err := agentapi.SitePHPRequests.Call(ctx, c, agentapi.PHPRequestsRequest{Site: "shop", WindowSeconds: 3600})
+	if err != nil || res.Count != 0 {
+		t.Fatalf("no log: %+v %v", res, err)
+	}
+
+	if err := os.MkdirAll(filepath.Join(dir, "php", "shop"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	line := strconv.FormatInt(time.Now().Add(-time.Minute).Unix(), 10) + " GET 200 1500 73400320 10.00 /export\n"
+	if err := os.WriteFile(filepath.Join(dir, "php", "shop", "requests.log"), []byte(line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err = agentapi.SitePHPRequests.Call(ctx, c, agentapi.PHPRequestsRequest{Site: "shop", WindowSeconds: 3600})
+	if err != nil || res.Count != 1 || len(res.Top) != 1 || res.Top[0].Path != "/export" || res.MaxBytes != 70<<20 {
+		t.Fatalf("%+v %v", res, err)
+	}
+
+	var ae *agentrpc.Error
+
+	if _, err := agentapi.SitePHPRequests.Call(ctx, c, agentapi.PHPRequestsRequest{Site: "nope", WindowSeconds: 3600}); !errors.As(err, &ae) || ae.Code != agentrpc.CodeNotFound {
+		t.Fatalf("unknown site: %v", err)
+	}
+
+	for _, req := range []agentapi.PHPRequestsRequest{{Site: "../etc", WindowSeconds: 3600}, {Site: "shop", WindowSeconds: 60}} {
+		if _, err := agentapi.SitePHPRequests.Call(ctx, c, req); !errors.As(err, &ae) || ae.Code != agentrpc.CodeInvalidArgument {
+			t.Fatalf("%+v: %v", req, err)
+		}
 	}
 }

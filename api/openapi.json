@@ -6278,6 +6278,45 @@
         ],
         "type": "object"
       },
+      "PHPRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "cpuPercent": {
+            "type": "number"
+          },
+          "durationMicros": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "memoryBytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "method": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "cpuPercent",
+          "durationMicros",
+          "memoryBytes",
+          "method",
+          "path",
+          "status"
+        ],
+        "type": "object"
+      },
       "PHPSettings": {
         "additionalProperties": false,
         "properties": {
@@ -9636,6 +9675,64 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "SitePHPRequests": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "maxBytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "medianBytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "memoryLimit": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "site": {
+            "type": "string"
+          },
+          "skipped": {
+            "type": "integer"
+          },
+          "top": {
+            "items": {
+              "$ref": "#/components/schemas/PHPRequest"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "windowSeconds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "count",
+          "maxBytes",
+          "medianBytes",
+          "memoryLimit",
+          "site",
+          "skipped",
+          "top",
+          "truncated",
+          "windowSeconds"
+        ],
         "type": "object"
       },
       "SiteParkRequest": {
@@ -27709,6 +27806,68 @@
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "sites.programs:write"
+      }
+    },
+    "/api/v1/sites/{name}/php-requests": {
+      "get": {
+        "operationId": "getSitePHPRequests",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "1h (default) or 24h",
+            "in": "query",
+            "name": "window",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SitePHPRequests"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:read"
+            ]
+          }
+        ],
+        "summary": "The PHP requests of a site with the highest peak memory in the last hour or day",
+        "tags": [
+          "sites"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.usage:read"
       }
     },
     "/api/v1/sites/{name}/php/settings": {

@@ -95,5 +95,28 @@
     "pid": "PID {{pid}}",
     "live": "updates every 5 s",
     "endedHint": "File cache and shared memory that ended processes left behind, such as cron jobs, deploys, an import or a stopped PHP pool. The kernel frees it first when memory runs short."
+  },
+  "req": {
+    "title": "Memory per request",
+    "windowLabel": "Time window",
+    "request": "Request",
+    "memory": "Peak memory",
+    "duration": "Duration",
+    "cpu": "CPU",
+    "at": "When",
+    "status": "Status {{status}}",
+    "noPath": "not from the web server",
+    "nearLimit": "near the limit",
+    "ofLimit": "{{percent}} % of the memory limit {{limit}}",
+    "summary1h_one": "{{countText}} PHP request in the last hour, median {{median}}, highest {{max}}",
+    "summary1h_other": "{{countText}} PHP requests in the last hour, median {{median}}, highest {{max}}",
+    "summary24h_one": "{{countText}} PHP request in the last 24 hours, median {{median}}, highest {{max}}",
+    "summary24h_other": "{{countText}} PHP requests in the last 24 hours, median {{median}}, highest {{max}}",
+    "limit": "· memory limit {{limit}}",
+    "none1h": "No PHP request in the last hour.",
+    "none24h": "No PHP request in the last 24 hours.",
+    "hint": "Peak memory is what PHP itself allocated for the request, the value memory_limit counts. OPcache and shared memory are in the breakdown above. A request shows up when it has ended; requests the page cache answers never reach PHP.",
+    "topOnly": "Only the {{count}} requests with the most memory are listed.",
+    "truncated": "The site had more requests than one read takes, so the oldest of this window are missing."
   }
 }

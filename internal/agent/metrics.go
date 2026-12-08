@@ -5,11 +5,13 @@ package agent
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/php"
+	"github.com/maki-it/hostashi/internal/phpreq"
 	"github.com/maki-it/hostashi/internal/sites"
 	"github.com/maki-it/hostashi/internal/siteslice"
 	"github.com/maki-it/hostashi/internal/sitestats"
@@ -23,6 +25,7 @@ type statsOps struct {
 	cgroupRoot string
 	procRoot   string               // "" for /proc
 	traffic    *sitetraffic.Counter // nil: no site logs (tests)
+	requests   *phpreq.Reader       // nil: no site logs (tests)
 }
 
 func (o *statsOps) register(s *agentrpc.Server) {
@@ -35,6 +38,22 @@ func (o *statsOps) register(s *agentrpc.Server) {
 	agentrpc.Handle(s, agentapi.SiteMemory, func(_ context.Context, _ agentrpc.Caller, req agentapi.SiteMemoryRequest) (agentapi.SiteMemoryResponse, error) {
 		return o.memory(req.Site)
 	})
+	agentrpc.Handle(s, agentapi.SitePHPRequests, func(_ context.Context, _ agentrpc.Caller, req agentapi.PHPRequestsRequest) (agentapi.PHPRequestsResponse, error) {
+		return o.phpRequests(req)
+	})
+}
+
+// phpRequests reads the request log of one site's PHP pool (ADR-0096).
+func (o *statsOps) phpRequests(req agentapi.PHPRequestsRequest) (agentapi.PHPRequestsResponse, error) {
+	if !slices.ContainsFunc(o.h.m.List(), func(s sites.Site) bool { return s.User == req.Site }) {
+		return agentapi.PHPRequestsResponse{}, &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "unknown site"}
+	}
+
+	if o.requests == nil {
+		return agentapi.PHPRequestsResponse{}, &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: "no PHP logs"}
+	}
+
+	return o.requests.Read(req.Site, time.Duration(req.WindowSeconds)*time.Second, time.Now())
 }
 
 // memory splits one site's memory right now: its slice's units, the

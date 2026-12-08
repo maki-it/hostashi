@@ -46,6 +46,20 @@ Below the charts, the card **Memory breakdown** splits the site's memory at this
 
 PHP starts its workers when requests come in and stops them after 10 seconds without one. The workers of a slow page show up while it loads. The 100 largest processes are listed.
 
+## Memory per request
+
+For PHP sites, the card **Memory per request** below shows which requests needed the most memory in the last hour or the last 24 hours. Use it to find a page, an export or an admin screen that comes close to the PHP memory limit.
+
+![The card Memory per request of a site](images/site-php-requests.png)
+
+- The line on top counts the PHP requests in the window and gives the median and the highest peak memory, next to the site's `memory_limit` from [PHP settings](PHP-settings.md).
+- The table lists the 50 requests with the highest peak memory: method and path, status, peak memory with a bar relative to `memory_limit`, duration, CPU and when it ended. Requests at 80 % of the limit or above are marked **near the limit**.
+- **Peak memory** is what PHP itself allocated for the request, the value `memory_limit` counts. OPcache and shared memory are not in it; they are in **Memory breakdown**.
+- A request shows up when it has ended. A request that is still running is in **By process** above; one that the server's memory limit killed is in the PHP error log under [Logs](Site-logs.md).
+- Requests the page cache answers never reach PHP and are not counted. Requests that do not come through the site's web server show **not from the web server** instead of a path.
+
+The paths have no query string, so tokens and search terms stay out. PHP-FPM writes one line per request to `/var/log/hostashi/php/SITE/requests.log` (time, method, status, duration, peak memory, CPU, path; no address). It rotates with the PHP error log and is kept as long as the other logs. The card reads at most the last 64 MiB of it, about 500,000 requests; if a busy site had more in 24 hours, it says that the oldest are missing.
+
 ## Sites by usage
 
 The **Overview** shows the card **Sites by usage** below the server load, for admins. Each row is a site over the chosen range: average and peak CPU, average and peak memory, web traffic with the number of requests, and disk I/O.
@@ -62,5 +76,6 @@ The last hour is kept in memory; 5-minute averages are kept for 48 hours and hou
 
 - `GET /api/v1/sites/NAME/usage?range=1h` (or `24h`, `7d`, `30d`), scope `sites:read`. `cpu` is in percent of one core; `cpus` is the server's cores and `cores` the cores the site may use.
 - `GET /api/v1/sites/NAME/memory`, scope `sites:read`: the split of **Memory breakdown**, all sizes in bytes. `processes`, `opcache`, `shared`, `cache` and `kernel` add up to `inUse`; each PHP unit in `units` has `opcacheMax`; `processList` holds the processes.
+- `GET /api/v1/sites/NAME/php-requests?window=1h` (or `24h`), scope `sites:read`: **Memory per request**. `count`, `medianBytes` and `maxBytes` for the window, `top` with the 50 heaviest requests (`memoryBytes`, `durationMicros`, `cpuPercent`, `path`, `status`), and `memoryLimit`. The MCP tool `get_site_php_requests` returns the same.
 - `GET /api/v1/usage/sites?range=24h&sort=cpu` (or `memory`, `traffic`, `io`), admins, scope `services:read`.
 - [`/metrics`](Metrics.md) has `hostashi_site_cpu_seconds_total`, `hostashi_site_memory_bytes`, `hostashi_site_tasks`, `hostashi_site_io_bytes_total`, `hostashi_site_http_bytes_total` and `hostashi_site_http_requests_total`, each with the label `site`.

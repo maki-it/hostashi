@@ -140,6 +140,9 @@ func TestRender(t *testing.T) {
 		"pm = ondemand\n", "php_admin_value[open_basedir] = /home/blog/:/tmp/\n", "daemonize = no\n", "security.limit_extensions = .php\n",
 		"error_log = /var/log/hostashi/php/blog/error.log\n", "catch_workers_output = yes\n",
 		"php_admin_value[session.save_path] = /home/blog/.sessions\n", "php_admin_value[session.gc_probability] = 1\n",
+		// The request log with peak memory (ADR-0096).
+		"access.log = /var/log/hostashi/php/blog/requests.log\n",
+		"access.format = \"%{%s}t %m %s %{micro}d %{bytes}M %C %{HOSTASHI_PATH}e\"\n",
 	} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("missing %q in\n%s", want, b)

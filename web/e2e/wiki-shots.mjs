@@ -234,6 +234,18 @@ const shots = [
       });
     },
   },
+  {
+    name: "site-php-requests",
+    hash: "#/sites/shop/usage",
+    ready: "text=/Memory per request|Speicher pro Request/",
+    height: 1000,
+    act: async (page) => {
+      await page.getByRole("heading", { name: /^(Memory per request|Speicher pro Request)$/ }).evaluate((h) => {
+        h.style.scrollMarginTop = "96px";
+        h.scrollIntoView({ block: "start" });
+      });
+    },
+  },
   { name: "services", hash: "#/services", ready: "text=/clamonacc/", full: true },
   { name: "site-services", hash: "#/sites/blog/services", ready: "text=PHP-FPM" },
   { name: "site-new", hash: "#/sites?new=1", ready: "form" },

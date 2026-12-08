@@ -74,6 +74,7 @@ import { AppliesAtOnce, Badge, Button, Card, Field, IconButton, Notice, Switch }
 import { groupsForSite, SiteNav, type SiteGroup } from "./SiteNav";
 import { useUnsaved } from "./Unsaved";
 import { SiteMemoryCard } from "./SiteMemory";
+import { PHPRequestsCard } from "./PHPRequests";
 import { SiteUsageCard } from "./Usage";
 import { WWWCard } from "./WWW";
 import { DomainsCard, PendingDomainsNotice, WildcardDNSWarning } from "./Domains";
@@ -255,6 +256,7 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
         <>
           <SiteUsageCard site={site.name} />
           <SiteMemoryCard site={site.name} />
+          {site.php && <PHPRequestsCard site={site.name} />}
         </>
       )}
       {active === "services" && <Services site={site.name} />}

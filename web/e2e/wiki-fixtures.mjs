@@ -829,6 +829,7 @@ const routes = [
     }),
   ],
   ["GET", /^\/sites\/([^/]+)\/memory$/, (m) => siteMemory(m[1])],
+  ["GET", /^\/sites\/([^/]+)\/php-requests$/, (m, q) => sitePHPRequests(m[1], q?.get?.("window") ?? "1h")],
   ["GET", /^\/sites\/[^/]+\/limits$/, () => ({ set: true, preset: "", limits: { diskBytes: 10 * 1024 ** 3 }, appliedAt: 1, applyError: "", updatedAt: 1, usage: { enforced: true, bytes: 1_400_000_000, inodes: 21_400, bytesPercent: 13, inodesPercent: 0, level: "ok" } })],
   ["DELETE", /^\/sites\/[^/]+\/backups\/exclusion$/, () => ({ excluded: [] })],
   ["GET", /^\/backups\/deleted$/, () => ({ sites: [{ name: "oldshop", earlier: false, snapshots: 4, oldest: day(20), newest: day(9) }] })],
@@ -1107,5 +1108,38 @@ function siteMemory(site) {
       proc(51230, "sessions", "process", "sftp-server", 1.3 * MiB, 1.9 * MiB, 7 * MiB, 900),
     ],
     truncated: false,
+  };
+}
+
+// The PHP requests of a WooCommerce shop with the most memory (ADR-0096):
+// an export and an import in the admin near the limit, then the usual
+// heavy pages.
+function sitePHPRequests(site, window) {
+  const at = "2026-11-22T18:00:00Z";
+  const ago = (s) => new Date(Date.parse(at) - s * 1000).toISOString();
+  const r = (sec, method, path, status, ms, mib, cpu) => ({ at: ago(sec), method, path, status, durationMicros: ms * 1000, memoryBytes: Math.round(mib * MiB), cpuPercent: cpu });
+  const day = window === "24h";
+  const top = [
+    r(1260, "POST", "/wp-admin/admin-ajax.php", 200, 8420, 231.4, 97),
+    ...(day ? [r(30500, "POST", "/wp-admin/admin.php", 500, 12100, 256, 99)] : []),
+    r(2410, "GET", "/wp-admin/edit.php", 200, 1830, 118.6, 88),
+    r(380, "GET", "/shop/", 200, 1240, 74.2, 91),
+    r(95, "GET", "/wp-json/wc/store/v1/products", 200, 640, 58.9, 84),
+    r(2950, "POST", "/wp-cron.php", 200, 3960, 52.3, 45),
+    r(1700, "GET", "/product/espresso-blend-500g/", 200, 410, 41.7, 79),
+    r(620, "GET", "/feed/", 200, 290, 36.1, 92),
+    r(3300, "GET", "", 200, 520, 31.8, 87),
+  ];
+  return {
+    site,
+    at,
+    windowSeconds: day ? 86400 : 3600,
+    count: day ? 28412 : 1286,
+    medianBytes: Math.round(day ? 4.2 * MiB : 4.1 * MiB),
+    maxBytes: top.reduce((a, x) => Math.max(a, x.memoryBytes), 0),
+    top,
+    skipped: 0,
+    truncated: false,
+    memoryLimit: 256 * MiB,
   };
 }

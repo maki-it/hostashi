@@ -79,6 +79,10 @@ var catalog = []spec{
 		Description: "All sites ranked by their resource usage over a time range, the biggest first. Use it to find which site uses the server most.",
 	},
 	{
+		Name: "get_site_php_requests", Op: "getSitePHPRequests",
+		Description: "The PHP requests of one site with the highest peak memory in the last hour (window 1h) or day (24h), with path, status, duration and CPU, and the site's memory_limit. Use it to find requests that need much memory.",
+	},
+	{
 		Name: "get_site_limits", Op: "getSiteLimits",
 		Description: "The resource limits of one site (CPU, memory, processes, disk quota) and how much of them it uses.",
 	},
