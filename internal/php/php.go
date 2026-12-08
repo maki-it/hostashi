@@ -282,6 +282,12 @@ chdir = /
 clear_env = yes
 catch_workers_output = yes
 decorate_workers_output = no
+; One line per request with its peak memory (ADR-0096): time, method,
+; status, duration in microseconds, peak memory in bytes, CPU percent and
+; the path without query string from nginx, last because only it may hold
+; any character. No client address. FPM writes \t literally, so spaces.
+access.log = {{.LogDir}}/{{.P.User}}/requests.log
+access.format = "%{%s}t %m %s %{micro}d %{bytes}M %C %{HOSTASHI_PATH}e"
 security.limit_extensions = .php
 ; The unit has its own /tmp (PrivateTmp=yes), so this is per site. It is
 ; gone when the unit stops, so sessions live in the home (ADR-0085), and

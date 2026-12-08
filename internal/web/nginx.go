@@ -293,6 +293,12 @@ http {
         "" 0;
         default 1;
     }
+    # The path of the request without its query string, for the request
+    # log of PHP (ADR-0096): tokens and search terms stay out of it.
+    map $request_uri $hostashi_path {
+        "~^(?<hostashi_path_only>[^?]*)" $hostashi_path_only;
+        default "";
+    }
     # WebSocket upgrades through reverse proxy sites (ADR-0054); an empty
     # Connection header otherwise.
     map $http_upgrade $hostashi_connection_upgrade {
@@ -1086,6 +1092,7 @@ const phpBodySrc = `{{define "phpbody"}}
         fastcgi_param CONTENT_LENGTH $content_length;
         fastcgi_param REQUEST_URI $request_uri;
         fastcgi_param DOCUMENT_URI $document_uri;
+        fastcgi_param HOSTASHI_PATH $hostashi_path;
         fastcgi_param SERVER_PROTOCOL $server_protocol;
         fastcgi_param REQUEST_SCHEME $scheme;
         fastcgi_param HTTPS $https if_not_empty;

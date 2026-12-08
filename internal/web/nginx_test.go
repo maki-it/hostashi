@@ -1992,3 +1992,27 @@ func TestPageDomainPlaceholder(t *testing.T) {
 
 	check("disabled", "www.alpha.example.com", "www.alpha.example.com")
 }
+
+// TestPHPRequestPath checks that PHP gets the request path without its
+// query string for the request log (ADR-0096).
+func TestPHPRequestPath(t *testing.T) {
+	n := &Nginx{
+		Ctl: &testCtl{}, Listen: []string{"80"}, ListenTLS: []string{"443"},
+		ControlSocket: "/run/x.sock", PIDFile: "/run/x.pid", ErrorLog: "/var/log/x", MimeTypes: "/etc/x",
+	}
+
+	f, err := n.Render(Desired{
+		Sites: []Site{{User: "alpha", Domains: []string{"a.example.com"}, Root: "/srv/a", PHPSocket: "/run/php/alpha.sock"}},
+	}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if main := string(f.Content["nginx.conf"]); !strings.Contains(main, "map $request_uri $hostashi_path {\n        \"~^(?<hostashi_path_only>[^?]*)\" $hostashi_path_only;") {
+		t.Errorf("no path map in nginx.conf:\n%s", main)
+	}
+
+	if alpha := string(f.Content["sites/alpha.conf"]); !strings.Contains(alpha, "fastcgi_param HOSTASHI_PATH $hostashi_path;") {
+		t.Errorf("PHP site without HOSTASHI_PATH:\n%s", alpha)
+	}
+}
