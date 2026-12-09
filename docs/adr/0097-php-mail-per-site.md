@@ -1,6 +1,6 @@
 # ADR-0097 PHP `mail()` per site, delivered directly from the server
 
-**Status:** Proposed. Decided so far (Kim, 2026-12-09): direct delivery from the server, no SMTP account per site and not through Kim's mail server; DNS records only warn, the customer sees them; Postfix only on demand; everyone with PHP rights on a site may turn mail on. **Date drafted:** 2026-12-09. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0007 (isolation per site), ADR-0010 (v1 scope, no mail server), ADR-0015 (limits per site), ADR-0033 (hardening), ADR-0034 (host firewall), ADR-0035 (roles), ADR-0041 (secrets sealed with the server key), ADR-0044 (outgoing email through an SMTP relay), ADR-0049 (PHP settings per site), ADR-0053 (site logs).
+**Status:** Proposed. Decided so far (Kim, 2026-12-09): direct delivery from the server, no SMTP account per site and not through Kim's mail server; DNS records only warn, the customer sees them; Postfix only on demand; default limits 100/h and 500/day; everyone with PHP rights on a site may turn mail on. **Date drafted:** 2026-12-09. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0007 (isolation per site), ADR-0010 (v1 scope, no mail server), ADR-0015 (limits per site), ADR-0033 (hardening), ADR-0034 (host firewall), ADR-0035 (roles), ADR-0041 (secrets sealed with the server key), ADR-0044 (outgoing email through an SMTP relay), ADR-0049 (PHP settings per site), ADR-0053 (site logs).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
@@ -75,5 +75,5 @@ Recommended order after the spike: 1. Postfix in the installer (off until used),
 
 1. ~~Install Postfix always, or only on demand?~~ **Decided (Kim, 2026-12-09): only when the first site turns mail on.**
 2. ~~Who may turn mail on for a site?~~ **Decided (Kim, 2026-12-09): everyone with `sites.php:write`.** Limits and pausing stay admin-only.
-3. Default limits 100 recipients per hour and 500 per day per site: fine?
+3. ~~Default limits?~~ **Decided (Kim, 2026-12-09): 100 recipients per hour and 500 per day per site.**
 4. Is outgoing port 25 open on web3, and does its IP have a PTR? (Kim checks; the spike's doctor check will tell too.)
