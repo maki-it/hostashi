@@ -6,7 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"io"
+	"fmt"
 	"log/slog"
 	"path/filepath"
 	"strings"
@@ -97,12 +97,15 @@ func TestPrepare(t *testing.T) {
 		t.Fatal("a sender outside the site's domains was taken")
 	}
 
-	many := "To: "
+	var many strings.Builder
+
+	many.WriteString("To: ")
+
 	for i := range MaxRecipients + 1 {
-		many += "r" + string(rune('a'+i%26)) + strings.Repeat("x", i/26) + "@x.test,"
+		fmt.Fprintf(&many, "r%c%s@x.test,", rune('a'+i%26), strings.Repeat("x", i/26))
 	}
 
-	if _, err := Prepare([]byte(strings.TrimSuffix(many, ",")+"\n\nx"), Args{Headers: true}, domains, "wordpress@shop.example", now); err == nil {
+	if _, err := Prepare([]byte(strings.TrimSuffix(many.String(), ",")+"\n\nx"), Args{Headers: true}, domains, "wordpress@shop.example", now); err == nil {
 		t.Fatal("more than MaxRecipients taken")
 	}
 }
@@ -203,7 +206,7 @@ func newPanel(t *testing.T) *panelEnv {
 	e := &panelEnv{st: st, srv: srv, site: site, now: now}
 	e.p = &Panel{
 		Store: st, Box: box, Deliver: SMTPDeliver(srv.Addr, "host.test"),
-		Now: func() time.Time { return e.now }, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Now: func() time.Time { return e.now }, Log: slog.New(slog.DiscardHandler),
 	}
 
 	return e

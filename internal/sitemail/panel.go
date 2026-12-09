@@ -75,14 +75,14 @@ func (p *Panel) Handle(ctx context.Context, user string, args []string, msg []by
 	}
 
 	if err != nil {
-		p.Log.Error("mail: site", "user", user, "err", err)
+		p.Log.ErrorContext(ctx, "mail: site", "user", user, "err", err)
 
 		return Answer{Result: TempFail, Text: "the panel cannot read the site, try again later"}
 	}
 
 	m, ok, err := p.Store.SiteMail(ctx, site.ID)
 	if err != nil {
-		p.Log.Error("mail: settings", "site", site.Name, "err", err)
+		p.Log.ErrorContext(ctx, "mail: settings", "site", site.Name, "err", err)
 
 		return Answer{Result: TempFail, Text: "the panel cannot read the site, try again later"}
 	}
@@ -96,7 +96,7 @@ func (p *Panel) Handle(ctx context.Context, user string, args []string, msg []by
 	refuse := func(res Result, kind, text string) Answer {
 		entry.Result, entry.Reason = kind, text
 		if err := p.Store.AddMailLog(ctx, entry); err != nil {
-			p.Log.Error("mail: log", "site", site.Name, "err", err)
+			p.Log.ErrorContext(ctx, "mail: log", "site", site.Name, "err", err)
 		}
 
 		return Answer{Result: res, Text: text}
@@ -126,7 +126,7 @@ func (p *Panel) Handle(ctx context.Context, user string, args []string, msg []by
 
 	keys, err := p.keys(ctx, site.ID, pr.Domain)
 	if err != nil {
-		p.Log.Error("mail: DKIM key", "site", site.Name, "domain", pr.Domain, "err", err)
+		p.Log.ErrorContext(ctx, "mail: DKIM key", "site", site.Name, "domain", pr.Domain, "err", err)
 
 		return refuse(TempFail, store.SiteMailFailed, "no DKIM key, try again later")
 	}
@@ -144,14 +144,14 @@ func (p *Panel) Handle(ctx context.Context, user string, args []string, msg []by
 	}
 
 	if err := p.Deliver(ctx, pr.Envelope, pr.Recipients, data); err != nil {
-		p.Log.Error("mail: handoff to Postfix", "site", site.Name, "err", err)
+		p.Log.ErrorContext(ctx, "mail: handoff to Postfix", "site", site.Name, "err", err)
 
 		return refuse(TempFail, store.SiteMailFailed, "the mail server did not take the message, try again later")
 	}
 
 	entry.Result = store.SiteMailSent
 	if err := p.Store.AddMailLog(ctx, entry); err != nil {
-		p.Log.Error("mail: log", "site", site.Name, "err", err)
+		p.Log.ErrorContext(ctx, "mail: log", "site", site.Name, "err", err)
 	}
 
 	p.prune(ctx, entry.At)
@@ -169,7 +169,7 @@ func (p *Panel) prune(ctx context.Context, now time.Time) {
 	p.pruned = now
 
 	if _, err := p.Store.PruneMailLog(ctx, now); err != nil {
-		p.Log.Error("mail: prune log", "err", err)
+		p.Log.ErrorContext(ctx, "mail: prune log", "err", err)
 	}
 }
 
@@ -187,7 +187,7 @@ func (p *Panel) overLimit(ctx context.Context, m store.SiteMail, n int, now time
 	} {
 		sent, err := p.Store.MailSentSince(ctx, l.site, now.Add(-l.since))
 		if err != nil {
-			p.Log.Error("mail: limits", "err", err)
+			p.Log.ErrorContext(ctx, "mail: limits", "err", err)
 
 			return "the panel cannot check the limits, try again later"
 		}

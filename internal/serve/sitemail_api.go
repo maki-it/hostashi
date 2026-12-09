@@ -178,6 +178,7 @@ func registerSiteMail(mux *routeMux, a authn, svc *hosting.Service, log *slog.Lo
 		before, _ := strconv.ParseInt(r.URL.Query().Get("before"), 10, 64)
 
 		limit := 50
+
 		if v := r.URL.Query().Get("limit"); v != "" {
 			n, err := strconv.Atoi(v)
 			if err != nil || n < 1 || n > maxMailLogPage {

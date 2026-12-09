@@ -148,6 +148,7 @@ func checkSPF(ctx context.Context, lookup LookupTXT, domain string, server []net
 	c := DNSCheck{Kind: "spf", Name: domain, Found: []string{}}
 
 	var mech []string
+
 	for _, a := range server {
 		if a.Is4() {
 			mech = append(mech, "ip4:"+a.String())
@@ -219,6 +220,7 @@ func checkSPF(ctx context.Context, lookup LookupTXT, domain string, server []net
 	}
 
 	missing := mech[:0:0]
+
 	for i, a := range server {
 		if !covered[a] {
 			missing = append(missing, mech[i])

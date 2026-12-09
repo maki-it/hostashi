@@ -57,6 +57,7 @@ func TestEngine(t *testing.T) {
 
 	// The run failed: the log's end is the error, and a new install starts.
 	ctl.states[Install] = "failed"
+
 	if err := os.WriteFile(filepath.Join(dir, "install.log"), []byte("mail-install: cannot install\nE: no network\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

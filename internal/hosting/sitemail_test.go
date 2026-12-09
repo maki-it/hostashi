@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"net/netip"
 	"strings"
@@ -61,8 +60,10 @@ func TestSiteMail(t *testing.T) {
 	}
 
 	f := &fakeMail{st: agentapi.MailEngineStatus{State: agentapi.ScanEngineOff, Firewall: true}}
-	p := &sitemail.Panel{Store: st, Box: box, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Deliver: func(context.Context, string, []string, []byte) error { return nil }}
+	p := &sitemail.Panel{
+		Store: st, Box: box, Log: slog.New(slog.DiscardHandler),
+		Deliver: func(context.Context, string, []string, []byte) error { return nil },
+	}
 	handle := s.EnableSiteMail(f, p)
 
 	if _, err := s.Create(ctx, 1, CreateRequest{Name: "blog", PHP: "8.4", Domains: []string{"blog.example.com", "news.example.com"}}); err != nil {
