@@ -53,6 +53,9 @@ type Panel struct {
 	Ready   func(ctx context.Context) error
 	Deliver Deliver
 	Now     func() time.Time
+	// OnLimit, if set, hears that a site reached a sending limit (kind
+	// LimitHour, LimitDay or LimitServer); it runs in its own goroutine.
+	OnLimit func(ctx context.Context, site, kind string, limit int)
 	Log     *slog.Logger
 
 	// mu makes the limit check and the log entry one step.
@@ -147,7 +150,11 @@ func (p *Panel) Handle(ctx context.Context, user string, args []string, msg []by
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	if text := p.overLimit(ctx, m, len(pr.Recipients), entry.At); text != "" {
+	if text, kind, limit := p.overLimit(ctx, m, len(pr.Recipients), entry.At); text != "" {
+		if kind != "" && p.OnLimit != nil {
+			go p.OnLimit(context.WithoutCancel(ctx), site.Name, kind, limit)
+		}
+
 		return refuse(TempFail, store.SiteMailLimited, text)
 	}
 
@@ -200,31 +207,41 @@ func (p *Panel) prune(ctx context.Context, now time.Time) {
 	}
 }
 
-// overLimit returns why n more recipients are too many, "" if they fit.
-func (p *Panel) overLimit(ctx context.Context, m store.SiteMail, n int, now time.Time) string {
+// The limits a site can reach, for Panel.OnLimit.
+const (
+	LimitHour   = "hour"
+	LimitDay    = "day"
+	LimitServer = "server"
+)
+
+// overLimit returns why n more recipients are too many, "" if they fit,
+// and which limit it is (LimitHour, LimitDay or LimitServer) with its
+// size; kind is empty when the limits could not be read.
+func (p *Panel) overLimit(ctx context.Context, m store.SiteMail, n int, now time.Time) (text, kind string, limit int) {
 	for _, l := range []struct {
 		site  int64
 		since time.Duration
 		max   int
+		kind  string
 		what  string
 	}{
-		{m.SiteID, time.Hour, m.PerHour, "this site's limit of %d recipients per hour"},
-		{m.SiteID, 24 * time.Hour, m.PerDay, "this site's limit of %d recipients per day"},
-		{0, time.Hour, store.ServerMailPerHour, "the server's limit of %d recipients per hour"},
+		{m.SiteID, time.Hour, m.PerHour, LimitHour, "this site's limit of %d recipients per hour"},
+		{m.SiteID, 24 * time.Hour, m.PerDay, LimitDay, "this site's limit of %d recipients in 24 hours"},
+		{0, time.Hour, store.ServerMailPerHour, LimitServer, "the server's limit of %d recipients per hour"},
 	} {
 		sent, err := p.Store.MailSentSince(ctx, l.site, now.Add(-l.since))
 		if err != nil {
 			p.Log.ErrorContext(ctx, "mail: limits", "err", err)
 
-			return "the panel cannot check the limits, try again later"
+			return "the panel cannot check the limits, try again later", "", 0
 		}
 
 		if sent+n > l.max {
-			return "reached " + fmt.Sprintf(l.what, l.max)
+			return "reached " + fmt.Sprintf(l.what, l.max), l.kind, l.max
 		}
 	}
 
-	return ""
+	return "", "", 0
 }
 
 // keys returns the domain's DKIM keys and creates them on first use.

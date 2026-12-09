@@ -53,6 +53,7 @@ func everyEvent(t *testing.T) []Event {
 	se := store.ServiceEvent{Service: "php", Site: "shop", At: now, Detail: "exit-code"}
 	out = append(out, downEvent(se), crashingEvent(se, 3), backEvent(&outage{id: "nginx", since: now}, now.Add(time.Hour)))
 	out = append(out, MalwareFound("shop", store.ScanRun{ID: 1}, []store.ScanFinding{{Path: "x.php", Signature: "Php.Webshell-1"}}))
+	out = append(out, SiteMailOn("shop", "uli", now), SiteMailLimited("shop", MailLimitDay, 500))
 	out = append(out, DeployFailed("shop", store.SiteDeploy{ID: 7, Commit: "abc", Source: store.DeploySourceWebhook, Error: "exit 3"}))
 
 	return out
@@ -77,7 +78,7 @@ func TestEveryEventHasGerman(t *testing.T) {
 		}
 	}
 
-	for _, tpl := range []string{"backup-failed", "backup-overdue", "cert-renewal-failed", "cert-expiry", "disk-full", "php-eol", "hostashi-update", "doctor-digest", "service-down", "service-crashing", "service-back", "malware-found", "deploy-failed"} {
+	for _, tpl := range []string{"backup-failed", "backup-overdue", "cert-renewal-failed", "cert-expiry", "disk-full", "php-eol", "hostashi-update", "doctor-digest", "service-down", "service-crashing", "service-back", "malware-found", "deploy-failed", "site-mail-on", "site-mail-limit"} {
 		if !seen[tpl] {
 			t.Errorf("not built: %s", tpl)
 		}

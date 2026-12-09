@@ -33,21 +33,24 @@ const (
 	Deploys Category = "deploys"
 	// Malware is ADR-0064: a malware scan of a site flagged new files.
 	Malware Category = "malware"
+	// Mail is ADR-0097: a site turned on sending email or reached its
+	// sending limit. For admins only.
+	Mail Category = "mail"
 )
 
 // Categories lists every category in the order the page shows them.
-var Categories = []Category{Backups, Certificates, Doctor, Services, Malware, Deploys, PHP, Disk}
+var Categories = []Category{Backups, Certificates, Doctor, Services, Malware, Mail, Deploys, PHP, Disk}
 
 // titles name a category in the footer of an email.
 var titles = map[Category]string{
 	Backups: "backups", Certificates: "certificates", Doctor: "server checks", PHP: "PHP versions", Disk: "disk space",
-	Services: "services", Deploys: "deploys", Malware: "malware scan",
+	Services: "services", Deploys: "deploys", Malware: "malware scan", Mail: "sending email",
 }
 
 // germanTitles are the titles in German emails.
 var germanTitles = map[Category]string{
 	Backups: "Backups", Certificates: "Zertifikaten", Doctor: "Serverprüfungen", PHP: "PHP-Versionen", Disk: "Speicherplatz",
-	Services: "Diensten", Deploys: "Deploys", Malware: "Virenscans",
+	Services: "Diensten", Deploys: "Deploys", Malware: "Virenscans", Mail: "E-Mail-Versand",
 }
 
 // title names the category in the language.
@@ -71,7 +74,7 @@ func Known(c Category) bool {
 // settings, the others are about sites.
 func Visible(role string, c Category) bool {
 	switch c {
-	case Backups, Doctor:
+	case Backups, Doctor, Mail:
 		return authz.Role(role) == authz.RoleAdmin
 	case Certificates, PHP, Disk, Services, Deploys, Malware:
 		return true

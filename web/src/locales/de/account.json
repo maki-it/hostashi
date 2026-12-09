@@ -66,6 +66,14 @@
         "label": "Dienste",
         "hint": "Ein Dienst ist aus oder stürzt immer wieder ab, und noch einmal, wenn er wieder läuft."
       },
+      "malware": {
+        "label": "Virenscans",
+        "hint": "Ein Virenscan einer Site hat neue verdächtige Dateien gefunden."
+      },
+      "mail": {
+        "label": "E-Mail-Versand",
+        "hint": "Eine Site hat den E-Mail-Versand eingeschaltet oder ihr Versandlimit erreicht."
+      },
       "deploys": {
         "label": "Git-Deploys",
         "hint": "Ein Git-Deploy einer Site ist fehlgeschlagen. Aus, bis du es einschaltest."

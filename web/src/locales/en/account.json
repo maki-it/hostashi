@@ -66,6 +66,14 @@
         "label": "Services",
         "hint": "A service is down or keeps crashing, and again when it runs."
       },
+      "malware": {
+        "label": "Malware scans",
+        "hint": "A malware scan of a site found new suspicious files."
+      },
+      "mail": {
+        "label": "Sending email",
+        "hint": "A site turned on sending email or reached its sending limit."
+      },
       "deploys": {
         "label": "Git deploys",
         "hint": "A Git deploy of a site failed. Off until you switch it on."

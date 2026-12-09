@@ -258,6 +258,8 @@ type Service struct {
 	onDeployFailed func(ctx context.Context, site string, d store.SiteDeploy)
 	// onMalware: see ObserveMalware; nil: nobody listens.
 	onMalware func(ctx context.Context, site string, run store.ScanRun, found []store.ScanFinding)
+	// onMailOn: see ObserveSiteMailOn; nil: nobody listens.
+	onMailOn func(ctx context.Context, site, by string, at time.Time)
 
 	// localAddrs are the server's own addresses, which no trusted proxy
 	// range may hold (ADR-0059); nil leaves that check to the agent, as

@@ -756,6 +756,14 @@ func Run(ctx context.Context, cfg Config) error {
 
 	go deps.Sites.RunScans(ctx)
 
+	// Admins hear when a site turns on email (ADR-0097); a limit reached
+	// is wired with the intake below.
+	deps.Sites.ObserveSiteMailOn(func(ctx context.Context, site, by string, at time.Time) {
+		if _, err := notifier.Notify(ctx, notify.SiteMailOn(site, by, at)); err != nil {
+			cfg.Log.WarnContext(ctx, "notify site mail on", "site", site, "err", err)
+		}
+	})
+
 	// Service management and the dashboard (ADR-0052).
 	// Service outages are emailed too (ADR-0055).
 	mon := &servermon.Monitor{
@@ -861,6 +869,11 @@ func Run(ctx context.Context, cfg Config) error {
 
 			handle := deps.Sites.EnableSiteMail(hosting.RPCAgent{C: client}, &sitemail.Panel{
 				Store: st, Box: box, Deliver: sitemail.SMTPDeliver(sitemail.PostfixAddr, "localhost"), Log: ilog,
+				OnLimit: func(ctx context.Context, site, kind string, limit int) {
+					if _, err := notifier.Notify(ctx, notify.SiteMailLimited(site, kind, limit)); err != nil {
+						ilog.WarnContext(ctx, "notify site mail limit", "site", site, "err", err)
+					}
+				},
 			})
 
 			go func() {
