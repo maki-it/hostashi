@@ -3,6 +3,7 @@
 package doctor
 
 import (
+	"context"
 	"net/netip"
 	"strconv"
 	"strings"
@@ -94,4 +95,49 @@ func MailPTR(ptrs []PTR) Check {
 	}
 
 	return okT(id, "ptr.ok", P{"addrs": strings.Join(good, "; ")})
+}
+
+// Resolver looks names and addresses up; net.DefaultResolver is one.
+type Resolver interface {
+	LookupAddr(ctx context.Context, addr string) ([]string, error)
+	LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error)
+}
+
+// Reverse looks up the PTR names of addrs and confirms each forward.
+func Reverse(ctx context.Context, r Resolver, addrs []netip.Addr) []PTR {
+	out := make([]PTR, 0, len(addrs))
+
+	for _, a := range addrs {
+		p := PTR{Addr: a}
+
+		names, err := r.LookupAddr(ctx, a.String())
+		if err != nil {
+			p.Err = err
+			out = append(out, p)
+
+			continue
+		}
+
+		for _, n := range names {
+			n = strings.TrimSuffix(n, ".")
+			p.Names = append(p.Names, n)
+
+			ips, err := r.LookupNetIP(ctx, "ip", n)
+			if err != nil {
+				continue
+			}
+
+			for _, ip := range ips {
+				if ip.Unmap() == a.Unmap() {
+					p.Confirmed = append(p.Confirmed, n)
+
+					break
+				}
+			}
+		}
+
+		out = append(out, p)
+	}
+
+	return out
 }
