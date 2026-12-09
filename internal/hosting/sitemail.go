@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/doctor"
 	"github.com/maki-it/hostashi/internal/sitemail"
 	"github.com/maki-it/hostashi/internal/store"
 )
@@ -71,10 +72,17 @@ type siteMail struct {
 	panel *sitemail.Panel
 	// lookup reads TXT records for the DNS check (sitemail.SystemTXT).
 	lookup sitemail.LookupTXT
+	// resolver looks up the server's reverse names (MailPTRDoctor).
+	resolver doctor.Resolver
 
 	mu      sync.Mutex
 	ready   error
 	checked time.Time
+
+	// ptrMu guards ptr apart from mu: a slow lookup must not hold up
+	// the intake's readiness check.
+	ptrMu sync.Mutex
+	ptr   mailPTR
 }
 
 // readyFor is how long a readiness answer is reused.
@@ -84,7 +92,7 @@ const readyFor = 30 * time.Second
 // returns the intake's handler. Without it the mail routes answer
 // ErrNoSiteMail and the intake refuses every message.
 func (s *Service) EnableSiteMail(a MailAgent, p *sitemail.Panel) sitemail.Handler {
-	s.mail = &siteMail{agent: a, panel: p, lookup: sitemail.SystemTXT}
+	s.mail = &siteMail{agent: a, panel: p, lookup: sitemail.SystemTXT, resolver: systemResolver}
 	p.Ready = s.mailReady
 
 	return p.Handle

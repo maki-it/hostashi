@@ -73,7 +73,6 @@ type doctorOps struct {
 	node     *nodeinstall.Manager
 	f2b      *f2bctl.Controller // nil: the jails are not checked
 	mail     *mailunit.Engine   // nil: email from sites is not checked
-	mailDoc  mailDoctor
 }
 
 func registerDoctor(s *agentrpc.Server, env DoctorEnv, stateDir string, h *siteOps, fw *firewall.Manager, node *nodeinstall.Manager, f2b *f2bctl.Controller, mail *mailunit.Engine, dbTool bool) {
