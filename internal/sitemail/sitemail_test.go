@@ -104,6 +104,7 @@ func TestAnswerRoundTrip(t *testing.T) {
 	}
 
 	var b bytes.Buffer
+
 	_ = WriteAnswer(&b, Answer{Refused, "line\nbreak\x00"})
 
 	if strings.Count(b.String(), "\n") != 1 {
@@ -119,6 +120,7 @@ func TestAnswerRoundTrip(t *testing.T) {
 func pipeDialer(serve func(net.Conn)) Dialer {
 	return func(context.Context) (net.Conn, error) {
 		a, b := unixPair()
+
 		go func() { defer func() { _ = b.Close() }(); serve(b) }()
 
 		return a, nil
@@ -148,7 +150,9 @@ func unixPair() (*net.UnixConn, *net.UnixConn) {
 
 	go func() { defer wg.Done(); srv, _ = ln.AcceptUnix() }()
 
-	cli, err := net.DialUnix("unix", nil, ln.Addr().(*net.UnixAddr))
+	addr, _ := ln.Addr().(*net.UnixAddr)
+
+	cli, err := net.DialUnix("unix", nil, addr)
 	if err != nil {
 		panic(err)
 	}
@@ -184,6 +188,7 @@ func TestSendmail(t *testing.T) {
 	}
 
 	answer = Answer{Refused, "sending email is turned off for this site"}
+
 	stderr.Reset()
 
 	if code := Sendmail(context.Background(), []string{"-t"}, strings.NewReader("x"), &stderr, dial); code != 1 || !strings.Contains(stderr.String(), "turned off") {
@@ -191,6 +196,7 @@ func TestSendmail(t *testing.T) {
 	}
 
 	answer = Answer{TempFail, "limit reached"}
+
 	if code := Sendmail(context.Background(), nil, strings.NewReader("x"), io.Discard, dial); code != 75 {
 		t.Fatalf("tempfail: code %d", code)
 	}
@@ -206,6 +212,7 @@ func TestSendmail(t *testing.T) {
 	}
 
 	down := func(context.Context) (net.Conn, error) { return nil, fmt.Errorf("sitemail: %w", os.ErrNotExist) }
+
 	stderr.Reset()
 
 	if code := Sendmail(context.Background(), nil, strings.NewReader("x"), &stderr, down); code != 75 || !strings.Contains(stderr.String(), "not available") {
@@ -291,7 +298,7 @@ func TestIntake(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "in.sock")
 
-	ln, err := ListenIntake(path)
+	ln, err := ListenIntake(context.Background(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,13 +320,13 @@ func TestIntake(t *testing.T) {
 		}, slog.New(slog.DiscardHandler))
 	}()
 
-	c, err := net.Dial("unix", path)
+	c, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: path, Net: "unix"})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	_ = WriteRequest(c, Request{Args: []string{}, User: "shop"}, []byte("m"))
-	_ = c.(*net.UnixConn).CloseWrite()
+	_ = c.CloseWrite()
 
 	ans, err := ReadAnswer(c)
 	if err != nil || ans.Result != Refused || got != "shop:m" {
@@ -330,9 +337,9 @@ func TestIntake(t *testing.T) {
 
 	// Without a user the handler never runs.
 	got = ""
-	c, _ = net.Dial("unix", path)
+	c, _ = net.DialUnix("unix", nil, &net.UnixAddr{Name: path, Net: "unix"})
 	_ = WriteRequest(c, Request{Args: []string{}}, []byte("m"))
-	_ = c.(*net.UnixConn).CloseWrite()
+	_ = c.CloseWrite()
 
 	if ans, _ := ReadAnswer(c); ans.Result != Refused || got != "" {
 		t.Fatalf("no user: %+v, handler saw %q", ans, got)
@@ -347,7 +354,7 @@ func TestIntake(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ln2, err := ListenIntake(path)
+	ln2, err := ListenIntake(context.Background(), path)
 	if err != nil {
 		t.Fatalf("stale socket: %v", err)
 	}

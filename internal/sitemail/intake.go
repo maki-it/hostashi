@@ -28,12 +28,12 @@ const maxIntake = 32
 // ListenIntake opens the panel's intake socket at path, readable and
 // writable for the panel's own user only. A socket left by an earlier
 // run is removed.
-func ListenIntake(path string) (net.Listener, error) {
+func ListenIntake(ctx context.Context, path string) (net.Listener, error) {
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("sitemail: %w", err)
 	}
 
-	ln, err := net.Listen("unix", path)
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "unix", path)
 	if err != nil {
 		return nil, fmt.Errorf("sitemail: %w", err)
 	}
@@ -51,6 +51,7 @@ func ListenIntake(path string) (net.Listener, error) {
 func ServeIntake(ctx context.Context, ln net.Listener, h Handler, log *slog.Logger) error {
 	go func() {
 		<-ctx.Done()
+
 		_ = ln.Close()
 	}()
 
@@ -78,7 +79,7 @@ func ServeIntake(ctx context.Context, ln net.Listener, h Handler, log *slog.Logg
 			defer func() { _ = c.Close() }()
 
 			if err := serveIntake(ctx, c, h); err != nil {
-				log.Warn("site mail: intake", "err", err)
+				log.WarnContext(ctx, "site mail: intake", "err", err)
 			}
 		}()
 	}

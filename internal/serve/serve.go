@@ -847,7 +847,7 @@ func Run(ctx context.Context, cfg Config) error {
 	// the panel decides. Site mail is optional, so a socket that cannot be
 	// opened is logged and the panel runs on.
 	if cfg.MailIntake != "" {
-		iln, ierr := sitemail.ListenIntake(cfg.MailIntake)
+		iln, ierr := sitemail.ListenIntake(ctx, cfg.MailIntake)
 
 		switch {
 		case ierr != nil && cfg.Log != nil:
