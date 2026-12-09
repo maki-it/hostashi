@@ -15,6 +15,25 @@ var texts = map[string]text{
 	"service.running":     {"{{name}} is running", "{{name}} läuft"},
 	"socket.down":         {"{{name}} does not answer on {{path}}: {{error}}", "{{name}} antwortet nicht auf {{path}}: {{error}}"},
 
+	// service.mail (ADR-0097)
+	"sitemail.error":           {"cannot read the state of email from sites: {{error}}", "der Zustand des E-Mail-Versands der Sites kann nicht gelesen werden: {{error}}"},
+	"sitemail.busy":            {"Postfix is {{state}}", "Postfix: {{state}}"},
+	"sitemail.failed":          {"installing Postfix failed: {{error}}", "die Installation von Postfix ist fehlgeschlagen: {{error}}"},
+	"sitemail.failed.hint":     {"Turn email on for a site again to retry; the log is in /var/lib/hostashi-agent/mail-install/install.log.", "Schalt E-Mail für eine Site erneut an, um es noch mal zu versuchen; das Log liegt in /var/lib/hostashi-agent/mail-install/install.log."},
+	"sitemail.nofirewall":      {"Hostashi's firewall is off, so the panel sends no email from sites", "die Firewall von Hostashi ist aus, deshalb verschickt das Panel keine E-Mails der Sites"},
+	"sitemail.nofirewall.hint": {"Without the firewall every local user could reach Postfix. Run the installer without --no-firewall.", "Ohne die Firewall könnte jeder lokale Benutzer Postfix erreichen. Führ den Installer ohne --no-firewall aus."},
+	"sitemail.down":            {"Postfix is installed but not running", "Postfix ist installiert, läuft aber nicht"},
+	"sitemail.down.hint":       {"Start it with systemctl start postfix and check journalctl -u postfix.", "Starte es mit systemctl start postfix und prüf journalctl -u postfix."},
+	"sitemail.ok":              {"Postfix {{version}} is running, send-only", "Postfix {{version}} läuft, nur Versand"},
+	"mailq.ok":                 {"{{count}} messages wait for another delivery attempt", "{{count}} Nachrichten warten auf einen weiteren Zustellversuch"},
+	"mailq.many":               {"{{count}} messages wait for another delivery attempt", "{{count}} Nachrichten warten auf einen weiteren Zustellversuch"},
+	"mailq.many.hint":          {"Check why with postqueue -p: outgoing port 25 blocked, the server's address on a blocklist, or a site sending to bad addresses.", "Prüf mit postqueue -p, warum: ausgehender Port 25 gesperrt, die Adresse des Servers auf einer Sperrliste oder eine Site schickt an falsche Adressen."},
+	"ptr.ok":                   {"reverse DNS: {{addrs}}", "Reverse-DNS: {{addrs}}"},
+	"ptr.bad":                  {"no matching reverse DNS name: {{addrs}}", "kein passender Reverse-DNS-Name: {{addrs}}"},
+	"ptr.bad.hint":             {"Set a PTR record at the hoster that names the server, and an A/AAAA record for that name. Gmail and Outlook refuse mail without.", "Setz beim Hoster einen PTR-Eintrag auf den Namen des Servers und für diesen Namen einen A/AAAA-Eintrag. Gmail und Outlook lehnen Mails ohne ab."},
+	"ptr.noaddr":               {"the server has no public address of its own", "der Server hat keine eigene öffentliche Adresse"},
+	"ptr.noaddr.hint":          {"Behind NAT, check the PTR record of the outgoing address yourself.", "Hinter NAT prüf den PTR-Eintrag der ausgehenden Adresse selbst."},
+
 	// system.os
 	"os.supported":        {"{{name}} is supported", "{{name}} wird unterstützt"},
 	"os.unsupported":      {"{{name}} is not in the support matrix", "{{name}} steht nicht in der Support-Matrix"},
