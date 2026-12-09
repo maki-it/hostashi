@@ -95,6 +95,7 @@ Index of all architecture decision records; the full texts are in [`adr/`](adr/)
 | 0094 | Migrating a whole Hostashi instance to a new server | Accepted on 2026-12-06 ([adr/0094](adr/0094-migrating-an-instance-to-a-new-server.md)) | |
 | 0095 | Slowing down or blocking AI crawlers per site | Accepted on 2026-12-07 ([adr/0095](adr/0095-ai-crawlers-per-site.md)) | |
 | 0096 | Memory per PHP request | Accepted on 2026-12-08 ([adr/0096](adr/0096-memory-per-php-request.md)) | |
+| 0097 | PHP `mail()` per site, delivered directly from the server | Accepted on 2026-12-09 ([adr/0097](adr/0097-php-mail-per-site.md)) | |
 
 ---
 
