@@ -55,6 +55,7 @@ nav = [
     { "Runtime and performance" = [
       { "PHP settings" = "docs/PHP-settings.md" },
       { "PHP on demand" = "docs/PHP-on-demand.md" },
+      { "Sending email" = "docs/Sending-email.md" },
       { "Page cache" = "docs/Page-cache.md" },
       { "Object cache" = "docs/Object-cache.md" },
       { "Cron jobs" = "docs/Cron-jobs.md" },
