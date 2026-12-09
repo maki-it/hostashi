@@ -287,6 +287,7 @@ func handler(cfg Config, deps Deps) (http.Handler, *routeMux) {
 			registerSSH(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
 			registerSnippets(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
 			registerPHPSettings(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
+			registerSiteMail(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
 			registerPHPOnDemand(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
 			registerHeaders(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
 			registerProfiles(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
@@ -853,13 +854,17 @@ func Run(ctx context.Context, cfg Config) error {
 		case ierr != nil && cfg.Log != nil:
 			cfg.Log.WarnContext(ctx, "site mail: intake socket", "err", ierr)
 		case ierr == nil:
-			go func() {
-				ilog := cfg.Log
-				if ilog == nil {
-					ilog = slog.New(slog.DiscardHandler)
-				}
+			ilog := cfg.Log
+			if ilog == nil {
+				ilog = slog.New(slog.DiscardHandler)
+			}
 
-				if err := sitemail.ServeIntake(ctx, iln, sitemail.TurnedOff, ilog); err != nil {
+			handle := deps.Sites.EnableSiteMail(hosting.RPCAgent{C: client}, &sitemail.Panel{
+				Store: st, Box: box, Deliver: sitemail.SMTPDeliver(sitemail.PostfixAddr, "localhost"), Log: ilog,
+			})
+
+			go func() {
+				if err := sitemail.ServeIntake(ctx, iln, handle, ilog); err != nil {
 					ilog.ErrorContext(ctx, "site mail: intake stopped", "err", err)
 				}
 			}()

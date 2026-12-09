@@ -195,6 +195,7 @@ type Service struct {
 	rewriteKick chan struct{} // wakes RunWordPressRewrites
 	deployKick  chan struct{} // wakes RunDeploys
 	scans       ScanAgent     // nil: no malware scans (ADR-0064)
+	mail        *siteMail     // nil: no email from sites (ADR-0097)
 	scanKick    chan struct{} // wakes RunScans
 
 	// moves follows moves between pools (ADR-0082); nil: none. moveKick
