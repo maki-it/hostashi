@@ -1,6 +1,6 @@
 # ADR-0097 PHP `mail()` per site, delivered directly from the server
 
-**Status:** Proposed. Decided so far (Kim, 2026-12-09): direct delivery from the server, no SMTP account per site and not through Kim's mail server; DNS records only warn, the customer sees them. **Date drafted:** 2026-12-09. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0007 (isolation per site), ADR-0010 (v1 scope, no mail server), ADR-0015 (limits per site), ADR-0033 (hardening), ADR-0034 (host firewall), ADR-0035 (roles), ADR-0041 (secrets sealed with the server key), ADR-0044 (outgoing email through an SMTP relay), ADR-0049 (PHP settings per site), ADR-0053 (site logs).
+**Status:** Proposed. Decided so far (Kim, 2026-12-09): direct delivery from the server, no SMTP account per site and not through Kim's mail server; DNS records only warn, the customer sees them; Postfix only on demand. **Date drafted:** 2026-12-09. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0007 (isolation per site), ADR-0010 (v1 scope, no mail server), ADR-0015 (limits per site), ADR-0033 (hardening), ADR-0034 (host firewall), ADR-0035 (roles), ADR-0041 (secrets sealed with the server key), ADR-0044 (outgoing email through an SMTP relay), ADR-0049 (PHP settings per site), ADR-0053 (site logs).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
@@ -36,7 +36,7 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 
 **Option C.** Postfix does what an MTA must do; Hostashi only decides who may send what.
 
-1. **Postfix, send-only.** The installer installs `postfix` from the distro (no `mailutils`, no `bsd-mailx`) only when the first site turns mail on [A: or always, see open question 1]. `main.cf` from Hostashi: `inet_interfaces = loopback-only`, `mydestination =` (empty, accepts nothing for local delivery), `relayhost =` (direct delivery), `authorized_submit_users =` (empty: nobody may use Postfix's own `sendmail`), `smtp_tls_security_level = may`, `smtpd` only on `127.0.0.1:10025` [A: or a Unix socket, to check in the spike], `myhostname` = the panel's host name, `smtp_address_preference = any`, message size limit 10 MiB. Postfix's port 25 is not opened in the firewall; nothing comes in.
+1. **Postfix, send-only.** The installer installs `postfix` from the distro (no `mailutils`, no `bsd-mailx`) only when the first site turns mail on (Kim, 2026-12-09), through a typed agent operation and a oneshot unit like the other on-demand installs (ClamAV, PHP versions). `main.cf` from Hostashi: `inet_interfaces = loopback-only`, `mydestination =` (empty, accepts nothing for local delivery), `relayhost =` (direct delivery), `authorized_submit_users =` (empty: nobody may use Postfix's own `sendmail`), `smtp_tls_security_level = may`, `smtpd` only on `127.0.0.1:10025` [A: or a Unix socket, to check in the spike], `myhostname` = the panel's host name, `smtp_address_preference = any`, message size limit 10 MiB. Postfix's port 25 is not opened in the firewall; nothing comes in.
 2. **Only the panel may hand mail to Postfix.** An nftables rule in Hostashi's table allows connections to `127.0.0.1:10025` only for `meta skuid hostashi` and rejects every other uid. Postfix's `smtpd` there accepts only `127.0.0.1`, requires nothing else, and forwards nothing that did not come through the panel.
 3. **Program.** A small Go binary `/usr/lib/hostashi/sendmail` (not `/usr/sbin/sendmail`). It accepts the sendmail flags PHP and common libraries use (`-t`, `-i`, `-oi`, `-f`, `-F`, `-r`, recipients) and rejects the rest, reads at most 10 MiB, connects to `/run/hostashi-mail/mail.sock`, and exits 0 when accepted, 75 (`EX_TEMPFAIL`) for limits, 1 for a refusal, with one line on stderr that ends up in the site's PHP error log [A: to verify in the spike]. No `os/exec`, no secret.
 4. **PHP setting.** `sendmail_path = /usr/lib/hostashi/sendmail -t -i` in a `conf.d` file for FPM and CLI of every PHP version, and as `php_admin_value` in the pool, so a site cannot change it [U: `PHP_INI_SYSTEM`]. Cron jobs and `wp-cli` use the same path.
@@ -73,7 +73,7 @@ Recommended order after the spike: 1. Postfix in the installer (off until used),
 
 ## Open questions
 
-1. Install Postfix always, or only when the first site turns mail on? Recommendation: only on demand.
+1. ~~Install Postfix always, or only on demand?~~ **Decided (Kim, 2026-12-09): only when the first site turns mail on.**
 2. Who may turn mail on for a site: only `admin`, or also `manager`? Recommendation: only `admin`.
 3. Default limits 100 recipients per hour and 500 per day per site: fine?
 4. Is outgoing port 25 open on web3, and does its IP have a PTR? (Kim checks; the spike's doctor check will tell too.)
