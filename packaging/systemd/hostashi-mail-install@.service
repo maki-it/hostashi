@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Installs or removes Postfix as the send-only mail transport for PHP's
+# mail() (ADR-0097). The agent starts hostashi-mail-install@install when
+# the first site turns mail on and @remove when the last one turns it off;
+# the script accepts no other instance (exit 64).
+[Unit]
+Description=Postfix %i for Hostashi
+Documentation=https://github.com/maki-it/hostashi
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/hostashi/mail-install %i
+TimeoutStartSec=15min
+LimitCORE=0
+PrivateTmp=yes
+StandardOutput=truncate:/var/lib/hostashi-agent/mail-install/install.log
+StandardError=inherit
+SyslogIdentifier=hostashi-mail-install

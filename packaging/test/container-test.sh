@@ -832,6 +832,36 @@ done
 x rm -rf /etc/systemd/system/clamav-freshclam.service.d
 x systemctl daemon-reload
 
+step "mail: script and unit only, Postfix on demand (ADR-0097)"
+expect_mode /usr/local/lib/hostashi/mail-install "755 root:root"
+expect_mode /var/lib/hostashi-agent/mail-install "700 root:root"
+expect_mode /etc/systemd/system/hostashi-mail-install@.service "644 root:root"
+! x dpkg-query -W postfix >/dev/null 2>&1 || fail "Postfix installed before a site turned mail on"
+if x systemctl start hostashi-mail-install@purge.service 2>/dev/null; then fail "the mail install unit accepted the instance purge"; fi
+x systemctl reset-failed hostashi-mail-install@purge.service 2>/dev/null || true
+
+step "mail: Postfix installs send-only and locked down (ADR-0097)"
+x systemctl start hostashi-mail-install@install.service || fail "Postfix install: $(x cat /var/lib/hostashi-agent/mail-install/install.log)"
+[ "$(x cat /var/lib/hostashi-agent/mail-install/state)" = on ] || fail "mail state not on"
+x env HOSTASHI_MAIL_STATE_DIR=/var/lib/hostashi-agent/mail-install /usr/local/lib/hostashi/mail-install check || fail "mail-install check after install"
+x systemctl is-active --quiet postfix.service || fail "postfix not running"
+# One listener, on 127.0.0.1:10025; nothing on port 25 or a public address.
+x bash -c 'exec 3<>/dev/tcp/127.0.0.1/10025' 2>/dev/null || fail "Postfix does not listen on 127.0.0.1:10025"
+if x bash -c 'exec 3<>/dev/tcp/127.0.0.1/25' 2>/dev/null; then fail "something listens on port 25"; fi
+x grep -qx 'mydestination =' /etc/postfix/main.cf || fail "Postfix delivers locally: $(x cat /etc/postfix/main.cf)"
+# Nobody may use Postfix's own sendmail, root included.
+if x sh -c 'printf "Subject: t\n\nt\n" | timeout 10 /usr/sbin/sendmail -t test@example.com' 2>/dev/null; then fail "Postfix's sendmail accepted mail"; fi
+# A changed main.cf is put back by the installer, without apt (postinst).
+x sh -c 'echo "relayhost = evil.example" >>/etc/postfix/main.cf'
+if x env HOSTASHI_MAIL_STATE_DIR=/var/lib/hostashi-agent/mail-install /usr/local/lib/hostashi/mail-install check >/dev/null; then fail "check missed a changed main.cf"; fi
+out=$(x /opt/hostashi/install.sh upgrade --binary /opt/hostashi/hostashi 2>&1) || fail "upgrade with a changed main.cf: $out"
+x env HOSTASHI_MAIL_STATE_DIR=/var/lib/hostashi-agent/mail-install /usr/local/lib/hostashi/mail-install check || fail "upgrade did not repair main.cf"
+x systemctl start hostashi-mail-install@remove.service || fail "Postfix remove: $(x cat /var/lib/hostashi-agent/mail-install/install.log)"
+# shellcheck disable=SC2016 # a dpkg-query format, not a shell expansion
+! x dpkg-query -W -f='${Status}' postfix 2>/dev/null | grep 'install ok installed' >/dev/null || fail "postfix still installed"
+[ "$(x cat /var/lib/hostashi-agent/mail-install/state)" = off ] || fail "mail state not off"
+x test ! -e /var/spool/postfix || fail "Postfix queue left behind"
+
 step "changed setting is applied and the panel restarts"
 out=$(x /opt/hostashi/install.sh apply --yes --binary /opt/hostashi/hostashi --no-firewall --panel-domain other.example.com)
 echo "$out"

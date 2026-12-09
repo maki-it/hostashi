@@ -8,7 +8,8 @@
 # answer and other ports do not, that every sshd port and the port of the
 # installer's own SSH session stay open, that --firewall-allow opens a
 # port, that the panel's rules file (ADR-0034) narrows SSH and the panel and
-# opens ports, and a broken one changes nothing, that a fail2ban table survives every apply and restart, that a
+# opens ports, and a broken one changes nothing, that only the panel reaches
+# Postfix's loopback port (ADR-0097), that a fail2ban table survives every apply and restart, that a
 # second apply changes nothing, that a flushed table comes back, and that
 # --no-firewall removes everything.
 #
@@ -71,6 +72,8 @@ x mkdir -p /opt/hostashi
 # The installer's dirs step creates them on a real server.
 x install -d -m 0750 /etc/hostashi
 x install -d -m 0700 /var/lib/hostashi-agent
+# The account step creates the panel's user; the mail rule names it.
+x sh -c 'getent passwd hostashi >/dev/null || useradd -r -M -s /usr/sbin/nologin hostashi'
 docker cp "$HERE/." "$NAME:/opt/hostashi/"
 
 # sshd on 22 and 2222; TCP listeners on the web, panel and two other ports.
@@ -199,6 +202,17 @@ x runuser -u appother -- timeout 3 bash -c 'exec 3<>/dev/tcp/127.0.0.1/19999' 2>
 x sh -c 'printf "# empty\n" >/var/lib/hostashi-agent/firewall/apps.nft'
 x systemctl reload hostashi-firewall.service || fail "firewall did not load the empty apps file"
 if lo_connect appowner; then fail "the owner reached the app after it was removed"; fi
+
+step "Postfix's loopback port: only the panel connects (ADR-0097)"
+x systemd-run --quiet --unit=listen-mail python3 -m http.server --bind 127.0.0.1 10025
+sleep 1
+# mail_connect USER [ADDR]: true if USER opens a TCP connection to port 10025.
+mail_connect() { x runuser -u "$1" -- timeout 3 bash -c "exec 3<>/dev/tcp/${2:-127.0.0.1}/10025" 2>/dev/null; }
+mail_connect hostashi || fail "the panel cannot reach Postfix"
+for u in root www-data appowner nobody; do
+  if mail_connect "$u"; then fail "$u reached Postfix's port"; fi
+done
+x systemctl stop listen-mail.service
 
 step "--firewall-allow opens a port, a run without it closes it again"
 out=$(fw 'FW_ALLOW=(3000/tcp 5353/udp)') || fail "allow failed: $out"

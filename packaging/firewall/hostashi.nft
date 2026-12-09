@@ -79,3 +79,15 @@ table inet hostashi {
 		reject with tcp reset
 	}
 }
+
+# Postfix's only listener for PHP's mail() (ADR-0097) is 127.0.0.1:10025,
+# where it accepts mail for any address. Only the panel (user hostashi),
+# which checks the site, its limits and its sender first, may connect:
+# every other user, root included, gets a reset. The rule stands whether
+# Postfix is installed or not.
+table inet hostashi {
+	chain mail_output {
+		type filter hook output priority filter; policy accept;
+		oif "lo" tcp dport 10025 ct state new meta skuid != "hostashi" reject with tcp reset
+	}
+}

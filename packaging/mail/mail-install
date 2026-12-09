@@ -1,0 +1,192 @@
+#!/bin/bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Installs or removes Postfix as a send-only mail transport for PHP's
+# mail() (ADR-0097). The agent starts it through the unit
+# hostashi-mail-install@<install|remove>.service when the first site turns
+# mail on or the last one turns it off; neither the panel nor the agent can
+# change what this script does (root, 0755).
+#
+#   mail-install check     read-only: exit 0 if the recorded state holds
+#                          (on: postfix installed, Hostashi's main.cf and
+#                          listener in place, running; off or no record:
+#                          Postfix not installed by us), else 1 with the
+#                          reason on stdout
+#   mail-install install   install postfix, write the configuration,
+#                          record "on" and the version
+#   mail-install repair    put the configuration back without apt
+#   mail-install remove    purge postfix and its queue, record "off"
+#
+# What Postfix may do (ADR-0097):
+#   - no listener on port 25 or any public address: smtpd listens only on
+#     127.0.0.1:10025, and the table inet hostashi lets only the panel's
+#     user connect there (packaging/firewall/hostashi.nft);
+#   - nobody may use Postfix's own sendmail or postdrop
+#     (authorized_submit_users is empty), not even root: PHP's mail() goes
+#     through /usr/lib/hostashi/sendmail and the panel;
+#   - no local delivery (mydestination is empty, local_transport refuses);
+#   - delivery straight to the recipients' MX servers (relayhost is empty)
+#     with opportunistic TLS.
+# Postfix is EPL-2.0/IPL-1.0 and stays a separate program from the
+# distribution; Hostashi does not ship or link it. Its security updates
+# come from the distribution like those of nginx.
+#
+# The state lives in STATE_DIR (the agent reads it): state, version,
+# install.log (the unit's output).
+#
+# Exit codes: 0 ok, 1 not set up (check) or failed, 64 usage.
+# Test hooks (environment): HOSTASHI_MAIL_STATE_DIR, HOSTASHI_MAIL_HOSTNAME.
+set -u
+set -o pipefail
+umask 022
+
+STATE_DIR=${HOSTASHI_MAIL_STATE_DIR:-/var/lib/hostashi-agent/mail-install}
+PKGS=(postfix)
+SERVICE=postfix.service
+MAIN_CF=/etc/postfix/main.cf
+LISTEN=127.0.0.1:10025
+PANEL_USER=hostashi
+MARK="# Written by mail-install (ADR-0097). Changes are overwritten."
+export DEBIAN_FRONTEND=noninteractive
+# apt waits for the dpkg lock (unattended-upgrades) instead of failing.
+APT_OPTS=(-o DPkg::Lock::Timeout=600 -y -qq --no-install-recommends)
+
+say() { echo "mail-install: $*"; }
+
+# installed PKG: as pkg_installed in php-install.
+installed() {
+  case "$(dpkg-query -W -f='${Status}' "$1" 2>/dev/null)" in
+    'install ok installed' | 'install ok triggers-pending' | 'install ok triggers-awaited') return 0;;
+    'install ok unpacked' | 'install ok half-configured') [ "${HOSTASHI_NO_APT:-}" = yes ];;
+    *) return 1;;
+  esac
+}
+
+record() {
+  install -d -m 0700 -o root -g root "$STATE_DIR" || return 1
+  printf '%s\n' "$1" >"$STATE_DIR/state.tmp" && mv -f "$STATE_DIR/state.tmp" "$STATE_DIR/state"
+}
+
+state() { cat "$STATE_DIR/state" 2>/dev/null || echo off; }
+
+# host_name is the name Postfix greets with: the server's fully qualified
+# name, which should have a PTR record on the server's addresses.
+host_name() {
+  local h=${HOSTASHI_MAIL_HOSTNAME:-}
+  [ -n "$h" ] || h=$(hostname --fqdn 2>/dev/null)
+  [ -n "$h" ] || h=$(hostname)
+  printf '%s\n' "$h"
+}
+
+# main_cf prints Hostashi's main.cf.
+main_cf() {
+  cat <<CF
+$MARK
+# Send-only: Postfix accepts mail only from the Hostashi panel on
+# $LISTEN and delivers it to the recipients' MX servers.
+compatibility_level = 3.6
+myhostname = $(host_name)
+myorigin = \$myhostname
+mydestination =
+local_transport = error:local delivery is disabled
+relayhost =
+inet_interfaces = loopback-only
+inet_protocols = all
+mynetworks = 127.0.0.0/8
+authorized_submit_users =
+authorized_mailq_users = root
+alias_maps =
+alias_database =
+biff = no
+append_dot_mydomain = no
+disable_vrfy_command = yes
+smtpd_helo_required = yes
+smtpd_banner = \$myhostname ESMTP
+smtpd_client_restrictions = permit_mynetworks, reject
+smtpd_relay_restrictions = permit_mynetworks, reject
+smtpd_recipient_restrictions = permit_mynetworks, reject
+notify_classes =
+message_size_limit = 10485760
+maximal_queue_lifetime = 1d
+bounce_queue_lifetime = 1d
+smtp_tls_security_level = may
+smtp_tls_CApath = /etc/ssl/certs
+smtp_tls_loglevel = 1
+CF
+}
+
+# master_ok: no smtpd on port 25, one on $LISTEN.
+master_ok() {
+  [ -z "$(postconf -M smtp/inet 2>/dev/null)" ] && postconf -M "$LISTEN/inet" 2>/dev/null | grep smtpd >/dev/null
+}
+
+write_config() {
+  install -d -m 0755 /etc/postfix || return 1
+  main_cf >"$MAIN_CF.tmp" && chmod 0644 "$MAIN_CF.tmp" && mv -f "$MAIN_CF.tmp" "$MAIN_CF" || return 1
+  postconf -MX smtp/inet 2>/dev/null
+  postconf -Me "$LISTEN/inet=$LISTEN inet n - y - - smtpd" || return 1
+  postfix check || return 1
+}
+
+check() {
+  case "$(state)" in
+    on)
+      installed postfix || { echo "postfix not installed"; return 1; }
+      main_cf | cmp -s - "$MAIN_CF" || { echo "$MAIN_CF differs"; return 1; }
+      master_ok || { echo "Postfix listens on more than $LISTEN"; return 1; }
+      id -u "$PANEL_USER" >/dev/null 2>&1 || { echo "user $PANEL_USER missing"; return 1; }
+      [ "$(systemctl is-enabled "$SERVICE" 2>/dev/null)" = enabled ] || { echo "$SERVICE not enabled"; return 1; }
+      systemctl is-active --quiet "$SERVICE" || { echo "$SERVICE not running"; return 1; }
+      ;;
+    off) ;;
+    *) echo "unknown state $(state)"; return 1;;
+  esac
+}
+
+do_install() {
+  say "installing ${PKGS[*]}"
+  # Debian's postinst asks for a configuration type: none, Hostashi writes
+  # main.cf itself below.
+  printf '%s\n' "postfix postfix/main_mailer_type select No configuration" | debconf-set-selections || { say "cannot preseed postfix"; return 1; }
+  apt-get "${APT_OPTS[@]}" update || { say "cannot update the package lists"; return 1; }
+  apt-get "${APT_OPTS[@]}" install "${PKGS[@]}" || { say "cannot install ${PKGS[*]}"; return 1; }
+  write_config || { say "cannot write the Postfix configuration"; return 1; }
+  systemctl enable "$SERVICE" || { say "cannot enable $SERVICE"; return 1; }
+  systemctl restart "$SERVICE" || { say "cannot start $SERVICE"; return 1; }
+  dpkg-query -W -f='${Version}\n' postfix >"$STATE_DIR/version.tmp" && mv -f "$STATE_DIR/version.tmp" "$STATE_DIR/version"
+  record on || return 1
+  say "done: Postfix $(cat "$STATE_DIR/version"), send-only on $LISTEN"
+}
+
+# do_repair puts back what check wants without apt: the installer runs it
+# while dpkg holds the lock (the hostashi package's postinst). It fails
+# when the package is missing, which only install can fix.
+do_repair() {
+  [ "$(state)" = on ] || { say "done: nothing to repair"; return 0; }
+  installed postfix || { say "postfix not installed"; return 1; }
+  write_config || { say "cannot write the Postfix configuration"; return 1; }
+  systemctl enable "$SERVICE" || { say "cannot enable $SERVICE"; return 1; }
+  systemctl restart "$SERVICE" || { say "cannot start $SERVICE"; return 1; }
+  say "done: repaired"
+}
+
+do_remove() {
+  say "removing Postfix"
+  if installed postfix; then
+    systemctl disable --now "$SERVICE" 2>/dev/null
+    apt-get "${APT_OPTS[@]}" purge postfix || { say "cannot remove postfix"; return 1; }
+  fi
+  # The queue may hold messages of the sites; purge leaves it behind.
+  rm -rf /var/spool/postfix
+  rm -f "$STATE_DIR/version"
+  record off || return 1
+  say "done: removed"
+}
+
+case "${1:-}" in
+  check) [ $# = 1 ] || exit 64; check || exit 1;;
+  install) [ $# = 1 ] || exit 64; install -d -m 0700 -o root -g root "$STATE_DIR" && do_install || exit 1;;
+  repair) [ $# = 1 ] || exit 64; install -d -m 0700 -o root -g root "$STATE_DIR" && do_repair || exit 1;;
+  remove) [ $# = 1 ] || exit 64; install -d -m 0700 -o root -g root "$STATE_DIR" && do_remove || exit 1;;
+  *) echo "usage: $0 check | install | repair | remove" >&2; exit 64;;
+esac
