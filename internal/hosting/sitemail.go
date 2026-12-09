@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"regexp"
 	"slices"
 	"strings"
@@ -28,6 +29,26 @@ var ErrNoSiteMail = errors.New("hosting: email from sites is not available on th
 type MailAgent interface {
 	MailEngineStatus(ctx context.Context) (agentapi.MailEngineStatus, error)
 	MailEngineSet(ctx context.Context, req agentapi.MailEngineSetRequest) (agentapi.MailEngineStatus, error)
+	// ServerAddrs are the server's public addresses, for SPF.
+	ServerAddrs(ctx context.Context) ([]netip.Addr, error)
+}
+
+// ServerAddrs calls net.addrs.
+func (a RPCAgent) ServerAddrs(ctx context.Context) ([]netip.Addr, error) {
+	r, err := agentapi.ServerAddrs.Call(ctx, a.C, agentapi.ServerAddrsRequest{})
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]netip.Addr, 0, len(r.Addrs))
+
+	for _, s := range r.Addrs {
+		if a, err := netip.ParseAddr(s); err == nil {
+			out = append(out, a)
+		}
+	}
+
+	return out, nil
 }
 
 // MailEngineStatus calls mail.engine.status.
@@ -44,6 +65,8 @@ func (a RPCAgent) MailEngineSet(ctx context.Context, req agentapi.MailEngineSetR
 type siteMail struct {
 	agent MailAgent
 	panel *sitemail.Panel
+	// lookup reads TXT records for the DNS check (sitemail.SystemTXT).
+	lookup sitemail.LookupTXT
 
 	mu      sync.Mutex
 	ready   error
@@ -57,7 +80,7 @@ const readyFor = 30 * time.Second
 // returns the intake's handler. Without it the mail routes answer
 // ErrNoSiteMail and the intake refuses every message.
 func (s *Service) EnableSiteMail(a MailAgent, p *sitemail.Panel) sitemail.Handler {
-	s.mail = &siteMail{agent: a, panel: p}
+	s.mail = &siteMail{agent: a, panel: p, lookup: sitemail.SystemTXT}
 	p.Ready = s.mailReady
 
 	return p.Handle
@@ -342,4 +365,33 @@ func (s *Service) SiteMailLog(ctx context.Context, name string, before int64, li
 	}
 
 	return s.st.SiteMailLog(ctx, site.ID, before, limit)
+}
+
+// dnsTimeout bounds the DNS check of one domain.
+const dnsTimeout = 10 * time.Second
+
+// SiteMailDNS checks the DKIM, SPF and DMARC records of the site's sender
+// domain (ADR-0097 point 8). It only reports; nothing depends on it. A
+// site that never turned mail on has no DKIM keys yet, so only SPF and
+// DMARC are checked.
+func (s *Service) SiteMailDNS(ctx context.Context, name string) (string, []sitemail.DNSCheck, error) {
+	v, err := s.SiteMail(ctx, name)
+	if err != nil {
+		return "", nil, err
+	}
+
+	domain := domainOfAddr(v.Settings.Sender)
+	if domain == "" {
+		return "", []sitemail.DNSCheck{}, nil
+	}
+
+	addrs, err := s.mail.agent.ServerAddrs(ctx)
+	if err != nil {
+		s.log.WarnContext(ctx, "server addresses for SPF", "err", err)
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, dnsTimeout)
+	defer cancel()
+
+	return domain, sitemail.CheckDNS(ctx, s.mail.lookup, domain, v.Records, addrs), nil
 }

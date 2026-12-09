@@ -55,6 +55,13 @@ type siteMailInJSON struct {
 	PerDay  *int    `json:"perDay,omitempty"`
 }
 
+// siteMailDNSJSON is the DNS check of a site's sender domain. Missing or
+// wrong records only warn (ADR-0097 point 8).
+type siteMailDNSJSON struct {
+	Domain  string              `json:"domain"`
+	Records []sitemail.DNSCheck `json:"records"`
+}
+
 // siteMailLogJSON is one message a site handed over.
 type siteMailLogJSON struct {
 	ID         int64     `json:"id"`
@@ -146,6 +153,19 @@ func registerSiteMail(mux *routeMux, a authn, svc *hosting.Service, log *slog.Lo
 		}
 
 		writeJSON(w, http.StatusOK, toSiteMailJSON(v))
+	}))
+
+	mux.Op("GET /api/v1/sites/{name}/mail/dns", openapi.Operation{
+		ID: "checkSiteMailDNS", Tag: "mail", Summary: "Check the DKIM, SPF and DMARC records of a site's sender domain", Out: siteMailDNSJSON{},
+	}, a.allow("sites:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+		domain, checks, err := svc.SiteMailDNS(r.Context(), r.PathValue("name"))
+		if err != nil {
+			siteMailFail(log, w, err, "check site mail dns")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, siteMailDNSJSON{Domain: domain, Records: checks})
 	}))
 
 	mux.Op("GET /api/v1/sites/{name}/mail/log", openapi.Operation{

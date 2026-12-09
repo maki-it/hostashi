@@ -2581,6 +2581,43 @@
         ],
         "type": "object"
       },
+      "DNSCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "blocking": {
+            "type": "boolean"
+          },
+          "found": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "want": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "found",
+          "kind",
+          "name",
+          "status",
+          "want"
+        ],
+        "type": "object"
+      },
       "Dashboard": {
         "additionalProperties": false,
         "properties": {
@@ -9645,6 +9682,28 @@
           "sender",
           "sentDay",
           "sentHour"
+        ],
+        "type": "object"
+      },
+      "SiteMailDNS": {
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/DNSCheck"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "domain",
+          "records"
         ],
         "type": "object"
       },
@@ -26544,6 +26603,59 @@
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "sites.php:write"
+      }
+    },
+    "/api/v1/sites/{name}/mail/dns": {
+      "get": {
+        "operationId": "checkSiteMailDNS",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMailDNS"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:read"
+            ]
+          }
+        ],
+        "summary": "Check the DKIM, SPF and DMARC records of a site's sender domain",
+        "tags": [
+          "mail"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites:read"
       }
     },
     "/api/v1/sites/{name}/mail/log": {

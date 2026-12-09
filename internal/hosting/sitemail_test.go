@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/netip"
 	"strings"
 	"sync"
 	"testing"
@@ -28,6 +29,10 @@ func (f *fakeMail) MailEngineStatus(context.Context) (agentapi.MailEngineStatus,
 	defer f.mu.Unlock()
 
 	return f.st, nil
+}
+
+func (f *fakeMail) ServerAddrs(context.Context) ([]netip.Addr, error) {
+	return []netip.Addr{netip.MustParseAddr("203.0.113.5")}, nil
 }
 
 func (f *fakeMail) MailEngineSet(_ context.Context, req agentapi.MailEngineSetRequest) (agentapi.MailEngineStatus, error) {
@@ -111,6 +116,14 @@ func TestSiteMail(t *testing.T) {
 	// Postfix still installing: the intake says try later.
 	if a := handle(ctx, "blog", []string{"-t"}, []byte("To: a@x.test\n\nx")); a.Result != sitemail.TempFail || !strings.Contains(a.Text, "installing") {
 		t.Fatalf("while installing: %+v", a)
+	}
+
+	// The DNS check: nothing published yet.
+	s.mail.lookup = func(context.Context, string) ([]string, error) { return nil, nil }
+
+	domain, checks, err := s.SiteMailDNS(ctx, "blog")
+	if err != nil || domain != "news.example.com" || len(checks) != 4 || checks[2].Want != "v=spf1 ip4:203.0.113.5 ~all" {
+		t.Fatalf("dns %s %+v %v", domain, checks, err)
 	}
 
 	actions, err := st.AuditActions(ctx)

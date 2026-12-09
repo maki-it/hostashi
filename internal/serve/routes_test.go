@@ -134,6 +134,7 @@ var routeAccess = map[string]authz.Action{
 	"GET /api/v1/sites/{name}/mail":                            "sites:read",
 	"PATCH /api/v1/sites/{name}/mail":                          "sites.php:write",
 	"GET /api/v1/sites/{name}/mail/log":                        "sites:read",
+	"GET /api/v1/sites/{name}/mail/dns":                        "sites:read",
 	"PUT /api/v1/sites/{name}/tls":                             "sites.tls:write",
 	"GET /api/v1/sites/{name}/tls/certificate":                 "sites:read",
 	"PUT /api/v1/sites/{name}/tls/certificate":                 "sites.tls:write",
