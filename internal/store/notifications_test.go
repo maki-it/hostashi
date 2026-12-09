@@ -50,7 +50,7 @@ func TestNotificationPrefs(t *testing.T) {
 		t.Fatalf("unknown user: %v", err)
 	}
 
-	if err := s.SetNotificationPrefs(ctx, kim.ID, map[string]bool{"mail": true}); err == nil {
+	if err := s.SetNotificationPrefs(ctx, kim.ID, map[string]bool{"newsletter": true}); err == nil {
 		t.Fatal("unknown category stored")
 	}
 

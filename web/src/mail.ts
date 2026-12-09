@@ -81,7 +81,7 @@ export const confirmAccountEmail = (token: string) => request<{ email: string }>
 /** accountEmailMessage explains an error of the account's email address in the current language. */
 export const accountEmailMessage = (err: unknown): string => areaErrorText("account.email.errors", err);
 
-export type NotifyCategory = "backups" | "certificates" | "doctor" | "services" | "deploys" | "php" | "disk";
+export type NotifyCategory = "backups" | "certificates" | "doctor" | "services" | "malware" | "mail" | "deploys" | "php" | "disk";
 
 export type Notifications = {
   /** The confirmed address; empty while there is none. */

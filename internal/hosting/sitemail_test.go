@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/secrets"
@@ -67,6 +68,10 @@ func TestSiteMail(t *testing.T) {
 	}
 	handle := s.EnableSiteMail(f, p)
 
+	var turnedOn []string
+
+	s.ObserveSiteMailOn(func(_ context.Context, site, by string, _ time.Time) { turnedOn = append(turnedOn, site+" by "+by) })
+
 	if _, err := s.Create(ctx, 1, CreateRequest{Name: "blog", PHP: "8.4", Domains: []string{"blog.example.com", "news.example.com"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -107,6 +112,15 @@ func TestSiteMail(t *testing.T) {
 	if !v.Settings.Enabled || v.Settings.Sender != "info@news.example.com" || f.installs != 1 || len(v.Records) != 1 ||
 		v.Records[0].Name != "hostashi._domainkey.news.example.com" || !strings.HasPrefix(v.Records[0].Value, "v=DKIM1; k=rsa; p=") {
 		t.Fatalf("on: %+v installs %d", v, f.installs)
+	}
+
+	// Admins hear of it once, not on later changes.
+	if _, err := s.SetSiteMail(ctx, 1, "blog", SiteMailChange{Enabled: &on}); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(turnedOn) != 1 || !strings.HasPrefix(turnedOn[0], "blog by ") {
+		t.Fatalf("observed %v", turnedOn)
 	}
 
 	// The keys stay the same when the page is read again.

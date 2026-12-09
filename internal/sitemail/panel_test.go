@@ -230,6 +230,14 @@ func TestPanel(t *testing.T) {
 		t.Fatalf("unknown user: %+v", a)
 	}
 
+	type hit struct {
+		site, kind string
+		limit      int
+	}
+
+	hits := make(chan hit, 1)
+	e.p.OnLimit = func(_ context.Context, site, kind string, limit int) { hits <- hit{site, kind, limit} }
+
 	m := store.DefaultSiteMail(e.site.ID, "shop.example")
 	m.Enabled, m.PerHour, m.PerDay = true, 3, 500
 
@@ -253,6 +261,16 @@ func TestPanel(t *testing.T) {
 	// Two more recipients pass the hourly limit of 3.
 	if a := e.p.Handle(ctx, "shop", []string{"-t"}, msg); a.Result != TempFail || !strings.Contains(a.Text, "per hour") {
 		t.Fatalf("over the limit: %+v", a)
+	}
+
+	// Admins hear of it.
+	select {
+	case h := <-hits:
+		if h != (hit{"shop", LimitHour, 3}) {
+			t.Fatalf("limit reported as %+v", h)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("limit not reported")
 	}
 
 	// An hour later the limit is free again.

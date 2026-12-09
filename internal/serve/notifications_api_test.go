@@ -22,7 +22,7 @@ func TestAccountNotifications(t *testing.T) {
 	}
 
 	// Admins see every category, switched on by default.
-	want := `{"email":"","mail_enabled":false,"categories":[{"id":"backups","enabled":true},{"id":"certificates","enabled":true},{"id":"doctor","enabled":true},{"id":"services","enabled":true},{"id":"malware","enabled":true},{"id":"deploys","enabled":false},{"id":"php","enabled":true},{"id":"disk","enabled":true}]}`
+	want := `{"email":"","mail_enabled":false,"categories":[{"id":"backups","enabled":true},{"id":"certificates","enabled":true},{"id":"doctor","enabled":true},{"id":"services","enabled":true},{"id":"malware","enabled":true},{"id":"mail","enabled":true},{"id":"deploys","enabled":false},{"id":"php","enabled":true},{"id":"disk","enabled":true}]}`
 	if got := get(c); got != want {
 		t.Fatalf("admin:\n%s\nwant\n%s", got, want)
 	}

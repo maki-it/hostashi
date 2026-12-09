@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -371,7 +372,29 @@ func (s *Service) SetSiteMail(ctx context.Context, actor int64, name string, ch 
 	s.mail.checked = time.Time{}
 	s.mail.mu.Unlock()
 
+	if m.Enabled && !old.Enabled && s.onMailOn != nil {
+		s.onMailOn(context.WithoutCancel(ctx), site.Name, s.actorName(ctx, actor), s.now())
+	}
+
 	return s.siteMailView(ctx, site)
+}
+
+// ObserveSiteMailOn calls fn with the site, the account's name and the
+// time after a site turned on sending email (ADR-0097), so admins hear
+// of it. Set it before the first change.
+func (s *Service) ObserveSiteMailOn(fn func(ctx context.Context, site, by string, at time.Time)) {
+	s.onMailOn = fn
+}
+
+// actorName is an account's username, or its number when the account is
+// gone.
+func (s *Service) actorName(ctx context.Context, actor int64) string {
+	u, err := s.st.UserByID(ctx, actor)
+	if err != nil || u.Username == "" {
+		return "account " + strconv.FormatInt(actor, 10)
+	}
+
+	return u.Username
 }
 
 func checkSiteMail(m store.SiteMail, site store.Site, allowed []string) error {

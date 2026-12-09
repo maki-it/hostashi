@@ -107,6 +107,14 @@ var catalog = []spec{
 		Description: "The object cache (Valkey) of one site: on or off, size and memory use.",
 	},
 	{
+		Name: "get_site_mail", Op: "getSiteMail",
+		Description: "Email sending of one site (PHP mail(), ADR-0097): on, paused, sender, limits and recipients sent in the last hour and 24 hours, sender domains and their DKIM records.",
+	},
+	{
+		Name: "list_site_mail_log", Op: "listSiteMailLog",
+		Description: "The last email messages one site sent or that were refused, newest first, with recipients, result (sent, refused, limited, failed) and reason. Kept 14 days.",
+	},
+	{
 		Name: "list_site_databases", Op: "listSiteDatabases",
 		Description: "The databases of one site with their engine, size and users. Never returns passwords.",
 	},

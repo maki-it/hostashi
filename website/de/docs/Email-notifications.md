@@ -2,7 +2,7 @@
 tags:
   - Monitoring
   - Panel-Admin
-source_hash: de0850a018ca
+source_hash: 61bab9b01544
 ---
 
 # E-Mail-Benachrichtigungen
@@ -55,7 +55,7 @@ Gib unter **Dein Konto → E-Mail** deine Adresse ein. Hostashi schickt einen Li
 - ein zweiter Faktor hinzugefügt oder entfernt, ein Passkey hinzugefügt oder entfernt, ein neues API-Token,
 - deine E-Mail-Adresse geändert.
 
-**Benachrichtigungen** betreffen den Server und die Sites. Schalte sie unter **Dein Konto → Benachrichtigungen** ein oder aus. Standardmäßig sind sie für Admins an und für alle anderen aus; Git-Deploys sind für alle aus, bis sie eingeschaltet werden. Du bekommst nur Benachrichtigungen über das, was deine Rolle sehen darf: Backups und Server-Prüfungen gehen nur an Admins; Manager bekommen die aller Sites, Benutzer die ihrer eigenen Sites.
+**Benachrichtigungen** betreffen den Server und die Sites. Schalte sie unter **Dein Konto → Benachrichtigungen** ein oder aus. Standardmäßig sind sie für Admins an und für alle anderen aus; Git-Deploys sind für alle aus, bis sie eingeschaltet werden. Du bekommst nur Benachrichtigungen über das, was deine Rolle sehen darf: Backups, Server-Prüfungen und E-Mail-Versand gehen nur an Admins; Manager bekommen die aller Sites, Benutzer die ihrer eigenen Sites.
 
 | Benachrichtigung | Wann |
 |---|---|
@@ -64,6 +64,7 @@ Gib unter **Dein Konto → E-Mail** deine Adresse ein. Hostashi schickt einen Li
 | Server-Prüfungen | Einmal am Tag, wenn die Prüfungen auf der Seite „Zustand“ Fehler finden. Außerdem einmal pro neuer Hostashi-Version, wenn der Server sie nicht selbst installiert (`--auto-update`). |
 | Dienste | Ein Dienst ist ausgefallen (systemd hat die Neustarts aufgegeben) oder ist innerhalb von 15 Minuten 3-mal abgestürzt, oder das Panel erreicht den Hostashi-Agent etwa 3 Minuten lang nicht. Noch eine E-Mail, wenn er wieder läuft. Serverdienste gehen an Admins; PHP und der Objekt-Cache einer Site auch an Manager und Benutzer dieser Site. |
 | Virenscan | Ein Virenscan einer Site hat Dateien gemeldet, die er vorher nicht gemeldet hatte. Einmal pro Lauf, mit bis zu 10 Pfaden und Signaturen; als Fehlalarm markierte Dateien werden nicht wieder gemeldet. |
+| E-Mail-Versand | Eine Site hat den [E-Mail-Versand](Sending-email.md) eingeschaltet oder ein Versandlimit erreicht (höchstens einmal in 6 Stunden pro Site). |
 | Git-Deploys | Ein [Git-Deploy](Git-deploy.md) einer Site ist fehlgeschlagen: sein Build, sein Wechsel auf das neue Release oder sein Start. Einmal pro Lauf, mit dem Commit, wer ihn gestartet hat, und dem Fehler; das Log bleibt im Panel. Ein fehlgeschlagenes Zurückrollen schickt keine, weil das Panel es sofort zeigt. |
 | PHP-Versionen | Einmal pro Woche und Site, wenn eine Site eine PHP-Version nutzt, die innerhalb von 60 Tagen keine Sicherheitskorrekturen mehr bekommt oder schon keine mehr bekommt. |
 | Speicherplatz | Eine Disk des Servers oder das Speicherlimit einer Site ist zu 90 Prozent oder mehr voll, oder die Datenbanken einer Site erreichen 90 Prozent ihrer [Warngröße](Database-limits.md). Höchstens einmal am Tag. Außerdem ein [Umzug in einen anderen Pool](Moving-a-site.md), der fehlgeschlagen ist oder rückgängig gemacht wurde. |

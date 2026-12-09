@@ -8,7 +8,7 @@ import { AppliesAtOnce, Card, Notice, Switch } from "./ui";
 // The categories the panel knows; each has a label and a hint under
 // account.notifications.categories.<id>. A category from a newer server
 // that this page does not know is left out.
-const known: readonly NotifyCategory[] = ["backups", "certificates", "doctor", "services", "deploys", "php", "disk"];
+const known: readonly NotifyCategory[] = ["backups", "certificates", "doctor", "services", "malware", "mail", "deploys", "php", "disk"];
 
 // NotificationsCard holds the switches for operations emails (ADR-0044).
 // Account emails, such as security notes, cannot be switched off.
