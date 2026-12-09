@@ -222,12 +222,7 @@ func (p *Panel) keys(ctx context.Context, siteID int64, domain string) (KeyPair,
 			return KeyPair{}, err
 		}
 
-		e, err := p.Box.Seal(kp.Ed25519, secrets.DKIMContext(siteID, domain, secrets.DKIMEd25519))
-		if err != nil {
-			return KeyPair{}, err
-		}
-
-		created, err := p.Store.AddDKIMKey(ctx, store.DKIMKey{SiteID: siteID, Domain: domain, RSA: r, Ed25519: e, CreatedAt: p.now()})
+		created, err := p.Store.AddDKIMKey(ctx, store.DKIMKey{SiteID: siteID, Domain: domain, RSA: r, CreatedAt: p.now()})
 		if err != nil {
 			return KeyPair{}, err
 		}
@@ -247,12 +242,7 @@ func (p *Panel) open(k store.DKIMKey) (KeyPair, error) {
 		return KeyPair{}, err
 	}
 
-	e, err := p.Box.Open(k.Ed25519, secrets.DKIMContext(k.SiteID, k.Domain, secrets.DKIMEd25519))
-	if err != nil {
-		return KeyPair{}, err
-	}
-
-	return KeyPair{RSA: r, Ed25519: e}, nil
+	return KeyPair{RSA: r}, nil
 }
 
 // SiteKeys returns a site domain's DKIM keys, created on first use; for the

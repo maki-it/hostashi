@@ -109,18 +109,17 @@ per_hour = excluded.per_hour, per_day = excluded.per_day, updated_by = excluded.
 	return nil
 }
 
-// DKIMKey is the sealed DKIM key pair of one domain of a site.
+// DKIMKey is the sealed DKIM key of one domain of a site.
 type DKIMKey struct {
 	SiteID    int64
 	Domain    string
 	RSA       []byte // sealed PKCS #8
-	Ed25519   []byte // sealed PKCS #8
 	CreatedAt time.Time
 }
 
 // SiteDKIMKeys returns the DKIM keys of a site, by domain.
 func (s *Store) SiteDKIMKeys(ctx context.Context, siteID int64) (map[string]DKIMKey, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT site_id, domain, rsa, ed25519, created_at FROM site_mail_dkim WHERE site_id = ?`, siteID)
+	rows, err := s.db.QueryContext(ctx, `SELECT site_id, domain, rsa, created_at FROM site_mail_dkim WHERE site_id = ?`, siteID)
 	if err != nil {
 		return nil, fmt.Errorf("store: %w", err)
 	}
@@ -135,7 +134,7 @@ func (s *Store) SiteDKIMKeys(ctx context.Context, siteID int64) (map[string]DKIM
 			at int64
 		)
 
-		if err := rows.Scan(&k.SiteID, &k.Domain, &k.RSA, &k.Ed25519, &at); err != nil {
+		if err := rows.Scan(&k.SiteID, &k.Domain, &k.RSA, &at); err != nil {
 			return nil, fmt.Errorf("store: %w", err)
 		}
 
@@ -154,8 +153,8 @@ func (s *Store) SiteDKIMKeys(ctx context.Context, siteID int64) (map[string]DKIM
 // wins (created reports false): two requests that raced keep one key, the
 // one the DNS record may already show.
 func (s *Store) AddDKIMKey(ctx context.Context, k DKIMKey) (created bool, err error) {
-	res, err := s.w.ExecContext(ctx, `INSERT INTO site_mail_dkim (site_id, domain, rsa, ed25519, created_at) VALUES (?, ?, ?, ?, ?)
-ON CONFLICT (site_id, domain) DO NOTHING`, k.SiteID, k.Domain, k.RSA, k.Ed25519, k.CreatedAt.Unix())
+	res, err := s.w.ExecContext(ctx, `INSERT INTO site_mail_dkim (site_id, domain, rsa, created_at) VALUES (?, ?, ?, ?)
+ON CONFLICT (site_id, domain) DO NOTHING`, k.SiteID, k.Domain, k.RSA, k.CreatedAt.Unix())
 	if err != nil {
 		return false, fmt.Errorf("store: %w", err)
 	}

@@ -159,7 +159,7 @@ func TestSignVerifies(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(vs) != 2 {
+	if len(vs) != 1 {
 		t.Fatalf("%d signatures", len(vs))
 	}
 

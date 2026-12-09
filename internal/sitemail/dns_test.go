@@ -13,7 +13,6 @@ func TestCheckDNS(t *testing.T) {
 	server := []netip.Addr{netip.MustParseAddr("203.0.113.5"), netip.MustParseAddr("2001:db8::5")}
 	dkim := []Record{
 		{Name: "hostashi._domainkey.shop.example", Value: "v=DKIM1; k=rsa; p=AAAA"},
-		{Name: "hostashi-ed._domainkey.shop.example", Value: "v=DKIM1; k=ed25519; p=BBBB"},
 	}
 
 	run := func(zone map[string][]string) map[string]DNSCheck {
@@ -43,10 +42,9 @@ func TestCheckDNS(t *testing.T) {
 	// All fine: DKIM with spaces in p=, SPF covers the server through a
 	// prefix, DMARC present.
 	got = run(map[string][]string{
-		"hostashi._domainkey.shop.example":    {"v=DKIM1; k=rsa; p=AA AA"},
-		"hostashi-ed._domainkey.shop.example": {"v=DKIM1; k=ed25519; p=BBBB"},
-		"shop.example":                        {"google-site-verification=x", "v=spf1 ip4:203.0.113.0/24 ip6:2001:db8::/32 -all"},
-		"_dmarc.shop.example":                 {"v=DMARC1; p=reject"},
+		"hostashi._domainkey.shop.example": {"v=DKIM1; k=rsa; p=AA AA"},
+		"shop.example":                     {"google-site-verification=x", "v=spf1 ip4:203.0.113.0/24 ip6:2001:db8::/32 -all"},
+		"_dmarc.shop.example":              {"v=DMARC1; p=reject"},
 	})
 
 	for name, c := range got {

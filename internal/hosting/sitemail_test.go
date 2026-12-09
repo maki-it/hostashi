@@ -103,8 +103,8 @@ func TestSiteMail(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !v.Settings.Enabled || v.Settings.Sender != "info@news.example.com" || f.installs != 1 || len(v.Records) != 2 ||
-		v.Records[0].Name != "hostashi._domainkey.news.example.com" || !strings.HasPrefix(v.Records[1].Value, "v=DKIM1; k=ed25519; p=") {
+	if !v.Settings.Enabled || v.Settings.Sender != "info@news.example.com" || f.installs != 1 || len(v.Records) != 1 ||
+		v.Records[0].Name != "hostashi._domainkey.news.example.com" || !strings.HasPrefix(v.Records[0].Value, "v=DKIM1; k=rsa; p=") {
 		t.Fatalf("on: %+v installs %d", v, f.installs)
 	}
 
@@ -123,7 +123,7 @@ func TestSiteMail(t *testing.T) {
 	s.mail.lookup = func(context.Context, string) ([]string, error) { return nil, nil }
 
 	domain, checks, err := s.SiteMailDNS(ctx, "blog")
-	if err != nil || domain != "news.example.com" || len(checks) != 4 || checks[2].Want != "v=spf1 ip4:203.0.113.5 ~all" {
+	if err != nil || domain != "news.example.com" || len(checks) != 3 || checks[1].Want != "v=spf1 ip4:203.0.113.5 ~all" {
 		t.Fatalf("dns %s %+v %v", domain, checks, err)
 	}
 

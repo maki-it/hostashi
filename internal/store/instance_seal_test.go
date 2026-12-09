@@ -508,7 +508,7 @@ var sealCallSites = map[string]string{
 	"internal/mail/outbox.go:Enqueue":                  "mail_outbox, stays",
 	"internal/store/instance_seal.go:reseal":           "the instance migration itself",
 	"internal/mail/store.go:Save":                      "mail.relay setting (resealMailRelay)",
-	"internal/sitemail/panel.go:keys":                  "site_mail_dkim.rsa and site_mail_dkim.ed25519",
+	"internal/sitemail/panel.go:keys":                  "site_mail_dkim.rsa",
 }
 
 func TestSealCallSites(t *testing.T) {

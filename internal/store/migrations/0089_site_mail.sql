@@ -23,7 +23,6 @@ CREATE TABLE site_mail_dkim (
     domain     TEXT    NOT NULL CHECK (length(domain) BETWEEN 1 AND 253),
     -- PKCS #8, sealed (context secrets.DKIMContext)
     rsa        BLOB    NOT NULL,
-    ed25519    BLOB    NOT NULL,
     created_at INTEGER NOT NULL,
     PRIMARY KEY (site_id, domain)
 ) STRICT;
