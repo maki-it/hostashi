@@ -455,7 +455,12 @@ func (s *Service) SiteMailDNS(ctx context.Context, name, domain string) (string,
 		i := slices.IndexFunc(v.SenderDomains, func(d SenderDomainView) bool { return d.Domain == domain })
 		records = []sitemail.Record{v.SenderDomains[i].Record}
 	case slices.Contains(v.Domains, domain):
-		records = nil
+		// Another domain of the site: PHP may send as it too, signed with
+		// its own key (created here as on the first message), so its
+		// record can be set before.
+		if records, err = s.dkimRecords(ctx, v.Settings.SiteID, domain); err != nil {
+			return "", nil, err
+		}
 	default:
 		return "", nil, ErrNoSenderDomain
 	}

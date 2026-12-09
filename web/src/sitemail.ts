@@ -40,7 +40,9 @@ export type SiteMail = {
   updatedAt?: string;
 };
 
-export type SiteMailChange = Partial<Pick<SiteMail, "enabled" | "sender" | "paused" | "perHour" | "perDay">>;
+export type SiteMailChange = Partial<
+  Pick<SiteMail, "enabled" | "sender" | "paused" | "perHour" | "perDay">
+>;
 
 export type DNSCheck = {
   kind: "dkim" | "spf" | "dmarc";
@@ -65,15 +67,43 @@ export type SiteMailLogEntry = {
 
 const base = (site: string) => "/sites/" + encodeURIComponent(site) + "/mail";
 
-export const getSiteMail = (site: string) => request<SiteMail>("GET", base(site));
-export const setSiteMail = (site: string, change: SiteMailChange) => request<SiteMail>("PATCH", base(site), change);
-export const checkSiteMailDNS = (site: string) => request<{ domain: string; records: DNSCheck[] }>("GET", base(site) + "/dns");
-export const addSenderDomain = (site: string, domain: string) => request<SiteMail>("POST", base(site) + "/domains", { domain });
+export const getSiteMail = (site: string) =>
+  request<SiteMail>("GET", base(site));
+export const setSiteMail = (site: string, change: SiteMailChange) =>
+  request<SiteMail>("PATCH", base(site), change);
+export const checkSiteMailDNS = (site: string, domain = "") =>
+  request<{ domain: string; records: DNSCheck[] }>(
+    "GET",
+    base(site) +
+      "/dns" +
+      (domain ? "?domain=" + encodeURIComponent(domain) : ""),
+  );
+
+/** dnsDomains are the domains whose records the card offers: www. names
+ * are left out where the bare domain is there too, as mail rarely comes
+ * from them. */
+export function dnsDomains(domains: readonly string[]): string[] {
+  return domains.filter(
+    (d) => !(d.startsWith("www.") && domains.includes(d.slice(4))),
+  );
+}
+export const addSenderDomain = (site: string, domain: string) =>
+  request<SiteMail>("POST", base(site) + "/domains", { domain });
 export const verifySenderDomain = (site: string, domain: string) =>
-  request<SiteMail>("POST", base(site) + "/domains/" + encodeURIComponent(domain) + "/verify");
+  request<SiteMail>(
+    "POST",
+    base(site) + "/domains/" + encodeURIComponent(domain) + "/verify",
+  );
 export const removeSenderDomain = (site: string, domain: string) =>
-  request<SiteMail>("DELETE", base(site) + "/domains/" + encodeURIComponent(domain));
-export const getSiteMailLog = (site: string, limit = 20) => request<SiteMailLogEntry[]>("GET", base(site) + "/log?limit=" + String(limit));
+  request<SiteMail>(
+    "DELETE",
+    base(site) + "/domains/" + encodeURIComponent(domain),
+  );
+export const getSiteMailLog = (site: string, limit = 20) =>
+  request<SiteMailLogEntry[]>(
+    "GET",
+    base(site) + "/log?limit=" + String(limit),
+  );
 
 /** siteMailMessage words an error of the mail routes. */
 export function siteMailMessage(err: unknown): string {
@@ -84,14 +114,22 @@ export function siteMailMessage(err: unknown): string {
       case "forbidden":
         return i18n.t("siteMail.errors.forbidden");
       case "invalid_argument":
-        if (err.message.includes("firewall")) return i18n.t("siteMail.errors.firewall");
-        if (err.message.includes("sender's domain")) return i18n.t("siteMail.errors.senderDomain");
-        if (err.message.includes("plain address")) return i18n.t("siteMail.errors.sender");
-        if (err.message.includes("was not found with the site's key")) return i18n.t("siteMail.errors.notVerified");
-        if (err.message.includes("another site")) return i18n.t("siteMail.errors.otherSite");
-        if (err.message.includes("domain of the site already")) return i18n.t("siteMail.errors.ownDomain");
-        if (err.message.includes("change the sender first")) return i18n.t("siteMail.errors.senderOnDomain");
-        if (err.message.includes("at most")) return i18n.t("siteMail.errors.tooMany");
+        if (err.message.includes("firewall"))
+          return i18n.t("siteMail.errors.firewall");
+        if (err.message.includes("sender's domain"))
+          return i18n.t("siteMail.errors.senderDomain");
+        if (err.message.includes("plain address"))
+          return i18n.t("siteMail.errors.sender");
+        if (err.message.includes("was not found with the site's key"))
+          return i18n.t("siteMail.errors.notVerified");
+        if (err.message.includes("another site"))
+          return i18n.t("siteMail.errors.otherSite");
+        if (err.message.includes("domain of the site already"))
+          return i18n.t("siteMail.errors.ownDomain");
+        if (err.message.includes("change the sender first"))
+          return i18n.t("siteMail.errors.senderOnDomain");
+        if (err.message.includes("at most"))
+          return i18n.t("siteMail.errors.tooMany");
         return err.message;
     }
     return err.message;
