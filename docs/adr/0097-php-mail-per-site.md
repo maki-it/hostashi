@@ -76,4 +76,4 @@ Recommended order after the spike: 1. Postfix in the installer (off until used),
 1. ~~Install Postfix always, or only on demand?~~ **Decided (Kim, 2026-12-09): only when the first site turns mail on.**
 2. ~~Who may turn mail on for a site?~~ **Decided (Kim, 2026-12-09): everyone with `sites.php:write`.** Limits and pausing stay admin-only.
 3. ~~Default limits?~~ **Decided (Kim, 2026-12-09): 100 recipients per hour and 500 per day per site.**
-4. ~~Port 25 and PTR on Kim's server?~~ **Checked (Kim, 2026-12-09):** outgoing port 25 works over IPv4 and IPv6; IPv4 and IPv6 PTR both point to the server's host name; the host name has an A record matching IPv4 but no AAAA record [V: lookup 2026-12-09], so the IPv6 PTR is not forward-confirmed until one is added. doctor will report exactly this case.
+4. ~~Port 25 and PTR on Kim's server?~~ **Checked (Kim, 2026-12-09):** outgoing port 25 works over IPv4 and IPv6; IPv4 and IPv6 PTR both point to the server's host name, and that name resolves back to both addresses (A and AAAA) [V: lookups 2026-12-09].
