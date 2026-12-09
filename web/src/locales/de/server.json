@@ -218,7 +218,12 @@
   },
   "system": {
     "title": "System",
-    "description": "Name, Zeitzone und Uhr des Servers und die eigene Adresse des Panels. Ein Neustart stoppt alle Sites, bis der Server wieder da ist.",
+    "description": "Der Server selbst, die eigene Adresse des Panels und serverweite Einstellungen für Logs und Virenscan. Ein Neustart stoppt alle Sites, bis der Server wieder da ist.",
+    "tabs": {
+      "server": "Server",
+      "panel": "Panel",
+      "logs": "Logs & Virenscan"
+    },
     "loading": "Servereinstellungen werden geladen …",
     "hostnameDone": "Der Hostname ist jetzt {{name}}.",
     "timezoneDone": "Die Zeitzone ist jetzt {{zone}}.",

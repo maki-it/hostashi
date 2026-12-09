@@ -290,7 +290,7 @@ function CertFacts({ own, cert }: { own: boolean; cert: NonNullable<CertInfo["ce
       </dd>
       <dt>{sha256}</dt>
       <dd className="ui-mono ui-break">
-        <CopyValue value={fingerprintText(cert.fingerprint)} label={t("certificate.facts.copyFingerprint")} />
+        <CopyValue value={fingerprintText(cert.fingerprint)} label={t("certificate.facts.copyFingerprint")} icon />
       </dd>
     </dl>
   );

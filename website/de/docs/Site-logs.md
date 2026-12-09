@@ -2,7 +2,7 @@
 tags:
   - Logs
   - Fehlersuche
-source_hash: b875a9a4a81b
+source_hash: 0f0279a0dcd9
 ---
 
 # Site-Logs
@@ -28,7 +28,7 @@ Eine Zeile über 4 KiB wird abgeschnitten und endet mit `…`. Steuerzeichen und
 
 ## Wie lange Logs aufbewahrt werden {#how-long-logs-are-kept}
 
-Logs werden täglich rotiert und nach einer Anzahl Tage gelöscht, **standardmäßig 7**. Ein Admin stellt das im Tab **Betrieb › Logs** einer beliebigen Site unter **Aufbewahrung der Logs** ein, von 1 bis 365 Tagen. Der Wert gilt für jede Site auf dem Server und für die nginx-Logs von Anfragen, die zu keiner Site passen. Richte ihn danach, was deine Datenschutzerklärung und deine Auftragsverarbeitungsverträge zusagen, denn das Zugriffslog enthält die IP-Adressen der Besucher.
+Logs werden täglich rotiert und nach einer Anzahl Tage gelöscht, **standardmäßig 7**. Ein Admin stellt das auf der Seite **System** im Tab **Logs & Virenscan** unter **Aufbewahrung der Logs** ein, von 1 bis 365 Tagen. Der Wert gilt für jede Site auf dem Server und für die nginx-Logs von Anfragen, die zu keiner Site passen. Richte ihn danach, was deine Datenschutzerklärung und deine Auftragsverarbeitungsverträge zusagen, denn das Zugriffslog enthält die IP-Adressen der Besucher.
 
 Eine kürzere Zeit löscht ältere Logs bei der nächsten täglichen Rotation. Die eigenen Logs des Panels und das Systemjournal folgen den Einstellungen der Distribution.
 

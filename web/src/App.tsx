@@ -184,7 +184,7 @@ export function App() {
         {show("profiles") && <Profiles query={route.query} onQuery={replaceQuery} />}
         {show("health") && <Doctor query={route.query} onQuery={replaceQuery} />}
         {show("services") && <Services />}
-        {show("system") && <System />}
+        {show("system") && <System query={route.query} onQuery={replaceQuery} />}
         {show("pools") && <Pools />}
         {show("firewall") && <Firewall query={route.query} onQuery={replaceQuery} />}
         {show("parked") && <Parked query={route.query} onQuery={replaceQuery} agency={user.role === "agency"} admin={user.role === "admin"} />}

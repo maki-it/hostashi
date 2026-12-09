@@ -52,12 +52,15 @@ export function CopyButton({ text, label, icon = false }: { text: string; label:
   );
 }
 
-/** CopyValue shows a value in code style with a copy button beside it. */
-export function CopyValue({ value, label }: { value: string; label: string }) {
+/**
+ * CopyValue shows a value in code style with a copy button beside it. In a
+ * list of facts the button is only an icon, like other field actions.
+ */
+export function CopyValue({ value, label, icon = false }: { value: string; label: string; icon?: boolean }) {
   return (
     <span className="ui-copy">
       <code>{value}</code>
-      <CopyButton text={value} label={label} />
+      <CopyButton icon={icon} text={value} label={label} />
     </span>
   );
 }

@@ -154,7 +154,7 @@ describe("Doctor", () => {
     render(<Harness />);
 
     expect(await screen.findByText("Panel certificate")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "System" })).toHaveAttribute("href", "#/system");
+    expect(screen.getByRole("link", { name: "System" })).toHaveAttribute("href", "#/system?tab=panel");
   });
 
   it("links the jails check to the blocked addresses", async () => {

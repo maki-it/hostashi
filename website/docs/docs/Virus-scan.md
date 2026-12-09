@@ -15,7 +15,7 @@ A clean result does not mean a clean site: ClamAV finds known samples only. Keep
 
 ## Switch it on
 
-The scan is off on a new server. An admin switches it on under **System → Virus scan**. Hostashi then installs ClamAV and its signature updater from the distribution; that takes a minute or two.
+The scan is off on a new server. An admin switches it on under **System → Logs & virus scan**. Hostashi then installs ClamAV and its signature updater from the distribution; that takes a minute or two.
 
 ![Switching the virus scan on](images/system-malware.png)
 
@@ -27,7 +27,7 @@ You can also install it with the server: `install.sh apply --malware-scan` (see 
 
 ## Real-time scan
 
-With the virus scan on, an admin can also switch on the **Real-time scan** under **System → Virus scan**. ClamAV then watches the sites' homes and checks every file right after it is written or changed, for example an upload through a form, SFTP or the [file manager](File-manager.md).
+With the virus scan on, an admin can also switch on the **Real-time scan** under **System → Logs & virus scan**. ClamAV then watches the sites' homes and checks every file right after it is written or changed, for example an upload through a form, SFTP or the [file manager](File-manager.md).
 
 The real-time scan only reports. It does not block, move or delete a file: flagged files show up in the site's **Security › Virus scan** tab as **Real time, today**, and you quarantine them as usual. Admins get at most one email per site and hour.
 

@@ -218,7 +218,12 @@
   },
   "system": {
     "title": "System",
-    "description": "The server's name, time zone and clock, and the panel's own address. A reboot stops every site until the server is back.",
+    "description": "The server itself, the panel's own address, and server-wide settings for logs and the virus scan. A reboot stops every site until the server is back.",
+    "tabs": {
+      "server": "Server",
+      "panel": "Panel",
+      "logs": "Logs & virus scan"
+    },
     "loading": "Loading the server settings…",
     "hostnameDone": "The hostname is now {{name}}.",
     "timezoneDone": "The time zone is now {{zone}}.",

@@ -2,7 +2,7 @@
 tags:
   - Domains
   - Sicherheit
-source_hash: 7fe10551d25e
+source_hash: d0d9a9097e41
 ---
 
 # Echte IP
@@ -59,7 +59,7 @@ fail2ban sperrt nie einen vertrauten Proxy, weil die Sperre einer Cloudflare-Edg
 
 ## Die Adresse des Panels {#the-panels-own-address}
 
-Steht auch der Hostname des Panels hinter einem Proxy, stellen Admins dasselbe auf der Seite [**System**](System-settings.md) unter **Echte IP des Panels** ein. Audit-Log, Login-Drossel und Ausnahmeliste des Panels sehen dann die Adresse des Besuchers.
+Steht auch der Hostname des Panels hinter einem Proxy, stellen Admins dasselbe auf der Seite [**System**](System-settings.md) im Tab **Panel** unter **Echte IP des Panels** ein. Audit-Log, Login-Drossel und Ausnahmeliste des Panels sehen dann die Adresse des Besuchers.
 
 ## Wie die Cloudflare-Liste aktuell bleibt {#how-the-cloudflare-list-stays-current}
 

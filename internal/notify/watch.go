@@ -277,7 +277,7 @@ func (w *Watcher) certEvents(c Cert) []Event {
 	name2 := "das Zertifikat der Site " + c.Name
 
 	if c.Site == "" {
-		name, fragment = "the panel's certificate for "+c.Name, "system"
+		name, fragment = "the panel's certificate for "+c.Name, "system?tab=panel"
 		name2 = "das Zertifikat des Panels für " + c.Name
 	}
 
