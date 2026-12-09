@@ -47,6 +47,8 @@ Effect: option A is confirmed by the owner. The first user is Kim's own business
 - A small set of interviews with agency admins about their server count and pain points [E: 5 to 10 conversations over 2 weeks, no data basis].
 - Evaluate CloudPanel's public issues for feature demand [V: `01-cloudpanel-research.md` notes issues were not evaluated].
 
+**Note (2026-12-09):** ADR-0097 (Accepted) narrows the non-goal "no mail server" to "no mailboxes and no inbound mail": a send-only Postfix may deliver PHP `mail()` of sites that turn it on.
+
 ## Consequences
 
 - Smaller, shippable roadmap: Alpha PHP site with HTTPS and DB, Beta parity, 1.0 after an own security review. An external pentest stays a goal for later, there is no budget for it before 1.0 (Kim, 2026-11-21) [V: `06-roadmap.md`]. The exact feature scope of 1.0 is section 3.0 of [`03-features.md`](../03-features.md).

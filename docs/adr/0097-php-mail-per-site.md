@@ -1,6 +1,6 @@
 # ADR-0097 PHP `mail()` per site, delivered directly from the server
 
-**Status:** Proposed. Decided so far (Kim, 2026-12-09): direct delivery from the server, no SMTP account per site and not through Kim's mail server; DNS records only warn, the customer sees them; Postfix only on demand; default limits 100/h and 500/day; everyone with PHP rights on a site may turn mail on. **Date drafted:** 2026-12-09. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0007 (isolation per site), ADR-0010 (v1 scope, no mail server), ADR-0015 (limits per site), ADR-0033 (hardening), ADR-0034 (host firewall), ADR-0035 (roles), ADR-0041 (secrets sealed with the server key), ADR-0044 (outgoing email through an SMTP relay), ADR-0049 (PHP settings per site), ADR-0053 (site logs).
+**Status:** Accepted (Kim, 2026-12-09): option C, direct delivery from the server, no SMTP account per site and not through Kim's mail server; DNS records only warn, the customer sees them; Postfix only on demand; default limits 100/h and 500/day; everyone with PHP rights on a site may turn mail on. **Date drafted:** 2026-12-09. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0007 (isolation per site), ADR-0010 (v1 scope, no mail server), ADR-0015 (limits per site), ADR-0033 (hardening), ADR-0034 (host firewall), ADR-0035 (roles), ADR-0041 (secrets sealed with the server key), ADR-0044 (outgoing email through an SMTP relay), ADR-0049 (PHP settings per site), ADR-0053 (site logs).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
@@ -53,7 +53,7 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 
 **Spike before the first PR** (Debian 13, Ubuntu 26.04): socket on `/run` reachable from the PHP unit; `mail()` true/false and stderr in `error.log`; `php_admin_value` beats `.user.ini` and `ini_set`; Postfix with the `main.cf` above and `authorized_submit_users =` refuses local `sendmail`; nftables `skuid` rule on loopback; `smtpd` on a Unix socket instead of a port; DKIM signature from `go-msgauth` passes at Gmail and Outlook test accounts; WordPress `wp_mail()` end to end.
 
-Recommended order after the spike: 1. Postfix in the installer (off until used), firewall rule, doctor checks; 2. program, socket, panel listener, limits, handoff; 3. migration (site mail settings, DKIM keys, log; number from the coordinator), DKIM, DNS check, API, CLI; 4. panel card, Logs tab, Health, screenshots first; 5. docs EN/DE, import note, MCP tool.
+Migration number 0089 is reserved for this work (coordinator, 2026-12-09). Recommended order after the spike: 1. Postfix in the installer (off until used), firewall rule, doctor checks; 2. program, socket, panel listener, limits, handoff; 3. migration (site mail settings, DKIM keys, log; number from the coordinator), DKIM, DNS check, API, CLI; 4. panel card, Logs tab, Health, screenshots first; 5. docs EN/DE, import note, MCP tool.
 
 ## Consequences
 

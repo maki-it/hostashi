@@ -106,3 +106,5 @@ Kim asked for nicer emails (2026-12-03). This changes the line "Not in v1: HTML 
 **Consequences.** Emails get larger (about 6 KB more per email) [E]. Tests cover escaping, the link rules, both languages, the order of the parts and the plain-only fallback; `HOSTASHI_MAIL_PREVIEW=<dir> go test ./internal/mail -run TestHTMLPreview` writes every email as an HTML file to look at.
 
 **Risks.** HTML emails with buttons look like what phishing emails imitate. Writing out the full link under each button and keeping one link per action limits that, but does not remove it [A]. Rendering differs between clients (Outlook for Windows ignores rounded corners and the dark colours) [U]; the email stays readable there because the light colours are set inline.
+
+**Note (2026-12-09):** ADR-0097 (Accepted) adds a send-only Postfix for PHP `mail()` of sites that turn it on. Mailboxes, inbound mail and a mail server for users stay out of scope.
