@@ -235,9 +235,9 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
         <>
           <PHPTab site={site} php={php} onChange={load} staff={staff} />
           {site.php && <PHPSettingsCard site={site} />}
-          {site.php && <SiteMailCard site={site} admin={role === "admin"} />}
         </>
       )}
+      {active === "mail" && site.php && <SiteMailCard site={site} admin={role === "admin"} />}
       {active === "cache" && (
         <>
           <PageCacheSettings site={site} canSize={siteStaff} />

@@ -15,6 +15,7 @@
       "https": "HTTPS",
       "web": "Web",
       "php": "PHP",
+      "mail": "Email",
       "wordpress": "WordPress",
       "cache": "Cache",
       "cron": "Cron",

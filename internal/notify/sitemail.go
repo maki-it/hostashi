@@ -19,16 +19,16 @@ func SiteMailOn(site, by string, at time.Time) Event {
 	lines := []string{
 		"The site " + site + " turned on sending email (by " + by + "). Its PHP now sends email straight from this server.",
 		"",
-		"Check the site's DNS records on its PHP tab. An admin can pause the site's email or change its limits there.",
+		"Check the site's DNS records on its Email tab. An admin can pause the site's email or change its limits there.",
 	}
 	de := []string{
 		"die Site " + site + " hat den E-Mail-Versand eingeschaltet (von " + by + "). Ihr PHP verschickt jetzt E-Mails direkt von diesem Server.",
 		"",
-		"Prüf die DNS-Einträge der Site in ihrem PHP-Tab. Dort kann ein Admin den Versand der Site pausieren oder ihre Limits ändern.",
+		"Prüf die DNS-Einträge der Site in ihrem E-Mail-Tab. Dort kann ein Admin den Versand der Site pausieren oder ihre Limits ändern.",
 	}
 
 	return Event{
-		Category: Mail, Site: site, Key: "mail-on:" + site + ":" + strconv.FormatInt(at.Unix(), 10), Fragment: "sites/" + site + "/php",
+		Category: Mail, Site: site, Key: "mail-on:" + site + ":" + strconv.FormatInt(at.Unix(), 10), Fragment: "sites/" + site + "/mail",
 		Mail: mail.OpsEvent{
 			Template: "site-mail-on", Subject: site + " turned on sending email", Lines: lines,
 			German: mail.OpsText{Subject: site + " hat den E-Mail-Versand eingeschaltet", Lines: de},
@@ -61,16 +61,16 @@ func SiteMailLimited(site, kind string, limit int) Event {
 	lines := []string{
 		"The site " + site + " reached " + en + ". Further email is refused until there is room again.",
 		"",
-		"If the site sends spam, for example through a contact form, pause its email on its PHP tab. If it needs more, raise its limits there.",
+		"If the site sends spam, for example through a contact form, pause its email on its Email tab. If it needs more, raise its limits there.",
 	}
 	deLines := []string{
 		"die Site " + site + " hat " + de + " erreicht. Weitere E-Mails werden abgelehnt, bis wieder Platz ist.",
 		"",
-		"Verschickt die Site Spam, etwa über ein Kontaktformular, pausier ihren Versand im PHP-Tab. Braucht sie mehr, erhöh dort ihre Limits.",
+		"Verschickt die Site Spam, etwa über ein Kontaktformular, pausier ihren Versand im E-Mail-Tab. Braucht sie mehr, erhöh dort ihre Limits.",
 	}
 
 	return Event{
-		Category: Mail, Site: site, Key: "mail-limit:" + site, Window: mailLimitWindow, Fragment: "sites/" + site + "/php",
+		Category: Mail, Site: site, Key: "mail-limit:" + site, Window: mailLimitWindow, Fragment: "sites/" + site + "/mail",
 		Mail: mail.OpsEvent{
 			Template: "site-mail-limit", Subject: site + " reached its sending limit", Lines: lines,
 			German: mail.OpsText{Subject: site + " hat das Versandlimit erreicht", Lines: deLines},

@@ -142,6 +142,12 @@ func TestSiteMail(t *testing.T) {
 		t.Fatalf("dns %s %+v %v", domain, checks, err)
 	}
 
+	// Another domain of the site has its own DKIM record.
+	domain, checks, err = s.SiteMailDNS(ctx, "blog", "blog.example.com")
+	if err != nil || domain != "blog.example.com" || len(checks) != 3 || !slices.ContainsFunc(checks, func(c sitemail.DNSCheck) bool { return c.Name == "hostashi._domainkey.blog.example.com" }) {
+		t.Fatalf("dns of another domain %s %+v %v", domain, checks, err)
+	}
+
 	// A further sender domain: not usable before its DKIM record shows.
 	for _, d := range []string{"blog.example.com", "not a domain", ""} {
 		if _, err := s.AddSenderDomain(ctx, 1, "blog", d); !errors.Is(err, ErrInvalid) {

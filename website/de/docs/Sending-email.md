@@ -2,7 +2,7 @@
 tags:
   - PHP
   - Domains
-source_hash: 137c081a28cf
+source_hash: a1db7f774592
 ---
 
 # E-Mail-Versand
@@ -18,7 +18,7 @@ Eine Site, die über ein SMTP-Plugin oder einen eigenen Mailserver verschickt, b
 
 ## Einschalten {#turn-it-on}
 
-1. Öffne die Site und geh auf den Tab **App › PHP**.
+1. Öffne die Site und geh auf den Tab **App › E-Mail**.
 2. Schalte unter **E-Mail-Versand** den Schalter **E-Mails verschicken** ein.
 
 ![Die Karte E-Mail-Versand einer Site](images/site-mail.png)
@@ -47,6 +47,8 @@ Damit Empfänger wie Gmail oder Outlook den E-Mails vertrauen, braucht die Domai
 | DMARC (TXT) | `_dmarc.<domain>` | Sagt Empfängern, was mit E-Mails passiert, die die Prüfungen nicht bestehen. Hostashi schlägt `v=DMARC1; p=none` vor, wenn es keinen gibt. |
 
 Alle, die die Site sehen, sehen diese Einträge, auch Kunden, die ihr DNS selbst verwalten. Fehlende Einträge halten die E-Mails nicht auf, aber sie landen dann oft im Spam. Rot wird die Karte nur, wenn Empfänger die E-Mails mit den Einträgen, wie sie stehen, ablehnen: ein SPF-Eintrag, der auf `-all` ohne diesen Server endet, zusammen mit einer strengen DMARC-Richtlinie.
+
+Jede Domain, von der die Site verschickt, braucht diese Einträge, jede mit ihrem eigenen DKIM-Schlüssel. Die Karte zeigt zuerst die Domain des Standard-Absenders; über den Einträgen wählst du eine andere Domain der Site, um ihre eigenen zu sehen.
 
 Ein SPF-Eintrag mit `include:` deckt den Server vielleicht schon ab; Hostashi kann nicht hineinschauen und zeigt *Selbst prüfen*.
 

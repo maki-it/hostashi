@@ -288,12 +288,12 @@ const shots = [
   },
   {
     name: "site-mail",
-    hash: "#/sites/shop/php",
+    hash: "#/sites/shop/mail",
     ready: "text=/Sending email|E-Mail-Versand/",
     height: 1500,
     act: async (page) => {
       await page.getByText(/^(DKIM \(TXT\))$/).first().waitFor();
-      await page.getByRole("heading", { name: /^(Sending email|E-Mail-Versand)$/ }).evaluate((h) => {
+      await page.getByRole("heading", { name: /^(Sending email|E-Mail-Versand)/ }).evaluate((h) => {
         h.style.scrollMarginTop = "96px";
         h.scrollIntoView({ block: "start" });
       });

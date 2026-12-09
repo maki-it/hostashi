@@ -17,7 +17,7 @@ A site that sends through an SMTP plugin or its own mail server does not need th
 
 ## Turn it on
 
-1. Open the site and go to the **App › PHP** tab.
+1. Open the site and go to the **App › Email** tab.
 2. Under **Sending email**, switch on **Send email**.
 
 ![The Sending email card of a site](images/site-mail.png)
@@ -46,6 +46,8 @@ So that receivers such as Gmail or Outlook trust the email, the sender's domain 
 | DMARC (TXT) | `_dmarc.<domain>` | Tells receivers what to do with email that fails the checks. Hostashi proposes `v=DMARC1; p=none` if there is none. |
 
 Everyone who sees the site sees these records, including customers who look after their DNS themselves. Missing records do not stop the email, but it then often lands in spam. The card turns red only when the records as they stand make receivers refuse the email: an SPF record ending in `-all` without this server together with a strict DMARC policy.
+
+Every domain the site sends from needs these records, each with its own DKIM key. The card shows the default sender's domain first; pick another domain of the site above the records to see its own.
 
 An SPF record with `include:` may already cover the server; Hostashi cannot look inside it and shows *Check yourself*.
 
