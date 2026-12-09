@@ -2,7 +2,7 @@
 
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { System } from "./System";
 import { hostnameError, panelVersion, pinsDate, releaseUrl, uptime, versionLabel, waitForPanel, type SystemInfo } from "./system";
 import { mockFetch } from "./test-utils";
@@ -194,10 +194,49 @@ describe("System", () => {
         body: { realIp: {}, headers: ["X-Forwarded-For"], cloudflare: [], cloudflareDate: "2026-11-22", maxRanges: 256 },
       },
     });
-    render(<System />);
+    render(<System query={new URLSearchParams({ tab: "panel" })} />);
 
     expect(await screen.findByRole("region", { name: "Panel certificate (panel.example.com)" })).toBeInTheDocument();
     expect(await screen.findByRole("region", { name: "Real IP of the panel" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Panel" })).toHaveAttribute("aria-selected", "true");
+    // The server's own cards wait on their tab.
+    expect(screen.queryByRole("region", { name: "Reboot" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the tab in the address and falls back to the server tab", async () => {
+    const user = userEvent.setup();
+    mockFetch({
+      "GET /api/v1/system": { body: info },
+      "GET /api/v1/system/timezones": { body: zones },
+    });
+    const onQuery = vi.fn();
+    const { rerender } = render(<System query={new URLSearchParams({ tab: "nonsense" })} onQuery={onQuery} />);
+
+    expect(screen.getByRole("tab", { name: "Server" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("region", { name: "Reboot" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Logs & virus scan" }));
+    expect(onQuery).toHaveBeenLastCalledWith(new URLSearchParams({ tab: "logs" }));
+
+    rerender(<System query={new URLSearchParams({ tab: "logs" })} onQuery={onQuery} />);
+    expect(screen.queryByRole("region", { name: "Reboot" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Server" }));
+    expect(onQuery).toHaveBeenLastCalledWith(new URLSearchParams());
+  });
+
+  it("switches tabs without a router", async () => {
+    const user = userEvent.setup();
+    mockFetch({
+      "GET /api/v1/system": { body: info },
+      "GET /api/v1/system/timezones": { body: zones },
+    });
+    render(<System />);
+
+    await screen.findByRole("region", { name: "Reboot" });
+    await user.click(screen.getByRole("tab", { name: "Panel" }));
+    expect(screen.getByRole("tab", { name: "Panel" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("region", { name: "Reboot" })).not.toBeInTheDocument();
   });
 
   it("saves a valid hostname only", async () => {

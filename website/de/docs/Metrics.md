@@ -3,7 +3,7 @@ tags:
   - Server-Admin
   - Monitoring
   - API
-source_hash: e7648b002009
+source_hash: eacb01c4bb98
 ---
 
 # Metriken
@@ -17,7 +17,7 @@ Der Endpunkt ist nach der Installation aus. Solange er aus ist, antwortet `/metr
 
 ## Einschalten {#switch-it-on}
 
-Öffne **System** im Serverteil des Menüs, geh zur Karte **Metriken** und schalte **/metrics bereitstellen** ein. Die Karte zeigt dann die Adresse zum Abfragen und was ein Scraper braucht.
+Öffne **System** im Serverteil des Menüs, öffne den Tab **Panel**, geh zur Karte **Metriken** und schalte **/metrics bereitstellen** ein. Die Karte zeigt dann die Adresse zum Abfragen und was ein Scraper braucht.
 
 ![Die Karte „Metriken“ auf der Seite „System“](images/system-metrics.png)
 

@@ -14,7 +14,7 @@ const noticeTones: Record<DoctorStatus, NoticeTone> = { ok: "ok", warn: "warn", 
 const rank: Record<DoctorStatus, number> = { fail: 0, warn: 1, ok: 2 };
 // Server checks whose setting lives on another page link there.
 const settingsPage: Partial<Record<string, { page: Page; label: () => string; query?: Record<string, string> }>> = {
-  "panel.tls": { page: "system", label: () => i18n.t("shell.nav.pages.system") },
+  "panel.tls": { page: "system", label: () => i18n.t("shell.nav.pages.system"), query: { tab: "panel" } },
   "service.fail2ban.jails": { page: "firewall", label: () => i18n.t("shell.nav.pages.firewall"), query: { tab: "blocked" } },
 };
 // Sites shown at once; more come with a button, so a server with

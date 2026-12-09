@@ -702,7 +702,7 @@ const shots = [
   { name: "system-server", hash: "#/system", ready: "text=/Public IPv4|Öffentliche IPv4/" },
   {
     name: "system-malware",
-    hash: "#/system",
+    hash: "#/system?tab=logs",
     ready: "text=ClamAV 1.4.6+dfsg-1",
     act: async (page) => page.getByRole("heading", { name: "Virus scan" }).evaluate((h) => h.scrollIntoView({ block: "start" })),
   },
@@ -713,13 +713,13 @@ const shots = [
   },
   {
     name: "system-metrics",
-    hash: "#/system",
+    hash: "#/system?tab=panel",
     ready: "text=Serve /metrics",
     act: async (page) => page.getByRole("heading", { name: "Metrics" }).evaluate((h) => h.scrollIntoView({ block: "start" })),
   },
   {
     name: "system-panel",
-    hash: "#/system",
+    hash: "#/system?tab=panel",
     ready: "text=Real IP of the panel",
     act: async (page) => page.getByRole("heading", { name: /^Panel certificate/ }).evaluate((h) => h.scrollIntoView({ block: "start" })),
   },

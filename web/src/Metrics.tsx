@@ -57,7 +57,7 @@ export function MetricsCard({ origin = window.location.origin }: { origin?: stri
           <dl className="ui-facts">
             <dt>{t("metrics.url")}</dt>
             <dd>
-              <CopyValue value={url} label={t("metrics.copyUrl")} />
+              <CopyValue value={url} label={t("metrics.copyUrl")} icon />
             </dd>
             <dt>{t("metrics.access")}</dt>
             <dd>

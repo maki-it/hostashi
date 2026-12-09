@@ -2,7 +2,7 @@
 tags:
   - Server-Admin
   - Panel-Admin
-source_hash: 2e7fd2620226
+source_hash: 13547391d31e
 ---
 
 # Systemeinstellungen
@@ -10,9 +10,15 @@ source_hash: 2e7fd2620226
 **Für:** Admins. Manager und Benutzer sehen die Seite nicht.
 { .hs-for }
 
-Hostashi zeigt Hostname, Zeitzone, Uhr und Laufzeit des Servers, ändert Hostname und Zeitzone und startet den Server neu ([ADR-0060](https://github.com/maki-it/hostashi/blob/main/docs/adr/0060-time-zone-hostname-and-reboot.md)). Die Seite enthält auch das eigene Zertifikat des Panels und seine Einstellung zur echten IP.
+Hostashi zeigt Hostname, Zeitzone, Uhr und Laufzeit des Servers, ändert Hostname und Zeitzone und startet den Server neu ([ADR-0060](https://github.com/maki-it/hostashi/blob/main/docs/adr/0060-time-zone-hostname-and-reboot.md)). Die Seite enthält auch die eigenen Einstellungen des Panels und die serverweiten Einstellungen für Logs und Virenscan.
 
-Öffne **System** im Serverteil des Menüs.
+Öffne **System** im Serverteil des Menüs. Die Seite hat drei Tabs:
+
+- **Server**: die Daten des Servers, Hostname, Zeitzone, Updates und Neustart.
+- **Panel**: das Zertifikat des Panels, seine echte IP und die [Metriken](Metrics.md).
+- **Logs & Virenscan**: wie lange [Site-Logs](Site-logs.md) aufbewahrt werden, und der [Virenscan](Virus-scan.md).
+
+Links von der Seite **Zustand** und aus E-Mails öffnen den passenden Tab, zum Beispiel `#/system?tab=panel`.
 
 ## Server {#server}
 
@@ -61,7 +67,7 @@ Ein späterer Lauf des Installers ohne `--auto-update` lässt den Schalter, wie 
 
 ## Panel-Zertifikat {#panel-certificate}
 
-Erscheint, wenn das Panel einen eigenen Hostnamen hat (siehe [Installation](Install.md)). Es funktioniert wie das Zertifikat einer Site (siehe [Domains und HTTPS](Domains-and-HTTPS.md)): Let's Encrypt erneuert es von selbst, oder du lädst ein eigenes Zertifikat hoch oder erzeugst einen CSR. Das Zertifikat des Panels lässt sich nicht löschen.
+Im Tab **Panel**. Erscheint, wenn das Panel einen eigenen Hostnamen hat (siehe [Installation](Install.md)). Es funktioniert wie das Zertifikat einer Site (siehe [Domains und HTTPS](Domains-and-HTTPS.md)): Let's Encrypt erneuert es von selbst, oder du lädst ein eigenes Zertifikat hoch oder erzeugst einen CSR. Das Zertifikat des Panels lässt sich nicht löschen.
 
 ![Das Panel-Zertifikat und die Einstellung zur echten IP auf der Seite „System“](images/system-panel.png)
 
@@ -71,7 +77,7 @@ Die Seite **Zustand** warnt vor dem Zertifikat als **Panel-Zertifikat**: 21 Tage
 
 ## Echte IP des Panels {#real-ip-of-the-panel}
 
-Nur für eine Panel-Adresse hinter einem CDN oder Load Balancer. Siehe [Echte IP](Real-visitor-address.md).
+Im Tab **Panel**. Nur für eine Panel-Adresse hinter einem CDN oder Load Balancer. Siehe [Echte IP](Real-visitor-address.md).
 
 ## Neustart {#reboot}
 

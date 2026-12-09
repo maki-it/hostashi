@@ -27,7 +27,7 @@ A line longer than 4 KiB is cut and ends with `…`. Control characters and inva
 
 ## How long logs are kept
 
-Logs are rotated daily and deleted after a number of days, **7 by default**. An admin sets this on the **Operations › Logs** tab of any site under **Log retention**, from 1 to 365 days. The value applies to every site on the server, and to nginx's logs of requests that match no site. Match it to what your privacy policy and data processing agreements promise, because the access log holds visitors' IP addresses.
+Logs are rotated daily and deleted after a number of days, **7 by default**. An admin sets this on the **System** page, tab **Logs & virus scan**, under **Log retention**, from 1 to 365 days. The value applies to every site on the server, and to nginx's logs of requests that match no site. Match it to what your privacy policy and data processing agreements promise, because the access log holds visitors' IP addresses.
 
 A shorter time deletes older logs at the next daily rotation. The panel's own logs and the system journal follow the settings of the distribution.
 

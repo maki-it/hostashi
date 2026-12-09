@@ -67,7 +67,7 @@ On the site's **Domains & HTTPS › HTTPS** tab, under **Check by Let's Encrypt*
 
 ![Choosing DNS on the HTTPS tab](images/site-https-dns.png)
 
-For the panel's own address, the same choice is on the [**System**](System-settings.md) page under **Panel certificate**.
+For the panel's own address, the same choice is on the [**System**](System-settings.md) page, tab **Panel**, under **Panel certificate**.
 
 A DNS certificate takes longer than one over HTTP, usually one to three minutes: Hostashi waits until the zone's name servers show the record before Let's Encrypt checks it.
 

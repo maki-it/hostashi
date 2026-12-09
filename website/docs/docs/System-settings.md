@@ -9,9 +9,15 @@ tags:
 **For:** admins. Managers and users do not see the page.
 { .hs-for }
 
-Hostashi shows the server's hostname, time zone, clock and uptime, changes the hostname and the time zone, and reboots the server ([ADR-0060](https://github.com/maki-it/hostashi/blob/main/docs/adr/0060-time-zone-hostname-and-reboot.md)). The page also holds the panel's own certificate and its real IP setting.
+Hostashi shows the server's hostname, time zone, clock and uptime, changes the hostname and the time zone, and reboots the server ([ADR-0060](https://github.com/maki-it/hostashi/blob/main/docs/adr/0060-time-zone-hostname-and-reboot.md)). The page also holds the panel's own settings and the server-wide settings for logs and the virus scan.
 
-Open **System** in the Server part of the menu.
+Open **System** in the Server part of the menu. The page has three tabs:
+
+- **Server**: the server's facts, hostname, time zone, updates and reboot.
+- **Panel**: the panel's certificate, its real IP and the [metrics](Metrics.md).
+- **Logs & virus scan**: how long [site logs](Site-logs.md) are kept and the [virus scan](Virus-scan.md).
+
+Links from the Health page and from emails open the right tab, for example `#/system?tab=panel`.
 
 ## Server
 
@@ -60,7 +66,7 @@ A later run of the installer without `--auto-update` leaves the switch as it is.
 
 ## Panel certificate
 
-Shown when the panel has its own host name (see [Install](Install.md)). It works like a site's certificate (see [Domains and HTTPS](Domains-and-HTTPS.md)): Let's Encrypt renews it by itself, or you upload an own certificate or create a CSR. The panel's certificate cannot be deleted.
+On the **Panel** tab. Shown when the panel has its own host name (see [Install](Install.md)). It works like a site's certificate (see [Domains and HTTPS](Domains-and-HTTPS.md)): Let's Encrypt renews it by itself, or you upload an own certificate or create a CSR. The panel's certificate cannot be deleted.
 
 ![The panel certificate and the real IP setting on the System page](images/system-panel.png)
 
@@ -70,7 +76,7 @@ The **Health** page warns about the certificate as **Panel certificate**: 21 day
 
 ## Real IP of the panel
 
-Only for a panel address behind a CDN or load balancer. See [Real IP](Real-visitor-address.md).
+On the **Panel** tab. Only for a panel address behind a CDN or load balancer. See [Real IP](Real-visitor-address.md).
 
 ## Reboot
 

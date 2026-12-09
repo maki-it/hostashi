@@ -243,7 +243,7 @@ export function SiteLogs({ site, admin }: Props) {
         </div>
       </Card>
       <p className="ui-hint">
-        {admin ? <Trans i18nKey="logs.retentionAdmin" components={{ a: <a href={formatHash({ page: "system" })} /> }} /> : t("logs.retentionOther")}
+        {admin ? <Trans i18nKey="logs.retentionAdmin" components={{ a: <a href={formatHash({ page: "system", query: new URLSearchParams({ tab: "logs" }) })} /> }} /> : t("logs.retentionOther")}
       </p>
     </>
   );

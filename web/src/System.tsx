@@ -29,9 +29,22 @@ import {
   type SystemInfo,
   type SystemUpdates,
 } from "./system";
-import { Badge, Button, Card, CopyButton, Field, Notice, PageHead, Switch } from "./ui";
+import { Badge, Button, Card, CopyButton, Field, Notice, PageHead, Switch, tabPanelProps, Tabs } from "./ui";
 
 type RebootState = { phase: "idle" } | { phase: "going-down" | "starting" } | { phase: "back" } | { phase: "lost" };
+
+export type SystemTab = "server" | "panel" | "logs";
+
+export function systemTab(query?: URLSearchParams): SystemTab {
+  const tab = query?.get("tab");
+  return tab === "panel" || tab === "logs" ? tab : "server";
+}
+
+type SystemProps = {
+  query?: URLSearchParams;
+  onQuery?: (q: URLSearchParams) => void;
+  wait?: typeof waitForPanel;
+};
 
 /**
  * System shows the server's hostname, time zone, clock and uptime, lets an
@@ -39,9 +52,27 @@ type RebootState = { phase: "idle" } | { phase: "going-down" | "starting" } | { 
  * hostname (ADR-0060). The panel's certificate (ADR-0039) and its real
  * real IP (ADR-0059) are settings too and live here; Health only
  * warns about the certificate.
+ *
+ * The cards sit on three tabs: the server itself, the panel's own address
+ * and metrics, and the server-wide logs and virus scan settings. The tab is
+ * part of the address (?tab=panel, ?tab=logs), so other pages and e-mails
+ * can link to a card.
  */
-export function System({ wait = waitForPanel }: { wait?: typeof waitForPanel }) {
+export function System({ query, onQuery = () => {}, wait = waitForPanel }: SystemProps) {
   const { t } = useTranslation();
+  // Without a router (tests), the tab lives in local state.
+  const [localTab, setLocalTab] = useState<SystemTab>(systemTab(query));
+  const tab = query ? systemTab(query) : localTab;
+  const showTab = (next: string) => {
+    const id = systemTab(new URLSearchParams({ tab: next }));
+    setLocalTab(id);
+    onQuery(new URLSearchParams(id === "server" ? {} : { tab: id }));
+  };
+  const systemTabs = [
+    { id: "server", label: t("server.system.tabs.server") },
+    { id: "panel", label: t("server.system.tabs.panel") },
+    { id: "logs", label: t("server.system.tabs.logs") },
+  ] as const;
   const [info, setInfo] = useState<SystemInfo | null>(null);
   const [zones, setZones] = useState<string[]>([]);
   const [error, setError] = useState("");
@@ -93,29 +124,41 @@ export function System({ wait = waitForPanel }: { wait?: typeof waitForPanel }) 
         title={t("server.system.title")}
         description={t("server.system.description")}
       />
-      {error && <Notice tone="err" title={error} />}
-      {done && <Notice tone="ok" title={done} />}
-      {reboot.phase !== "idle" && <RebootProgress state={reboot} />}
-      {info === null ? (
-        !error && <p aria-busy="true">{t("server.system.loading")}</p>
-      ) : (
-        <>
-          <Overview
-            info={info}
-            zones={zones}
-            onHostname={(n) => changed(n, t("server.system.hostnameDone", { name: n.hostname }))}
-            onTimezone={(n) => changed(n, t("server.system.timezoneDone", { zone: n.timezone }))}
-            onError={setError}
-          />
-          <UpdatesCard updates={info.updates} onChanged={changed} onError={setError} />
-          <PanelCertificate />
-          <PanelRealIPCard />
-          <LogRetentionCard />
-          <MalwareEngineCard />
-          <MetricsCard />
-          <RebootCard info={info} busy={reboot.phase === "going-down" || reboot.phase === "starting"} onReboot={(c) => void startReboot(c)} />
-        </>
-      )}
+      <Tabs label={t("server.system.title")} tabs={systemTabs} active={tab} onChange={showTab} idPrefix="system" />
+      <div {...tabPanelProps("system", tab)} className="ui-stack">
+        {error && <Notice tone="err" title={error} />}
+        {done && <Notice tone="ok" title={done} />}
+        {reboot.phase !== "idle" && <RebootProgress state={reboot} />}
+        {tab === "server" &&
+          (info === null ? (
+            !error && <p aria-busy="true">{t("server.system.loading")}</p>
+          ) : (
+            <>
+              <Overview
+                info={info}
+                zones={zones}
+                onHostname={(n) => changed(n, t("server.system.hostnameDone", { name: n.hostname }))}
+                onTimezone={(n) => changed(n, t("server.system.timezoneDone", { zone: n.timezone }))}
+                onError={setError}
+              />
+              <UpdatesCard updates={info.updates} onChanged={changed} onError={setError} />
+              <RebootCard info={info} busy={reboot.phase === "going-down" || reboot.phase === "starting"} onReboot={(c) => void startReboot(c)} />
+            </>
+          ))}
+        {tab === "panel" && (
+          <>
+            <PanelCertificate />
+            <PanelRealIPCard />
+            <MetricsCard />
+          </>
+        )}
+        {tab === "logs" && (
+          <>
+            <LogRetentionCard />
+            <MalwareEngineCard />
+          </>
+        )}
+      </div>
     </>
   );
 }

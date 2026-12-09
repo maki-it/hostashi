@@ -3,7 +3,7 @@ tags:
   - Domains
   - HTTPS
   - DNS
-source_hash: ef9098a8ebfe
+source_hash: 0d155154dfed
 ---
 
 # DNS-Konten
@@ -68,7 +68,7 @@ Wähle im Tab **Domains & HTTPS › HTTPS** der Site unter **Prüfung durch Let'
 
 ![DNS im Tab HTTPS wählen](images/site-https-dns.png)
 
-Für die eigene Adresse des Panels gibt es dieselbe Wahl auf der Seite [**System**](System-settings.md) unter **Panel-Zertifikat**.
+Für die eigene Adresse des Panels gibt es dieselbe Wahl auf der Seite [**System**](System-settings.md) im Tab **Panel** unter **Panel-Zertifikat**.
 
 Ein Zertifikat über DNS dauert länger als eines über HTTP, meist eine bis drei Minuten: Hostashi wartet, bis die Nameserver der Zone den Eintrag zeigen, bevor Let's Encrypt ihn prüft.
 

@@ -2,7 +2,7 @@
 tags:
   - Sicherheit
   - Dateien
-source_hash: 9112d069c961
+source_hash: cdfd0bd909af
 ---
 
 # Virenscan
@@ -16,7 +16,7 @@ Ein sauberes Ergebnis heißt nicht, dass die Site sauber ist: ClamAV findet nur 
 
 ## Einschalten {#switch-it-on}
 
-Auf einem neuen Server ist der Scan aus. Ein Admin schaltet ihn unter **System → Virenscan** ein. Hostashi installiert dann ClamAV und seinen Signatur-Updater aus der Distribution; das dauert ein bis zwei Minuten.
+Auf einem neuen Server ist der Scan aus. Ein Admin schaltet ihn unter **System → Logs & Virenscan** ein. Hostashi installiert dann ClamAV und seinen Signatur-Updater aus der Distribution; das dauert ein bis zwei Minuten.
 
 ![Den Virenscan einschalten](images/system-malware.png)
 
@@ -28,7 +28,7 @@ Du kannst ihn auch mit dem Server installieren: `install.sh apply --malware-scan
 
 ## Echtzeit-Scan {#real-time-scan}
 
-Bei eingeschaltetem Virenscan kann ein Admin unter **System → Virenscan** auch den **Echtzeit-Scan** einschalten. ClamAV beobachtet dann die Home-Verzeichnisse der Sites und prüft jede Datei, gleich nachdem sie geschrieben oder geändert wurde, zum Beispiel einen Upload über ein Formular, SFTP oder den [Dateimanager](File-manager.md).
+Bei eingeschaltetem Virenscan kann ein Admin unter **System → Logs & Virenscan** auch den **Echtzeit-Scan** einschalten. ClamAV beobachtet dann die Home-Verzeichnisse der Sites und prüft jede Datei, gleich nachdem sie geschrieben oder geändert wurde, zum Beispiel einen Upload über ein Formular, SFTP oder den [Dateimanager](File-manager.md).
 
 Der Echtzeit-Scan meldet nur. Er blockiert, verschiebt oder löscht keine Datei: Auffällige Dateien erscheinen im Tab **Sicherheit › Virenscan** der Site als **Echtzeit, heute**, und du verschiebst sie wie gewohnt in die Quarantäne. Admins bekommen höchstens eine E-Mail pro Site und Stunde.
 

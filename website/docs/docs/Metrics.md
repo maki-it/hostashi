@@ -16,7 +16,7 @@ The endpoint is off after the install. While it is off, `/metrics` answers `404`
 
 ## Switch it on
 
-Open **System** in the Server part of the menu, go to the card **Metrics** and switch on **Serve /metrics**. The card then shows the address to scrape and what a scraper needs.
+Open **System** in the Server part of the menu, open the tab **Panel**, go to the card **Metrics** and switch on **Serve /metrics**. The card then shows the address to scrape and what a scraper needs.
 
 ![The Metrics card on the System page](images/system-metrics.png)
 
