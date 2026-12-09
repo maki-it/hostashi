@@ -263,7 +263,7 @@ code, kbd, pre { font-family: var(--md-code-font-family); }
 
 .hs-stats__tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
   gap: 0.8rem;
   margin: 1.5rem 0;
 }
@@ -273,6 +273,15 @@ code, kbd, pre { font-family: var(--md-code-font-family); }
   padding: 0.8rem 1rem;
 }
 .hs-stats__value { font-family: "Sora", system-ui, sans-serif; font-size: 1.8rem; font-weight: 700; line-height: 1.1; }
+/* Phones: two compact columns instead of one full-width card per number.
+   With an odd count, the first tile (today) spans the row. */
+@media screen and (max-width: 44.984375em) {
+  .hs-stats__tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin: 1rem 0; }
+  .hs-stats__tile { padding: 0.5rem 0.7rem; }
+  .hs-stats__tile:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+  .hs-stats__value { font-size: 1.3rem; }
+  .hs-stats__label { margin-top: 0.15rem; line-height: 1.3; }
+}
 .hs-stats__label, .hs-stats__note, .hs-stats__tick { color: var(--md-default-fg-color--light); }
 .hs-stats__label { font-size: 0.7rem; margin-top: 0.3rem; }
 .md-typeset figure.hs-stats__chart { position: relative; display: block; width: 100%; margin: 1.5rem 0 2rem; text-align: left; }

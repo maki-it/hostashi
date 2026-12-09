@@ -70,8 +70,9 @@
   function frame(box, days, max, title) {
     var fig = html("figure", "hs-stats__chart", undefined, box);
     html("figcaption", "", title, fig);
-    // The SVG is as wide as its box, so text keeps its size on a phone.
-    var W = Math.max(300, Math.round(box.clientWidth || 720)), H = 240, L = 36, R = 8, T = 8, B = 24;
+    // The SVG is as wide as its box, so text keeps its size on a phone;
+    // narrow boxes get a lower chart, so less scrolling.
+    var W = Math.max(300, Math.round(box.clientWidth || 720)), H = W < 560 ? 180 : 240, L = 36, R = 8, T = 8, B = 24;
     var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": title }, fig);
     var g = { svg: svg, fig: fig, x0: L, x1: W - R, y0: H - B, y1: T, W: W, H: H };
     g.y = function (v) { return g.y0 - (v / max) * (g.y0 - g.y1); };
@@ -182,24 +183,27 @@
     }, false);
   }
 
+  // Short labels, so two tiles fit side by side on a phone; the title
+  // attribute keeps the longer explanation.
   function tiles(box, days, today) {
     var items = [];
-    if (today) items.push([today.servers, "Servers so far today, rising until midnight"]);
+    if (today) items.push([today.servers, "Today so far", "Servers so far today, rising until midnight"]);
     if (days.length) {
       var last = days[days.length - 1];
       var week = days.slice(-7);
       var month = days.slice(-30);
       var avg = Math.round(week.reduce(function (a, d) { return a + d.servers; }, 0) / week.length);
       items.push(
-        [last.servers, "Active servers on " + last.day],
-        [avg, "Average of the last " + week.length + " days"],
-        [month.reduce(function (a, d) { return a + d.installs; }, 0), "Install script downloads, last " + month.length + " days"],
-        [month.reduce(function (a, d) { return a + sum(d.debs); }, 0), "Package downloads, last " + month.length + " days"]
+        [last.servers, "Servers on " + shortDay(last.day), "Active servers on " + last.day],
+        [avg, week.length + "-day average", "Average active servers of the last " + week.length + " days"],
+        [month.reduce(function (a, d) { return a + d.installs; }, 0), "Installer, " + month.length + " d", "Install script downloads, last " + month.length + " days"],
+        [month.reduce(function (a, d) { return a + sum(d.debs); }, 0), "Packages, " + month.length + " d", "Package downloads, last " + month.length + " days"]
       );
     }
     var row = html("div", "hs-stats__tiles", undefined, box);
     items.forEach(function (it) {
       var t = html("div", "hs-stats__tile", undefined, row);
+      t.title = it[2];
       html("div", "hs-stats__value", String(it[0]), t);
       html("div", "hs-stats__label", it[1], t);
     });
