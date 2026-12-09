@@ -629,7 +629,7 @@ jobs:
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
-          version: v2.20.4
+          version: v2.20.5
           args: release --snapshot --clean
       # Both distributions at the same time (each-distro.sh); the
       # containers have their own names and networks.
@@ -685,7 +685,7 @@ jobs:
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
-          version: v2.20.4
+          version: v2.20.5
           args: release --snapshot --clean
       - name: Install the latest release, add data, upgrade (systemd containers)
         run: packaging/test/each-distro.sh packaging/test/release-upgrade-test.sh {} ./dist
