@@ -17,7 +17,7 @@ A site that sends through an SMTP plugin or its own mail server does not need th
 
 ## Turn it on
 
-1. Open the site and go to the **App › Email (sendmail)** tab.
+1. Open the site and go to the **App › Email** tab.
 2. Under **Sending email**, switch on **Send email**.
 
 ![The Sending email card of a site](images/site-mail.png)
