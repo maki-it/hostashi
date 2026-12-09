@@ -1343,6 +1343,26 @@ x grep -q hostashi-log-probe /var/log/hostashi/php/shop/error.log || fail "PHP e
 if as_wp cat /var/log/hostashi/php/shop/error.log >/dev/null 2>&1; then fail "wp reads shop's PHP log"; fi
 if x runuser -u shop -- sh -c 'echo x >>/var/log/hostashi/php/shop/error.log' 2>/dev/null; then fail "shop writes its PHP log directly"; fi
 x logrotate --debug /etc/logrotate.d/hostashi >/tmp/logrotate.out 2>&1 || fail "logrotate rejects its file: $(x cat /tmp/logrotate.out)"
+# mail() reaches Hostashi's sendmail and the panel, which refuses while the
+# site has email off; the reason lands in the site's PHP log (ADR-0097).
+x systemctl is-active --quiet hostashi-mail.socket || fail "hostashi-mail.socket not active"
+[ "$(x readlink /usr/lib/hostashi/sendmail)" = /usr/bin/hostashi ] || fail "/usr/lib/hostashi/sendmail is not a link to the binary"
+[ "$(x stat -c '%U:%G %a' /var/lib/hostashi/mail-in.sock)" = "hostashi:hostashi 600" ] || fail "panel mail socket: $(x stat -c '%U:%G %a' /var/lib/hostashi/mail-in.sock 2>&1)"
+xi runuser -u shop -- sh -c 'cat >/home/shop/htdocs/mail.php' <<'PHP'
+<?php var_export(mail("someone@example.com", "probe", "hostashi-mail-probe")); echo " ", ini_set("sendmail_path", "/bin/true") === false ? "locked" : "open";
+PHP
+out=$(x curl -fsS -H 'Host: shop.example.com' http://127.0.0.1/mail.php) || fail "mail.php does not answer"
+[ "$out" = "false locked" ] || fail "mail() from shop: $out"
+for _ in $(seq 20); do x grep -q 'email is turned off for this site' /var/log/hostashi/php/shop/error.log 2>/dev/null && break; sleep 0.5; done
+x grep -q 'hostashi sendmail: sending email is turned off for this site' /var/log/hostashi/php/shop/error.log || fail "refusal not in shop's PHP log: $(x tail -n 5 /var/log/hostashi/php/shop/error.log)"
+php_ver=$(x sh -c 'ls /etc/php | sort -V | tail -n 1')
+[ "$(x php -r 'echo ini_get("sendmail_path");')" = "/usr/lib/hostashi/sendmail -t -i" ] || fail "PHP CLI sendmail_path: $(x ls /etc/php/"$php_ver"/cli/conf.d)"
+rc=0; x runuser -u shop -- sh -c 'printf "To: a@example.com\n\nx\n" | /usr/lib/hostashi/sendmail -t -i' 2>/dev/null || rc=$?
+[ "$rc" = 1 ] || fail "sendmail as shop exited $rc, want 1 (refused)"
+rc=0; x sh -c 'printf "To: a@example.com\n\nx\n" | /usr/lib/hostashi/sendmail -t -i' 2>/dev/null || rc=$?
+[ "$rc" = 1 ] || fail "sendmail as root exited $rc, want 1 (refused)"
+rc=0; x runuser -u shop -- /usr/lib/hostashi/sendmail -bs </dev/null 2>/dev/null || rc=$?
+[ "$rc" = 64 ] || fail "sendmail -bs exited $rc, want 64 (usage)"
 x grep -q '^    rotate 7$' /etc/logrotate.d/hostashi || fail "logrotate retention is not the default 7 days"
 for log in /var/log/nginx/hostashi/access.log /var/log/nginx/hostashi/error.log /var/log/nginx/sites/shop/access.log /var/log/nginx/sites/shop/error.log /var/log/nginx/sites/shop/traffic.log; do
   x test -f "$log" || fail "no $log"

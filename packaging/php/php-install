@@ -214,6 +214,13 @@ put() {
   fi
 }
 
+# mail_ini prints the CLI's mail setting; keep in step with install.sh.
+mail_ini() {
+  echo "; Written by the Hostashi installer (ADR-0097); changes are overwritten."
+  echo "; mail() hands the message to Hostashi, which sends it when the site has email on."
+  echo "sendmail_path = /usr/lib/hostashi/sendmail -t -i"
+}
+
 package_units() {
   local v
   for v in "${PHP_VERSIONS[@]}"; do
@@ -296,6 +303,11 @@ install_versions() {
   mapfile -t new < <(for p in "${pkgs[@]}"; do pkg_installed "$p" || echo "$p"; done)
   say "installing PHP $*"
   apt-get install "${APT_OPTS[@]}" "${pkgs[@]}" || return 1
+  # PHP's CLI (cron jobs, wp-cli) hands mail() to Hostashi (ADR-0097); the
+  # installer's mail step writes the same file and checks it.
+  for v in "$@"; do
+    [ ! -d "/etc/php/$v/cli/conf.d" ] || mail_ini | put "/etc/php/$v/cli/conf.d/90-hostashi-mail.ini" 0644 || return 1
+  done
   # A recorded version may have got a new extension (ADR-0019 Addendum 1).
   [ "${#new[@]}" -eq 0 ] || restart_pools "${new[@]}"
   # Each site has its own FPM master; the package's own service stays off.

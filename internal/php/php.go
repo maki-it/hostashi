@@ -299,6 +299,9 @@ php_admin_value[session.save_path] = {{.Sessions}}
 php_admin_value[session.gc_probability] = 1
 php_admin_value[session.gc_divisor] = 100
 php_admin_flag[allow_url_include] = off
+; mail() hands the message to the panel, which sends it only when the site
+; has email turned on (ADR-0097). The site cannot change this.
+php_admin_value[sendmail_path] = /usr/lib/hostashi/sendmail -t -i
 php_admin_flag[session.use_strict_mode] = on
 php_admin_flag[session.cookie_httponly] = on
 ; Defaults from the panel (ADR-0049); the site's .user.ini may change them.

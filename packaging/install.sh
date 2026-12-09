@@ -835,18 +835,45 @@ MAIL_SRC=${HOSTASHI_MAIL_SRC:-$HERE/mail}/mail-install
 MAIL_BIN=/usr/local/lib/hostashi/mail-install
 MAIL_UNIT=hostashi-mail-install@.service
 MAIL_STATE=/var/lib/hostashi-agent/mail-install
+# PHP's mail() runs this program (the hostashi binary under another name);
+# it hands the message to the panel through hostashi-mail.socket. The CLI
+# of every PHP version (cron jobs, wp-cli) gets it from conf.d; the pools
+# set it as php_admin_value.
+MAIL_LINK=/usr/lib/hostashi/sendmail
+MAIL_INI=90-hostashi-mail.ini
 
 mail_state() { cat "$MAIL_STATE/state" 2>/dev/null || echo off; }
+mail_ini() {
+  echo "; Written by the Hostashi installer (ADR-0097); changes are overwritten."
+  echo "; mail() hands the message to Hostashi, which sends it when the site has email on."
+  echo "sendmail_path = $MAIL_LINK -t -i"
+}
+# mail_ini_dirs prints the conf.d directory of every installed PHP CLI.
+mail_ini_dirs() {
+  local d
+  for d in /etc/php/*/cli/conf.d; do [ -d "$d" ] && echo "$d"; done
+  return 0
+}
 
 chk_mail() {
-  local why
+  local why d
+  [ -L "$MAIL_LINK" ] && [ "$(readlink "$MAIL_LINK")" = "$BIN" ] || { echo "$MAIL_LINK is not a link to $BIN"; return 1; }
+  for d in $(mail_ini_dirs); do
+    mail_ini | file_matches "$d/$MAIL_INI" 0644 root:root || { echo "$d/$MAIL_INI differs"; return 1; }
+  done
   dir_ok "$MAIL_STATE" 700 root:root || { echo "$MAIL_STATE"; return 1; }
   file_matches "$MAIL_BIN" 0755 root:root <"$MAIL_SRC" || { echo "mail-install differs"; return 1; }
   file_matches "/etc/systemd/system/$MAIL_UNIT" 0644 root:root <"$UNIT_DIR/$MAIL_UNIT" || { echo "$MAIL_UNIT differs"; return 1; }
   why=$(HOSTASHI_MAIL_STATE_DIR=$MAIL_STATE "$MAIL_SRC" check) || { echo "$why"; return 1; }
 }
 do_mail() {
-  local rc why
+  local rc why d
+  install -d -m 0755 -o root -g root "${MAIL_LINK%/*}" || return 1
+  ln -sfn "$BIN" "$MAIL_LINK" || return 1
+  for d in $(mail_ini_dirs); do
+    mail_ini | write_file "$d/$MAIL_INI" 0644 root:root
+    [ $? -le 1 ] || return 1
+  done
   install -d -m 0755 -o root -g root "${MAIL_BIN%/*}" || return 1
   install -d -m 0700 -o root -g root "$MAIL_STATE" || return 1
   write_file "$MAIL_BIN" 0755 root:root <"$MAIL_SRC"; [ $? -le 1 ] || return 1
@@ -1488,7 +1515,7 @@ php_socket() { sed "s/@VERSION@/$1/g" "$UNIT_DIR/hostashi-php@.socket"; }
 
 chk_units() {
   local u
-  for u in hostashi-agent.service hostashi.service hostashi-panel.socket hostashi-backup.service hostashi-backup.timer hostashi-backup-test.service hostashi-backup-site@.service hostashi-restore@.service hostashi-import@.service hostashi-cpscan@.service hostashi-instance-import.service hostashi-instance-files@.service hostashi-dbjob@.service hostashi-valkey@.service hostashi-node@.service hostashi-app@.service hostashi-python@.service hostashi-python-venv@.service hostashi-deploy@.service hostashi-build@.service hostashi-scan@.service hostashi-scan.slice hostashi-files@.service hostashi-files@.socket hostashi-wpcli-install.service hostashi-wp@.service hostashi-wp-task@.service hostashi-pagecache-purge@.path hostashi-pagecache-purge@.service; do
+  for u in hostashi-agent.service hostashi.service hostashi-panel.socket hostashi-backup.service hostashi-backup.timer hostashi-backup-test.service hostashi-backup-site@.service hostashi-restore@.service hostashi-import@.service hostashi-cpscan@.service hostashi-instance-import.service hostashi-instance-files@.service hostashi-dbjob@.service hostashi-valkey@.service hostashi-node@.service hostashi-app@.service hostashi-python@.service hostashi-python-venv@.service hostashi-deploy@.service hostashi-build@.service hostashi-scan@.service hostashi-scan.slice hostashi-files@.service hostashi-files@.socket hostashi-wpcli-install.service hostashi-wp@.service hostashi-wp-task@.service hostashi-pagecache-purge@.path hostashi-pagecache-purge@.service hostashi-mail.socket hostashi-mail@.service; do
     file_matches "/etc/systemd/system/$u" 0644 root:root <"$UNIT_DIR/$u" || { echo "$u differs"; return 1; }
   done
   dir_ok "$(dirname "$NGINX_DROPIN")" 755 root:root || { echo "nginx drop-in directory"; return 1; }
@@ -1503,7 +1530,7 @@ chk_units() {
 }
 do_units() {
   local u
-  for u in hostashi-agent.service hostashi.service hostashi-panel.socket hostashi-backup.service hostashi-backup.timer hostashi-backup-test.service hostashi-backup-site@.service hostashi-restore@.service hostashi-import@.service hostashi-cpscan@.service hostashi-instance-import.service hostashi-instance-files@.service hostashi-dbjob@.service hostashi-valkey@.service hostashi-node@.service hostashi-app@.service hostashi-python@.service hostashi-python-venv@.service hostashi-deploy@.service hostashi-build@.service hostashi-scan@.service hostashi-scan.slice hostashi-files@.service hostashi-files@.socket hostashi-wpcli-install.service hostashi-wp@.service hostashi-wp-task@.service hostashi-pagecache-purge@.path hostashi-pagecache-purge@.service; do
+  for u in hostashi-agent.service hostashi.service hostashi-panel.socket hostashi-backup.service hostashi-backup.timer hostashi-backup-test.service hostashi-backup-site@.service hostashi-restore@.service hostashi-import@.service hostashi-cpscan@.service hostashi-instance-import.service hostashi-instance-files@.service hostashi-dbjob@.service hostashi-valkey@.service hostashi-node@.service hostashi-app@.service hostashi-python@.service hostashi-python-venv@.service hostashi-deploy@.service hostashi-build@.service hostashi-scan@.service hostashi-scan.slice hostashi-files@.service hostashi-files@.socket hostashi-wpcli-install.service hostashi-wp@.service hostashi-wp-task@.service hostashi-pagecache-purge@.path hostashi-pagecache-purge@.service hostashi-mail.socket hostashi-mail@.service; do
     write_file "/etc/systemd/system/$u" 0644 root:root <"$UNIT_DIR/$u"
     [ $? -le 1 ] || return 1
   done
@@ -1547,7 +1574,7 @@ unit_state() {
 
 chk_service() {
   local u
-  for u in hostashi-agent.service hostashi.service nginx.service hostashi-panel.socket; do
+  for u in hostashi-agent.service hostashi.service nginx.service hostashi-panel.socket hostashi-mail.socket; do
     [ "$(systemctl is-enabled "$u" 2>/dev/null)" = enabled ] || { echo "$u not enabled"; return 1; }
     [ "$(unit_state "$u")" = active ] || { echo "$u not running"; return 1; }
   done
@@ -1556,7 +1583,7 @@ chk_service() {
   [ "$BINARY_CHANGED" = no ] && [ "$CONFIG_CHANGED" = no ] || { echo "restart needed after a change"; return 1; }
 }
 do_service() {
-  systemctl enable nginx.service hostashi-agent.service hostashi-panel.socket hostashi.service >>"$LOG" 2>&1 || return 1
+  systemctl enable nginx.service hostashi-agent.service hostashi-panel.socket hostashi-mail.socket hostashi.service >>"$LOG" 2>&1 || return 1
   # A changed drop-in (such as LimitNOFILE) applies only when nginx starts
   # again; a reload keeps the old limits. Only an nginx that already runs on
   # a generation: on a first install the agent's first generation restarts
@@ -1569,10 +1596,10 @@ do_service() {
   NGINX_DROPIN_CHANGED=no
   if [ "$BINARY_CHANGED" = yes ] || [ "$CONFIG_CHANGED" = yes ]; then
     systemctl stop hostashi.service >>"$LOG" 2>&1
-    systemctl restart hostashi-panel.socket hostashi-agent.service >>"$LOG" 2>&1 || return 1
+    systemctl restart hostashi-panel.socket hostashi-mail.socket hostashi-agent.service >>"$LOG" 2>&1 || return 1
     systemctl start hostashi.service >>"$LOG" 2>&1 || return 1
   else
-    systemctl start hostashi-panel.socket hostashi-agent.service hostashi.service >>"$LOG" 2>&1 || return 1
+    systemctl start hostashi-panel.socket hostashi-mail.socket hostashi-agent.service hostashi.service >>"$LOG" 2>&1 || return 1
   fi
   BINARY_CHANGED=no CONFIG_CHANGED=no
   # Give the units a moment (the agent's first generation restarts nginx),

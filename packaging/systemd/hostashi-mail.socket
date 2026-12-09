@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Where Hostashi's sendmail program hands over a site's email (ADR-0097).
+# Every local user may connect: systemd starts one hostashi-mail@.service
+# per connection, which reads the caller's uid from the kernel and passes
+# the message to the panel under that site's name. Whether the site may
+# send at all, and how much, the panel decides.
+
+[Unit]
+Description=Hostashi socket for email from sites
+Documentation=https://github.com/maki-it/hostashi
+
+[Socket]
+ListenStream=/run/hostashi-mail/mail.sock
+SocketUser=hostashi
+SocketGroup=hostashi
+SocketMode=0666
+DirectoryMode=0755
+Accept=yes
+MaxConnections=32
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

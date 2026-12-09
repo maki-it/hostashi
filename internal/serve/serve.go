@@ -32,6 +32,7 @@ import (
 	"github.com/maki-it/hostashi/internal/reqid"
 	"github.com/maki-it/hostashi/internal/secrets"
 	"github.com/maki-it/hostashi/internal/servermon"
+	"github.com/maki-it/hostashi/internal/sitemail"
 	"github.com/maki-it/hostashi/internal/store"
 	"github.com/maki-it/hostashi/internal/ui"
 )
@@ -58,6 +59,10 @@ type Config struct {
 	// MetricsListen is a loopback IP and port that serves /metrics without
 	// a token (ADR-0022); empty turns that listener off.
 	MetricsListen string
+	// MailIntake is the socket where the mail gateway hands over PHP's
+	// mail() of the sites (ADR-0097); empty: off. A socket that cannot be
+	// opened only turns site mail off.
+	MailIntake string
 
 	// DBToolPort is the HTTPS port of the web database tool (ADR-0038),
 	// served for the panel's host name; 0 turns the tool off.
@@ -835,6 +840,29 @@ func Run(ctx context.Context, cfg Config) error {
 			_ = ln.Close()
 
 			return err
+		}
+	}
+
+	// PHP's mail() of the sites (ADR-0097): the gateway names the site,
+	// the panel decides. Site mail is optional, so a socket that cannot be
+	// opened is logged and the panel runs on.
+	if cfg.MailIntake != "" {
+		iln, ierr := sitemail.ListenIntake(cfg.MailIntake)
+
+		switch {
+		case ierr != nil && cfg.Log != nil:
+			cfg.Log.WarnContext(ctx, "site mail: intake socket", "err", ierr)
+		case ierr == nil:
+			go func() {
+				ilog := cfg.Log
+				if ilog == nil {
+					ilog = slog.New(slog.DiscardHandler)
+				}
+
+				if err := sitemail.ServeIntake(ctx, iln, sitemail.TurnedOff, ilog); err != nil {
+					ilog.ErrorContext(ctx, "site mail: intake stopped", "err", err)
+				}
+			}()
 		}
 	}
 

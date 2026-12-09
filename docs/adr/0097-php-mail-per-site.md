@@ -65,6 +65,16 @@ Migration number 0089 is reserved for this work (coordinator, 2026-12-09). **Spi
 
 Recommended order: 1. Postfix in the installer (off until used), firewall rule, doctor checks; 2. program, socket, panel listener, limits, handoff; 3. migration (site mail settings, DKIM keys, log; number from the coordinator), DKIM, DNS check, API, CLI; 4. panel card, Logs tab, Health, screenshots first; 5. docs EN/DE, import note, MCP tool.
 
+### Implementation notes (2026-12-09)
+
+Deviations from points 3 and 5, found while building step 2; the decision is unchanged.
+
+- **A gateway between the socket and the panel.** The panel runs with `PrivateUsers=yes`, so `SO_PEERCRED` shows every other user as `nobody` (65534) [V: spike]. `hostashi-mail.socket` therefore uses `Accept=yes`: per connection systemd starts `hostashi-mail@.service` as user `hostashi` without `PrivateUsers`, `PrivateNetwork=yes`, `AF_UNIX` only. It reads the caller's uid, refuses root and users without a passwd entry, writes the site's user name into the request (it never trusts one from the caller) and passes it to the panel's own socket `/var/lib/hostashi/mail-in.sock` (`0600`, only `hostashi`). A site user cannot reach that socket [V: container test].
+- **The program is the `hostashi` binary.** `/usr/lib/hostashi/sendmail` is a symlink to `/usr/bin/hostashi`, which acts as the sendmail program when started under that name. One binary to ship and update.
+- **Protocol:** one JSON header line (arguments, user), then the message; the answer is one line `<exit code> <text>`. Exit codes as in point 3, plus 64 for unknown flags (such as `-bs`).
+- **Until the switch exists (step 3), the panel refuses every message** with "sending email is turned off for this site", which lands in the site's PHP `error.log`; `mail()` returns `false` as before. Limits come with the switch, since they need per-site state in the database.
+- The CLI setting is `/etc/php/<version>/cli/conf.d/90-hostashi-mail.ini`, written by the installer for every installed PHP version and by `php-install` for new ones.
+
 ## Consequences
 
 - PHP software on a site with mail turned on can send without any account or plugin, signed with the site's own DKIM key.

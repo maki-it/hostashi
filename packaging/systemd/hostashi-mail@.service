@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# One connection to hostashi-mail.socket (ADR-0097). The panel runs with
+# PrivateUsers=yes and sees every other user as nobody, so this small
+# gateway reads the caller's uid (SO_PEERCRED) in the host's user
+# namespace, turns it into the site's name and passes the request to the
+# panel's socket in /var/lib/hostashi. root is refused.
+
+[Unit]
+Description=Hostashi email gateway (one connection)
+Documentation=https://github.com/maki-it/hostashi
+CollectMode=inactive-or-failed
+
+[Service]
+# No core dumps: they would hold the message (ADR-0033).
+LimitCORE=0
+Type=simple
+User=hostashi
+Group=hostashi
+# The connection is fd 3 (LISTEN_FDS=1), not standard input.
+ExecStart=/usr/bin/hostashi __mail-gateway
+RuntimeMaxSec=120s
+UMask=0077
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+PrivateIPC=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictAddressFamilies=AF_UNIX
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
