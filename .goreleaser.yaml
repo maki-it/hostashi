@@ -162,6 +162,9 @@ nfpms:
       - src: packaging/clamav/
         dst: /usr/share/hostashi/clamav/
         type: tree
+      - src: packaging/mail/
+        dst: /usr/share/hostashi/mail/
+        type: tree
       - src: packaging/fail2ban/
         dst: /usr/share/hostashi/fail2ban/
         type: tree

@@ -280,7 +280,7 @@ preflight() {
 
 # ------------------------------------------------------------- steps
 # chk_<step> returns 0 if the step is satisfied and prints why not otherwise.
-STEPS="account dirs key binary completion config ssh harden sysctl system locales nginx php phpversions pgclient malwarescan node python valkey mariadb dbtool backup units service oldbinary fail2ban firewall updates runtimes quota"
+STEPS="account dirs key binary completion config ssh harden sysctl system locales nginx php phpversions pgclient malwarescan mail node python valkey mariadb dbtool backup units service oldbinary fail2ban firewall updates runtimes quota"
 
 chk_account() {
   getent passwd hostashi >/dev/null || { echo "user hostashi missing"; return 1; }
@@ -823,6 +823,46 @@ do_malwarescan() {
     HOSTASHI_CLAMAV_STATE_DIR=$CLAMAV_STATE "$CLAMAV_BIN" install 2>&1 | tee -a "$LOG" | grep -E 'cannot' >&2
     [ "${PIPESTATUS[0]}" = 0 ] || return 1
   fi
+}
+
+# Mail from PHP (ADR-0097). The step installs the script
+# packaging/mail/mail-install and its unit hostashi-mail-install@.service;
+# the agent starts the unit when the first site turns mail on (Postfix,
+# send-only) or the last one turns it off. A server the script set up
+# earlier is checked (and repaired) on every run, which also follows a new
+# host name.
+MAIL_SRC=${HOSTASHI_MAIL_SRC:-$HERE/mail}/mail-install
+MAIL_BIN=/usr/local/lib/hostashi/mail-install
+MAIL_UNIT=hostashi-mail-install@.service
+MAIL_STATE=/var/lib/hostashi-agent/mail-install
+
+mail_state() { cat "$MAIL_STATE/state" 2>/dev/null || echo off; }
+
+chk_mail() {
+  local why
+  dir_ok "$MAIL_STATE" 700 root:root || { echo "$MAIL_STATE"; return 1; }
+  file_matches "$MAIL_BIN" 0755 root:root <"$MAIL_SRC" || { echo "mail-install differs"; return 1; }
+  file_matches "/etc/systemd/system/$MAIL_UNIT" 0644 root:root <"$UNIT_DIR/$MAIL_UNIT" || { echo "$MAIL_UNIT differs"; return 1; }
+  why=$(HOSTASHI_MAIL_STATE_DIR=$MAIL_STATE "$MAIL_SRC" check) || { echo "$why"; return 1; }
+}
+do_mail() {
+  local rc why
+  install -d -m 0755 -o root -g root "${MAIL_BIN%/*}" || return 1
+  install -d -m 0700 -o root -g root "$MAIL_STATE" || return 1
+  write_file "$MAIL_BIN" 0755 root:root <"$MAIL_SRC"; [ $? -le 1 ] || return 1
+  write_file "/etc/systemd/system/$MAIL_UNIT" 0644 root:root <"$UNIT_DIR/$MAIL_UNIT"; rc=$?
+  [ "$rc" -le 1 ] || return 1
+  if [ "$rc" != 1 ]; then systemctl daemon-reload >>"$LOG" 2>&1 || return 1; fi
+  [ "$(mail_state)" = on ] || return 0
+  HOSTASHI_MAIL_STATE_DIR=$MAIL_STATE "$MAIL_BIN" check >/dev/null && return 0
+  # A changed main.cf or host name needs no package: repair without apt
+  # first, since an upgrade of the hostashi package runs with --no-apt
+  # while dpkg holds the lock.
+  HOSTASHI_MAIL_STATE_DIR=$MAIL_STATE "$MAIL_BIN" repair >>"$LOG" 2>&1 || true
+  why=$(HOSTASHI_MAIL_STATE_DIR=$MAIL_STATE "$MAIL_BIN" check) && return 0
+  [ "$NO_APT" = no ] || { log "Postfix needs packages ($why) and --no-apt is set: install them with apt-get, then run the installer again"; return 1; }
+  HOSTASHI_MAIL_STATE_DIR=$MAIL_STATE "$MAIL_BIN" install 2>&1 | tee -a "$LOG" | grep -E 'cannot' >&2
+  [ "${PIPESTATUS[0]}" = 0 ] || return 1
 }
 
 # Node.js from the official nodejs.org builds (ADR-0054). The step only
@@ -2074,7 +2114,8 @@ main() {
     parse_args "$@"
     [ "$MODE" != upgrade ] || { echo "usage: upgrade comes first: $0 upgrade [--binary PATH]" >&2; exit 64; }
   fi
-  # The helper scripts (php-install, pg-client-install, clamav-install)
+  # The helper scripts (php-install, pg-client-install, clamav-install,
+  # mail-install)
   # read it: no apt while dpkg holds the lock, see pkg_installed.
   [ "$NO_APT" = no ] || export HOSTASHI_NO_APT=yes
   if [ "$MODE" = apply ] && [ "$YES" != yes ]; then
