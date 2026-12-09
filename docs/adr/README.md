@@ -88,7 +88,7 @@ Full drafts for the decisions that need the project owner's input. The overview 
 | [0093](0093-documentation-in-german.md) | The documentation and website in German | Accepted |
 | [0094](0094-migrating-an-instance-to-a-new-server.md) | Migrating a whole Hostashi instance to a new server | Accepted |
 | [0096](0096-memory-per-php-request.md) | Memory per PHP request | Accepted |
-| [0097](0097-php-mail-through-the-smtp-relay.md) | PHP `mail()` through the panel's SMTP relay, per site | Proposed |
+| [0097](0097-php-mail-per-site.md) | PHP `mail()` per site, delivered directly from the server | Proposed |
 
 Only the project owner sets a status to `Accepted`.
 

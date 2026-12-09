@@ -1,0 +1,79 @@
+# ADR-0097 PHP `mail()` per site, delivered directly from the server
+
+**Status:** Proposed. **Date drafted:** 2026-12-09. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0007 (isolation per site), ADR-0010 (v1 scope, no mail server), ADR-0015 (limits per site), ADR-0033 (hardening), ADR-0034 (host firewall), ADR-0035 (roles), ADR-0041 (secrets sealed with the server key), ADR-0044 (outgoing email through an SMTP relay), ADR-0049 (PHP settings per site), ADR-0053 (site logs).
+
+Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
+
+## Context
+
+- Kim asked whether PHP's `mail()` works on Hostashi sites (WordPress uses it by default) and whether it can be turned on or off per site [V: Kim, 2026-12-09].
+- Kim then set the goal: many customer sites run on one server; each should send **independently**, **not through Kim's own SMTP server**, and **without SMTP accounts**: the server delivers itself [V: Kim, thread, 2026-12-09, "Ohne SMTP" on the choice between an SMTP account per site and direct delivery].
+- **This changes the v1 scope.** ADR-0010 keeps mail servers out of v1, and ADR-0044 rejected Postfix on the host. A send-only MTA has no mailboxes and accepts no mail from outside, but it is the outgoing half of a mail server. This ADR is the place where Kim decides that change.
+- **Today `mail()` fails on every site.** It is not in `disable_functions` [V: `internal/php/php.go`], but Hostashi installs no `sendmail`, and PHP's default `sendmail -t -i` is not found [V: pool template; U: PHP manual default]. `sendmail_path` is not a setting a site may change (ADR-0049) [V].
+- `mail()` starts `sendmail_path` through `/bin/sh -c` inside the PHP worker, as the site user; `disable_functions` does not stop it [U: `ext/standard/mail.c`]. The PHP unit runs with `NoNewPrivileges=yes` [V: `packaging/systemd/hostashi-php@.service`], so a setgid helper such as Postfix's `postdrop` cannot gain its group there [U: setgid is ignored under `no_new_privs`]. Postfix's own `sendmail` therefore does not work from Hostashi's PHP units as they are.
+- Outside the PHP units (SSH shells, cron), every local user could run Postfix's `sendmail` or connect to `localhost:25` unless Postfix is locked down (`authorized_submit_users`, no listener) [U: Postfix docs].
+- The kernel tells a Unix socket server the uid of the connecting process (`SO_PEERCRED`); the agent already authorizes callers this way [V: `internal/agentrpc/server.go`]. Every site has its own system user [V: ADR-0007].
+- The host firewall is nftables, managed by Hostashi (ADR-0034) and does not limit outgoing traffic today [V: `internal/firewall`].
+- Postfix: Debian 13 ships 3.10.13-0+deb13u1, forky/sid 3.11.8-2 [V: sources.debian.org API, 2026-12-09]; EPL-2.0 or IPL-1.0 [U]. It is a distro package like nginx, not a Go dependency, so the Go license allowlist does not apply [A]. DKIM in Go: `github.com/emersion/go-msgauth` v0.7.1 (2026-11-29), MIT [V: proxy.golang.org; U: license].
+- **Deliverability with direct delivery** [U unless marked]:
+  - Outgoing port 25 must be open. Many hosters block it for new accounts (Hetzner Cloud until unlocked on request). Whether web3's network allows it is not known [A].
+  - The server's IPv4 and IPv6 need a PTR matching the HELO name, and that name an A/AAAA record.
+  - Each sending domain needs the server in its SPF (`ip4:`/`ip6:` or `a:`), a DKIM key, and a DMARC policy that these pass. Microsoft and Google reject or junk mail that fails them; Google and Yahoo require SPF and DKIM and DMARC for bulk senders since 2024.
+  - All sites share the server's IPs. A hacked site that sends spam lands the IP on blocklists, and then mail of every site on the server is rejected. Kim's mail server at Hetzner was throttled by Outlook on 2026-12-07 without any visible cause [V: Kim's notes].
+  - Independence between sites is therefore only partial: separate limits, keys and logs, but one IP reputation. Separate IPv6 source addresses per site are possible later [A].
+
+## Options
+
+| Option | Pro | Contra |
+|---|---|---|
+| A. Status quo | No new surface | `mail()` keeps failing; Kim's goal not met |
+| B. SMTP account per site (customer's provider) | Truly independent, no IP reputation risk | Kim does not want SMTP accounts [V] |
+| **C. Postfix send-only, fed only by the panel; a small Hostashi `sendmail` hands PHP's mail to the panel over a Unix socket; the panel checks the site, signs DKIM, and passes the message to Postfix** | Proven MTA for queue, retries, per-destination pacing, TLS and bounces; the site is identified by the kernel (uid); limits, DKIM and log per site in one place; works under `NoNewPrivileges`; local users cannot bypass it | A send-only mail server on the host (scope change); Postfix to install, configure and update; an nftables output rule; DNS work per customer domain |
+| D. As C, but the panel delivers to the recipients' MX itself (Go, no Postfix) | No MTA package | An MTA written by us (queue, MX fallback, greylisting, TLS, bounces): against "boring tech" |
+| E. Postfix with its own `sendmail` as `sendmail_path` | Simplest | Does not work under `NoNewPrivileges` [U]; no per-site limits; any local user can send |
+
+## Recommendation
+
+**Option C.** Postfix does what an MTA must do; Hostashi only decides who may send what.
+
+1. **Postfix, send-only.** The installer installs `postfix` from the distro (no `mailutils`, no `bsd-mailx`) only when the first site turns mail on [A: or always, see open question 1]. `main.cf` from Hostashi: `inet_interfaces = loopback-only`, `mydestination =` (empty, accepts nothing for local delivery), `relayhost =` (direct delivery), `authorized_submit_users =` (empty: nobody may use Postfix's own `sendmail`), `smtp_tls_security_level = may`, `smtpd` only on `127.0.0.1:10025` [A: or a Unix socket, to check in the spike], `myhostname` = the panel's host name, `smtp_address_preference = any`, message size limit 10 MiB. Postfix's port 25 is not opened in the firewall; nothing comes in.
+2. **Only the panel may hand mail to Postfix.** An nftables rule in Hostashi's table allows connections to `127.0.0.1:10025` only for `meta skuid hostashi` and rejects every other uid. Postfix's `smtpd` there accepts only `127.0.0.1`, requires nothing else, and forwards nothing that did not come through the panel.
+3. **Program.** A small Go binary `/usr/lib/hostashi/sendmail` (not `/usr/sbin/sendmail`). It accepts the sendmail flags PHP and common libraries use (`-t`, `-i`, `-oi`, `-f`, `-F`, `-r`, recipients) and rejects the rest, reads at most 10 MiB, connects to `/run/hostashi-mail/mail.sock`, and exits 0 when accepted, 75 (`EX_TEMPFAIL`) for limits, 1 for a refusal, with one line on stderr that ends up in the site's PHP error log [A: to verify in the spike]. No `os/exec`, no secret.
+4. **PHP setting.** `sendmail_path = /usr/lib/hostashi/sendmail -t -i` in a `conf.d` file for FPM and CLI of every PHP version, and as `php_admin_value` in the pool, so a site cannot change it [U: `PHP_INI_SYSTEM`]. Cron jobs and `wp-cli` use the same path.
+5. **Socket.** `hostashi-mail.socket` (`/run/hostashi-mail/mail.sock`, owner `hostashi`, mode `0666`) hands the socket to the panel. The panel reads `SO_PEERCRED`, maps the uid to a site, and refuses every other uid. One length-prefixed request per connection, size limit, 30-second deadline.
+6. **Switch per site, off by default.** Site PHP tab: "Send email with `mail()`", off for new and existing sites. Only `admin` may turn it on, because every site shares the server's IP reputation [A: see open question 2]. It can only be turned on for a sender domain whose DKIM record is published (point 8).
+7. **Sender.** Each site has a sender address on one of its own domains (default `wordpress@<main domain>` [A]). Envelope sender = that address. If the script's `From:` is on one of the site's domains, it stays; otherwise `From:` becomes the site's sender with the script's display name, and the original address moves to `Reply-To:`. A site can never send with another site's domain or a foreign domain in `From:`.
+8. **DKIM, SPF, DMARC per domain.** When mail is turned on, the panel creates an Ed25519 and an RSA-2048 DKIM key for the sender domain (selector `hostashi`), sealed with the server key, and signs every message in the panel with `go-msgauth` before handing it to Postfix (no OpenDKIM milter). The card shows the DNS records to set (DKIM TXT, SPF with the server's addresses, a DMARC record if none exists) and checks them (DNS lookup) with a status per record. Without the DKIM record the switch stays off; a missing or failing SPF is a warning on the card and on the Health page. Kim, not Hostashi, sets the records (no DNS server, ADR-0010).
+9. **Server prerequisites.** `hostashi doctor` and the Health page check: outgoing port 25 reachable (a TCP connect to a well-known MX, no mail sent) [A], PTR of IPv4 and IPv6 matches `myhostname`, `myhostname` resolves back. Each failure has a clear hint; the switch shows it before an admin turns mail on.
+10. **Message checks.** Parsed with `net/mail`: at most 50 recipients [E], at most 10 MiB, strict header parsing, `Bcc:` removed, no bare CR or LF in headers, body unchanged.
+11. **Limits per site.** Counted in recipients: 100 per hour and 500 per day by default [E], changeable by an admin. Server-wide at most 1,000 per hour [E]. Over a limit the program gets `EX_TEMPFAIL`, nothing is queued, and the admins get one notification per site and day (ADR-0044 operations category "Site email"); the site shows on the Health page. An admin can pause a site's mail with one click.
+12. **Log per site.** From Postfix's log (journald, `postfix/smtp` lines by queue ID) and the panel's own handoff: time, recipients, `Message-ID`, size, state (accepted, sent, deferred, bounced, refused) and the remote server's answer; no subject, no body. In the site's Logs tab as "Email", kept 14 days [E]. Bounces from remote servers go to the site's sender address, as with any MTA.
+13. **API, CLI, MCP, docs.** `GET/PUT /api/v1/sites/{name}/mail`, `GET …/mail/dns` (records and check result), `GET …/mail/log`; OpenAPI, CLI parity, a read-only MCP tool. User docs in English and German: DNS records per domain, PTR, port 25, why `From:` may be rewritten.
+14. **Not in scope.** Inbound mail, mailboxes, a public port 25 listener, mail for Node.js or Python apps (later: they could use `127.0.0.1:10025` only through the same panel path), spam scanning, separate IPs per site (later, IPv6).
+
+**Spike before the first PR** (Debian 13, Ubuntu 26.04): socket on `/run` reachable from the PHP unit; `mail()` true/false and stderr in `error.log`; `php_admin_value` beats `.user.ini` and `ini_set`; Postfix with the `main.cf` above and `authorized_submit_users =` refuses local `sendmail`; nftables `skuid` rule on loopback; `smtpd` on a Unix socket instead of a port; DKIM signature from `go-msgauth` passes at Gmail and Outlook test accounts; WordPress `wp_mail()` end to end.
+
+Recommended order after the spike: 1. Postfix in the installer (off until used), firewall rule, doctor checks; 2. program, socket, panel listener, limits, handoff; 3. migration (site mail settings, DKIM keys, log; number from the coordinator), DKIM, DNS check, API, CLI; 4. panel card, Logs tab, Health, screenshots first; 5. docs EN/DE, import note, MCP tool.
+
+## Consequences
+
+- PHP software on a site with mail turned on can send without any account or plugin, signed with the site's own DKIM key.
+- Hostashi ships a send-only MTA. The v1 non-goal "no mail server" becomes "no mailboxes and no inbound mail"; ADR-0010 and ADR-0044 get a note pointing here.
+- New: Postfix package and its updates (security updates from the distro), a `main.cf`, one nftables output rule, a small binary, a socket unit, a migration, a new Go dependency `go-msgauth`, DNS work per customer domain. No new `os/exec` exception.
+- Kim's own mail server and the panel's relay are not used for site mail.
+
+## Risks to name openly
+
+- **One IP for all sites.** A hacked site sending up to its limit can still get the server's IP blocklisted; then every site's mail fails until it is delisted. The limits shorten this, they do not prevent it. This is the main cost compared to option B.
+- **Deliverability is not in Hostashi's hands.** Port 25, PTR, IP history and the receivers' filters decide. Microsoft in particular throttles or junks mail from cloud IPs without a clear reason [U; V: Kim's Mailcow, 2026-12-07].
+- **DNS per customer domain.** Without SPF, DKIM and DMARC records, mail is rejected or junked. For domains whose DNS Kim does not control, the customer must set them.
+- **Bounces and abuse reports** go to the site's sender address and to the IP owner (the hoster), who may lock the server after abuse complaints [U].
+- **A new local attack surface:** the socket and Postfix's loopback port. Both are restricted (uid check, nftables), but Postfix is a large program running as root at its core [U].
+- **Personal data.** Recipient addresses are kept 14 days per site; no legal advice.
+
+## Open questions
+
+1. Install Postfix always, or only when the first site turns mail on? Recommendation: only on demand.
+2. Who may turn mail on for a site: only `admin`, or also `manager`? Recommendation: only `admin`.
+3. Default limits 100 recipients per hour and 500 per day per site: fine?
+4. Is outgoing port 25 open on web3, and does its IP have a PTR? (Kim checks; the spike's doctor check will tell too.)
