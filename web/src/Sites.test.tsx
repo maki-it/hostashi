@@ -840,7 +840,7 @@ describe("SitePage", () => {
 
     await user.click(within(tabs).getByRole("tab", { name: "App" }));
     const inner = screen.getByRole("tablist", { name: "App" });
-    expect(within(inner).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Web", "PHP", "Cache", "Cron"]);
+    expect(within(inner).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Web", "PHP", "Email", "Cache", "Cron"]);
     await user.click(within(inner).getByRole("tab", { name: "PHP" }));
     expect(screen.getByRole("tabpanel", { name: "PHP" })).toHaveTextContent("PHP of blog");
     expect(within(tabs).getByRole("tab", { name: "App" })).toHaveAttribute("aria-selected", "true");
@@ -875,7 +875,7 @@ describe("SitePage", () => {
     await user.click(await screen.findByRole("tab", { name: "App" }));
     const inner = screen.getByRole("tablist", { name: "App" });
     expect(await within(inner).findByRole("tab", { name: "WordPress" })).toBeInTheDocument();
-    expect(within(inner).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Web", "PHP", "WordPress", "Cache", "Cron"]);
+    expect(within(inner).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Web", "PHP", "Email", "WordPress", "Cache", "Cron"]);
   });
 
   it("hides the WordPress tab when the web root holds another app", async () => {
@@ -889,7 +889,7 @@ describe("SitePage", () => {
     await user.click(await screen.findByRole("tab", { name: "App" }));
     await waitFor(() => expect(calls.some((c) => c.path === "/api/v1/sites/blog/wordpress")).toBe(true));
     const inner = screen.getByRole("tablist", { name: "App" });
-    expect(within(inner).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Web", "PHP", "Cache", "Cron"]);
+    expect(within(inner).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Web", "PHP", "Email", "Cache", "Cron"]);
   });
 
   it("shows a site in German", async () => {

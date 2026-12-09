@@ -288,7 +288,7 @@ const shots = [
   },
   {
     name: "site-mail",
-    hash: "#/sites/shop/php",
+    hash: "#/sites/shop/mail",
     ready: "text=/Sending email|E-Mail-Versand/",
     height: 1500,
     act: async (page) => {

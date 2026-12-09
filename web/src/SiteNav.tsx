@@ -34,7 +34,7 @@ const group = (id: keyof Catalog["sites"]["nav"]["groups"], tabs: NavTab[]): Sit
 export const siteGroups: readonly SiteGroup[] = [
   group("overview", ["overview"]),
   group("domains", ["domains", "https"]),
-  group("app", ["web", "php", "wordpress", "cache", "cron"]),
+  group("app", ["web", "php", "mail", "wordpress", "cache", "cron"]),
   group("files", ["files", "git"]),
   group("security", ["access", "hardening", "headers", "malware", "ssh"]),
   group("ops", ["usage", "services", "limits", "logs", "realip", "nginx"]),
@@ -47,7 +47,7 @@ export function visibleGroups(shown: (tab: SiteTab) => boolean): SiteGroup[] {
 
 // A site without an account (redirect, reverse proxy) has no files, cron,
 // SSH or limits (ADR-0054).
-const noAccount: readonly SiteTab[] = ["files", "malware", "php", "cache", "wordpress", "cron", "ssh", "limits", "services"];
+const noAccount: readonly SiteTab[] = ["files", "malware", "php", "mail", "cache", "wordpress", "cron", "ssh", "limits", "services"];
 
 /**
  * groupsForSite returns the tabs a site has. The PHP, Cache and WordPress
@@ -66,7 +66,7 @@ export function groupsForSite(site: Site, wordpress = false, admin = false): Sit
   const type = siteType(site);
   return visibleGroups(
     (t) =>
-      (!["php", "cache", "wordpress"].includes(t) || site.php !== "") &&
+      (!["php", "mail", "cache", "wordpress"].includes(t) || site.php !== "") &&
       (t !== "wordpress" || wordpress) &&
       (t !== "git" || canDeploy(site)) &&
       (hasAccount(site) || !noAccount.includes(t)) &&

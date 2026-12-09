@@ -2,7 +2,7 @@
 tags:
   - PHP
   - Domains
-source_hash: 137c081a28cf
+source_hash: d746d4b4dcf2
 ---
 
 # E-Mail-Versand
@@ -18,7 +18,7 @@ Eine Site, die über ein SMTP-Plugin oder einen eigenen Mailserver verschickt, b
 
 ## Einschalten {#turn-it-on}
 
-1. Öffne die Site und geh auf den Tab **App › PHP**.
+1. Öffne die Site und geh auf den Tab **App › E-Mail**.
 2. Schalte unter **E-Mail-Versand** den Schalter **E-Mails verschicken** ein.
 
 ![Die Karte E-Mail-Versand einer Site](images/site-mail.png)
