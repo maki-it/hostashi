@@ -36,6 +36,7 @@ import (
 	"github.com/maki-it/hostashi/internal/runtimepins"
 	"github.com/maki-it/hostashi/internal/secrets"
 	"github.com/maki-it/hostashi/internal/serve"
+	"github.com/maki-it/hostashi/internal/sitemail"
 	"github.com/maki-it/hostashi/internal/store"
 	"github.com/maki-it/hostashi/internal/wpcli"
 	"github.com/maki-it/hostashi/internal/wpinstall"
@@ -226,6 +227,12 @@ commands:
 `
 
 func main() {
+	// Started as /usr/lib/hostashi/sendmail (a link to this binary), it is
+	// PHP's sendmail program of the sites (ADR-0097).
+	if filepath.Base(os.Args[0]) == "sendmail" {
+		os.Exit(sitemail.Sendmail(context.Background(), os.Args[1:], os.Stdin, os.Stderr, sitemail.DialGateway))
+	}
+
 	os.Exit(mainWithSignals())
 }
 
@@ -270,6 +277,15 @@ func run(ctx context.Context, args []string, euid int, stdout, stderr io.Writer)
 		return completeCmd(args, stdout)
 	case "__man":
 		return manCmd(args, stdout, stderr)
+	case "__mail-gateway":
+		// One connection of hostashi-mail.socket (ADR-0097).
+		if err := sitemail.GatewayMain(ctx); err != nil {
+			fmt.Fprintln(stderr, err)
+
+			return 1
+		}
+
+		return 0
 	}
 
 	switch cmd {
@@ -291,6 +307,8 @@ func run(ctx context.Context, args []string, euid int, stdout, stderr io.Writer)
 		dbToolPort := fs.Int("db-tool-port", 0, "HTTPS port of the web database tool (Adminer), 0: off")
 
 		metricsListen := fs.String("metrics-listen", "", "loopback IP and port that serves /metrics without a token, e.g. 127.0.0.1:9471 (empty: off)")
+
+		mailIntake := fs.String("mail-intake", "", "socket where the mail gateway hands over PHP's mail() of the sites (ADR-0097), empty: off")
 		if fs.Parse(args) != nil || fs.NArg() != 0 {
 			return 2
 		}
@@ -299,7 +317,7 @@ func run(ctx context.Context, args []string, euid int, stdout, stderr io.Writer)
 			err = serve.Run(ctx, serve.Config{
 				Listen: *listen, Socket: *socket, DBPath: *dbPath, KeyPath: *keyPath, PublicURL: *publicURL, Version: version, Log: log,
 				ACMEDirectory: *acmeDir, ACMECAFile: *acmeCA, ACMEChallengeDir: *acmeChallenges,
-				MetricsListen: *metricsListen, DBToolPort: *dbToolPort,
+				MetricsListen: *metricsListen, DBToolPort: *dbToolPort, MailIntake: *mailIntake,
 			})
 		}
 	case "agent":
