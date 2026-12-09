@@ -42,6 +42,7 @@ copyright = 'Hostashi ist ein Produkt von <a href="https://maki-it.de/">Maki IT<
 "Runtime and performance" = "Runtime und Leistung"
 "PHP settings" = "PHP-Einstellungen"
 "PHP on demand" = "PHP bei Bedarf"
+"Sending email" = "E-Mail-Versand"
 "Page cache" = "Seiten-Cache"
 "Object cache" = "Objekt-Cache"
 "Cron jobs" = "Cron-Jobs"

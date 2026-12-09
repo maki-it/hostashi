@@ -8,6 +8,8 @@ tags:
 
 Hostashi can send invitations, security notes and notifications by email. It does not run a mail server: it hands every message to an SMTP relay you already have, such as your own mail server or a sending service.
 
+This page is about the panel's own email. Email that a site's PHP sends is on [Sending email](Sending-email.md).
+
 Email is off until an admin sets up a relay. Without it everything works as before: the panel shows invitation links to copy, and problems show up on the overview and the Health page.
 
 ## Set up the relay

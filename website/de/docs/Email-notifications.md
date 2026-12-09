@@ -2,12 +2,14 @@
 tags:
   - Monitoring
   - Panel-Admin
-source_hash: 56a04051e89a
+source_hash: de0850a018ca
 ---
 
 # E-Mail-Benachrichtigungen
 
 Hostashi kann Einladungen, Sicherheitshinweise und Benachrichtigungen per E-Mail verschicken. Es betreibt keinen Mailserver: Es übergibt jede Nachricht an ein SMTP-Relay, das du schon hast, etwa deinen eigenen Mailserver oder einen Versanddienst.
+
+Diese Seite behandelt die E-Mails des Panels selbst. E-Mails, die das PHP einer Site verschickt, stehen unter [E-Mail-Versand](Sending-email.md).
 
 E-Mail ist aus, bis ein Admin ein Relay einrichtet. Ohne funktioniert alles wie bisher: Das Panel zeigt Einladungslinks zum Kopieren, und Probleme erscheinen in der Übersicht und auf der Seite „Zustand“.
 
