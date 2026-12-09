@@ -50,6 +50,9 @@ var InstanceTables = map[string]InstanceTable{
 	"site_git":                {Move: true, Why: "Git deploy settings, sealed values are sealed again"},
 	"site_headers":            {Move: true, Why: "security headers"},
 	"site_limits":             {Move: true, Why: "resource limits"},
+	"site_mail":               {Move: true, Why: "email switch, sender and limits"},
+	"site_mail_dkim":          {Move: true, Why: "DKIM keys stay those of the DNS records, sealed again"},
+	"site_mail_domains":       {Move: true, Why: "further sender domains"},
 	"site_object_cache":       {Move: true, Why: "object cache setting"},
 	"site_page_cache":         {Move: true, Why: "page cache setting"},
 	"site_php_settings":       {Move: true, Why: "PHP settings"},
@@ -92,6 +95,7 @@ var InstanceTables = map[string]InstanceTable{
 	"db_remote_tools":       {Why: "short-lived database tool accounts"},
 	"db_tool_sessions":      {Why: "short-lived database tool sessions"},
 	"mail_outbox":           {Why: "mail queued on the old server is sent there"},
+	"site_mail_log":         {Why: "sent mail of the old server"},
 
 	// Each server's own state of the migration.
 	"instance_migration": {Keep: true, Why: "this server's state of the migration, kept by the import"},

@@ -68,6 +68,20 @@ var sealedColumns = []sealedColumn{
 	}},
 	{table: "db_servers", column: "admin_password", key: []string{"id"}, context: intKey(secrets.DBServerContext)},
 	{table: "dns_accounts", column: "credentials", key: []string{"id"}, context: intKey(secrets.DNSAccountContext)},
+	{table: "site_mail_dkim", column: "rsa", key: []string{"site_id", "domain"}, context: dkimKey(secrets.DKIMRSA)},
+}
+
+func dkimKey(alg string) func([]any) (string, error) {
+	return func(k []any) (string, error) {
+		id, ok := k[0].(int64)
+		domain, ok2 := k[1].(string)
+
+		if !ok || !ok2 {
+			return "", fmt.Errorf("key %v", k)
+		}
+
+		return secrets.DKIMContext(id, domain, alg), nil
+	}
 }
 
 // mailRelaySetting holds the relay as JSON with the sealed password in

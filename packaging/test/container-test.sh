@@ -1363,6 +1363,13 @@ rc=0; x sh -c 'printf "To: a@example.com\n\nx\n" | /usr/lib/hostashi/sendmail -t
 [ "$rc" = 1 ] || fail "sendmail as root exited $rc, want 1 (refused)"
 rc=0; x runuser -u shop -- /usr/lib/hostashi/sendmail -bs </dev/null 2>/dev/null || rc=$?
 [ "$rc" = 64 ] || fail "sendmail -bs exited $rc, want 64 (usage)"
+# This test runs with --no-firewall: nothing would keep other users off
+# Postfix's port, so the panel refuses to turn mail on (ADR-0097).
+[ "$(api GET /api/v1/sites/shop/mail)" = 200 ] || fail "site mail: $(x cat /tmp/api.out)"
+x grep -q '"sender":"wordpress@shop.example.com"' /tmp/api.out || fail "site mail defaults: $(x cat /tmp/api.out)"
+[ "$(api PATCH /api/v1/sites/shop/mail '{"enabled":true}')" = 422 ] || fail "mail turned on without the firewall: $(x cat /tmp/api.out)"
+x grep -q 'firewall' /tmp/api.out || fail "refusal does not name the firewall: $(x cat /tmp/api.out)"
+[ "$(api GET /api/v1/sites/shop/mail/dns)" = 200 ] || fail "site mail DNS check: $(x cat /tmp/api.out)"
 x grep -q '^    rotate 7$' /etc/logrotate.d/hostashi || fail "logrotate retention is not the default 7 days"
 for log in /var/log/nginx/hostashi/access.log /var/log/nginx/hostashi/error.log /var/log/nginx/sites/shop/access.log /var/log/nginx/sites/shop/error.log /var/log/nginx/sites/shop/traffic.log; do
   x test -f "$log" || fail "no $log"

@@ -2581,6 +2581,43 @@
         ],
         "type": "object"
       },
+      "DNSCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "blocking": {
+            "type": "boolean"
+          },
+          "found": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "want": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "found",
+          "kind",
+          "name",
+          "status",
+          "want"
+        ],
+        "type": "object"
+      },
       "Dashboard": {
         "additionalProperties": false,
         "properties": {
@@ -8384,6 +8421,22 @@
         ],
         "type": "object"
       },
+      "Record": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "type": "object"
+      },
       "RecoveryCodes": {
         "additionalProperties": false,
         "properties": {
@@ -8761,6 +8814,47 @@
         "required": [
           "scopes"
         ],
+        "type": "object"
+      },
+      "SenderDomain": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "record": {
+            "$ref": "#/components/schemas/Record"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "verifiedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "createdAt",
+          "domain",
+          "record",
+          "verified"
+        ],
+        "type": "object"
+      },
+      "SenderDomainInInput": {
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "Service": {
@@ -9562,6 +9656,208 @@
           "lines",
           "more",
           "rotated"
+        ],
+        "type": "object"
+      },
+      "SiteMail": {
+        "additionalProperties": false,
+        "properties": {
+          "domains": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "engine": {
+            "$ref": "#/components/schemas/SiteMailEngine"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "perDay": {
+            "type": "integer"
+          },
+          "perHour": {
+            "type": "integer"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/Record"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "sender": {
+            "type": "string"
+          },
+          "senderDomains": {
+            "items": {
+              "$ref": "#/components/schemas/SenderDomain"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "sentDay": {
+            "type": "integer"
+          },
+          "sentHour": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "domains",
+          "enabled",
+          "engine",
+          "paused",
+          "perDay",
+          "perHour",
+          "records",
+          "sender",
+          "senderDomains",
+          "sentDay",
+          "sentHour"
+        ],
+        "type": "object"
+      },
+      "SiteMailDNS": {
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/DNSCheck"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "domain",
+          "records"
+        ],
+        "type": "object"
+      },
+      "SiteMailEngine": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "firewall": {
+            "type": "boolean"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "firewall",
+          "running",
+          "state"
+        ],
+        "type": "object"
+      },
+      "SiteMailInInput": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "paused": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "perDay": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "perHour": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sender": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "SiteMailLog": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "messageId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "recipients": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          },
+          "sender": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "count",
+          "id",
+          "messageId",
+          "recipients",
+          "result",
+          "sender",
+          "size"
         ],
         "type": "object"
       },
@@ -26244,6 +26540,444 @@
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "sites.logs:read"
+      }
+    },
+    "/api/v1/sites/{name}/mail": {
+      "get": {
+        "operationId": "getSiteMail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:read"
+            ]
+          }
+        ],
+        "summary": "A site's email from PHP's mail()",
+        "tags": [
+          "php"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites:read"
+      },
+      "patch": {
+        "operationId": "setSiteMail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteMailInInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:write"
+            ]
+          }
+        ],
+        "summary": "Turn a site's email on or off, or change its sender or limits",
+        "tags": [
+          "php"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.php:write"
+      }
+    },
+    "/api/v1/sites/{name}/mail/dns": {
+      "get": {
+        "operationId": "checkSiteMailDNS",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "a domain of the site or one of its sender domains; default the sender's domain",
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMailDNS"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:read"
+            ]
+          }
+        ],
+        "summary": "Check the DKIM, SPF and DMARC records of a domain a site sends from",
+        "tags": [
+          "php"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites:read"
+      }
+    },
+    "/api/v1/sites/{name}/mail/domains": {
+      "post": {
+        "operationId": "addSiteMailDomain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SenderDomainInInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:write"
+            ]
+          }
+        ],
+        "summary": "Add a further sender domain to a site; usable once its DKIM record is verified",
+        "tags": [
+          "php"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.php:write"
+      }
+    },
+    "/api/v1/sites/{name}/mail/domains/{domain}": {
+      "delete": {
+        "operationId": "removeSiteMailDomain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:write"
+            ]
+          }
+        ],
+        "summary": "Remove a further sender domain and its DKIM key",
+        "tags": [
+          "php"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.php:write"
+      }
+    },
+    "/api/v1/sites/{name}/mail/domains/{domain}/verify": {
+      "post": {
+        "operationId": "verifySiteMailDomain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:write"
+            ]
+          }
+        ],
+        "summary": "Look up a sender domain's DKIM record and make the domain usable when it matches",
+        "tags": [
+          "php"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.php:write"
+      }
+    },
+    "/api/v1/sites/{name}/mail/log": {
+      "get": {
+        "operationId": "listSiteMailLog",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "only entries with a smaller id, for the next page",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "at most this many entries, 1 to 200 (default 50)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SiteMailLog"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:read"
+            ]
+          }
+        ],
+        "summary": "The messages a site sent or that were refused, newest first, kept 14 days",
+        "tags": [
+          "php"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites:read"
       }
     },
     "/api/v1/sites/{name}/maintenance": {

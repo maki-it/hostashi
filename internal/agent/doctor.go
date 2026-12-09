@@ -15,6 +15,7 @@ import (
 	"github.com/maki-it/hostashi/internal/doctor"
 	"github.com/maki-it/hostashi/internal/f2bctl"
 	"github.com/maki-it/hostashi/internal/firewall"
+	"github.com/maki-it/hostashi/internal/mailunit"
 	"github.com/maki-it/hostashi/internal/nodeinstall"
 	"github.com/maki-it/hostashi/internal/php"
 	"github.com/maki-it/hostashi/internal/phpctl"
@@ -30,10 +31,12 @@ const Fail2banSocket = "/run/fail2ban/fail2ban.sock"
 // reads the server's real paths.
 type DoctorEnv struct {
 	System         doctor.System
-	PanelSocket    string   // default PanelSocket
-	Fail2banSocket string   // default Fail2banSocket
-	DBToolSocket   string   // default DBToolSocket
-	Disk           []string // file systems to check besides the pools; default / and the state directories
+	PanelSocket    string // default PanelSocket
+	Fail2banSocket string // default Fail2banSocket
+	DBToolSocket   string // default DBToolSocket
+	// PostfixDeferred is Postfix's deferred queue (default PostfixDeferred).
+	PostfixDeferred string
+	Disk            []string // file systems to check besides the pools; default / and the state directories
 	// Hardening reads the files of the hardening baseline (ADR-0033). The
 	// zero value reads the server and asks systemd through phpctl.
 	Hardening doctor.Hardening
@@ -69,10 +72,12 @@ type doctorOps struct {
 	dbTool   bool              // the web database tool is installed (ADR-0038)
 	node     *nodeinstall.Manager
 	f2b      *f2bctl.Controller // nil: the jails are not checked
+	mail     *mailunit.Engine   // nil: email from sites is not checked
+	mailDoc  mailDoctor
 }
 
-func registerDoctor(s *agentrpc.Server, env DoctorEnv, stateDir string, h *siteOps, fw *firewall.Manager, node *nodeinstall.Manager, f2b *f2bctl.Controller, dbTool bool) {
-	d := &doctorOps{env: env, stateDir: stateDir, h: h, fw: fw, node: node, f2b: f2b, dbTool: dbTool}
+func registerDoctor(s *agentrpc.Server, env DoctorEnv, stateDir string, h *siteOps, fw *firewall.Manager, node *nodeinstall.Manager, f2b *f2bctl.Controller, mail *mailunit.Engine, dbTool bool) {
+	d := &doctorOps{env: env, stateDir: stateDir, h: h, fw: fw, node: node, f2b: f2b, mail: mail, dbTool: dbTool}
 
 	agentrpc.Handle(s, agentapi.Doctor, func(ctx context.Context, _ agentrpc.Caller, _ agentapi.DoctorRequest) (agentapi.DoctorReport, error) {
 		return d.run(ctx), nil
@@ -186,6 +191,7 @@ func (d *doctorOps) run(ctx context.Context) agentapi.DoctorReport {
 	out = append(out, doctor.Update(st, err, d.now())...)
 	out = append(out, doctor.Runtimes(st)...)
 	out = append(out, d.valkey(ctx))
+	out = append(out, d.mailChecks(ctx)...)
 	out = append(out, d.nodeChecks()...)
 	out = append(out, d.units(ctx))
 

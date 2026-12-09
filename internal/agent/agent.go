@@ -40,6 +40,7 @@ import (
 	"github.com/maki-it/hostashi/internal/hoststats"
 	"github.com/maki-it/hostashi/internal/instancemig"
 	"github.com/maki-it/hostashi/internal/logrotate"
+	"github.com/maki-it/hostashi/internal/mailunit"
 	"github.com/maki-it/hostashi/internal/mariadb"
 	"github.com/maki-it/hostashi/internal/migratekey"
 	"github.com/maki-it/hostashi/internal/netaddrs"
@@ -258,6 +259,9 @@ type Config struct {
 	// scan.engine.* answer failed_precondition.
 	Scan   *scanunit.Manager
 	Engine *scanunit.Engine
+	// Mail installs Postfix for the sites' email (ADR-0097); Run builds
+	// it. Without it mail.engine.* answer failed_precondition.
+	Mail *mailunit.Engine
 	// Realtime keeps the optional real-time mode in step with the sites
 	// (ADR-0064); without it scan.realtime.poll answers
 	// failed_precondition.
@@ -423,7 +427,7 @@ func NewServer(cfg Config, serveUID uint32) *agentrpc.Server {
 		denv.Backup = cfg.Backup
 	}
 
-	registerDoctor(s, denv, cfg.StateDir, h, cfg.Firewall, cfg.NodeInstall, cfg.Fail2ban, cfg.DBToolPort > 0)
+	registerDoctor(s, denv, cfg.StateDir, h, cfg.Firewall, cfg.NodeInstall, cfg.Fail2ban, cfg.Mail, cfg.DBToolPort > 0)
 	registerBackup(s, cfg.Backup)
 	registerCloudPanel(s, cfg.CloudPanel, cfg.CloudPanelImport, cfg.CloudPanelScan)
 	registerInstanceMigration(s, cfg.InstanceMigration)
@@ -432,6 +436,7 @@ func NewServer(cfg Config, serveUID uint32) *agentrpc.Server {
 	registerInstanceFiles(s, cfg.InstanceFiles, cfg.DB)
 	registerDBJobs(s, cfg.DBJobs)
 	registerFirewall(s, cfg.Firewall)
+	registerMail(s, cfg.Mail)
 	registerFail2ban(s, cfg.Fail2ban, cfg.Log)
 	registerPHPInstall(s, cfg.PHPInstall, cfg.PHP)
 	registerPGClient(s, cfg.PGClient)
@@ -1926,6 +1931,11 @@ func Run(ctx context.Context, cfg Config) error {
 
 	if cfg.Engine == nil {
 		cfg.Engine = &scanunit.Engine{Ctl: phpctl.ClamAVInstallUnits{}, Realtime: phpctl.ClamAVRealtimeUnits{}}
+	}
+
+	if cfg.Mail == nil {
+		fw := cfg.Firewall
+		cfg.Mail = &mailunit.Engine{Ctl: phpctl.MailInstallUnits{}, Firewall: func() bool { return fw != nil && fw.Enabled() }}
 	}
 
 	if cfg.Realtime == nil {

@@ -38,3 +38,12 @@ func DBServerContext(id int64) string { return "db-server:" + strconv.FormatInt(
 
 // DNSAccountContext seals the credentials of a DNS provider account.
 func DNSAccountContext(id int64) string { return "dns-account:" + strconv.FormatInt(id, 10) }
+
+// DKIMRSA is the DKIM key type of a site's domain (ADR-0097); the
+// context names it so that another type can follow.
+const DKIMRSA = "rsa"
+
+// DKIMContext seals one DKIM private key of a domain of a site.
+func DKIMContext(siteID int64, domain, alg string) string {
+	return "dkim-" + alg + ":site:" + strconv.FormatInt(siteID, 10) + ":" + domain
+}
