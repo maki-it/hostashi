@@ -3,6 +3,8 @@
 package store
 
 import (
+	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -74,5 +76,72 @@ func TestSiteMailLogAndLimits(t *testing.T) {
 
 	if n, _ := s.MailSentSince(ctx, 0, now.Add(-24*time.Hour)); n != 0 {
 		t.Fatalf("rows left after the site: %d", n)
+	}
+}
+
+func TestSenderDomains(t *testing.T) {
+	ctx := t.Context()
+	s := open(t, filepath.Join(t.TempDir(), "d.db"))
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+
+	a, err := s.CreateSite(ctx, "shop", "default", "8.4", []string{"shop.example"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	b, err := s.CreateSite(ctx, "blog", "default", "8.4", []string{"blog.example"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.AddSenderDomain(ctx, a.ID, "news.example", now); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.AddSenderDomain(ctx, a.ID, "news.example", now); err != nil {
+		t.Fatalf("again: %v", err)
+	}
+
+	if err := s.AddSenderDomain(ctx, b.ID, "news.example", now); !errors.Is(err, ErrSenderDomainTaken) {
+		t.Fatalf("other site: %v", err)
+	}
+
+	for i := range MaxSenderDomains - 1 {
+		if err := s.AddSenderDomain(ctx, a.ID, fmt.Sprintf("d%d.example", i), now); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := s.AddSenderDomain(ctx, a.ID, "one-more.example", now); !errors.Is(err, ErrTooManySenderDomains) {
+		t.Fatalf("limit: %v", err)
+	}
+
+	if err := s.VerifySenderDomain(ctx, a.ID, "news.example", now); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.VerifySenderDomain(ctx, b.ID, "news.example", now); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("verify another site's: %v", err)
+	}
+
+	if _, err := s.AddDKIMKey(ctx, DKIMKey{SiteID: a.ID, Domain: "news.example", RSA: []byte("k"), CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+
+	list, err := s.SenderDomains(ctx, a.ID)
+	if err != nil || len(list) != MaxSenderDomains || list[len(list)-1].Domain != "news.example" || list[len(list)-1].VerifiedAt.IsZero() {
+		t.Fatalf("list %+v %v", list, err)
+	}
+
+	if err := s.DeleteSenderDomain(ctx, a.ID, "news.example"); err != nil {
+		t.Fatal(err)
+	}
+
+	if keys, err := s.SiteDKIMKeys(ctx, a.ID); err != nil || len(keys) != 0 {
+		t.Fatalf("key kept: %v %v", keys, err)
+	}
+
+	if err := s.DeleteSenderDomain(ctx, a.ID, "news.example"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("twice: %v", err)
 	}
 }

@@ -28,6 +28,7 @@ type Store interface {
 	SiteDKIMKeys(ctx context.Context, siteID int64) (map[string]store.DKIMKey, error)
 	AddDKIMKey(ctx context.Context, k store.DKIMKey) (bool, error)
 	AddMailLog(ctx context.Context, e store.MailLogEntry) error
+	SenderDomains(ctx context.Context, siteID int64) ([]store.SenderDomain, error)
 	MailSentSince(ctx context.Context, siteID int64, t time.Time) (int, error)
 	PruneMailLog(ctx context.Context, now time.Time) (int64, error)
 }
@@ -117,7 +118,14 @@ func (p *Panel) Handle(ctx context.Context, user string, args []string, msg []by
 		return refuse(Refused, store.SiteMailRefused, err.Error())
 	}
 
-	pr, err := Prepare(msg, a, site.AllDomains(), m.Sender, entry.At)
+	domains, err := p.SenderDomains(ctx, site)
+	if err != nil {
+		p.Log.ErrorContext(ctx, "mail: sender domains", "site", site.Name, "err", err)
+
+		return refuse(TempFail, store.SiteMailFailed, "the panel cannot read the site, try again later")
+	}
+
+	pr, err := Prepare(msg, a, domains, m.Sender, entry.At)
 	if err != nil {
 		return refuse(Refused, store.SiteMailRefused, err.Error())
 	}
@@ -157,6 +165,25 @@ func (p *Panel) Handle(ctx context.Context, user string, args []string, msg []by
 	p.prune(ctx, entry.At)
 
 	return Answer{Result: Accepted, Text: "queued"}
+}
+
+// SenderDomains are the domains a site sends from: its own and the further
+// ones whose DKIM record was found.
+func (p *Panel) SenderDomains(ctx context.Context, site store.Site) ([]string, error) {
+	extra, err := p.Store.SenderDomains(ctx, site.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	out := site.AllDomains()
+
+	for _, d := range extra {
+		if !d.VerifiedAt.IsZero() {
+			out = append(out, d.Domain)
+		}
+	}
+
+	return out, nil
 }
 
 // prune drops log entries past MailLogKeep, at most once an hour; called

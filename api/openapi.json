@@ -8816,6 +8816,47 @@
         ],
         "type": "object"
       },
+      "SenderDomain": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "record": {
+            "$ref": "#/components/schemas/Record"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "verifiedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "createdAt",
+          "domain",
+          "record",
+          "verified"
+        ],
+        "type": "object"
+      },
+      "SenderDomainInInput": {
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Service": {
         "additionalProperties": false,
         "properties": {
@@ -9657,6 +9698,15 @@
           "sender": {
             "type": "string"
           },
+          "senderDomains": {
+            "items": {
+              "$ref": "#/components/schemas/SenderDomain"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "sentDay": {
             "type": "integer"
           },
@@ -9680,6 +9730,7 @@
           "perHour",
           "records",
           "sender",
+          "senderDomains",
           "sentDay",
           "sentHour"
         ],
@@ -26616,6 +26667,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "a domain of the site or one of its sender domains; default the sender's domain",
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -26650,12 +26710,197 @@
             ]
           }
         ],
-        "summary": "Check the DKIM, SPF and DMARC records of a site's sender domain",
+        "summary": "Check the DKIM, SPF and DMARC records of a domain a site sends from",
         "tags": [
           "php"
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "sites:read"
+      }
+    },
+    "/api/v1/sites/{name}/mail/domains": {
+      "post": {
+        "operationId": "addSiteMailDomain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SenderDomainInInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:write"
+            ]
+          }
+        ],
+        "summary": "Add a further sender domain to a site; usable once its DKIM record is verified",
+        "tags": [
+          "php"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.php:write"
+      }
+    },
+    "/api/v1/sites/{name}/mail/domains/{domain}": {
+      "delete": {
+        "operationId": "removeSiteMailDomain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:write"
+            ]
+          }
+        ],
+        "summary": "Remove a further sender domain and its DKIM key",
+        "tags": [
+          "php"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.php:write"
+      }
+    },
+    "/api/v1/sites/{name}/mail/domains/{domain}/verify": {
+      "post": {
+        "operationId": "verifySiteMailDomain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteMail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:write"
+            ]
+          }
+        ],
+        "summary": "Look up a sender domain's DKIM record and make the domain usable when it matches",
+        "tags": [
+          "php"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.php:write"
       }
     },
     "/api/v1/sites/{name}/mail/log": {

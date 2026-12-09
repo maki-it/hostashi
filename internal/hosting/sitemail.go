@@ -25,6 +25,9 @@ import (
 // ErrNoSiteMail: this panel runs without the agent's mail operations.
 var ErrNoSiteMail = errors.New("hosting: email from sites is not available on this server")
 
+// ErrNoSenderDomain: the site has no such further sender domain.
+var ErrNoSenderDomain = errors.New("hosting: no such sender domain")
+
 // MailAgent is the part of the agent site mail uses.
 type MailAgent interface {
 	MailEngineStatus(ctx context.Context) (agentapi.MailEngineStatus, error)
@@ -118,12 +121,22 @@ func (s *Service) mailReady(ctx context.Context) error {
 	return m.ready
 }
 
+// SenderDomainView is a further sender domain of a site and the DKIM
+// record that proves it belongs to the site's owner.
+type SenderDomainView struct {
+	store.SenderDomain
+	Record sitemail.Record
+}
+
 // SiteMailView is a site's email: the switch, what it sent, the records
 // to publish and the state of Postfix.
 type SiteMailView struct {
 	Settings store.SiteMail
-	// Domains are the site's domains, the choices of the sender's domain.
+	// Domains are the domains the site sends from: its own and the
+	// verified sender domains; the choices of the sender's domain.
 	Domains []string
+	// SenderDomains are the further sender domains, verified or not.
+	SenderDomains []SenderDomainView
 	// SentHour and SentDay count the recipients sent.
 	SentHour, SentDay int
 	// Records are the DKIM records of the sender's domain; none before
@@ -156,7 +169,11 @@ func (s *Service) siteMailView(ctx context.Context, site store.Site) (SiteMailVi
 		m = store.DefaultSiteMail(site.ID, firstOr(site.Domains))
 	}
 
-	v := SiteMailView{Settings: m, Domains: site.AllDomains()}
+	v := SiteMailView{Settings: m}
+	if v.Domains, err = s.mail.panel.SenderDomains(ctx, site); err != nil {
+		return SiteMailView{}, err
+	}
+
 	now := s.now()
 
 	if v.SentHour, err = s.st.MailSentSince(ctx, site.ID, now.Add(-time.Hour)); err != nil {
@@ -173,16 +190,25 @@ func (s *Service) siteMailView(ctx context.Context, site store.Site) (SiteMailVi
 	}
 
 	if domain := domainOfAddr(m.Sender); domain != "" {
-		if k, ok := keys[domain]; ok {
-			kp, err := s.mail.panel.SiteKeys(ctx, k.SiteID, domain)
-			if err != nil {
-				return SiteMailView{}, err
-			}
-
-			if v.Records, err = sitemail.DKIMRecords(domain, kp); err != nil {
+		if _, ok := keys[domain]; ok {
+			if v.Records, err = s.dkimRecords(ctx, site.ID, domain); err != nil {
 				return SiteMailView{}, err
 			}
 		}
+	}
+
+	extra, err := s.st.SenderDomains(ctx, site.ID)
+	if err != nil {
+		return SiteMailView{}, err
+	}
+
+	for _, d := range extra {
+		recs, err := s.dkimRecords(ctx, site.ID, d.Domain)
+		if err != nil {
+			return SiteMailView{}, err
+		}
+
+		v.SenderDomains = append(v.SenderDomains, SenderDomainView{SenderDomain: d, Record: recs[0]})
 	}
 
 	// The page shows Postfix's state; an agent that does not answer
@@ -194,6 +220,17 @@ func (s *Service) siteMailView(ctx context.Context, site store.Site) (SiteMailVi
 	}
 
 	return v, nil
+}
+
+// dkimRecords returns the DKIM record of a domain of a site, creating its
+// key on first use.
+func (s *Service) dkimRecords(ctx context.Context, siteID int64, domain string) ([]sitemail.Record, error) {
+	kp, err := s.mail.panel.SiteKeys(ctx, siteID, domain)
+	if err != nil {
+		return nil, err
+	}
+
+	return sitemail.DKIMRecords(domain, kp)
 }
 
 func firstOr(list []string) string {
@@ -283,7 +320,12 @@ func (s *Service) SetSiteMail(ctx context.Context, actor int64, name string, ch 
 		m.PerDay = *ch.PerDay
 	}
 
-	if err := checkSiteMail(m, site); err != nil {
+	allowed, err := s.mail.panel.SenderDomains(ctx, site)
+	if err != nil {
+		return SiteMailView{}, err
+	}
+
+	if err := checkSiteMail(m, site, allowed); err != nil {
 		return SiteMailView{}, err
 	}
 
@@ -332,14 +374,14 @@ func (s *Service) SetSiteMail(ctx context.Context, actor int64, name string, ch 
 	return s.siteMailView(ctx, site)
 }
 
-func checkSiteMail(m store.SiteMail, site store.Site) error {
+func checkSiteMail(m store.SiteMail, site store.Site, allowed []string) error {
 	local, domain, ok := strings.Cut(m.Sender, "@")
 	if !ok || !localPartRe.MatchString(local) {
 		return fmt.Errorf("%w: the sender must be a plain address such as wordpress@%s", ErrInvalid, firstOr(site.Domains))
 	}
 
-	if !slices.Contains(site.AllDomains(), domain) {
-		return fmt.Errorf("%w: the sender's domain must be one of the site's domains", ErrInvalid)
+	if !slices.Contains(allowed, domain) {
+		return fmt.Errorf("%w: the sender's domain must be one of the site's domains or a verified sender domain", ErrInvalid)
 	}
 
 	if m.PerHour < 1 || m.PerHour > 10000 || m.PerDay < 1 || m.PerDay > 100000 {
@@ -370,17 +412,31 @@ func (s *Service) SiteMailLog(ctx context.Context, name string, before int64, li
 // dnsTimeout bounds the DNS check of one domain.
 const dnsTimeout = 10 * time.Second
 
-// SiteMailDNS checks the DKIM, SPF and DMARC records of the site's sender
-// domain (ADR-0097 point 8). It only reports; nothing depends on it. A
-// site that never turned mail on has no DKIM keys yet, so only SPF and
-// DMARC are checked.
-func (s *Service) SiteMailDNS(ctx context.Context, name string) (string, []sitemail.DNSCheck, error) {
+// SiteMailDNS checks the DKIM, SPF and DMARC records of a domain the site
+// sends from (ADR-0097 point 8): domain, or the sender's domain when it
+// is empty. It only reports; nothing depends on it. A site that never
+// turned mail on has no DKIM key for its own domains yet, so only SPF and
+// DMARC are checked there.
+func (s *Service) SiteMailDNS(ctx context.Context, name, domain string) (string, []sitemail.DNSCheck, error) {
 	v, err := s.SiteMail(ctx, name)
 	if err != nil {
 		return "", nil, err
 	}
 
-	domain := domainOfAddr(v.Settings.Sender)
+	records := v.Records
+
+	switch domain = strings.ToLower(strings.TrimSpace(domain)); {
+	case domain == "" || domain == domainOfAddr(v.Settings.Sender):
+		domain = domainOfAddr(v.Settings.Sender)
+	case slices.ContainsFunc(v.SenderDomains, func(d SenderDomainView) bool { return d.Domain == domain }):
+		i := slices.IndexFunc(v.SenderDomains, func(d SenderDomainView) bool { return d.Domain == domain })
+		records = []sitemail.Record{v.SenderDomains[i].Record}
+	case slices.Contains(v.Domains, domain):
+		records = nil
+	default:
+		return "", nil, ErrNoSenderDomain
+	}
+
 	if domain == "" {
 		return "", []sitemail.DNSCheck{}, nil
 	}
@@ -393,5 +449,135 @@ func (s *Service) SiteMailDNS(ctx context.Context, name string) (string, []sitem
 	ctx, cancel := context.WithTimeout(ctx, dnsTimeout)
 	defer cancel()
 
-	return domain, sitemail.CheckDNS(ctx, s.mail.lookup, domain, v.Records, addrs), nil
+	return domain, sitemail.CheckDNS(ctx, s.mail.lookup, domain, records, addrs), nil
+}
+
+// AddSenderDomain adds a further sender domain to a site (Kim,
+// 2026-12-09). It is not usable until VerifySenderDomain finds its DKIM
+// record: the record proves that whoever controls the domain's DNS
+// agreed, so a site cannot send as a domain it does not own.
+func (s *Service) AddSenderDomain(ctx context.Context, actor int64, name, domain string) (SiteMailView, error) {
+	if s.mail == nil {
+		return SiteMailView{}, ErrNoSiteMail
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	site, err := s.Get(ctx, name)
+	if err != nil {
+		return SiteMailView{}, err
+	}
+
+	domain = strings.ToLower(strings.TrimSpace(domain))
+	if err := agentapi.ValidateDomain(domain); err != nil {
+		return SiteMailView{}, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+
+	if slices.Contains(site.AllDomains(), domain) {
+		return SiteMailView{}, fmt.Errorf("%w: %s is a domain of the site already and needs no adding", ErrInvalid, domain)
+	}
+
+	sites, err := s.st.Sites(ctx)
+	if err != nil {
+		return SiteMailView{}, err
+	}
+
+	for _, o := range sites {
+		if o.ID != site.ID && slices.Contains(o.AllDomains(), domain) {
+			return SiteMailView{}, fmt.Errorf("%w: %s is a domain of another site", ErrInvalid, domain)
+		}
+	}
+
+	switch err := s.st.AddSenderDomain(ctx, site.ID, domain, s.now()); {
+	case errors.Is(err, store.ErrSenderDomainTaken):
+		return SiteMailView{}, fmt.Errorf("%w: another site sends from %s already", ErrInvalid, domain)
+	case errors.Is(err, store.ErrTooManySenderDomains):
+		return SiteMailView{}, fmt.Errorf("%w: a site has at most %d sender domains", ErrInvalid, store.MaxSenderDomains)
+	case err != nil:
+		return SiteMailView{}, err
+	}
+
+	s.audit(ctx, actor, "site.mail.domain.add", name, map[string]string{"domain": domain})
+
+	return s.siteMailView(ctx, site)
+}
+
+// VerifySenderDomain looks up a sender domain's DKIM record and, when it
+// matches the site's key, makes the domain usable.
+func (s *Service) VerifySenderDomain(ctx context.Context, actor int64, name, domain string) (SiteMailView, error) {
+	v, err := s.SiteMail(ctx, name)
+	if err != nil {
+		return SiteMailView{}, err
+	}
+
+	domain = strings.ToLower(strings.TrimSpace(domain))
+
+	i := slices.IndexFunc(v.SenderDomains, func(d SenderDomainView) bool { return d.Domain == domain })
+	if i < 0 {
+		return SiteMailView{}, ErrNoSenderDomain
+	}
+
+	if !v.SenderDomains[i].VerifiedAt.IsZero() {
+		return v, nil
+	}
+
+	lctx, cancel := context.WithTimeout(ctx, dnsTimeout)
+	defer cancel()
+
+	checks := sitemail.CheckDNS(lctx, s.mail.lookup, domain, []sitemail.Record{v.SenderDomains[i].Record}, nil)
+	if j := slices.IndexFunc(checks, func(c sitemail.DNSCheck) bool { return c.Kind == "dkim" }); j < 0 || checks[j].Status != sitemail.DNSOK {
+		return SiteMailView{}, fmt.Errorf("%w: the DKIM record %s was not found with the site's key; DNS changes can take a while to show", ErrInvalid, v.SenderDomains[i].Record.Name)
+	}
+
+	site, err := s.Get(ctx, name)
+	if err != nil {
+		return SiteMailView{}, err
+	}
+
+	if err := s.st.VerifySenderDomain(ctx, site.ID, domain, s.now()); err != nil {
+		return SiteMailView{}, err
+	}
+
+	s.audit(ctx, actor, "site.mail.domain.verify", name, map[string]string{"domain": domain})
+
+	return s.siteMailView(ctx, site)
+}
+
+// RemoveSenderDomain removes a further sender domain and its DKIM key. The
+// site's sender must move to another domain first.
+func (s *Service) RemoveSenderDomain(ctx context.Context, actor int64, name, domain string) (SiteMailView, error) {
+	if s.mail == nil {
+		return SiteMailView{}, ErrNoSiteMail
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	site, err := s.Get(ctx, name)
+	if err != nil {
+		return SiteMailView{}, err
+	}
+
+	domain = strings.ToLower(strings.TrimSpace(domain))
+
+	m, ok, err := s.st.SiteMail(ctx, site.ID)
+	if err != nil {
+		return SiteMailView{}, err
+	}
+
+	if ok && domainOfAddr(m.Sender) == domain {
+		return SiteMailView{}, fmt.Errorf("%w: the site's sender %s is on this domain; change the sender first", ErrInvalid, m.Sender)
+	}
+
+	switch err := s.st.DeleteSenderDomain(ctx, site.ID, domain); {
+	case errors.Is(err, store.ErrNotFound):
+		return SiteMailView{}, ErrNoSenderDomain
+	case err != nil:
+		return SiteMailView{}, err
+	}
+
+	s.audit(ctx, actor, "site.mail.domain.remove", name, map[string]string{"domain": domain})
+
+	return s.siteMailView(ctx, site)
 }

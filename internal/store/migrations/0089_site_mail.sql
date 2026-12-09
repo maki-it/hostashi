@@ -2,7 +2,8 @@
 -- Email from PHP's mail() per site (ADR-0097). site_mail is the switch,
 -- the sender address and the limits; a site without a row has mail off.
 -- site_mail_dkim holds the DKIM keys of the site's domains, sealed with
--- the server key; site_mail_log is what the panel handed to Postfix or
+-- the server key; site_mail_domains are further sender domains, usable
+-- once their DKIM record is found in DNS; site_mail_log is what the panel handed to Postfix or
 -- refused, kept 14 days.
 
 CREATE TABLE site_mail (
@@ -26,6 +27,17 @@ CREATE TABLE site_mail_dkim (
     created_at INTEGER NOT NULL,
     PRIMARY KEY (site_id, domain)
 ) STRICT;
+
+CREATE TABLE site_mail_domains (
+    site_id     INTEGER NOT NULL REFERENCES sites (id) ON DELETE CASCADE,
+    domain      TEXT    NOT NULL CHECK (length(domain) BETWEEN 1 AND 253),
+    created_at  INTEGER NOT NULL,
+    -- when the domain's DKIM record was found; NULL: not usable yet
+    verified_at INTEGER,
+    PRIMARY KEY (site_id, domain)
+) STRICT;
+
+CREATE INDEX site_mail_domains_domain ON site_mail_domains (domain);
 
 CREATE TABLE site_mail_log (
     id         INTEGER PRIMARY KEY,

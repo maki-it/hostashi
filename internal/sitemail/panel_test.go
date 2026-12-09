@@ -40,10 +40,15 @@ func TestPrepare(t *testing.T) {
 			not: []string{"Bcc", "Reply-To"},
 		},
 		{
-			name: "foreign From becomes the sender, address to Reply-To",
+			name: "foreign From is refused",
 			msg:  "From: Bob <bob@gmail.test>\r\nTo: a@x.test\r\n\r\nx",
-			args: Args{Headers: true}, env: "wordpress@shop.example", rcpts: []string{"a@x.test"},
-			has: []string{"From: \"Bob\" <wordpress@shop.example>\r\n", "Reply-To: <bob@gmail.test>\r\n"},
+			args: Args{Headers: true}, err: "bob@gmail.test is not on a domain of this site",
+		},
+		{
+			name: "a script's Reply-To stays",
+			msg:  "From: info@shop.example\nReply-To: bob@gmail.test\nTo: a@x.test\n\nx",
+			args: Args{Headers: true}, env: "info@shop.example", rcpts: []string{"a@x.test"},
+			has: []string{"Reply-To: bob@gmail.test\r\n"},
 		},
 		{
 			name: "no From: the sender; recipients from the command line only without -t",
@@ -215,7 +220,7 @@ func newPanel(t *testing.T) *panelEnv {
 func TestPanel(t *testing.T) {
 	ctx := context.Background()
 	e := newPanel(t)
-	msg := []byte("From: Someone <x@gmail.test>\nTo: a@x.test, b@x.test\nSubject: s\n\nhello\n")
+	msg := []byte("Reply-To: Someone <x@gmail.test>\nTo: a@x.test, b@x.test\nSubject: s\n\nhello\n")
 
 	if a := e.p.Handle(ctx, "shop", []string{"-t", "-i"}, msg); a.Result != Refused || !strings.Contains(a.Text, "turned off") {
 		t.Fatalf("mail off: %+v", a)
@@ -241,7 +246,7 @@ func TestPanel(t *testing.T) {
 		t.Fatalf("Postfix got %+v", got)
 	}
 
-	if !strings.Contains(got[0].Data, "DKIM-Signature:") || !strings.Contains(got[0].Data, "Reply-To: <x@gmail.test>") {
+	if !strings.Contains(got[0].Data, "DKIM-Signature:") || !strings.Contains(got[0].Data, "Reply-To: Someone <x@gmail.test>") {
 		t.Fatalf("message:\n%s", got[0].Data)
 	}
 
@@ -303,5 +308,45 @@ func TestPanel(t *testing.T) {
 
 	if a := e.p.Handle(ctx, "shop", []string{"-t"}, []byte("To: z@x.test\n\nx")); a.Result != TempFail {
 		t.Fatalf("Postfix down: %+v", a)
+	}
+}
+
+func TestPanelSenderDomains(t *testing.T) {
+	ctx := context.Background()
+	e := newPanel(t)
+
+	m := store.DefaultSiteMail(e.site.ID, "shop.example")
+	m.Enabled = true
+
+	if err := e.st.SetSiteMail(ctx, m, e.now); err != nil {
+		t.Fatal(err)
+	}
+
+	msg := []byte("From: Info <info@news.example>\nTo: a@x.test\nSubject: s\n\nhello\n")
+
+	// A foreign domain is refused, also once it is added but not verified.
+	if a := e.p.Handle(ctx, "shop", []string{"-t"}, msg); a.Result != Refused || !strings.Contains(a.Text, "sender domain") {
+		t.Fatalf("foreign: %+v", a)
+	}
+
+	if err := e.st.AddSenderDomain(ctx, e.site.ID, "news.example", e.now); err != nil {
+		t.Fatal(err)
+	}
+
+	if a := e.p.Handle(ctx, "shop", []string{"-t"}, msg); a.Result != Refused {
+		t.Fatalf("not verified: %+v", a)
+	}
+
+	if err := e.st.VerifySenderDomain(ctx, e.site.ID, "news.example", e.now); err != nil {
+		t.Fatal(err)
+	}
+
+	if a := e.p.Handle(ctx, "shop", []string{"-t"}, msg); a.Result != Accepted {
+		t.Fatalf("verified: %+v", a)
+	}
+
+	got := e.srv.Messages()
+	if len(got) != 1 || got[0].From != "info@news.example" || !strings.Contains(got[0].Data, "d=news.example;") {
+		t.Fatalf("Postfix got %+v", got)
 	}
 }

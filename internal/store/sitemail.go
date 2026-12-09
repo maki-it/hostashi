@@ -167,6 +167,148 @@ ON CONFLICT (site_id, domain) DO NOTHING`, k.SiteID, k.Domain, k.RSA, k.CreatedA
 	return n == 1, nil
 }
 
+// MaxSenderDomains bounds the further sender domains of a site.
+const MaxSenderDomains = 10
+
+// SenderDomain is a further sender domain of a site (ADR-0097): usable
+// once its DKIM record was found.
+type SenderDomain struct {
+	Domain     string
+	CreatedAt  time.Time
+	VerifiedAt time.Time // zero: not verified
+}
+
+// SenderDomains returns the further sender domains of a site, by name.
+func (s *Store) SenderDomains(ctx context.Context, siteID int64) ([]SenderDomain, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT domain, created_at, coalesce(verified_at, 0) FROM site_mail_domains
+WHERE site_id = ? ORDER BY domain`, siteID)
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+
+	defer func() { _ = rows.Close() }()
+
+	var out []SenderDomain
+
+	for rows.Next() {
+		var (
+			d       SenderDomain
+			at, ver int64
+		)
+
+		if err := rows.Scan(&d.Domain, &at, &ver); err != nil {
+			return nil, fmt.Errorf("store: %w", err)
+		}
+
+		d.CreatedAt = time.Unix(at, 0).UTC()
+		if ver != 0 {
+			d.VerifiedAt = time.Unix(ver, 0).UTC()
+		}
+
+		out = append(out, d)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+
+	return out, nil
+}
+
+// ErrSenderDomainTaken: another site already lists the domain.
+var ErrSenderDomainTaken = errors.New("store: the domain is a sender domain of another site")
+
+// ErrTooManySenderDomains: the site has MaxSenderDomains already.
+var ErrTooManySenderDomains = errors.New("store: too many sender domains")
+
+// AddSenderDomain adds a further sender domain to a site, not verified.
+// Adding one the site has already does nothing.
+func (s *Store) AddSenderDomain(ctx context.Context, siteID int64, domain string, now time.Time) error {
+	tx, err := s.w.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	defer func() { _ = tx.Rollback() }()
+
+	var other, own int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FILTER (WHERE site_id <> ?), count(*) FILTER (WHERE site_id = ?)
+FROM site_mail_domains WHERE domain = ?`, siteID, siteID, domain).Scan(&other, &own); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	switch {
+	case other > 0:
+		return ErrSenderDomainTaken
+	case own > 0:
+		return nil
+	}
+
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM site_mail_domains WHERE site_id = ?`, siteID).Scan(&n); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	if n >= MaxSenderDomains {
+		return ErrTooManySenderDomains
+	}
+
+	if _, err := tx.ExecContext(ctx, `INSERT INTO site_mail_domains (site_id, domain, created_at) VALUES (?, ?, ?)`,
+		siteID, domain, now.Unix()); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	return nil
+}
+
+// VerifySenderDomain marks a sender domain of a site as verified at.
+func (s *Store) VerifySenderDomain(ctx context.Context, siteID int64, domain string, at time.Time) error {
+	res, err := s.w.ExecContext(ctx, `UPDATE site_mail_domains SET verified_at = ? WHERE site_id = ? AND domain = ?`,
+		at.Unix(), siteID, domain)
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+
+	return nil
+}
+
+// DeleteSenderDomain removes a sender domain of a site and its DKIM key.
+func (s *Store) DeleteSenderDomain(ctx context.Context, siteID int64, domain string) error {
+	tx, err := s.w.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	defer func() { _ = tx.Rollback() }()
+
+	res, err := tx.ExecContext(ctx, `DELETE FROM site_mail_domains WHERE site_id = ? AND domain = ?`, siteID, domain)
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+
+	if _, err := tx.ExecContext(ctx, `DELETE FROM site_mail_dkim WHERE site_id = ? AND domain = ?`, siteID, domain); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+
+	return nil
+}
+
 // The results of a message in the mail log.
 const (
 	SiteMailSent    = "sent"

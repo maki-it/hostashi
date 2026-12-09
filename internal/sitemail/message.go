@@ -99,10 +99,11 @@ func domainOf(addr string) string {
 	return strings.ToLower(addr[at+1:])
 }
 
-// Prepare checks a site's message and sets its sender (ADR-0097 point 7):
-// a From on one of the site's domains stays, any other becomes the site's
-// sender with the script's name, and the script's address moves to
-// Reply-To. Bcc is removed; Message-ID and Date are added when missing.
+// Prepare checks a site's message and sets its sender (ADR-0097 point 7,
+// Kim 2026-12-09): a From on one of the site's sender domains stays, a
+// message without From gets the site's sender, and one from any other
+// domain is refused. Bcc is removed; Message-ID and Date are added when
+// missing.
 func Prepare(msg []byte, a Args, domains []string, sender string, now time.Time) (Prepared, error) {
 	fields, body, err := split(crlf(msg))
 	if err != nil {
@@ -119,13 +120,12 @@ func Prepare(msg []byte, a Args, domains []string, sender string, now time.Time)
 	}
 
 	var (
-		rcpts    []string
-		seen     = map[string]bool{}
-		from     *mail.Address
-		hasReply bool
-		msgID    string
-		hasDate  bool
-		kept     []field
+		rcpts   []string
+		seen    = map[string]bool{}
+		from    *mail.Address
+		msgID   string
+		hasDate bool
+		kept    []field
 	)
 
 	add := func(list string) error {
@@ -164,8 +164,6 @@ func Prepare(msg []byte, a Args, domains []string, sender string, now time.Time)
 		case f.is("Sender"), f.is("Return-Path"):
 			// Postfix sets Return-Path; Sender would name a foreign address.
 			continue
-		case f.is("Reply-To"):
-			hasReply = true
 		case f.is("Message-ID"):
 			msgID = f.value()
 		case f.is("Date"):
@@ -205,11 +203,7 @@ func Prepare(msg []byte, a Args, domains []string, sender string, now time.Time)
 	case from == nil:
 		from = &mail.Address{Address: sender}
 	case !own[domainOf(from.Address)]:
-		if !hasReply {
-			head = append(head, "Reply-To: "+(&mail.Address{Address: from.Address}).String()+"\r\n")
-		}
-
-		from = &mail.Address{Name: from.Name, Address: sender}
+		return Prepared{}, fmt.Errorf("the sender %s is not on a domain of this site; use an address of the site or add the domain as a sender domain", from.Address)
 	}
 
 	head = append(head, "From: "+from.String()+"\r\n")

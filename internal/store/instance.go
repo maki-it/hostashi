@@ -52,6 +52,7 @@ var InstanceTables = map[string]InstanceTable{
 	"site_limits":             {Move: true, Why: "resource limits"},
 	"site_mail":               {Move: true, Why: "email switch, sender and limits"},
 	"site_mail_dkim":          {Move: true, Why: "DKIM keys stay those of the DNS records, sealed again"},
+	"site_mail_domains":       {Move: true, Why: "further sender domains"},
 	"site_object_cache":       {Move: true, Why: "object cache setting"},
 	"site_page_cache":         {Move: true, Why: "page cache setting"},
 	"site_php_settings":       {Move: true, Why: "PHP settings"},
