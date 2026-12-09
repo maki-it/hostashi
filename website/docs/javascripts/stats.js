@@ -117,28 +117,52 @@
     });
   }
 
-  // The line ends at the last full day; the current day so far follows as a
-  // dashed segment to a hollow dot, because it grows until midnight.
-  function serversChart(box, days, today) {
-    var slots = today ? days.concat([today]) : days;
-    var max = niceMax(Math.max.apply(null, slots.map(function (d) { return d.servers; }).concat([1])));
-    var g = frame(box, slots, max, "Active servers per day");
-    var color = slot(SLOTS[0]);
+  // One line per series. It ends at the last full day; the current day so
+  // far follows as a dashed segment to a hollow dot, because it grows until
+  // midnight.
+  function line(g, days, today, key, color) {
     if (days.length) {
-      var pts = days.map(function (d, i) { return g.x(i) + "," + g.y(d.servers); }).join(" ");
+      var pts = days.map(function (d, i) { return g.x(i) + "," + g.y(d[key]); }).join(" ");
       el("polyline", { points: pts, fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, g.svg);
       var last = days[days.length - 1];
-      el("circle", { cx: g.x(days.length - 1), cy: g.y(last.servers), r: 4, fill: color, class: "hs-stats__dot" }, g.svg);
+      el("circle", { cx: g.x(days.length - 1), cy: g.y(last[key]), r: 4, fill: color, class: "hs-stats__dot" }, g.svg);
     }
     if (today) {
-      var i = slots.length - 1;
+      var i = days.length;
       if (days.length) {
-        el("line", { x1: g.x(i - 1), y1: g.y(days[days.length - 1].servers), x2: g.x(i), y2: g.y(today.servers), stroke: color, "stroke-width": 2, "stroke-dasharray": "4 4", "stroke-linecap": "round" }, g.svg);
+        el("line", { x1: g.x(i - 1), y1: g.y(days[days.length - 1][key]), x2: g.x(i), y2: g.y(today[key]), stroke: color, "stroke-width": 2, "stroke-dasharray": "4 4", "stroke-linecap": "round" }, g.svg);
       }
-      el("circle", { cx: g.x(i), cy: g.y(today.servers), r: 4, fill: "var(--md-default-bg-color)", stroke: color, "stroke-width": 2, class: "hs-stats__dot" }, g.svg);
+      el("circle", { cx: g.x(i), cy: g.y(today[key]), r: 4, fill: "var(--md-default-bg-color)", stroke: color, "stroke-width": 2, class: "hs-stats__dot" }, g.svg);
     }
+  }
+
+  function legend(fig, items) {
+    var ul = html("ul", "hs-stats__legend", undefined, fig);
+    items.forEach(function (it) {
+      var li = html("li", "", undefined, ul);
+      html("span", "hs-stats__swatch", undefined, li).style.background = it[1];
+      html("span", "", it[0], li);
+    });
+  }
+
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+
+  // Active servers and install script downloads share one axis: both are
+  // small counts per day, and side by side they show how installs turn
+  // into running servers.
+  function serversChart(box, days, today) {
+    var slots = today ? days.concat([today]) : days;
+    var max = niceMax(Math.max.apply(null, slots.map(function (d) { return Math.max(d.servers, d.installs); }).concat([1])));
+    var g = frame(box, slots, max, "Active servers and install script downloads per day");
+    // Green, not the second slot: orange already means a version in the
+    // package chart below.
+    var servers = slot(SLOTS[0]), installs = slot(SLOTS[2]);
+    // Installs first, so the server line stays on top where both meet.
+    line(g, days, today, "installs", installs);
+    line(g, days, today, "servers", servers);
+    legend(g.fig, [["Active servers", servers], ["Install script downloads", installs]]);
     hover(g, slots, function (d) {
-      var lines = [d.servers + " servers", d.installs + " install script downloads"];
+      var lines = [plural(d.servers, "server", "servers"), plural(d.installs, "install script download", "install script downloads")];
       if (d === today) lines.unshift("So far today, still rising");
       return lines;
     }, true);
@@ -170,13 +194,9 @@
         y -= h;
       });
     });
-    var legend = html("ul", "hs-stats__legend", undefined, g.fig);
-    series.forEach(function (v) {
-      var li = html("li", "", undefined, legend);
-      var sw = html("span", "hs-stats__swatch", undefined, li);
-      sw.style.background = v === "older" ? slot(OTHER) : color[v];
-      html("span", "", v === "older" ? "Older" : v, li);
-    });
+    legend(g.fig, series.map(function (v) {
+      return [v === "older" ? "Older" : v, v === "older" ? slot(OTHER) : color[v]];
+    }));
     hover(g, days, function (d) {
       var lines = Object.keys(d.debs).sort(cmpVersion).reverse().map(function (v) { return v + ": " + d.debs[v]; });
       return lines.length ? lines : ["No downloads"];
