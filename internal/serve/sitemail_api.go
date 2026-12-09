@@ -114,7 +114,7 @@ const maxMailLogPage = 200
 
 func registerSiteMail(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logger) {
 	mux.Op("GET /api/v1/sites/{name}/mail", openapi.Operation{
-		ID: "getSiteMail", Tag: "mail", Summary: "A site's email from PHP's mail()", Out: siteMailJSON{},
+		ID: "getSiteMail", Tag: "php", Summary: "A site's email from PHP's mail()", Out: siteMailJSON{},
 	}, a.allow("sites:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
 		v, err := svc.SiteMail(r.Context(), r.PathValue("name"))
 		if err != nil {
@@ -127,7 +127,7 @@ func registerSiteMail(mux *routeMux, a authn, svc *hosting.Service, log *slog.Lo
 	}))
 
 	mux.Op("PATCH /api/v1/sites/{name}/mail", openapi.Operation{
-		ID: "setSiteMail", Tag: "mail", Summary: "Turn a site's email on or off, or change its sender or limits", In: siteMailInJSON{}, Out: siteMailJSON{},
+		ID: "setSiteMail", Tag: "php", Summary: "Turn a site's email on or off, or change its sender or limits", In: siteMailInJSON{}, Out: siteMailJSON{},
 	}, a.allow("sites.php:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 		var in siteMailInJSON
 		if !decodeJSON(w, r, &in) {
@@ -156,7 +156,7 @@ func registerSiteMail(mux *routeMux, a authn, svc *hosting.Service, log *slog.Lo
 	}))
 
 	mux.Op("GET /api/v1/sites/{name}/mail/dns", openapi.Operation{
-		ID: "checkSiteMailDNS", Tag: "mail", Summary: "Check the DKIM, SPF and DMARC records of a site's sender domain", Out: siteMailDNSJSON{},
+		ID: "checkSiteMailDNS", Tag: "php", Summary: "Check the DKIM, SPF and DMARC records of a site's sender domain", Out: siteMailDNSJSON{},
 	}, a.allow("sites:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
 		domain, checks, err := svc.SiteMailDNS(r.Context(), r.PathValue("name"))
 		if err != nil {
@@ -169,7 +169,7 @@ func registerSiteMail(mux *routeMux, a authn, svc *hosting.Service, log *slog.Lo
 	}))
 
 	mux.Op("GET /api/v1/sites/{name}/mail/log", openapi.Operation{
-		ID: "listSiteMailLog", Tag: "mail", Summary: "The messages a site sent or that were refused, newest first, kept 14 days", Out: []siteMailLogJSON{},
+		ID: "listSiteMailLog", Tag: "php", Summary: "The messages a site sent or that were refused, newest first, kept 14 days", Out: []siteMailLogJSON{},
 		Query: []openapi.Param{
 			{Name: "before", Description: "only entries with a smaller id, for the next page"},
 			{Name: "limit", Description: "at most this many entries, 1 to 200 (default 50)"},

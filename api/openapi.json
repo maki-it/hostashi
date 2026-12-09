@@ -26538,7 +26538,7 @@
         ],
         "summary": "A site's email from PHP's mail()",
         "tags": [
-          "mail"
+          "php"
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "sites:read"
@@ -26599,7 +26599,7 @@
         ],
         "summary": "Turn a site's email on or off, or change its sender or limits",
         "tags": [
-          "mail"
+          "php"
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "sites.php:write"
@@ -26652,7 +26652,7 @@
         ],
         "summary": "Check the DKIM, SPF and DMARC records of a site's sender domain",
         "tags": [
-          "mail"
+          "php"
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "sites:read"
@@ -26729,7 +26729,7 @@
         ],
         "summary": "The messages a site sent or that were refused, newest first, kept 14 days",
         "tags": [
-          "mail"
+          "php"
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "sites:read"
