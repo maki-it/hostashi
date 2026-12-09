@@ -287,6 +287,19 @@ const shots = [
     full: true,
   },
   {
+    name: "site-mail",
+    hash: "#/sites/shop/php",
+    ready: "text=/Sending email|E-Mail-Versand/",
+    height: 1500,
+    act: async (page) => {
+      await page.getByText(/^(DKIM \(TXT\))$/).first().waitFor();
+      await page.getByRole("heading", { name: /^(Sending email|E-Mail-Versand)$/ }).evaluate((h) => {
+        h.style.scrollMarginTop = "96px";
+        h.scrollIntoView({ block: "start" });
+      });
+    },
+  },
+  {
     name: "site-rename",
     hash: "#/sites/shop",
     ready: "text=Actions",

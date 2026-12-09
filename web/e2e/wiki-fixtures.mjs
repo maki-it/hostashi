@@ -698,6 +698,41 @@ const serviceRows = [
   { id: "python", site: "api", unit: "hostashi-python@api.service", installed: true, active: "inactive", sub: "dead", actions: ["start", "stop", "restart"], restarts24h: 0 },
 ];
 
+// Email from PHP (ADR-0097).
+const dkimRSA = "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwq3XkW8fJ0Zp1sH7bQn2vT9yLcR4mE6aU5dG8kF3jN0oY2iP7rS1tV4wX9zA3bC6eD8fG1hJ4kL7mN0pQ3rS6tU9vW2xY5zA8bC1dE4fG7hJ0kL3mN6pQ9rS2tU5vW8xY1zA4bC7dE0fG3hJ6kL9mN2pQ5rS8tU1vW4xY7zA0bC3dE6fG9hJ2kL5mN8pQ1rS4tU7vW0xY3zA6bC9dE2fG5hJ8kL1mN4pQ7rS0tU3vW6xY9zA2bC5dE8fG1hJ4kL7mN0pQ3rS6tU9vW2xY5zA8bC1dE4fG7hJ0kL3mQIDAQAB";
+function siteMail(site) {
+  const on = site === "shop";
+  return {
+    enabled: on,
+    paused: false,
+    sender: "wordpress@" + site + ".example.com",
+    perHour: 100,
+    perDay: 500,
+    domains: on ? [site + ".example.com", "www." + site + ".example.com", "example-company.com"] : [site + ".example.com", "www." + site + ".example.com"],
+    sentHour: on ? 12 : 0,
+    sentDay: on ? 87 : 0,
+    records: on ? [{ name: "hostashi._domainkey.shop.example.com", value: dkimRSA }] : [],
+    senderDomains: on
+      ? [
+          { domain: "example-company.com", verified: true, verifiedAt: "2026-12-09T15:20:00Z", createdAt: "2026-12-09T15:12:00Z", record: { name: "hostashi._domainkey.example-company.com", value: dkimRSA } },
+          { domain: "newsletter.example.org", verified: false, createdAt: "2026-12-09T17:40:00Z", record: { name: "hostashi._domainkey.newsletter.example.org", value: dkimRSA } },
+        ]
+      : [],
+    engine: { state: "on", firewall: true, running: true },
+    updatedAt: on ? "2026-12-09T15:10:00Z" : undefined,
+  };
+}
+const shopMailDNS = [
+  { kind: "dkim", name: "hostashi._domainkey.shop.example.com", want: dkimRSA, found: [dkimRSA], status: "ok" },
+  { kind: "spf", name: "shop.example.com", want: "v=spf1 ip4:203.0.113.10 ip6:2001:db8::10 include:_spf.mailhost.example ~all", found: ["v=spf1 include:_spf.mailhost.example ~all"], status: "unknown" },
+  { kind: "dmarc", name: "_dmarc.shop.example.com", want: "v=DMARC1; p=none", found: [], status: "missing" },
+];
+const shopMailLog = [
+  { id: 41, at: "2026-12-09T17:52:00Z", sender: "wordpress@shop.example.com", recipients: "anna@example.org", count: 1, size: 4120, messageId: "<a1@shop.example.com>", result: "sent" },
+  { id: 40, at: "2026-12-09T17:31:00Z", sender: "wordpress@shop.example.com", recipients: "orders@shop.example.com,ben@example.net", count: 2, size: 18200, messageId: "<a2@shop.example.com>", result: "sent" },
+  { id: 39, at: "2026-12-09T16:05:00Z", sender: "", recipients: "", count: 0, size: 900, messageId: "", result: "refused", reason: "the message has no recipients" },
+];
+
 const routes = [
   ["GET", /^\/sites\/intranet\/snippets$/, () => ({
     server: "location /ws/ {\n    proxy_pass http://10.0.0.5:8080;\n    proxy_read_timeout 1h;\n}\n",
@@ -766,6 +801,10 @@ const routes = [
       };
     },
   ],
+  // Email from PHP (ADR-0097): the shop sends, the other sites do not.
+  ["GET", /^\/sites\/([a-z0-9_-]+)\/mail$/, (m) => siteMail(m[1])],
+  ["GET", /^\/sites\/shop\/mail\/dns$/, () => ({ domain: "shop.example.com", records: shopMailDNS })],
+  ["GET", /^\/sites\/shop\/mail\/log$/, () => shopMailLog],
   ["GET", /^\/php\/install$/, () => ({ state: "idle", log: [], repository: true, newer: [] })],
   ["GET", /^\/php\/versions$/, () => ({ installed: ["8.3", "8.4"], supported: ["8.3", "8.4", "8.5"], legacy: ["7.4", "8.1", "8.2"], distro: "8.4" })],
   ["GET", /^\/parked-domains$/, () => ({ parkedDomains: [] })],

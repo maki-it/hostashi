@@ -56,6 +56,7 @@ import {
 import { PageCacheSettings } from "./PageCache";
 import i18n from "./i18n";
 import { PHPSettingsCard } from "./PHPSettings";
+import { SiteMailCard } from "./SiteMail";
 import { Services } from "./Services";
 import { programCommand, startCommand } from "./node";
 import { pythonCommand } from "./python";
@@ -234,6 +235,7 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
         <>
           <PHPTab site={site} php={php} onChange={load} staff={staff} />
           {site.php && <PHPSettingsCard site={site} />}
+          {site.php && <SiteMailCard site={site} admin={role === "admin"} />}
         </>
       )}
       {active === "cache" && (
