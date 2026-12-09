@@ -117,7 +117,7 @@ CF
 
 # master_ok: no smtpd on port 25, one on $LISTEN.
 master_ok() {
-  ! postconf -M smtp/inet 2>/dev/null | grep -q . && postconf -M "$LISTEN/inet" 2>/dev/null | grep -q smtpd
+  [ -z "$(postconf -M smtp/inet 2>/dev/null)" ] && postconf -M "$LISTEN/inet" 2>/dev/null | grep smtpd >/dev/null
 }
 
 write_config() {
