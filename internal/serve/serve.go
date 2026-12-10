@@ -400,20 +400,7 @@ func handler(cfg Config, deps Deps) (http.Handler, *routeMux) {
 		}
 
 		if deps.Doctor != nil {
-			var panel []PanelChecks
-			if deps.Sites != nil {
-				panel = append(panel, deps.Sites.DBServerDoctor, deps.Sites.DatabaseDoctor, deps.Sites.MalwareDoctor, deps.Sites.PanelTLSDoctor, deps.Sites.MailPTRDoctor)
-
-				if deps.PGClient != nil {
-					panel = append(panel, pgClientCheck(deps.Sites.DBServerList, deps.PGClient))
-				}
-			}
-
-			if deps.Mail != nil && deps.MailHistory != nil {
-				panel = append(panel, mailCheck(deps.Mail, deps.MailHistory))
-			}
-
-			registerDoctor(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Doctor, allPanelChecks(panel), log)
+			registerDoctor(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Doctor, panelChecks(deps), log)
 		}
 
 		if deps.Monitor != nil && deps.Settings != nil {
@@ -820,6 +807,12 @@ func Run(ctx context.Context, cfg Config) error {
 	// A migration that stopped while it built the imported sites goes on
 	// (ADR-0094).
 	instance.ResumeSteps(ctx)
+
+	// hostashi doctor and its Checkmk local check read the panel's own
+	// checks from a file (ADR-0083).
+	if pc := panelChecks(deps); pc != nil {
+		go panelDoctorLoop(ctx, pc, deps.PingAgent, PanelDoctorPath(cfg.DBPath), cfg.Log)
+	}
 
 	h := Handler(cfg, deps)
 	srv := newServer(h)

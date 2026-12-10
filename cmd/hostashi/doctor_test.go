@@ -53,7 +53,7 @@ var sample = agentapi.DoctorReport{Checks: []agentapi.DoctorCheck{
 func TestDoctorText(t *testing.T) {
 	var out, errOut bytes.Buffer
 
-	code := doctorCmd(context.Background(), agentrpc.NewClient(doctorAgent(t, sample)), doctorText, &out, &errOut)
+	code := doctorCmd(context.Background(), agentrpc.NewClient(doctorAgent(t, sample)), "", doctorText, &out, &errOut)
 	if code != 0 {
 		t.Fatalf("exit %d with warnings only, stderr %q", code, errOut.String())
 	}
@@ -76,7 +76,7 @@ func TestDoctorJSONAndFailure(t *testing.T) {
 	r.Checks = append(append([]agentapi.DoctorCheck{}, r.Checks...), agentapi.DoctorCheck{ID: "service.nginx", Status: agentapi.DoctorFail, Summary: "nginx does not answer"})
 
 	var out, errOut bytes.Buffer
-	if code := doctorCmd(context.Background(), agentrpc.NewClient(doctorAgent(t, r)), doctorJSON, &out, &errOut); code != exitDoctorFailed {
+	if code := doctorCmd(context.Background(), agentrpc.NewClient(doctorAgent(t, r)), "", doctorJSON, &out, &errOut); code != exitDoctorFailed {
 		t.Fatalf("exit %d, want %d", code, exitDoctorFailed)
 	}
 
@@ -88,7 +88,7 @@ func TestDoctorJSONAndFailure(t *testing.T) {
 
 func TestDoctorNoAgent(t *testing.T) {
 	var out, errOut bytes.Buffer
-	if code := doctorCmd(context.Background(), agentrpc.NewClient(filepath.Join(t.TempDir(), "none")), doctorText, &out, &errOut); code != 1 {
+	if code := doctorCmd(context.Background(), agentrpc.NewClient(filepath.Join(t.TempDir(), "none")), "", doctorText, &out, &errOut); code != 1 {
 		t.Fatalf("exit %d", code)
 	}
 

@@ -7,9 +7,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
+	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
+	"github.com/maki-it/hostashi/internal/doctor"
 )
 
 // Exit code of hostashi doctor when at least one check failed. Warnings
@@ -25,8 +28,9 @@ const (
 	doctorCheckMK                     // a Checkmk local check (ADR-0083)
 )
 
-// doctorCmd runs the checks through the agent and prints them.
-func doctorCmd(ctx context.Context, c *agentrpc.Client, format doctorFormat, stdout, stderr io.Writer) int {
+// doctorCmd runs the checks through the agent, adds the panel's own checks
+// from the file at panel (none if empty) and prints them.
+func doctorCmd(ctx context.Context, c *agentrpc.Client, panel string, format doctorFormat, stdout, stderr io.Writer) int {
 	r, err := agentapi.Doctor.Call(ctx, c, agentapi.DoctorRequest{})
 	if err != nil {
 		if format == doctorCheckMK {
@@ -40,6 +44,10 @@ func doctorCmd(ctx context.Context, c *agentrpc.Client, format doctorFormat, std
 		fmt.Fprintf(stderr, "hostashi doctor: the agent does not answer: %v\n", err)
 
 		return 1
+	}
+
+	if panel != "" {
+		r.Checks = withPanelChecks(r.Checks, doctor.ReadPanelReport(panel, time.Now()))
 	}
 
 	if format == doctorCheckMK {
@@ -95,3 +103,23 @@ func printDoctor(w io.Writer, r agentapi.DoctorReport) {
 
 	fmt.Fprintf(w, "\n%d ok, %d warnings, %d failed\n", counts[agentapi.DoctorOK], counts[agentapi.DoctorWarn], counts[agentapi.DoctorFail])
 }
+
+// withPanelChecks adds the panel's checks to the agent's: the server's
+// first, then each site's together, in the order the sites first appear.
+func withPanelChecks(agent, panel []agentapi.DoctorCheck) []agentapi.DoctorCheck {
+	out := append(slices.Clip(agent), panel...)
+	rank := map[string]int{"": -1}
+
+	for _, c := range out {
+		if _, ok := rank[c.Site]; !ok {
+			rank[c.Site] = len(rank)
+		}
+	}
+
+	slices.SortStableFunc(out, func(a, b agentapi.DoctorCheck) int { return rank[a.Site] - rank[b.Site] })
+
+	return out
+}
+
+// doctorPanelFile is where the panel leaves its own checks.
+const doctorPanelFile = doctor.PanelReportFile

@@ -174,9 +174,10 @@ print("%06d" % ((struct.unpack(">I", h[o:o + 4])[0] & 0x7fffffff) % 1000000))' "
 secret=$(x cat /tmp/api.out | sed -n 's/.*"secret":"\([A-Z2-7]*\)".*/\1/p')
 [ "$(api POST /api/v1/auth/totp/confirm "{\"code\":\"$(totp "$secret")\"}")" = 200 ] || fail "TOTP confirm: $(x cat /tmp/api.out)"
 # Without ACME the panel has no certificate and nginx no panel listener
-# yet; an own (self-signed) one, as in container-test.sh.
+# yet; an own (self-signed) one, as in container-test.sh. 90 days, so
+# hostashi doctor (which shows the panel's panel.tls) does not fail.
 tlsdir=$(mktemp -d)
-openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj /CN=panel.example.com \
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 90 -subj /CN=panel.example.com \
   -addext subjectAltName=DNS:panel.example.com -addext basicConstraints=critical,CA:FALSE -addext extendedKeyUsage=serverAuth -keyout "$tlsdir/key.pem" -out "$tlsdir/cert.pem" 2>/dev/null
 [ "$(api PUT /api/v1/panel/tls/certificate "{\"certificate\":$(jq -Rs . <"$tlsdir/cert.pem"),\"key\":$(jq -Rs . <"$tlsdir/key.pem"),\"allowUntrusted\":true}")" = 200 ] ||
   fail "own panel certificate: $(x cat /tmp/api.out)"
