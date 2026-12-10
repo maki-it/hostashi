@@ -13,6 +13,8 @@ Hostashi can report its health checks to [Checkmk](https://checkmk.com/) as a *l
 
 The services are the same checks as on the **Health** page and in `hostashi doctor`: free space, storage pools, quota, nginx, MariaDB, fail2ban, firewall, updates, backups, failed systemd units, and per site its disk use, limits, certificate, PHP version and cache.
 
+A few checks need the network or the panel's database, such as reverse DNS for sending email, external database servers and the virus scan. The panel runs them every 5 minutes and leaves the results for `hostashi doctor`, so they are services too.
+
 ## Set it up
 
 The Checkmk agent must already run on the server. Then, as root:
@@ -49,6 +51,7 @@ Two services carry a metric, so Checkmk can graph it:
 The thresholds are Hostashi's own, the same as on the Health page and in the [email notifications](Email-notifications.md). For example, a certificate warns 21 days and fails 7 days before it ends, and a backup fails when no run has finished for the interval plus two hours.
 
 If the agent of Hostashi does not answer, you see one critical service `Hostashi agent`.
+If the panel has not written its checks for 20 minutes, `Hostashi panel.checks` warns; check the panel with `systemctl status hostashi`.
 
 You can look at the output yourself:
 

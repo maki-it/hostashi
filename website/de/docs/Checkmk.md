@@ -2,7 +2,7 @@
 tags:
   - Server-Admin
   - Monitoring
-source_hash: e3998c581a22
+source_hash: 4aff23278a43
 ---
 
 # Checkmk
@@ -13,6 +13,8 @@ source_hash: e3998c581a22
 Hostashi kann seine Zustandsprüfungen als *Local Check* an [Checkmk](https://checkmk.com/) melden: ein kleines Skript, das der Checkmk-Agent auf dem Server ausführt und dessen Zeilen zu Services des Hosts werden ([ADR-0083](https://github.com/maki-it/hostashi/blob/main/docs/adr/0083-checkmk-local-check.md)). Auf dem Checkmk-Server brauchst du nichts, kein Plugin und keine Regel.
 
 Die Services sind dieselben Prüfungen wie auf der Seite **Zustand** und in `hostashi doctor`: freier Speicherplatz, Storage-Pools, Quota, nginx, MariaDB, fail2ban, Firewall, Updates, Backups, fehlgeschlagene systemd-Units und pro Site ihr Speicherplatz, Limits, Zertifikat, PHP-Version und Cache.
+
+Einige Prüfungen brauchen das Netzwerk oder die Datenbank des Panels, etwa Reverse-DNS für den E-Mail-Versand, externe Datenbankserver und der Virenscan. Das Panel führt sie alle 5 Minuten aus und legt die Ergebnisse für `hostashi doctor` ab, also werden auch sie zu Services.
 
 ## Einrichten {#set-it-up}
 
@@ -50,6 +52,7 @@ Zwei Services tragen eine Metrik, damit Checkmk sie als Graph zeigen kann:
 Die Schwellen sind die von Hostashi, dieselben wie auf der Seite „Zustand“ und in den [E-Mail-Benachrichtigungen](Email-notifications.md). Ein Zertifikat warnt zum Beispiel 21 Tage und schlägt 7 Tage vor Ablauf fehl, und ein Backup schlägt fehl, wenn für das Intervall plus zwei Stunden kein Lauf fertig geworden ist.
 
 Antwortet der Agent von Hostashi nicht, siehst du einen kritischen Service `Hostashi agent`.
+Hat das Panel seine Prüfungen 20 Minuten lang nicht geschrieben, warnt `Hostashi panel.checks`; prüf das Panel mit `systemctl status hostashi`.
 
 Du kannst dir die Ausgabe selbst ansehen:
 
