@@ -3,6 +3,7 @@
 package doctor
 
 import (
+	"context"
 	"errors"
 	"net/netip"
 	"strings"
@@ -44,4 +45,35 @@ func TestMailChecks(t *testing.T) {
 	if c := MailPTR([]PTR{{Addr: a, Err: errors.New("NXDOMAIN")}}); c.Status != agentapi.DoctorWarn {
 		t.Fatalf("ptr missing: %+v", c)
 	}
+
+	// A name that resolves on the server only to an internal address
+	// (/etc/hosts, FreeIPA) cannot be checked from here: no warning.
+	r := fakeDNS{ptr: []string{"web.example."}}
+
+	for _, c := range []struct {
+		fwd  []netip.Addr
+		want string
+	}{
+		{[]netip.Addr{a}, agentapi.DoctorOK},
+		{[]netip.Addr{netip.MustParseAddr("127.0.1.1")}, agentapi.DoctorOK},
+		{[]netip.Addr{netip.MustParseAddr("10.0.0.5"), netip.MustParseAddr("fd00::5")}, agentapi.DoctorOK},
+		{[]netip.Addr{netip.MustParseAddr("198.51.100.7")}, agentapi.DoctorWarn},
+		{nil, agentapi.DoctorWarn},
+	} {
+		r.fwd = c.fwd
+		if got := MailPTR(Reverse(t.Context(), r, []netip.Addr{a})); got.Status != c.want {
+			t.Errorf("forward %v: %+v", c.fwd, got)
+		}
+	}
+}
+
+type fakeDNS struct {
+	ptr []string
+	fwd []netip.Addr
+}
+
+func (f fakeDNS) LookupAddr(context.Context, string) ([]string, error) { return f.ptr, nil }
+
+func (f fakeDNS) LookupNetIP(context.Context, string, string) ([]netip.Addr, error) {
+	return f.fwd, nil
 }
