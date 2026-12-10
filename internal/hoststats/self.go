@@ -157,6 +157,7 @@ func ReadSelf(root string) ([]agentapi.SelfUnit, error) {
 	}
 
 	order := map[string]int{agentapi.SelfPanel: 0, agentapi.SelfAgent: 1, agentapi.SelfAdminer: 2, agentapi.SelfJobs: 3}
+
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Part != out[j].Part {
 			return order[out[i].Part] < order[out[j].Part]

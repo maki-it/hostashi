@@ -262,6 +262,7 @@ func TestDashboardAPI(t *testing.T) {
 	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/dashboard/hostashi", header: bearerHeader(tok.Token)}); rec.Code != http.StatusOK {
 		t.Fatalf("token: %d", rec.Code)
 	}
+
 	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/dashboard", header: bearerHeader(tok.Token)}); rec.Code != http.StatusOK {
 		t.Fatalf("token: %d", rec.Code)
 	}
