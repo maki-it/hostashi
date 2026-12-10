@@ -330,6 +330,7 @@ describe("Sites", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/sites/blog"));
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({
       name: "blog",
+      title: "blog.example.com",
       php: "8.4",
       domains: ["blog.example.com", "www.blog.example.com"],
       tls: true,
@@ -1140,9 +1141,43 @@ describe("SitePage", () => {
     expect(await screen.findByText("soon.example.net is parked. Its parking page ends when the site is live.")).toBeInTheDocument();
     expect(screen.getByLabelText(/Domains/)).toHaveValue("soon.example.net");
     expect(screen.getByRole("checkbox", { name: /HTTPS/ })).not.toBeChecked();
-    await user.type(screen.getByLabelText(/^Name/), "soon");
+    // Name and display name come from the parked domain.
+    expect(screen.getByLabelText(/^Name/)).toHaveValue("soon-example");
+    expect(screen.getByLabelText(/^Display name/)).toHaveValue("soon.example.net");
     await user.click(screen.getByRole("button", { name: "Create site" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ name: "soon", domains: ["soon.example.net"], tls: false }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ name: "soon-example", title: "soon.example.net", domains: ["soon.example.net"], tls: false }),
+    );
+  });
+
+  it("fills in name and display name from the domain until they are typed into", async () => {
+    const user = userEvent.setup();
+    mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [{ ...blog, name: "example" }] } } });
+    render(<ListHarness initial="new=1" />);
+    const name = screen.getByLabelText(/^Name/);
+    const title = screen.getByLabelText(/^Display name/);
+    const domains = screen.getByLabelText(/^Domains/);
+    // A name another site has gets the TLD.
+    await waitFor(() => expect(screen.getByRole("heading", { name: "New site" })).toBeInTheDocument());
+    await user.type(domains, "www.example.com");
+    await waitFor(() => expect(name).toHaveValue("example-com"));
+    expect(title).toHaveValue("example.com");
+
+    // Typed fields stay as they are when the domains change.
+    await user.clear(name);
+    await user.type(name, "mine");
+    await user.clear(domains);
+    await user.type(domains, "xn--mller-kva.de");
+    expect(name).toHaveValue("mine");
+    expect(title).toHaveValue("müller.de");
+
+    // An emptied field follows the domains again; no domain, no suggestion.
+    await user.clear(name);
+    await user.type(domains, "\nother.de");
+    expect(name).toHaveValue("mueller");
+    await user.clear(domains);
+    expect(name).toHaveValue("");
+    expect(title).toHaveValue("");
   });
 
   it("changes domains, HTTPS and HSTS", async () => {

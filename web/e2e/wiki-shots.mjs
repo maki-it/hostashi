@@ -248,14 +248,19 @@ const shots = [
   },
   { name: "services", hash: "#/services", ready: "text=/clamonacc/", full: true },
   { name: "site-services", hash: "#/sites/blog/services", ready: "text=PHP-FPM" },
-  { name: "site-new", hash: "#/sites?new=1", ready: "form" },
+  {
+    name: "site-new",
+    hash: "#/sites?new=1",
+    ready: "form",
+    // Name and display name follow the first domain.
+    act: async (page) => page.getByLabel(/^Domains/).fill("www.shop.example.com\nshop.example.com"),
+  },
   {
     name: "site-new-profile",
     hash: "#/sites?new=1",
     ready: "text=Application",
     full: true,
     act: async (page) => {
-      await page.getByLabel(/^Name/).fill("shop");
       await page.getByLabel(/^Domains/).fill("shop.example.com");
       await page.getByLabel(/^Application/).selectOption("laravel");
     },
