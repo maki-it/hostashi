@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Suggestions for the "New site" form: a system name and a display name
 // made from the first domain, so a site for "www.example.com" starts as
 // "example" with the display name "example.com". The form uses them only
