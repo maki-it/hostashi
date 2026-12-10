@@ -14,6 +14,8 @@ Eine Domain ist entweder geparkt oder gehört zu einer Site, nie beides.
 
 Eine Agentur sieht nur ihre eigenen geparkten Domains: die, die sie selbst geparkt hat, direkt oder durch das Löschen einer ihrer Sites. Nur diese ändert und entfernt sie und macht daraus Sites. Die anderen geparkten Domains des Servers tauchen für sie nicht auf, und sie kann sie ihren Sites nicht hinzufügen; das ergibt „Domain vergeben“. Admins und Manager sehen jede geparkte Domain, und eine Domain, die eine Agentur geparkt hat, bleibt bei der Agentur, wenn sie sie ändern. Wird das Konto der Agentur entfernt, bleiben ihre geparkten Domains geparkt und gehören dem Server.
 
+Eine Site aus einer geparkten Domain zählt wie jede neue Site gegen die Höchstzahl an Sites der Agentur. Hat sie die Höchstzahl erreicht, sieht die Agentur bei ihren geparkten Domains kein **Site anlegen**, und die Seite der Domain sagt, dass ein Admin die Höchstzahl erhöhen muss (unter **Verwaltung → Benutzer**).
+
 Ein Admin übergibt eine bestehende geparkte Domain an eine Agentur oder zurück an den Server: Öffne die Domain und wähle die Agentur unter **Agentur** → **Besitzer**, oder wähle mehrere auf einmal auf der Seite der Agentur unter **Verwaltung → Benutzer** (auch beim Einladen). Besucher merken nichts; Seite und Zertifikat bleiben. Die Spalte **Agentur** in der Liste zeigt Admins, wem jede Domain gehört.
 
 ![Eine geparkte Domain an eine Agentur übergeben](images/parked-owner-edit.png)

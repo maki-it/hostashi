@@ -11,7 +11,7 @@ import { deleteParked, listParked, parkedMessage, setParked, setParkedOwner, typ
 import { listUsers, type Account } from "./users";
 import { choiceName, defaultPageId, listPages, type StatusPage } from "./pages";
 import { formatHash } from "./routes";
-import { domainProblem, newSiteHash } from "./sites";
+import { domainProblem, listSites, newSiteHash } from "./sites";
 import {
   Badge,
   Button,
@@ -38,6 +38,8 @@ type QueryProps = {
   agency?: boolean;
   /** An admin sees and sets the agency that owns a parked domain. */
   admin?: boolean;
+  /** How many sites an agency may hold (ADR-0088): at its maximum it makes no site of a parked domain. */
+  maxSites?: number;
 };
 
 // Whether an agency looks at the page: it cannot manage the parking pages.
@@ -69,7 +71,7 @@ export function Parked({ agency = false, admin = false, ...props }: QueryProps) 
   );
 }
 
-function ParkedView({ query = new URLSearchParams(), onQuery = () => undefined }: QueryProps) {
+function ParkedView({ query = new URLSearchParams(), onQuery = () => undefined, maxSites = 0 }: QueryProps) {
   const agency = useContext(AgencyView);
   const admin = useContext(AdminView);
   const { t } = useTranslation();
@@ -81,6 +83,10 @@ function ParkedView({ query = new URLSearchParams(), onQuery = () => undefined }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  // An agency's list of sites holds exactly its own sites: their number
+  // against its maximum says whether it may make a site of a parked domain.
+  // Counted here, not taken from the login, as parking a site frees a place.
+  const [held, setHeld] = useState<number | null>(null);
   const load = useCallback(async () => {
     try {
       const [list, all] = await Promise.all([listParked(), listPages()]);
@@ -90,7 +96,12 @@ function ParkedView({ query = new URLSearchParams(), onQuery = () => undefined }
     } catch (err) {
       setLoadError(parkedMessage(err));
     }
-  }, []);
+    if (agency) {
+      // Without the count the link stays: the new-site page says why it is closed.
+      listSites().then((s) => setHeld(s.length), () => setHeld(null));
+    }
+  }, [agency]);
+  const canMakeSite = !agency || held === null || held < maxSites;
 
   useEffect(() => {
     void load();
@@ -220,11 +231,15 @@ function ParkedView({ query = new URLSearchParams(), onQuery = () => undefined }
         <Card title={t("parked.edit.makeSite")}>
           <div className="ui-stack">
             <p className="ui-flush">{t("parked.edit.makeSiteText", { domain: p.domain })}</p>
-            <div className="ui-row">
-              <a className="ui-btn" href={newSiteHash(p.domain, p.tls.enabled)}>
-                {t("parked.edit.makeSite")}
-              </a>
-            </div>
+            {canMakeSite ? (
+              <div className="ui-row">
+                <a className="ui-btn" href={newSiteHash(p.domain, p.tls.enabled)}>
+                  {t("parked.edit.makeSite")}
+                </a>
+              </div>
+            ) : (
+              <Notice tone="warn" title={t("parked.edit.makeSiteFull", { domain: p.domain })} />
+            )}
           </div>
         </Card>
         {unparkDialog || (
@@ -294,7 +309,9 @@ function ParkedView({ query = new URLSearchParams(), onQuery = () => undefined }
       cell: (p) => (
         <RowActions>
           <IconLink label={t("parked.actions.changeLabel", { domain: p.domain })} text={t("parked.actions.change")} icon={<PencilSimple size={16} />} href={parkedHash({ edit: p.domain })} />
-          <IconLink label={t("parked.actions.makeSiteLabel", { domain: p.domain })} text={t("parked.actions.makeSite")} icon={<Globe size={16} />} href={newSiteHash(p.domain, p.tls.enabled)} />
+          {canMakeSite && (
+            <IconLink label={t("parked.actions.makeSiteLabel", { domain: p.domain })} text={t("parked.actions.makeSite")} icon={<Globe size={16} />} href={newSiteHash(p.domain, p.tls.enabled)} />
+          )}
           <IconButton
             label={t("parked.actions.unparkLabel", { domain: p.domain })}
             text={t("parked.actions.unpark")} icon={<Trash size={16} />}

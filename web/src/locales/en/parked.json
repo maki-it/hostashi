@@ -26,7 +26,8 @@
     "makeSite": "Make a site",
     "makeSiteText": "Creates a site for {{domain}}. The parking page ends when the site is live.",
     "unpark": "Unpark",
-    "unparkText": "The web server stops answering for {{domain}} and its certificate is removed."
+    "unparkText": "The web server stops answering for {{domain}} and its certificate is removed.",
+    "makeSiteFull": "Your account holds its maximum number of sites. Ask an admin to raise it to make a site of {{domain}}."
   },
   "unpark": {
     "title": "Unpark {{domain}}?",

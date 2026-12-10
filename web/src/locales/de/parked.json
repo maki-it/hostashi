@@ -26,7 +26,8 @@
     "makeSite": "Site anlegen",
     "makeSiteText": "Legt eine Site für {{domain}} an. Die Parkseite endet, sobald die Site live ist.",
     "unpark": "Parken beenden",
-    "unparkText": "Der Webserver antwortet nicht mehr für {{domain}}, und das Zertifikat wird entfernt."
+    "unparkText": "Der Webserver antwortet nicht mehr für {{domain}}, und das Zertifikat wird entfernt.",
+    "makeSiteFull": "Dein Konto hat seine Höchstzahl an Sites erreicht. Bitte einen Admin, sie zu erhöhen, um aus {{domain}} eine Site zu machen."
   },
   "unpark": {
     "title": "Parken von {{domain}} beenden?",

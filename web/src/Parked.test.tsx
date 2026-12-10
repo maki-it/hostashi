@@ -3,7 +3,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Parked } from "./Parked";
 import type { ParkedDomain } from "./parked";
 import type { StatusPage } from "./pages";
@@ -38,9 +38,9 @@ const parkedDomain = (domain: string, tls: ParkedDomain["tls"]): ParkedDomain =>
 });
 
 // Harness keeps the address query in state, as the app does.
-function Harness({ initial = "", admin = false, agency = false }: { initial?: string; admin?: boolean; agency?: boolean }) {
+function Harness({ initial = "", admin = false, agency = false, maxSites = 0 }: { initial?: string; admin?: boolean; agency?: boolean; maxSites?: number }) {
   const [query, setQuery] = useState(new URLSearchParams(initial));
-  return <Parked query={query} onQuery={setQuery} admin={admin} agency={agency} />;
+  return <Parked query={query} onQuery={setQuery} admin={admin} agency={agency} maxSites={maxSites} />;
 }
 
 const account = (id: number, username: string, role: string) => ({ id, username, role, disabled: false, totpEnabled: true, passkeys: 0, requireSecondFactor: true, maxSites: 0, invited: false, invitationExpiresAt: null, email: "", unconfirmedEmail: "", lastLoginAt: null });
@@ -82,6 +82,42 @@ describe("Parked", () => {
     render(<Harness agency />);
     const table = within(await screen.findByRole("table", { name: "Parked domains" }));
     expect(table.queryByRole("columnheader", { name: /Agency/ })).toBeNull();
+  });
+
+  it("lets an agency make a site of a parked domain only below its maximum (ADR-0088)", async () => {
+    const off = { enabled: false, active: false, notAfter: null };
+    let sites: { name: string }[] = [];
+    mockFetch({
+      "GET /api/v1/parked-domains": { body: { parkedDomains: [parkedDomain("old.example", off)] } },
+      "GET /api/v1/status-pages": { body: { pages } },
+      "GET /api/v1/sites": () => ({ body: { sites } }),
+    });
+    const { unmount } = render(<Harness agency maxSites={1} />);
+    const table = within(await screen.findByRole("table", { name: "Parked domains" }));
+    expect(await table.findByRole("link", { name: "Make a site of old.example" })).toHaveAttribute("href", "#/sites?new=1&domain=old.example&tls=0");
+    unmount();
+
+    // At its maximum: no link in the list, and the page says why.
+    sites = [{ name: "blog" }];
+    const second = render(<Harness agency maxSites={1} />);
+    const full = within(await screen.findByRole("table", { name: "Parked domains" }));
+    await vi.waitFor(() => expect(full.queryByRole("link", { name: "Make a site of old.example" })).toBeNull());
+    second.unmount();
+
+    render(<Harness agency maxSites={1} initial="edit=old.example" />);
+    expect(await screen.findByText(/Ask an admin to raise it to make a site of old\.example/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Make a site" })).toBeNull();
+  });
+
+  it("keeps the link for an agency when its sites cannot be counted", async () => {
+    mockFetch({
+      "GET /api/v1/parked-domains": { body: { parkedDomains: [parkedDomain("old.example", { enabled: true, active: true, notAfter: null })] } },
+      "GET /api/v1/status-pages": { body: { pages } },
+      "GET /api/v1/sites": { status: 500, body: { error: { code: "internal", message: "boom" } } },
+    });
+    render(<Harness agency maxSites={0} />);
+    const table = within(await screen.findByRole("table", { name: "Parked domains" }));
+    expect(table.getByRole("link", { name: "Make a site of old.example" })).toBeInTheDocument();
   });
 
   it("parks a domain with HTTPS and offers only parking pages", async () => {

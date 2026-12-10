@@ -201,7 +201,12 @@
     "submit": "Create site",
     "back": "Back to the sites",
     "domainsHintWildcard": "One per line. The first one is the primary domain. After it, *.example.com matches every subdomain of example.com that no other site serves.",
-    "tlsWildcard": "HTTPS for {{domain}} needs Let's Encrypt over DNS or an uploaded certificate. Create the site without HTTPS, then set it up on its HTTPS tab."
+    "tlsWildcard": "HTTPS for {{domain}} needs Let's Encrypt over DNS or an uploaded certificate. Create the site without HTTPS, then set it up on its HTTPS tab.",
+    "allSites": "All sites",
+    "limitReached_one": "Your account holds {{held}} of at most {{max}} site.",
+    "limitReached_other": "Your account holds {{held}} of at most {{max}} sites.",
+    "limitReachedText": "A new site, also one for a parked domain, needs a free place. Ask an admin to raise your maximum, or delete a site you no longer need.",
+    "notAllowed": "Only admins and managers create sites."
   },
   "choice": {
     "legend": "Type",
