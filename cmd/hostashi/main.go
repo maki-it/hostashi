@@ -362,7 +362,7 @@ func run(ctx context.Context, args []string, euid int, stdout, stderr io.Writer)
 			format = doctorCheckMK
 		}
 
-		return doctorCmd(ctx, agentrpc.NewClient(*socket), format, stdout, stderr)
+		return doctorCmd(ctx, agentrpc.NewClient(*socket), doctorPanelFile, format, stdout, stderr)
 	case "site", "web", "db", "pool":
 		if fs.Parse(args) != nil {
 			return 2

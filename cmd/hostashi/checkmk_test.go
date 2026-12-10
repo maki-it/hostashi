@@ -9,9 +9,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
+	"github.com/maki-it/hostashi/internal/doctor"
 )
 
 func TestDoctorCheckMK(t *testing.T) {
@@ -29,7 +31,7 @@ func TestDoctorCheckMK(t *testing.T) {
 	}}
 
 	var out, errOut bytes.Buffer
-	if code := doctorCmd(context.Background(), agentrpc.NewClient(doctorAgent(t, r)), doctorCheckMK, &out, &errOut); code != 0 {
+	if code := doctorCmd(context.Background(), agentrpc.NewClient(doctorAgent(t, r)), "", doctorCheckMK, &out, &errOut); code != 0 {
 		t.Fatalf("exit %d, want 0 although a check failed", code)
 	}
 
@@ -53,7 +55,7 @@ func TestDoctorCheckMK(t *testing.T) {
 
 func TestDoctorCheckMKAgentDown(t *testing.T) {
 	var out, errOut bytes.Buffer
-	if code := doctorCmd(context.Background(), agentrpc.NewClient(filepath.Join(t.TempDir(), "none")), doctorCheckMK, &out, &errOut); code != 0 {
+	if code := doctorCmd(context.Background(), agentrpc.NewClient(filepath.Join(t.TempDir(), "none")), "", doctorCheckMK, &out, &errOut); code != 0 {
 		t.Fatalf("exit %d", code)
 	}
 
@@ -88,4 +90,48 @@ func TestCheckMKName(t *testing.T) {
 	}
 
 	printCheckMKDown(&bytes.Buffer{}, errors.New("x"))
+}
+
+// The panel's own checks, such as reverse DNS, become services too, and a
+// site's go with the agent's checks of that site.
+func TestDoctorCheckMKPanelChecks(t *testing.T) {
+	r := agentapi.DoctorReport{Checks: []agentapi.DoctorCheck{
+		{ID: "system.os", Status: agentapi.DoctorOK, Summary: "supported"},
+		{ID: "site.tls", Site: "shop", Status: agentapi.DoctorOK, Summary: "certificate valid"},
+		{ID: "site.tls", Site: "blog", Status: agentapi.DoctorOK, Summary: "certificate valid"},
+	}}
+
+	panel := filepath.Join(t.TempDir(), "doctor-panel.json")
+	if err := doctor.WritePanelReport(panel, doctor.PanelReport{CheckedAt: time.Now(), Checks: []agentapi.DoctorCheck{
+		{ID: "site.malware", Site: "blog", Status: agentapi.DoctorWarn, Summary: "1 open virus scan finding"},
+		{ID: "service.mail.ptr", Status: agentapi.DoctorOK, Summary: "reverse DNS: 192.0.2.1 → host.example.com"},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	var out, errOut bytes.Buffer
+	if code := doctorCmd(context.Background(), agentrpc.NewClient(doctorAgent(t, r)), panel, doctorCheckMK, &out, &errOut); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+
+	want := `0 "Hostashi system.os" - supported
+0 "Hostashi service.mail.ptr" - reverse DNS: 192.0.2.1 → host.example.com
+0 "Hostashi site.tls shop" - certificate valid
+0 "Hostashi site.tls blog" - certificate valid
+1 "Hostashi site.malware blog" - 1 open virus scan finding
+`
+	if out.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", out.String(), want)
+	}
+
+	// Without the file, one warning says the panel's checks are missing.
+	out.Reset()
+
+	if code := doctorCmd(context.Background(), agentrpc.NewClient(doctorAgent(t, r)), panel+".none", doctorCheckMK, &out, &errOut); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+
+	if !strings.Contains(out.String(), `1 "Hostashi panel.checks" - the panel has not written its checks yet`) {
+		t.Errorf("got\n%s", out.String())
+	}
 }
