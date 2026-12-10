@@ -41,22 +41,54 @@ func panelChecks(deps Deps) PanelChecks {
 
 // panelDoctorLoop writes the panel's checks to path every
 // doctor.PanelReportEvery, so hostashi doctor, which asks only the agent,
-// can show them too.
-func panelDoctorLoop(ctx context.Context, panel PanelChecks, path string, log *slog.Logger) {
-	t := time.NewTicker(doctor.PanelReportEvery)
-	defer t.Stop()
-
+// can show them too. While the agent does not answer, as at the panel's
+// start, it writes nothing and tries again soon: most checks ask the agent
+// and would only report that it is away.
+func panelDoctorLoop(ctx context.Context, panel PanelChecks, ping func(context.Context) error, path string, log *slog.Logger) {
 	for {
-		if err := writePanelDoctor(ctx, panel, path, time.Now(), log); err != nil && ctx.Err() == nil && log != nil {
-			log.WarnContext(ctx, "doctor: write the panel's checks", "path", path, "err", err)
-		}
+		t := time.NewTimer(panelDoctorOnce(ctx, panel, ping, path, log))
 
 		select {
 		case <-ctx.Done():
+			t.Stop()
+
 			return
 		case <-t.C:
 		}
 	}
+}
+
+// panelDoctorOnce writes the file once, if the agent answers, and returns
+// when to do it next.
+func panelDoctorOnce(ctx context.Context, panel PanelChecks, ping func(context.Context) error, path string, log *slog.Logger) time.Duration {
+	if pingAgent(ctx, ping) != nil {
+		return panelDoctorRetry
+	}
+
+	if err := writePanelDoctor(ctx, panel, path, time.Now(), log); err != nil {
+		if ctx.Err() == nil && log != nil {
+			log.WarnContext(ctx, "doctor: write the panel's checks", "path", path, "err", err)
+		}
+
+		return panelDoctorRetry
+	}
+
+	return doctor.PanelReportEvery
+}
+
+// panelDoctorRetry is how soon the panel tries again when the agent did
+// not answer or the file could not be written.
+const panelDoctorRetry = 15 * time.Second
+
+func pingAgent(ctx context.Context, ping func(context.Context) error) error {
+	if ping == nil {
+		return nil
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	return ping(ctx)
 }
 
 func writePanelDoctor(ctx context.Context, panel PanelChecks, path string, now time.Time, log *slog.Logger) error {

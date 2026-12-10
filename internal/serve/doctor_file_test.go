@@ -56,3 +56,37 @@ func TestWritePanelDoctor(t *testing.T) {
 		t.Fatalf("report after cancel = %+v", got)
 	}
 }
+
+// While the agent does not answer, as at the panel's start, the panel
+// writes nothing and tries again soon.
+func TestPanelDoctorOnceWaitsForAgent(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "doctor-panel.json")
+	panel := func(context.Context, time.Time) ([]agentapi.DoctorCheck, error) {
+		return []agentapi.DoctorCheck{{ID: "service.mail.ptr", Status: agentapi.DoctorOK, Summary: "reverse DNS"}}, nil
+	}
+	down := func(context.Context) error { return errors.New("permission denied") }
+
+	if wait := panelDoctorOnce(context.Background(), panel, down, path, nil); wait != panelDoctorRetry {
+		t.Errorf("agent down: next in %v, want %v", wait, panelDoctorRetry)
+	}
+
+	if got := doctor.ReadPanelReport(path, time.Now()); len(got) != 1 || got[0].Code != "panelchecks.missing" {
+		t.Fatalf("agent down: report = %+v", got)
+	}
+
+	up := func(context.Context) error { return nil }
+	if wait := panelDoctorOnce(context.Background(), panel, up, path, nil); wait != doctor.PanelReportEvery {
+		t.Errorf("agent up: next in %v, want %v", wait, doctor.PanelReportEvery)
+	}
+
+	if got := doctor.ReadPanelReport(path, time.Now()); len(got) != 1 || got[0].ID != "service.mail.ptr" {
+		t.Fatalf("agent up: report = %+v", got)
+	}
+
+	// The directory is gone: try again soon.
+	if wait := panelDoctorOnce(context.Background(), panel, up, filepath.Join(path, "x", "y"), nil); wait != panelDoctorRetry {
+		t.Errorf("unwritable: next in %v, want %v", wait, panelDoctorRetry)
+	}
+}

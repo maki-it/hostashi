@@ -811,7 +811,7 @@ func Run(ctx context.Context, cfg Config) error {
 	// hostashi doctor and its Checkmk local check read the panel's own
 	// checks from a file (ADR-0083).
 	if pc := panelChecks(deps); pc != nil {
-		go panelDoctorLoop(ctx, pc, PanelDoctorPath(cfg.DBPath), cfg.Log)
+		go panelDoctorLoop(ctx, pc, deps.PingAgent, PanelDoctorPath(cfg.DBPath), cfg.Log)
 	}
 
 	h := Handler(cfg, deps)
