@@ -165,7 +165,7 @@ None left.
 
 ## Addendum 4: CPU and memory of Hostashi itself
 
-**Status:** Proposed (2026-12-10). **Decides:** Kim. **Related:** ADR-0063 (resource usage per site, same cgroup counters), Addendum 1, Addendum 3.
+**Status:** Accepted (Kim, 2026-12-10, decision card in the project thread). **Decides:** Kim. **Related:** ADR-0063 (resource usage per site, same cgroup counters), Addendum 1, Addendum 3.
 
 ### Context
 
