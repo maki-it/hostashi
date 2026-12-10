@@ -3,7 +3,8 @@
 // Package hoststats reads the server's counters for the dashboard
 // (ADR-0052): CPU times, memory, load and uptime from /proc, network
 // counters from /proc/net/dev, file system sizes through statfs and the
-// I/O counters of their block devices from /proc/diskstats. It only
+// I/O counters of their block devices from /proc/diskstats, and the
+// cgroup counters of Hostashi's own units (addendum 4). It only
 // reads, keeps nothing and never starts a process.
 package hoststats
 
@@ -22,6 +23,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/sitestats"
 )
 
 // maxFile bounds every /proc file read. /proc/stat grows with the number
@@ -42,6 +44,9 @@ type Reader struct {
 	Statfs func(path string, st *unix.Statfs_t) error
 	// Stat defaults to unix.Stat; it gives the device a mount is on.
 	Stat func(path string, st *unix.Stat_t) error
+	// Cgroup is where the unified cgroup hierarchy is mounted; empty means
+	// /sys/fs/cgroup below Root.
+	Cgroup string
 }
 
 func (r Reader) path(p string) string {
@@ -118,6 +123,15 @@ func (r Reader) Read(mounts []Mount) (agentapi.HostStats, error) {
 	}
 
 	out.Disks = r.disks(mounts)
+
+	// Hostashi's own units (ADR-0052 addendum 4). A cgroup that cannot be
+	// read counts as not running, so the server's numbers still come.
+	cg := r.Cgroup
+	if cg == "" {
+		cg = r.path(sitestats.DefaultCgroupRoot)
+	}
+
+	out.Self, _ = ReadSelf(cg)
 
 	return out, nil
 }

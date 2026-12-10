@@ -9,7 +9,7 @@ tags:
 **For:** admins. Managers and users see neither the services nor the dashboard.
 { .hs-for }
 
-Hostashi shows the system services the panel depends on, restarts them on request and keeps a history of the server's load: CPU, memory, network, disk I/O and disks.
+Hostashi shows the system services the panel depends on, restarts them on request and keeps a history of the server's load: CPU, memory, network, disk I/O and disks, and of how much CPU and memory Hostashi itself uses.
 
 ## Dashboard
 
@@ -26,6 +26,18 @@ The **Overview** shows the card **Server load** below the site and health cards.
 - Point at a chart, or tap it on a phone, to see the values at that time. Near a spike the pointer jumps to it. **Show as table** lists every value.
 
 The panel takes a sample every 15 seconds. The last hour is kept in memory; 5-minute averages are kept for 48 hours and hourly averages for 30 days, each with the highest 15-second value within it. After a restart of the panel the last hour starts empty again.
+
+## Hostashi's own use
+
+**System → Panel** shows the card **Hostashi's own use**: how much CPU and memory Hostashi's own processes take, without the sites.
+
+![Hostashi's own use on System → Panel](images/system-hostashi-usage.png)
+
+- The table lists each part as it is now: **Panel (web and API)**, **Agent**, **Database tool (Adminer)** while it runs, and **Background jobs** such as backups, virus scans, imports and installs, with how many run. **Total** adds them up.
+- CPU is in percent of the whole server, the same as on the dashboard, and in cores: 0.25 cores is a quarter of one core. Memory is what the processes use, without the file cache the kernel can drop.
+- The two charts show the total CPU and memory over the range you pick, with average, peak and the light band of the highest 15-second values, like the dashboard.
+- Not counted: PHP-FPM, object caches, apps, cron jobs, Git deploys and the file manager of a site. They belong to the site and are on its **Usage** tab.
+- A background job that starts and ends between two samples, within 15 seconds, is not counted.
 
 ## Services
 
@@ -65,6 +77,7 @@ nginx and MariaDB are restarted by systemd 5 seconds after a crash. The installe
 API tokens use the scopes `services:read` and `services:write`, only for admins:
 
 - `GET /api/v1/dashboard?range=1h` (or `24h`, `7d`, `30d`) returns the points and the step between them in seconds.
+- `GET /api/v1/dashboard/hostashi?range=1h` returns Hostashi's own use per point: for each part its CPU in percent of one core (`cpu`, `cpuMax`), its memory in bytes (`mem`, `memMax`) and how many units ran (`units`), plus the number of CPUs of the server (`cpus`).
 - `GET /api/v1/services` and `GET /api/v1/sites/NAME/services` list the services.
 - `GET /api/v1/services/events` with the optional query values `service`, `site` and `limit`.
 - `POST /api/v1/services/ID/ACTION` and `POST /api/v1/sites/NAME/services/ID/ACTION` run an action. Stopping MariaDB needs the body `{"confirm": "stop mariadb"}`.

@@ -314,6 +314,36 @@
       "back": "The server is back.",
       "lost": "The panel has not answered for ten minutes.",
       "lostText": "Check the server in your hosting provider's console."
+    },
+    "hostashi": {
+      "title": {
+        "1h": "Hostashi's own use, last hour",
+        "24h": "Hostashi's own use, last 24 hours",
+        "7d": "Hostashi's own use, last 7 days",
+        "30d": "Hostashi's own use, last 30 days"
+      },
+      "range": "Time range",
+      "intro_one": "CPU and memory of Hostashi's own processes, without the sites. CPU is in percent of the whole server ({{count}} core).",
+      "intro_other": "CPU and memory of Hostashi's own processes, without the sites. CPU is in percent of the whole server ({{count}} cores).",
+      "tableLabel": "Hostashi's processes now",
+      "part": "Part",
+      "cpuNow": "CPU now",
+      "memNow": "Memory now",
+      "cpuValue": "{{pct}} ({{cores}})",
+      "parts": {
+        "panel": "Panel (web and API)",
+        "agent": "Agent",
+        "adminer": "Database tool (Adminer)",
+        "jobs": "Background jobs",
+        "total": "Total"
+      },
+      "jobsRunning_one": "{{name}} ({{count}} running)",
+      "jobsRunning_other": "{{name}} ({{count}} running)",
+      "cpu": "CPU",
+      "cpuChart": "CPU used by Hostashi in percent of the server",
+      "memory": "Memory",
+      "memoryChart": "Memory used by Hostashi",
+      "noData": "No data yet. The first values come within a minute."
     }
   },
   "pools": {

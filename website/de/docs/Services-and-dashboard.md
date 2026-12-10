@@ -2,7 +2,7 @@
 tags:
   - Monitoring
   - Server-Admin
-source_hash: 7779ac2f8e0a
+source_hash: 4af0d1814cdd
 ---
 
 # Dienste und Dashboard
@@ -10,7 +10,7 @@ source_hash: 7779ac2f8e0a
 **Für:** Admins. Manager und Benutzer sehen weder die Dienste noch das Dashboard.
 { .hs-for }
 
-Hostashi zeigt die Systemdienste, von denen das Panel abhängt, startet sie auf Wunsch neu und führt einen Verlauf der Serverlast: CPU, Arbeitsspeicher, Netzwerk, Platten-I/O und Datenträger.
+Hostashi zeigt die Systemdienste, von denen das Panel abhängt, startet sie auf Wunsch neu und führt einen Verlauf der Serverlast: CPU, Arbeitsspeicher, Netzwerk, Platten-I/O und Datenträger, und darüber, wie viel CPU und Arbeitsspeicher Hostashi selbst braucht.
 
 ## Dashboard {#dashboard}
 
@@ -27,6 +27,18 @@ Die **Übersicht** zeigt die Karte **Serverlast** unter den Karten zu Sites und 
 - Zeig auf ein Diagramm, oder tipp es auf dem Handy an, um die Werte zu diesem Zeitpunkt zu sehen. In der Nähe einer Spitze springt der Zeiger auf sie. **Als Tabelle zeigen** listet jeden Wert.
 
 Das Panel nimmt alle 15 Sekunden einen Messwert. Die letzte Stunde wird im Speicher gehalten; 5-Minuten-Durchschnitte bleiben 48 Stunden und Stundendurchschnitte 30 Tage, jeweils mit dem höchsten 15-Sekunden-Wert darin. Nach einem Neustart des Panels beginnt die letzte Stunde wieder leer.
+
+## Verbrauch von Hostashi {#hostashis-own-use}
+
+**System → Panel** zeigt die Karte **Verbrauch von Hostashi**: wie viel CPU und Arbeitsspeicher die Prozesse von Hostashi selbst brauchen, ohne die Sites.
+
+![Verbrauch von Hostashi unter System → Panel](images/system-hostashi-usage.png)
+
+- Die Tabelle listet jeden Teil im aktuellen Zustand: **Panel (Web und API)**, **Agent**, **Datenbank-Tool (Adminer)**, solange es läuft, und **Hintergrundjobs** wie Backups, Virenscans, Importe und Installationen, mit der Zahl der laufenden. **Gesamt** zählt sie zusammen.
+- CPU steht in Prozent des ganzen Servers, wie im Dashboard, und in Kernen: 0,25 Kerne ist ein Viertel eines Kerns. Arbeitsspeicher ist, was die Prozesse belegen, ohne den Datei-Cache, den der Kernel freigeben kann.
+- Die beiden Diagramme zeigen CPU und Arbeitsspeicher zusammen über den gewählten Zeitraum, mit Durchschnitt, Spitze und dem hellen Band der höchsten 15-Sekunden-Werte, wie im Dashboard.
+- Nicht mitgezählt: PHP-FPM, Objekt-Caches, Apps, Cronjobs, Git-Deploys und der Dateimanager einer Site. Sie gehören zur Site und stehen in ihrem Tab **Nutzung**.
+- Ein Hintergrundjob, der zwischen zwei Messwerten startet und endet, also innerhalb von 15 Sekunden, wird nicht gezählt.
 
 ## Dienste {#services}
 
@@ -66,6 +78,7 @@ nginx und MariaDB werden 5 Sekunden nach einem Absturz von systemd neu gestartet
 API-Tokens nutzen die Scopes `services:read` und `services:write`, nur für Admins:
 
 - `GET /api/v1/dashboard?range=1h` (oder `24h`, `7d`, `30d`) liefert die Punkte und den Abstand zwischen ihnen in Sekunden.
+- `GET /api/v1/dashboard/hostashi?range=1h` liefert den Verbrauch von Hostashi pro Punkt: für jeden Teil die CPU in Prozent eines Kerns (`cpu`, `cpuMax`), den Arbeitsspeicher in Bytes (`mem`, `memMax`) und wie viele Units liefen (`units`), dazu die Zahl der CPUs des Servers (`cpus`).
 - `GET /api/v1/services` und `GET /api/v1/sites/NAME/services` listen die Dienste.
 - `GET /api/v1/services/events` mit den optionalen Query-Werten `service`, `site` und `limit`.
 - `POST /api/v1/services/ID/ACTION` und `POST /api/v1/sites/NAME/services/ID/ACTION` führen eine Aktion aus. Das Stoppen von MariaDB braucht den Body `{"confirm": "stop mariadb"}`.

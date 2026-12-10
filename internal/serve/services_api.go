@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"runtime"
 	"slices"
 	"strconv"
 	"time"
@@ -112,6 +113,46 @@ type dashboardJSON struct {
 	Range  string             `json:"range"`
 	Step   int                `json:"step"`
 	Points []store.HostSample `json:"points"`
+}
+
+// selfUsageJSON is how much CPU and memory Hostashi's own units used
+// over a range (ADR-0052 addendum 4); step is in seconds, cpu of a part is
+// in percent of one core and cpus of them make the server.
+type selfUsageJSON struct {
+	Range  string          `json:"range"`
+	Step   int             `json:"step"`
+	CPUs   int             `json:"cpus"`
+	Points []selfPointJSON `json:"points"`
+}
+
+type selfPointJSON struct {
+	At    time.Time              `json:"at"`
+	Parts []store.HostSelfSample `json:"parts"`
+}
+
+// hostSeries reads a range of the dashboard and answers the errors the
+// same way for both routes; ok false means the answer was written.
+func hostSeries(w http.ResponseWriter, r *http.Request, m ServerMonitor, log *slog.Logger) (string, []store.HostSample, int, bool) {
+	rng := r.URL.Query().Get("range")
+	if rng == "" {
+		rng = servermon.Range1h
+	}
+
+	pts, step, err := m.Series(r.Context(), rng)
+	if errors.Is(err, servermon.ErrRange) {
+		writeError(w, http.StatusBadRequest, "invalid_argument", "range must be 1h, 24h, 7d or 30d")
+
+		return "", nil, 0, false
+	}
+
+	if err != nil {
+		log.ErrorContext(r.Context(), "dashboard", "err", err)
+		writeError(w, http.StatusInternalServerError, "internal", "the samples could not be read")
+
+		return "", nil, 0, false
+	}
+
+	return rng, pts, step, true
 }
 
 // registerServices adds the service and dashboard routes (ADR-0052). The
@@ -264,26 +305,40 @@ func registerServices(mux *routeMux, a authn, m ServerMonitor, st Settings, log 
 	mux.Op("GET /api/v1/dashboard", openapi.Operation{
 		ID: "getDashboard", Tag: "services", Summary: "CPU, memory, disk and load of the server over a range", Out: dashboardJSON{}, Query: []openapi.Param{{Name: "range", Description: "e.g. 1h, 24h, 7d"}},
 	}, a.allow("services:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
-		rng := r.URL.Query().Get("range")
-		if rng == "" {
-			rng = servermon.Range1h
-		}
-
-		pts, step, err := m.Series(r.Context(), rng)
-		if errors.Is(err, servermon.ErrRange) {
-			writeError(w, http.StatusBadRequest, "invalid_argument", "range must be 1h, 24h, 7d or 30d")
-
+		rng, pts, step, ok := hostSeries(w, r, m, log)
+		if !ok {
 			return
 		}
 
-		if err != nil {
-			log.ErrorContext(r.Context(), "dashboard", "err", err)
-			writeError(w, http.StatusInternalServerError, "internal", "the samples could not be read")
-
-			return
+		// Hostashi's own use has a route of its own; the dashboard polls
+		// often and does not show it.
+		out := make([]store.HostSample, len(pts))
+		for i, p := range pts {
+			p.Self = nil
+			out[i] = p
 		}
 
 		w.Header().Set("Cache-Control", "no-store")
-		writeJSON(w, http.StatusOK, dashboardJSON{Range: rng, Step: step, Points: pts})
+		writeJSON(w, http.StatusOK, dashboardJSON{Range: rng, Step: step, Points: out})
+	}))
+
+	mux.Op("GET /api/v1/dashboard/hostashi", openapi.Operation{
+		ID: "getHostashiUsage", Tag: "services", Summary: "CPU and memory of Hostashi's own processes over a range", Out: selfUsageJSON{}, Query: []openapi.Param{{Name: "range", Description: "e.g. 1h, 24h, 7d"}},
+	}, a.allow("services:read", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+		rng, pts, step, ok := hostSeries(w, r, m, log)
+		if !ok {
+			return
+		}
+
+		out := selfUsageJSON{Range: rng, Step: step, CPUs: runtime.NumCPU(), Points: []selfPointJSON{}}
+
+		for _, p := range pts {
+			if len(p.Self) > 0 {
+				out.Points = append(out.Points, selfPointJSON{At: p.At, Parts: p.Self})
+			}
+		}
+
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, out)
 	}))
 }

@@ -193,11 +193,13 @@ describe("System", () => {
       "GET /api/v1/settings/panel-real-ip": {
         body: { realIp: {}, headers: ["X-Forwarded-For"], cloudflare: [], cloudflareDate: "2026-11-22", maxRanges: 256 },
       },
+      "GET /api/v1/dashboard/hostashi?range=1h": { body: { range: "1h", step: 15, cpus: 2, points: [] } },
     });
     render(<System query={new URLSearchParams({ tab: "panel" })} />);
 
     expect(await screen.findByRole("region", { name: "Panel certificate (panel.example.com)" })).toBeInTheDocument();
     expect(await screen.findByRole("region", { name: "Real IP of the panel" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Hostashi's own use, last hour" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Panel" })).toHaveAttribute("aria-selected", "true");
     // The server's own cards wait on their tab.
     expect(screen.queryByRole("region", { name: "Reboot" })).not.toBeInTheDocument();

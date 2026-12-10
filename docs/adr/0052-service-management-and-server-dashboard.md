@@ -162,3 +162,32 @@ None left.
 - One more write every 15 s for the server and one transaction of N rows for N sites [E: about 200 bytes per row]. At most about two hours stay in the tables between prunes: about 500 host rows and 500 rows per site [E].
 - The gap of the restart itself stays a gap: the first reading after the start is only the base for the next rate.
 - Tests: store round trip of both tables (replace on the same time, NaN, unknown and deleted sites, prune) and a restart test in `internal/servermon` (same points, ranking and open buckets after a new monitor starts on the same database; nothing older than an hour comes back; a read error leaves an empty ring).
+
+## Addendum 4: CPU and memory of Hostashi itself
+
+**Status:** Accepted (Kim, 2026-12-10, decision card in the project thread). **Decides:** Kim. **Related:** ADR-0063 (resource usage per site, same cgroup counters), Addendum 1, Addendum 3.
+
+### Context
+
+- Kim asked how much RAM and CPU Hostashi's own processes use in total (2026-12-10). The panel shows the server and each site [V: `internal/servermon`, ADR-0063], but not the panel, the agent or Hostashi's background jobs. On the server today the only way is `systemctl status` or `systemd-cgtop` over SSH.
+- systemd puts every unit into its own cgroup with `cpu.stat` (`usage_usec`) and `memory.current`/`memory.stat`; `sitestats.ReadUsage` already reads them for the sites' slices [V: `internal/sitestats/usage.go`]. The agent has `/sys/fs/cgroup` read-only (`ProtectControlGroups=yes`), which is enough to read [V: `packaging/systemd/hostashi-agent.service`].
+- Hostashi's own units [V: `packaging/`, `internal/`]: `hostashi.service` (panel), `hostashi-agent.service`, `hostashi-adminer.service` (database tool, ADR-0038), and one-off jobs such as `hostashi-backup.service`, `hostashi-backup-site@`, `hostashi-scan@` (in `hostashi-scan.slice`), `hostashi-import@`, `hostashi-restore@`, `hostashi-dbjob@`, `hostashi-*-install@`, `hostashi-pagecache-purge@`, `hostashi-mail@`. Templates live in `system.slice/system-hostashi\x2d<name>.slice/`.
+- Units that run a site's own code (PHP-FPM, Valkey, Node.js, Python, apps, file manager, WordPress tasks, Git deploys and builds, cron) belong to the site, normally in its slice below `hostashi-site.slice` (ADR-0015). Before a unit has moved there it can still sit in `system.slice` [V: `sitestats.PHPCgroup` fallback].
+- A job's cgroup disappears when it ends. A sum of all jobs' `usage_usec` therefore falls when one ends, which `delta()` would read as a counter reset and count the remaining jobs' whole lifetime again [V: `servermon.delta`].
+- Kim chose to keep the history like the dashboard: 1 h, 24 h, 7 d and 30 d (decision card, 2026-12-10).
+
+### Decision
+
+- `host.stats` also lists Hostashi's own units with their raw counters (`self`: part, unit, `usage_usec`, working set). It reads the units directly in `system.slice`, in the `system-hostashi*.slice` template slices and in the slices below `hostashi.slice` except `hostashi-site.slice`. A unit counts when its name starts with `hostashi`; the parts are `panel`, `agent`, `adminer` and `jobs` (everything else of Hostashi's). The site templates above are left out by name. At most 256 units [E]. A cgroup that cannot be read is left out; the server's numbers still come. Only reads, no new exec, no new privilege, no new agent operation.
+- The panel turns two readings into CPU per unit, then sums per part: a unit in both readings counts its difference, a new unit its whole counter (it started after the last reading), a gone unit nothing. CPU is in percent of one core; memory is the sum of the working sets now; `units` is how many ran (for a 5 min or 1 h point the most at once). Peaks as in Addendum 1.
+- The parts go into the host point as `self`: the 15 s tier keeps them in `host_live_samples` (Addendum 3, JSON, no change), the 5 min and 1 h tiers in a new JSON column `host_samples.self` (migration 0091). Rows from before read back without it.
+- New route `GET /api/v1/dashboard/hostashi?range=` (scope `services:read`, admins), answering the parts per point and the number of CPUs. `GET /api/v1/dashboard` leaves `self` out, so its answer does not grow.
+- UI: a card "Hostashi's own use" on System → Panel: a table with each part and the total now (CPU in percent of the server and in cores, memory), and two charts with the total CPU and memory over the chosen range.
+- Not now: a line per part in the charts, the list of running jobs by name, a Prometheus series, alerts.
+
+### Consequences
+
+- About 200 bytes more JSON per host row [E]; well under 1 MB in 30 days.
+- The agent reads up to a few dozen more small files every 15 s [E: three or four units plus running jobs].
+- A job shorter than 15 s that starts and ends between two readings is not counted. A new Hostashi unit is counted as a job unless it is added to the site templates; a new site template must be added to that list, or the site's use shows up as Hostashi's until the unit is in the site's slice.
+- Tests: the unit classification (core, jobs, site templates, other packages), reading a cgroup tree with site slices and a broken unit, rates when a job ends, starts or the agent restarts, tier averages and peaks, the store round trip including old rows and a broken value, the API (ranges, the dashboard without `self`, scope), and the card.

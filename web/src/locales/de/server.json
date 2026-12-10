@@ -314,6 +314,36 @@
       "back": "Der Server ist wieder da.",
       "lost": "Das Panel antwortet seit zehn Minuten nicht.",
       "lostText": "Prüf den Server in der Konsole deines Hosting-Anbieters."
+    },
+    "hostashi": {
+      "title": {
+        "1h": "Verbrauch von Hostashi, letzte Stunde",
+        "24h": "Verbrauch von Hostashi, letzte 24 Stunden",
+        "7d": "Verbrauch von Hostashi, letzte 7 Tage",
+        "30d": "Verbrauch von Hostashi, letzte 30 Tage"
+      },
+      "range": "Zeitraum",
+      "intro_one": "CPU und Arbeitsspeicher der Prozesse von Hostashi selbst, ohne die Sites. CPU in Prozent des ganzen Servers ({{count}} Kern).",
+      "intro_other": "CPU und Arbeitsspeicher der Prozesse von Hostashi selbst, ohne die Sites. CPU in Prozent des ganzen Servers ({{count}} Kerne).",
+      "tableLabel": "Prozesse von Hostashi jetzt",
+      "part": "Teil",
+      "cpuNow": "CPU jetzt",
+      "memNow": "Arbeitsspeicher jetzt",
+      "cpuValue": "{{pct}} ({{cores}})",
+      "parts": {
+        "panel": "Panel (Web und API)",
+        "agent": "Agent",
+        "adminer": "Datenbank-Tool (Adminer)",
+        "jobs": "Hintergrundjobs",
+        "total": "Gesamt"
+      },
+      "jobsRunning_one": "{{name}} ({{count}} läuft)",
+      "jobsRunning_other": "{{name}} ({{count}} laufen)",
+      "cpu": "CPU",
+      "cpuChart": "CPU von Hostashi in Prozent des Servers",
+      "memory": "Arbeitsspeicher",
+      "memoryChart": "Arbeitsspeicher von Hostashi",
+      "noData": "Noch keine Daten. Die ersten Werte kommen innerhalb einer Minute."
     }
   },
   "pools": {

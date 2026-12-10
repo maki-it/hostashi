@@ -853,6 +853,7 @@ const routes = [
   ["PUT", /^\/sites\/[^/]+\/backups\/exclusion$/, () => ({ excluded })],
   ["GET", /^\/sites\/([^/]+)\/usage$/, (m, q) => siteUsage(m[1], q.get("range") || "1h")],
   ["GET", /^\/dashboard$/, (m, q) => dashboard(q.get("range") || "1h")],
+  ["GET", /^\/dashboard\/hostashi$/, (m, q) => hostashiUsage(q.get("range") || "1h")],
   [
     "GET",
     /^\/usage\/sites$/,
@@ -1110,6 +1111,29 @@ function dashboard(range) {
     };
   });
   return { range, step, points };
+}
+
+// Hostashi's own CPU and memory (ADR-0052 addendum 4): a quiet panel and
+// agent, and a nightly backup plus a virus scan in the middle of the range.
+function hostashiUsage(range) {
+  const step = { "1h": 15, "24h": 300, "7d": 3600, "30d": 3600 }[range] ?? 15;
+  const n = { "1h": 240, "24h": 288, "7d": 168, "30d": 720 }[range] ?? 240;
+  const end = Date.parse("2026-11-22T18:00:00Z");
+  const points = Array.from({ length: n }, (_, i) => {
+    const wave = 0.5 + 0.5 * Math.sin(i / 7);
+    const job = i > n * 0.4 && i < n * 0.52 ? 1 : 0;
+    const now = i === n - 1;
+    const part = (name, cpu, mem, units = 1) => ({ part: name, cpu, cpuMax: cpu * 1.6, mem, memMax: mem * 1.08, units });
+    return {
+      at: new Date(end - (n - 1 - i) * step * 1000).toISOString(),
+      parts: [
+        part("panel", 1.2 + 1.5 * wave, 58 * MiB + 6 * MiB * wave),
+        part("agent", 0.6 + 0.8 * wave + 3 * job, 34 * MiB + 2 * MiB * wave + 20 * MiB * job),
+        part("jobs", 42 * job + (now ? 18 : 0), 180 * MiB * job + (now ? 96 * MiB : 0), job ? 2 : now ? 1 : 0),
+      ],
+    };
+  });
+  return { range, step, cpus: 4, points };
 }
 
 // What a site's memory is made of right now: PHP-FPM with one heavy
