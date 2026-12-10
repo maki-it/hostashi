@@ -5,6 +5,7 @@ package doctor
 import (
 	"context"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -59,11 +60,15 @@ func MailQueue(deferred int, err error) Check {
 }
 
 // PTR is the reverse lookup of one public address: Names point back to
-// it; Confirmed are those that resolve to the address again.
+// it; Confirmed are those that resolve to the address again. Internal are
+// names that resolve here only to internal addresses, as /etc/hosts
+// (127.0.1.1) or a company DNS such as FreeIPA's answers for the server's
+// own name: what receivers see cannot be checked from the server then.
 type PTR struct {
 	Addr      netip.Addr
 	Names     []string
 	Confirmed []string
+	Internal  []string
 	Err       error
 }
 
@@ -77,21 +82,26 @@ func MailPTR(ptrs []PTR) Check {
 		return warnT(id, "ptr.noaddr", "ptr.noaddr.hint", nil)
 	}
 
-	var bad, good []string
+	var bad, good, internal []string
 
 	for _, p := range ptrs {
 		switch {
 		case p.Err != nil || len(p.Names) == 0:
 			bad = append(bad, p.Addr.String())
-		case len(p.Confirmed) == 0:
-			bad = append(bad, p.Addr.String()+" → "+strings.Join(p.Names, ", "))
-		default:
+		case len(p.Confirmed) > 0:
 			good = append(good, p.Addr.String()+" → "+p.Confirmed[0])
+		case len(p.Internal) > 0:
+			internal = append(internal, p.Addr.String()+" → "+p.Internal[0])
+		default:
+			bad = append(bad, p.Addr.String()+" → "+strings.Join(p.Names, ", "))
 		}
 	}
 
-	if len(bad) > 0 {
+	switch {
+	case len(bad) > 0:
 		return warnT(id, "ptr.bad", "ptr.bad.hint", P{"addrs": strings.Join(bad, "; ")})
+	case len(internal) > 0:
+		return okT(id, "ptr.internal", P{"addrs": strings.Join(append(good, internal...), "; ")})
 	}
 
 	return okT(id, "ptr.ok", P{"addrs": strings.Join(good, "; ")})
@@ -127,12 +137,11 @@ func Reverse(ctx context.Context, r Resolver, addrs []netip.Addr) []PTR {
 				continue
 			}
 
-			for _, ip := range ips {
-				if ip.Unmap() == a.Unmap() {
-					p.Confirmed = append(p.Confirmed, n)
-
-					break
-				}
+			switch {
+			case slices.ContainsFunc(ips, func(ip netip.Addr) bool { return ip.Unmap() == a.Unmap() }):
+				p.Confirmed = append(p.Confirmed, n)
+			case len(ips) > 0 && !slices.ContainsFunc(ips, public):
+				p.Internal = append(p.Internal, n)
 			}
 		}
 
@@ -140,4 +149,12 @@ func Reverse(ctx context.Context, r Resolver, addrs []netip.Addr) []PTR {
 	}
 
 	return out
+}
+
+// public reports whether an address is reachable from the internet, not
+// loopback, private or link-local.
+func public(a netip.Addr) bool {
+	a = a.Unmap()
+
+	return a.IsGlobalUnicast() && !a.IsPrivate()
 }

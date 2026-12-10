@@ -4,6 +4,7 @@ package hosting
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/netip"
 	"time"
@@ -59,11 +60,12 @@ func (s *Service) MailPTRDoctor(ctx context.Context, now time.Time) ([]agentapi.
 }
 
 // systemResolver looks the reverse names up as the system does, but
-// confirms them forward at the zone's own name servers: Debian puts the
-// server's own name in /etc/hosts (127.0.1.1), and Go's resolver (like
-// systemd-resolved) reads that file first, so the name never pointed back
-// to the public address. Receivers ask DNS. A zone whose servers cannot
-// be reached is asked through the system's resolvers.
+// confirms them forward in public DNS, walking the delegations from the
+// root servers: the server's own name often resolves differently on the
+// server itself, from /etc/hosts (127.0.1.1 on Debian) or a split DNS
+// (dnsmasq, FreeIPA). Receivers see the public answer. When the root
+// servers cannot be reached, the zone's name servers as the system's
+// resolvers name them are asked, then the resolvers themselves.
 var systemResolver doctor.Resolver = dnsResolver{}
 
 type dnsResolver struct{}
@@ -73,6 +75,11 @@ func (dnsResolver) LookupAddr(ctx context.Context, addr string) ([]string, error
 }
 
 func (dnsResolver) LookupNetIP(ctx context.Context, _, host string) ([]netip.Addr, error) {
+	r, err := (&dnsq.Client{Servers: dnsq.RootServers}).Iterative(ctx, host)
+	if err == nil || errors.Is(err, dnsq.ErrNotFound) {
+		return r.Addrs, err
+	}
+
 	c, err := dnsq.FromResolvConf(resolvConf)
 	if err != nil {
 		return nil, err
@@ -82,7 +89,7 @@ func (dnsResolver) LookupNetIP(ctx context.Context, _, host string) ([]netip.Add
 		return r.Addrs, nil
 	}
 
-	r, err := c.Lookup(ctx, host)
+	r, err = c.Lookup(ctx, host)
 
 	return r.Addrs, err
 }

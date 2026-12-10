@@ -29,6 +29,7 @@ var texts = map[string]text{
 	"mailq.many":               {"{{count}} messages wait for another delivery attempt", "{{count}} Nachrichten warten auf einen weiteren Zustellversuch"},
 	"mailq.many.hint":          {"Check why with postqueue -p: outgoing port 25 blocked, the server's address on a blocklist, or a site sending to bad addresses.", "Prüf mit postqueue -p, warum: ausgehender Port 25 gesperrt, die Adresse des Servers auf einer Sperrliste oder eine Site schickt an falsche Adressen."},
 	"ptr.ok":                   {"reverse DNS: {{addrs}}", "Reverse-DNS: {{addrs}}"},
+	"ptr.internal":             {"reverse DNS: {{addrs}}; this server resolves the name to an internal address, so it cannot check what receivers see", "Reverse-DNS: {{addrs}}; dieser Server löst den Namen intern auf und kann daher nicht prüfen, was Empfänger sehen"},
 	"ptr.bad":                  {"no matching reverse DNS name: {{addrs}}", "kein passender Reverse-DNS-Name: {{addrs}}"},
 	"ptr.bad.hint":             {"Set a PTR record at the hoster that names the server, and an A/AAAA record for that name. Gmail and Outlook refuse mail without.", "Setz beim Hoster einen PTR-Eintrag auf den Namen des Servers und für diesen Namen einen A/AAAA-Eintrag. Gmail und Outlook lehnen Mails ohne ab."},
 	"ptr.noaddr":               {"the server has no public address of its own", "der Server hat keine eigene öffentliche Adresse"},
