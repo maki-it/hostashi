@@ -311,6 +311,35 @@ describe("Sites", () => {
     expect(screen.queryByRole("link", { name: "New site" })).toBeNull();
   });
 
+  it("tells an agency at its maximum why the form stays closed", async () => {
+    // "Make site" on a parked domain leads to ?new=1: it must not fall back
+    // to the list without a word (agency with maximum 0).
+    mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [] } } });
+    render(<ListHarness role="agency" maxSites={0} initial="new=1&domain=parked.example" />);
+    expect(await screen.findByText("Your account holds 0 of at most 0 sites.")).toBeInTheDocument();
+    expect(screen.getByText(/Ask an admin to raise your maximum/)).toBeInTheDocument();
+    expect(screen.queryByRole("form")).toBeNull();
+    expect(screen.getByRole("link", { name: "All sites" })).toHaveAttribute("href", "#/sites");
+  });
+
+  it("tells an agency that has used its places, and a user, why no site is made", async () => {
+    mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [blog] } } });
+    const { unmount } = render(<ListHarness role="agency" maxSites={1} initial="new=1" />);
+    expect(await screen.findByText("Your account holds 1 of at most 1 site.")).toBeInTheDocument();
+    unmount();
+
+    render(<ListHarness role="user" initial="new=1" />);
+    expect(await screen.findByText("Only admins and managers create sites.")).toBeInTheDocument();
+    expect(screen.queryByRole("form")).toBeNull();
+  });
+
+  it("opens the form for an agency below its maximum", async () => {
+    mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [blog] } }, "GET /api/v1/pools": { body: { pools: [] } }, "GET /api/v1/profiles": { body: { profiles: [] } } });
+    render(<ListHarness role="agency" maxSites={2} initial="new=1&domain=parked.example" />);
+    expect(await screen.findByText(/parked\.example is parked/)).toBeInTheDocument();
+    expect(screen.queryByText(/at most 2 sites/)).toBeNull();
+  });
+
   it("creates a site with the newest standard PHP and HTTPS", async () => {
     const user = userEvent.setup();
     const calls = mockFetch({

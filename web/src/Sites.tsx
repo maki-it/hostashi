@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { listProfiles, type Profile } from "./profiles";
-import { LockSimple, LockSimpleOpen, Plus } from "@phosphor-icons/react";
+import { ArrowLeft, LockSimple, LockSimpleOpen, Plus } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import i18n from "./i18n";
@@ -392,6 +392,32 @@ export function Sites({ query, onQuery, role = "user", maxSites = 0 }: QueryProp
       <>
         <PageHead title={t("sites.create.title")} description={t("sites.create.description")} />
         <CreateForm php={php} onChange={load} parked={query.get("domain") ?? ""} parkedTls={query.get("tls") !== "0"} />
+      </>
+    );
+  }
+
+  // The form was asked for but may not be used: say why instead of
+  // falling back to the list without a word (an agency at its maximum
+  // follows "Make site" from a parked domain to here).
+  if (!canCreate && sites !== null && query.get("new") === "1") {
+    return (
+      <>
+        <PageHead
+          title={t("sites.create.title")}
+          actions={
+            <a className="ui-btn" href={formatHash({ page: "sites" })}>
+              <ArrowLeft size={16} aria-hidden="true" />
+              {t("sites.create.allSites")}
+            </a>
+          }
+        />
+        {agency ? (
+          <Notice tone="warn" title={t("sites.create.limitReached", { count: maxSites, held, max: maxSites })}>
+            {t("sites.create.limitReachedText")}
+          </Notice>
+        ) : (
+          <Notice tone="warn" title={t("sites.create.notAllowed")} />
+        )}
       </>
     );
   }

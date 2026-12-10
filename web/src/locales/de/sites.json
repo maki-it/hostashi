@@ -201,7 +201,12 @@
     "submit": "Site anlegen",
     "back": "Zurück zu den Sites",
     "domainsHintWildcard": "Eine pro Zeile. Die erste ist die Hauptdomain. Danach passt *.example.com auf jede Subdomain von example.com, die keine andere Site bedient.",
-    "tlsWildcard": "HTTPS für {{domain}} braucht Let's Encrypt über DNS oder ein hochgeladenes Zertifikat. Lege die Site ohne HTTPS an und richte es danach im Tab HTTPS ein."
+    "tlsWildcard": "HTTPS für {{domain}} braucht Let's Encrypt über DNS oder ein hochgeladenes Zertifikat. Lege die Site ohne HTTPS an und richte es danach im Tab HTTPS ein.",
+    "allSites": "Alle Sites",
+    "limitReached_one": "Dein Konto hat {{held}} von höchstens {{max}} Site.",
+    "limitReached_other": "Dein Konto hat {{held}} von höchstens {{max}} Sites.",
+    "limitReachedText": "Eine neue Site, auch für eine geparkte Domain, braucht einen freien Platz. Bitte einen Admin, deine Höchstzahl zu erhöhen, oder lösche eine Site, die du nicht mehr brauchst.",
+    "notAllowed": "Sites legen nur Admins und Manager an."
   },
   "choice": {
     "legend": "Typ",

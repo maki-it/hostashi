@@ -13,6 +13,8 @@ A domain is either parked or belongs to a site, never both.
 
 An agency sees only its own parked domains: those it parked itself, directly or by deleting one of its sites. It changes, removes and turns into a site only those. The other parked domains of the server do not show up for it, and it cannot add them to its sites; that answers "domain taken". Admins and managers see every parked domain, and a domain an agency parked stays the agency's when they change it. If the agency's account is removed, its parked domains stay parked and belong to the server.
 
+A site made of a parked domain counts against the agency's maximum number of sites like any new site. At its maximum, the agency sees no **Make site** for its parked domains, and the domain's page says to ask an admin to raise the maximum (under **Administration → Users**).
+
 An admin hands an existing parked domain to an agency, or back to the server: open the domain and choose the agency under **Agency** → **Owner**, or pick several at once on the agency's page under **Administration → Users** (also while inviting it). Visitors notice nothing; the page and the certificate stay. The **Agency** column on the list shows admins who owns each domain.
 
 ![Handing a parked domain to an agency](images/parked-owner-edit.png)

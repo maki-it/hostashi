@@ -41,7 +41,13 @@ const agencyParked = [
   { domain: "summer-sale.example.com", page: "builtin-parking", mine: true, tls: { enabled: true, active: false, notAfter: null, source: "letsencrypt", certSource: "", trusted: true, renewPending: false }, createdAt: "2026-11-22T17:40:00Z", updatedAt: "2026-11-22T17:40:00Z" },
 ];
 const parkingPages = [{ id: "builtin-parking", name: "Parking", kind: "parking", builtin: true, default: true, sha256: "", files: [], sites: [], parked: agencyParked.map((p) => p.domain), createdAt: null, updatedAt: null }];
-const agencyAnswers = { "**/api/v1/auth/me": agencyMe, "**/api/v1/parked-domains": { parkedDomains: agencyParked }, "**/api/v1/status-pages": { pages: parkingPages } };
+// It holds two sites, the number in its siteQuota.
+const agencyAnswers = {
+  "**/api/v1/auth/me": agencyMe,
+  "**/api/v1/parked-domains": { parkedDomains: agencyParked },
+  "**/api/v1/status-pages": { pages: parkingPages },
+  "**/api/v1/sites": { sites: allSites.slice(0, 2) },
+};
 
 // The admin's view: who owns which parked domain (ADR-0088 addendum 1).
 const adminParked = [
