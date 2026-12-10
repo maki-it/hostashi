@@ -5,9 +5,11 @@ package hosting
 import (
 	"context"
 	"net"
+	"net/netip"
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/dnsq"
 	"github.com/maki-it/hostashi/internal/doctor"
 )
 
@@ -56,5 +58,34 @@ func (s *Service) MailPTRDoctor(ctx context.Context, now time.Time) ([]agentapi.
 	return []agentapi.DoctorCheck{doctor.MailPTR(m.ptr.ptrs)}, nil
 }
 
-// systemResolver is the resolver of the panel process.
-var systemResolver doctor.Resolver = net.DefaultResolver
+// systemResolver looks the reverse names up as the system does, but
+// confirms them forward at the zone's own name servers: Debian puts the
+// server's own name in /etc/hosts (127.0.1.1), and Go's resolver (like
+// systemd-resolved) reads that file first, so the name never pointed back
+// to the public address. Receivers ask DNS. A zone whose servers cannot
+// be reached is asked through the system's resolvers.
+var systemResolver doctor.Resolver = dnsResolver{}
+
+type dnsResolver struct{}
+
+func (dnsResolver) LookupAddr(ctx context.Context, addr string) ([]string, error) {
+	return net.DefaultResolver.LookupAddr(ctx, addr)
+}
+
+func (dnsResolver) LookupNetIP(ctx context.Context, _, host string) ([]netip.Addr, error) {
+	c, err := dnsq.FromResolvConf(resolvConf)
+	if err != nil {
+		return nil, err
+	}
+
+	if r, err := c.Authoritative(ctx, host); err == nil {
+		return r.Addrs, nil
+	}
+
+	r, err := c.Lookup(ctx, host)
+
+	return r.Addrs, err
+}
+
+// resolvConf names the system's name servers.
+const resolvConf = "/etc/resolv.conf"
