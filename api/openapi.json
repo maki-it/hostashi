@@ -4517,6 +4517,15 @@
               "null"
             ]
           },
+          "self": {
+            "items": {
+              "$ref": "#/components/schemas/HostSelfSample"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "swapTotal": {
             "minimum": 0,
             "type": "integer"
@@ -4542,6 +4551,40 @@
           "net",
           "swapTotal",
           "swapUsed"
+        ],
+        "type": "object"
+      },
+      "HostSelfSample": {
+        "additionalProperties": false,
+        "properties": {
+          "cpu": {
+            "type": "number"
+          },
+          "cpuMax": {
+            "type": "number"
+          },
+          "mem": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "memMax": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "part": {
+            "type": "string"
+          },
+          "units": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cpu",
+          "cpuMax",
+          "mem",
+          "memMax",
+          "part",
+          "units"
         ],
         "type": "object"
       },
@@ -8813,6 +8856,59 @@
         },
         "required": [
           "scopes"
+        ],
+        "type": "object"
+      },
+      "SelfPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/HostSelfSample"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "parts"
+        ],
+        "type": "object"
+      },
+      "SelfUsage": {
+        "additionalProperties": false,
+        "properties": {
+          "cpus": {
+            "type": "integer"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/SelfPoint"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "range": {
+            "type": "string"
+          },
+          "step": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cpus",
+          "points",
+          "range",
+          "step"
         ],
         "type": "object"
       },
@@ -14730,6 +14826,60 @@
           }
         ],
         "summary": "CPU, memory, disk and load of the server over a range",
+        "tags": [
+          "services"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "services:read"
+      }
+    },
+    "/api/v1/dashboard/hostashi": {
+      "get": {
+        "operationId": "getHostashiUsage",
+        "parameters": [
+          {
+            "description": "e.g. 1h, 24h, 7d",
+            "in": "query",
+            "name": "range",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelfUsage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "services:read"
+            ]
+          }
+        ],
+        "summary": "CPU and memory of Hostashi's own processes over a range",
         "tags": [
           "services"
         ],

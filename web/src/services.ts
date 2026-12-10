@@ -98,6 +98,18 @@ export const runServiceAction = (row: Pick<ServiceRow, "id" | "site">, action: S
 
 export const getDashboard = (range: Range) => request<Dashboard>("GET", `/dashboard?range=${range}`);
 
+// The parts of Hostashi whose CPU and memory the panel keeps (ADR-0052
+// addendum 4); adminer only shows while the database tool runs.
+export type SelfPartName = "panel" | "agent" | "adminer" | "jobs";
+export const selfParts: readonly SelfPartName[] = ["panel", "agent", "adminer", "jobs"];
+
+// cpu is in percent of one core; units is how many units of the part ran
+// (for a 5 min or 1 h point the most at one time).
+export type SelfPart = { part: SelfPartName; cpu: number; cpuMax: number; mem: number; memMax: number; units: number };
+export type SelfUsage = { range: Range; step: number; cpus: number; points: { at: string; parts: SelfPart[] }[] };
+
+export const getSelfUsage = (range: Range) => request<SelfUsage>("GET", `/dashboard/hostashi?range=${range}`);
+
 const names: Record<string, string> = {
   nginx: "Web server (nginx)",
   mariadb: "MariaDB",

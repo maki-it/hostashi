@@ -228,6 +228,18 @@ const shots = [
     },
   },
   {
+    name: "system-hostashi-usage",
+    hash: "#/system?tab=panel",
+    ready: "text=/Hostashi's own use|Verbrauch von Hostashi/",
+    height: 1000,
+    act: async (page) => {
+      await page.getByRole("heading", { name: /^(Hostashi's own use|Verbrauch von Hostashi)/ }).evaluate((h) => {
+        h.style.scrollMarginTop = "96px";
+        h.scrollIntoView({ block: "start" });
+      });
+    },
+  },
+  {
     name: "site-memory",
     hash: "#/sites/shop/usage",
     ready: "text=/Memory breakdown|Speicheraufteilung/",

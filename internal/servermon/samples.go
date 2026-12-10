@@ -78,9 +78,64 @@ func Derive(prevAt time.Time, prev agentapi.HostStats, at time.Time, cur agentap
 		})
 	}
 
+	h.Self = deriveSelf(prev.Self, cur.Self, dt)
 	h.FillPeaks()
 
 	return h, true
+}
+
+// selfParts is the order of the parts in a point. The database tool only
+// shows when it runs; the others are always there.
+var selfParts = []string{agentapi.SelfPanel, agentapi.SelfAgent, agentapi.SelfAdminer, agentapi.SelfJobs}
+
+// deriveSelf sums Hostashi's own units per part (ADR-0052 addendum 4).
+// CPU is taken per unit, so a job that ends between two readings takes
+// only its own counter away; a unit that is new since the last reading
+// started after it, so its whole counter is new. No self in the current
+// reading (an older agent) gives no parts.
+func deriveSelf(prev, cur []agentapi.SelfUnit, dt float64) []store.HostSelfSample {
+	if len(cur) == 0 {
+		return nil
+	}
+
+	before := make(map[string]uint64, len(prev))
+	for _, u := range prev {
+		before[u.Unit] = u.CPUUsec
+	}
+
+	byPart := map[string]*store.HostSelfSample{}
+
+	for _, u := range cur {
+		p := byPart[u.Part]
+		if p == nil {
+			p = &store.HostSelfSample{Part: u.Part}
+			byPart[u.Part] = p
+		}
+
+		used := u.CPUUsec
+		if b, ok := before[u.Unit]; ok {
+			used = delta(b, u.CPUUsec)
+		}
+
+		p.CPU += float64(used) / 1e4 / dt // µs per s to percent of one core
+		p.Mem += u.MemoryBytes
+		p.Units++
+	}
+
+	out := make([]store.HostSelfSample, 0, len(selfParts))
+
+	for _, name := range selfParts {
+		p := byPart[name]
+
+		switch {
+		case p != nil:
+			out = append(out, *p)
+		case name != agentapi.SelfAdminer:
+			out = append(out, store.HostSelfSample{Part: name})
+		}
+	}
+
+	return out
 }
 
 func sub(a, b uint64) uint64 {
@@ -107,12 +162,16 @@ type bucket struct {
 	// I/O per disk: sums and highest values of read, write and busy.
 	io     map[string][3]float64
 	ioPeak map[string][3]float64
+	// Hostashi's own parts: sums, highest values and most units at once.
+	self     map[string]*store.HostSelfSample
+	selfPeak map[string]*store.HostSelfSample
 }
 
 func (b *bucket) add(h store.HostSample) {
 	if b.n == 0 {
 		b.nets, b.peaks, b.order = map[string][2]float64{}, map[string][2]float64{}, nil
 		b.io, b.ioPeak = map[string][3]float64{}, map[string][3]float64{}
+		b.self, b.selfPeak = map[string]*store.HostSelfSample{}, map[string]*store.HostSelfSample{}
 		b.sum, b.peak = store.HostSample{}, store.HostSample{}
 	}
 
@@ -151,6 +210,18 @@ func (b *bucket) add(h store.HostSample) {
 		b.io[d.Name] = [3]float64{v[0] + d.Read, v[1] + d.Write, v[2] + d.Busy}
 		b.ioPeak[d.Name] = [3]float64{max(pk[0], d.ReadMax), max(pk[1], d.WriteMax), max(pk[2], d.BusyMax)}
 	}
+
+	for _, p := range h.Self {
+		sum, pk := b.self[p.Part], b.selfPeak[p.Part]
+		if sum == nil {
+			sum, pk = &store.HostSelfSample{Part: p.Part}, &store.HostSelfSample{Part: p.Part}
+			b.self[p.Part], b.selfPeak[p.Part] = sum, pk
+		}
+
+		sum.CPU += p.CPU
+		sum.Mem += p.Mem
+		pk.CPUMax, pk.MemMax, pk.Units = max(pk.CPUMax, p.CPUMax), max(pk.MemMax, p.MemMax), max(pk.Units, p.Units)
+	}
 }
 
 // avg is the bucket's point, stamped with the bucket's start. Network and
@@ -182,6 +253,19 @@ func (b *bucket) avg() store.HostSample {
 		}
 
 		out.Disks = append(out.Disks, d)
+	}
+
+	// A part missing from some points counts as zero there, like the
+	// network rates.
+	for _, name := range selfParts {
+		sum, pk := b.self[name], b.selfPeak[name]
+		if sum == nil {
+			continue
+		}
+
+		out.Self = append(out.Self, store.HostSelfSample{
+			Part: name, CPU: sum.CPU / n, Mem: sum.Mem / cnt, CPUMax: pk.CPUMax, MemMax: pk.MemMax, Units: pk.Units,
+		})
 	}
 
 	return out

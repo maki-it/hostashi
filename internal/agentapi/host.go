@@ -87,6 +87,33 @@ type HostStats struct {
 	Memory        HostMemory `json:"memory"`
 	Disks         []HostDisk `json:"disks"`
 	Net           []HostNet  `json:"net"`
+	// Self are the cgroups of Hostashi's own units (ADR-0052 addendum 4):
+	// panel, agent, database tool and background jobs, not the sites.
+	Self []SelfUnit `json:"self,omitempty"`
+}
+
+// Parts of Hostashi a SelfUnit belongs to (ADR-0052 addendum 4).
+const (
+	SelfPanel   = "panel"   // hostashi.service
+	SelfAgent   = "agent"   // hostashi-agent.service
+	SelfAdminer = "adminer" // hostashi-adminer.service, the database tool
+	SelfJobs    = "jobs"    // backups, scans, imports, installs and other one-off units
+)
+
+// MaxSelfUnits bounds the units host.stats lists; more running jobs than
+// this are not counted [E: a server runs a handful at once].
+const MaxSelfUnits = 256
+
+// SelfUnit are the raw counters of one of Hostashi's own units. CPUUsec
+// only grows while the cgroup lives; the panel turns two readings into a
+// rate per unit, so a job that ends does not look like a counter reset.
+type SelfUnit struct {
+	Part    string `json:"part"`
+	Unit    string `json:"unit"`
+	CPUUsec uint64 `json:"cpuUsec"`
+	// MemoryBytes is the working set: memory.current minus inactive_file.
+	MemoryBytes uint64 `json:"memoryBytes"`
+	MemoryKnown bool   `json:"memoryKnown"`
 }
 
 // HostStatsOp reads the server's counters. It only reads small files in

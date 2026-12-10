@@ -20,10 +20,18 @@ type stubServerAgent struct {
 	acted     []agentapi.ServiceActionRequest
 	siteCalls int
 	err       error
+	selfUsec  uint64 // grows by one second per HostStats call
 }
 
 func (a *stubServerAgent) HostStats(context.Context) (agentapi.HostStats, error) {
-	return agentapi.HostStats{CPUs: 1}, nil
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.selfUsec += 1_500_000
+
+	return agentapi.HostStats{CPUs: 1, Self: []agentapi.SelfUnit{
+		{Part: agentapi.SelfPanel, Unit: "hostashi.service", CPUUsec: a.selfUsec, MemoryBytes: 42 << 20, MemoryKnown: true},
+	}}, nil
 }
 
 func (a *stubServerAgent) Services(context.Context, agentapi.ServicesStatusRequest) ([]agentapi.ServiceState, error) {
@@ -209,8 +217,51 @@ func TestDashboardAPI(t *testing.T) {
 		t.Fatalf("bad range: %d", rec.Code)
 	}
 
+	// The dashboard leaves Hostashi's own use out; it has its own route.
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/dashboard", cookie: c}); strings.Contains(rec.Body.String(), `"self"`) {
+		t.Fatalf("dashboard has self: %s", rec.Body)
+	}
+
+	rec = e.do(t, reqOpts{method: "GET", path: "/api/v1/dashboard/hostashi", cookie: c})
+
+	var self struct {
+		Range  string `json:"range"`
+		Step   int    `json:"step"`
+		CPUs   int    `json:"cpus"`
+		Points []struct {
+			Parts []struct {
+				Part  string  `json:"part"`
+				CPU   float64 `json:"cpu"`
+				Mem   uint64  `json:"mem"`
+				Units int     `json:"units"`
+			} `json:"parts"`
+		} `json:"points"`
+	}
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &self) != nil || self.Range != "1h" || self.Step != 15 || self.CPUs < 1 ||
+		len(self.Points) != 1 || len(self.Points[0].Parts) != 3 {
+		t.Fatalf("hostashi: %d %s", rec.Code, rec.Body)
+	}
+
+	if p := self.Points[0].Parts[0]; p.Part != "panel" || p.CPU != 10 || p.Mem != 42<<20 || p.Units != 1 {
+		t.Fatalf("panel %+v", p)
+	}
+
+	for _, r := range []string{"24h", "30d"} {
+		rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/dashboard/hostashi?range=" + r, cookie: c})
+		if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &self) != nil || self.Points == nil {
+			t.Fatalf("%s: %d %s", r, rec.Code, rec.Body)
+		}
+	}
+
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/dashboard/hostashi?range=2d", cookie: c}); rec.Code != http.StatusBadRequest {
+		t.Fatalf("bad range: %d", rec.Code)
+	}
+
 	// A token with the scope reads it; one without does not.
 	tok := e.createToken(t, c, `{"name":"mon","scopes":["services:read"]}`)
+	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/dashboard/hostashi", header: bearerHeader(tok.Token)}); rec.Code != http.StatusOK {
+		t.Fatalf("token: %d", rec.Code)
+	}
 	if rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/dashboard", header: bearerHeader(tok.Token)}); rec.Code != http.StatusOK {
 		t.Fatalf("token: %d", rec.Code)
 	}

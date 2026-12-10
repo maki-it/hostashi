@@ -201,6 +201,19 @@ type HostNetSample struct {
 	TxMax float64 `json:"txMax"`
 }
 
+// HostSelfSample is one part of Hostashi in a host sample (ADR-0052
+// addendum 4): its CPU in percent of one core and its working set.
+type HostSelfSample struct {
+	Part   string  `json:"part"`
+	CPU    float64 `json:"cpu"`
+	CPUMax float64 `json:"cpuMax"` // highest 15 s value of the point's step
+	Mem    uint64  `json:"mem"`
+	MemMax uint64  `json:"memMax"`
+	// Units is how many units of the part ran; for a 5 min or 1 h point
+	// the most at one time.
+	Units int `json:"units"`
+}
+
 // HostSample is one point of the dashboard (ADR-0052). CPU values are
 // percentages of all CPUs.
 type HostSample struct {
@@ -221,6 +234,8 @@ type HostSample struct {
 	SwapTotal    uint64           `json:"swapTotal"`
 	Disks        []HostDiskSample `json:"disks"`
 	Net          []HostNetSample  `json:"net"`
+	// Self is Hostashi's own use (addendum 4); empty in points from before.
+	Self []HostSelfSample `json:"self,omitempty"`
 }
 
 // FillPeaks raises every peak to at least its value: a 15 s point is its
@@ -240,6 +255,11 @@ func (h *HostSample) FillPeaks() {
 		d := &h.Disks[i]
 		d.ReadMax, d.WriteMax, d.BusyMax = max(d.ReadMax, d.Read), max(d.WriteMax, d.Write), max(d.BusyMax, d.Busy)
 	}
+
+	for i := range h.Self {
+		p := &h.Self[i]
+		p.CPUMax, p.MemMax = max(p.CPUMax, p.CPU), max(p.MemMax, p.Mem)
+	}
 }
 
 // Tiers of host_samples, as their step in seconds.
@@ -257,7 +277,13 @@ func (s *Store) PutHostSample(ctx context.Context, tier int, h HostSample) error
 	// FillPeaks must not change the caller's slices.
 	h.Net = append([]HostNetSample(nil), h.Net...)
 	h.Disks = append([]HostDiskSample(nil), h.Disks...)
+	h.Self = append([]HostSelfSample(nil), h.Self...)
 	h.FillPeaks()
+
+	self, err := json.Marshal(nonNil(h.Self))
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
 
 	disks, err := json.Marshal(nonNil(h.Disks))
 	if err != nil {
@@ -271,11 +297,11 @@ func (s *Store) PutHostSample(ctx context.Context, tier int, h HostSample) error
 
 	_, err = s.w.ExecContext(ctx, `INSERT OR REPLACE INTO host_samples
 		(tier, at, cpu_busy, cpu_iowait, cpu_steal, load1, mem_used, mem_total, swap_used, swap_total, disks, net,
-		cpu_busy_max, cpu_iowait_max, load1_max, mem_used_max)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		cpu_busy_max, cpu_iowait_max, load1_max, mem_used_max, self)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		tier, h.At.Unix(), h.CPUBusy, h.CPUIOWait, h.CPUSteal, h.Load1,
 		clampInt64(h.MemUsed), clampInt64(h.MemTotal), clampInt64(h.SwapUsed), clampInt64(h.SwapTotal), string(disks), string(nets),
-		h.CPUBusyMax, h.CPUIOWaitMax, h.Load1Max, clampInt64(h.MemUsedMax))
+		h.CPUBusyMax, h.CPUIOWaitMax, h.Load1Max, clampInt64(h.MemUsedMax), string(self))
 	if err != nil {
 		return fmt.Errorf("store: %w", err)
 	}
@@ -287,7 +313,7 @@ func (s *Store) PutHostSample(ctx context.Context, tier int, h HostSample) error
 func (s *Store) HostSamples(ctx context.Context, tier int, since time.Time) ([]HostSample, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT at, cpu_busy, cpu_iowait, cpu_steal, load1, mem_used, mem_total,
 		swap_used, swap_total, disks, net, COALESCE(cpu_busy_max, 0), COALESCE(cpu_iowait_max, 0), COALESCE(load1_max, 0),
-		COALESCE(mem_used_max, 0) FROM host_samples WHERE tier = ? AND at >= ? ORDER BY at`, tier, since.Unix())
+		COALESCE(mem_used_max, 0), COALESCE(self, '[]') FROM host_samples WHERE tier = ? AND at >= ? ORDER BY at`, tier, since.Unix())
 	if err != nil {
 		return nil, fmt.Errorf("store: %w", err)
 	}
@@ -302,11 +328,12 @@ func (s *Store) HostSamples(ctx context.Context, tier int, since time.Time) ([]H
 			at             int64
 			mu, mt, su, st int64
 			disks, nets    string
+			self           string
 			mum            int64
 		)
 
 		if err := rows.Scan(&at, &h.CPUBusy, &h.CPUIOWait, &h.CPUSteal, &h.Load1, &mu, &mt, &su, &st, &disks, &nets,
-			&h.CPUBusyMax, &h.CPUIOWaitMax, &h.Load1Max, &mum); err != nil {
+			&h.CPUBusyMax, &h.CPUIOWaitMax, &h.Load1Max, &mum, &self); err != nil {
 			return nil, fmt.Errorf("store: %w", err)
 		}
 
@@ -319,6 +346,14 @@ func (s *Store) HostSamples(ctx context.Context, tier int, since time.Time) ([]H
 
 		if err := json.Unmarshal([]byte(nets), &h.Net); err != nil {
 			return nil, fmt.Errorf("store: host sample net: %w", err)
+		}
+
+		if err := json.Unmarshal([]byte(self), &h.Self); err != nil {
+			return nil, fmt.Errorf("store: host sample self: %w", err)
+		}
+
+		if len(h.Self) == 0 {
+			h.Self = nil
 		}
 
 		h.MemUsedMax = uint64(max(mum, 0))

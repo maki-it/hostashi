@@ -428,6 +428,7 @@ var routeAccess = map[string]authz.Action{
 	"POST /api/v1/services/{id}/{action}":              "services:write",
 	"POST /api/v1/sites/{name}/services/{id}/{action}": "services:write",
 	"GET /api/v1/dashboard":                            "services:read",
+	"GET /api/v1/dashboard/hostashi":                   "services:read",
 	"GET /api/v1/usage/sites":                          "usage:read",
 	"GET /api/v1/sites/{name}/usage":                   "sites.usage:read",
 	"GET /api/v1/sites/{name}/memory":                  "sites.usage:read",
