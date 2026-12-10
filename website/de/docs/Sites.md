@@ -1,7 +1,7 @@
 ---
 tags:
   - Sites
-source_hash: f644d372363a
+source_hash: 50dd686082c8
 ---
 
 # Sites
@@ -30,9 +30,9 @@ Eine Site ohne Linux-Benutzer hat keine Dateien, Cron-Jobs, keinen SSH-Zugang un
 ## Site anlegen {#create-a-site}
 
 1. Öffne **Hosting → Sites** und wähle **Neue Site**.
-2. **Name:** 2 bis 32 Zeichen, Kleinbuchstaben, Ziffern, `_` und `-`. Bei Sites mit Dateien ist der Name auch der Linux-Benutzer und das Home-Verzeichnis, `/home/<name>`.
-3. **Anzeigename (optional):** freier Text bis 64 Zeichen, den das Panel statt des Namens zeigt. Er lässt sich später ändern, siehe [Site umbenennen](#rename-a-site).
-4. **Domains:** eine pro Zeile. Die erste ist die Hauptdomain.
+2. **Domains:** eine pro Zeile. Die erste ist die Hauptdomain.
+3. **Name:** wird aus der ersten Domain vorausgefüllt (`www.shop.example.com` wird zu `shop-example`), bis du einen eigenen eintippst. 2 bis 32 Zeichen, Kleinbuchstaben, Ziffern, `_` und `-`. Bei Sites mit Dateien ist der Name auch der Linux-Benutzer und das Home-Verzeichnis, `/home/<name>`, und lässt sich später nicht ändern.
+4. **Anzeigename (optional):** freier Text bis 64 Zeichen, den das Panel statt des Namens zeigt. Er wird mit der ersten Domain ohne `www.` vorausgefüllt und lässt sich später ändern, siehe [Site umbenennen](#rename-a-site).
 5. **Typ:** siehe Tabelle oben. Bei PHP wählst du die Version; aufgeführt sind nur installierte Versionen (weitere unter **Server → Runtimes › PHP**).
    Bei PHP wählst du außerdem die **Anwendung**, etwa WordPress oder Laravel. Sie bringt die Härtungsregeln mit, siehe [App-Profile](Application-profiles.md).
 6. **HTTPS mit einem Zertifikat von Let's Encrypt:** lass es an. Die Domains müssen schon auf diesen Server zeigen, siehe [Domains und HTTPS](Domains-and-HTTPS.md).

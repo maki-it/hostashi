@@ -44,6 +44,7 @@ import {
   maxTitleLength,
   siteLabel,
 } from "./sites";
+import { suggestSiteName, suggestTitle } from "./siteSuggest";
 import { newNodeApp, NodeFields, nodeProblem, useNodeStatus, type NodeValue } from "./SiteNode";
 import { newPythonApp, PythonFields, pythonFieldsProblem, pythonRequest, usePythonStatus, type PythonFieldsValue } from "./SitePython";
 import { newestPythonLine } from "./python";
@@ -391,7 +392,7 @@ export function Sites({ query, onQuery, role = "user", maxSites = 0 }: QueryProp
     return (
       <>
         <PageHead title={t("sites.create.title")} description={t("sites.create.description")} />
-        <CreateForm php={php} onChange={load} parked={query.get("domain") ?? ""} parkedTls={query.get("tls") !== "0"} />
+        <CreateForm php={php} onChange={load} taken={(sites ?? []).map((s) => s.name)} parked={query.get("domain") ?? ""} parkedTls={query.get("tls") !== "0"} />
       </>
     );
   }
@@ -564,13 +565,32 @@ type CreateProps = {
   /** A parked domain the site is made from, with its HTTPS setting (ADR-0048). */
   parked?: string;
   parkedTls?: boolean;
+  /** Names of the sites the user sees; a suggested name avoids them. */
+  taken?: readonly string[];
 };
 
-function CreateForm({ php, onChange, parked = "", parkedTls = true }: CreateProps) {
+function CreateForm({ php, onChange, parked = "", parkedTls = true, taken = [] }: CreateProps) {
   const { t } = useTranslation();
-  const [name, setName] = useState("");
-  const [title, setTitleText] = useState("");
-  const [domains, setDomainsText] = useState(parked);
+  // Name and display name follow the domains until the user types into
+  // them; emptying a field lets it follow again.
+  const [name, setNameText] = useState(() => suggestSiteName(parked, taken));
+  const [title, setTitleValue] = useState(() => suggestTitle(parked));
+  const [nameAuto, setNameAuto] = useState(true);
+  const [titleAuto, setTitleAuto] = useState(true);
+  const [domains, setDomainsValue] = useState(parked);
+  const setName = (v: string) => {
+    setNameText(v);
+    setNameAuto(v === "");
+  };
+  const setTitleText = (v: string) => {
+    setTitleValue(v);
+    setTitleAuto(v === "");
+  };
+  const setDomainsText = (v: string) => {
+    setDomainsValue(v);
+    if (nameAuto) setNameText(suggestSiteName(v, taken));
+    if (titleAuto) setTitleValue(suggestTitle(v));
+  };
   const [version, setVersion] = useState<string | null>(null);
   const [kind, setKind] = useState<ChosenType>("php");
   const [redirect, setRedirectValue] = useState<SiteRedirect>(newRedirect());
@@ -696,15 +716,6 @@ function CreateForm({ php, onChange, parked = "", parkedTls = true }: CreateProp
     <Card>
       <form className="ui-stack" onSubmit={(e) => void submit(e)} noValidate>
         {parked && <Notice tone="info" title={t("sites.create.parked", { domain: parked })} />}
-        <Field
-          label={t("sites.create.name")}
-          hint={webOnly(kind) ? t("sites.create.nameHintWeb") : t("sites.create.nameHint")}
-        >
-          <input className="ui-input" value={name} onChange={(e) => setName(e.target.value.trim())} required autoComplete="off" spellCheck={false} />
-        </Field>
-        <Field label={t("sites.create.displayName")} hint={t("sites.create.displayNameHint")}>
-          <input className="ui-input" value={title} onChange={(e) => setTitleText(e.target.value)} maxLength={maxTitleLength} autoComplete="off" />
-        </Field>
         <Field label={t("sites.create.domains")} hint={wildcardKind(kind) ? t("sites.create.domainsHintWildcard") : t("sites.create.domainsHint")}>
           <textarea
             className="ui-input ui-textarea"
@@ -715,6 +726,15 @@ function CreateForm({ php, onChange, parked = "", parkedTls = true }: CreateProp
             autoComplete="off"
             spellCheck={false}
           />
+        </Field>
+        <Field
+          label={t("sites.create.name")}
+          hint={webOnly(kind) ? t("sites.create.nameHintWeb") : t("sites.create.nameHint")}
+        >
+          <input className="ui-input" value={name} onChange={(e) => setName(e.target.value.trim())} required autoComplete="off" spellCheck={false} />
+        </Field>
+        <Field label={t("sites.create.displayName")} hint={t("sites.create.displayNameHint")}>
+          <input className="ui-input" value={title} onChange={(e) => setTitleText(e.target.value)} maxLength={maxTitleLength} autoComplete="off" />
         </Field>
         {choosePool && !webOnly(kind) && (
           <Field label={t("sites.create.pool")} hint={t("sites.create.poolHint")}>
