@@ -2928,7 +2928,8 @@ expect_mode /etc/apt/preferences.d/hostashi-sury-php "644 root:root"
 # php-common come from sury.org (Spike S10).
 origin() { x apt-cache policy "$1" | awk '/\*\*\*/ { getline; print; exit }'; }
 case "$(origin "php$def-fpm")" in *packages.sury.org*) fail "php$def-fpm comes from sury.org";; esac
-for p in php-common php8.1-fpm php7.4-fpm; do
+# PCRE2 too, because sury.org's builds need a newer one (ADR-0019 Addendum 2).
+for p in php-common libpcre2-8-0 php8.1-fpm php7.4-fpm; do
   case "$(origin "$p")" in *packages.sury.org*) ;; *) fail "$p does not come from sury.org: $(origin "$p")";; esac
 done
 pending=$(x apt-get -s upgrade | grep -c '^Inst php' || true)
@@ -2976,7 +2977,7 @@ x /usr/local/lib/hostashi/php-install check 8.2 || fail "PHP 8.2 not set up afte
 # The agent reads this log for the panel (ADR-0036).
 expect_mode /var/lib/hostashi-agent/php-install "700 root:root"
 x tail -n 1 /var/lib/hostashi-agent/php-install/8.2.log | grep '^php-install: done:' >/dev/null || fail "no final line in the unit's log: $(x tail -n 5 /var/lib/hostashi-agent/php-install/8.2.log)"
-x grep -qx 'Package: php-common php7.4\* php8.1\* php8.2\*' /etc/apt/preferences.d/hostashi-sury-php || fail "pin does not cover 8.2: $(x cat /etc/apt/preferences.d/hostashi-sury-php)"
+x grep -qx 'Package: php-common libpcre2-\* php7.4\* php8.1\* php8.2\*' /etc/apt/preferences.d/hostashi-sury-php || fail "pin does not cover 8.2: $(x cat /etc/apt/preferences.d/hostashi-sury-php)"
 out=$(inst apply --yes)
 grep -q 'changes=0' <<<"$out" || { echo "$out"; fail "a run after the panel's install changed something"; }
 [ "$(api GET /api/v1/php/versions)" = 200 ] || fail "php versions: $(x cat /tmp/api.out)"
