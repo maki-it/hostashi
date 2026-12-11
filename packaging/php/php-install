@@ -169,11 +169,15 @@ sury_source() {
   printf '# Managed by Hostashi (ADR-0019): more PHP versions.\n'
   printf 'Types: deb\nURIs: %s\nSuites: %s\nComponents: main\nSigned-By: %s\n' "$SURY_URL" "$code" "$SURY_KEYRING"
 }
+# sury_pin prints the apt pin. sury.org's PHP builds need a newer PCRE2
+# than Debian 13 and Ubuntu 26.04 ship (libpcre2-8-0 >= 10.47 since
+# 2026-12, the distributions have 10.46), so PCRE2 comes from sury.org too
+# (ADR-0019 Addendum 2). Everything else stays on the distribution.
 sury_pin() {
-  local v list="php-common"
+  local v list="php-common libpcre2-*"
   for v in "$@"; do list="$list php$v*"; done
   printf '# Managed by Hostashi (ADR-0019, Spike S10). The default PHP stays on the\n'
-  printf '# distribution; only the extra versions come from sury.org.\n'
+  printf '# distribution; only the extra versions, php-common and PCRE2 come from sury.org.\n'
   printf 'Package: *\nPin: origin packages.sury.org\nPin-Priority: 100\n\n'
   printf 'Package: %s\nPin: origin packages.sury.org\nPin-Priority: 600\n' "$list"
 }

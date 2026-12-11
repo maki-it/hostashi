@@ -104,3 +104,30 @@ Rules:
 - Disk: about 20 MB more per PHP version for ImageMagick, libheif and the encoders [E].
 - Existing servers get the packages and the policy with the next `install.sh upgrade` (also run by the package update).
 - Work: one PR (installer, `php-install`, policy file, installer tests in both halves, docs EN/DE) [E].
+
+## Addendum 2: PCRE2 from sury.org for the extra PHP versions (2026-12-11)
+
+**Status:** Proposed. **Date drafted:** 2026-12-11. **Decides:** Kim. **Related:** Spike S10 (the pin), ADR-0036 (PHP versions from the panel), ADR-0077 (security updates).
+
+**Context.**
+
+- Since about 2026-12-10, every PHP build on sury.org (`php7.4` to `php8.6`, `cli` and `fpm`, for `trixie` and `resolute`) depends on `libpcre2-8-0 (>= 10.47)` [V: sury.org package indexes, 2026-12-11]. Debian 13 ships 10.46-1~deb13u3 (also in `trixie-security`) [V: Debian package index, 2026-12-11]; Ubuntu 26.04 has no newer one either [V: apt's resolver in the CI container]. sury.org ships its own `libpcre2-8-0` 10.49-1+debsuryorg [V].
+- The pin of Spike S10 gives everything from sury.org priority 100 except `php-common` and the versioned packages of the extra versions. With 100, apt never picks sury.org's PCRE2 over the distribution's, so installing an extra PHP version fails ("Unable to satisfy dependencies"), on both distributions [V: installer tests on PRs 956, 964, 965, 2026-12-11]. On a server that already has extra versions, their security updates would be held back for the same reason [A].
+- No other library that the PHP packages need is newer on sury.org than in the distribution [V: dependency comparison of `php7.4-*` and `php8.1-*` against Debian 13 and `trixie-security`, 2026-12-11].
+
+**Options.**
+
+| Option | Pro | Contra |
+|---|---|---|
+| **A. Add `libpcre2-*` to the priority-600 list** | Smallest change; the default PHP and every other package stay on the distribution | PCRE2, a library that `grep` and other base tools also use, then comes from sury.org on servers with extra PHP versions; its security updates come from sury.org |
+| B. Raise sury.org to 500 for all packages | Fixes this and any future library of the same kind | Every package sury.org also ships (the default PHP among them) would switch whenever sury.org has a higher version; this undoes Spike S10 |
+| C. Wait for sury.org or the distribution | No change | Extra PHP versions cannot be installed or updated until then; no date known |
+
+**Recommendation: A.** It keeps the Spike S10 rule (only what the extra versions need comes from sury.org) and names the one new package family explicitly.
+
+**Consequences.**
+
+- Servers with extra PHP versions get PCRE2 10.49 from sury.org at the next installer run or upgrade; servers without extra versions are unchanged (no source, no pin).
+- When an extra version is removed and none is left, PCRE2 stays at the installed sury.org version until the distribution ships a newer one [A].
+- The installer test on both distributions checks that `libpcre2-8-0` comes from sury.org.
+- No panel change, migration, API route or `os/exec` exception.
