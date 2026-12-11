@@ -4,6 +4,8 @@ package main
 
 import (
 	"reflect"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -60,7 +62,7 @@ func TestEncodeNewerPatch(t *testing.T) {
 	}
 
 	newer := []agentapi.NodeRelease{agentapi.NodeReleases[0]}
-	newer[0].Version += "0" // 22.23.5 -> 22.23.50
+	newer[0].Version = nextPatch(t, newer[0].Version) // 22.24.0 -> 22.24.1
 
 	data, err := Encode(newer, nil, agentapi.WPCLIRelease{}, time.Now())
 	if err != nil {
@@ -71,4 +73,16 @@ func TestEncodeNewerPatch(t *testing.T) {
 	if err != nil || len(res.Applied) != 1 || node[0].Version != newer[0].Version {
 		t.Errorf("%+v %v", res, err)
 	}
+}
+
+// nextPatch returns the version with its patch number one higher. Appending
+// a digit is not enough: "22.24.0" + "0" is "22.24.00", the same release.
+func nextPatch(t *testing.T, v string) string {
+	t.Helper()
+	i := strings.LastIndexByte(v, '.')
+	patch, err := strconv.Atoi(v[i+1:])
+	if i < 0 || err != nil {
+		t.Fatalf("version %q has no numeric patch", v)
+	}
+	return v[:i+1] + strconv.Itoa(patch+1)
 }
