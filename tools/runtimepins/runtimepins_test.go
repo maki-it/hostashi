@@ -79,10 +79,13 @@ func TestEncodeNewerPatch(t *testing.T) {
 // a digit is not enough: "22.24.0" + "0" is "22.24.00", the same release.
 func nextPatch(t *testing.T, v string) string {
 	t.Helper()
+
 	i := strings.LastIndexByte(v, '.')
+
 	patch, err := strconv.Atoi(v[i+1:])
 	if i < 0 || err != nil {
 		t.Fatalf("version %q has no numeric patch", v)
 	}
+
 	return v[:i+1] + strconv.Itoa(patch+1)
 }
