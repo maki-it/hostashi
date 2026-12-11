@@ -107,7 +107,7 @@ Rules:
 
 ## Addendum 2: PCRE2 from sury.org for the extra PHP versions (2026-12-11)
 
-**Status:** Proposed. **Date drafted:** 2026-12-11. **Decides:** Kim. **Related:** Spike S10 (the pin), ADR-0036 (PHP versions from the panel), ADR-0077 (security updates).
+**Status:** Accepted (Kim, 2026-12-11). **Date drafted:** 2026-12-11. **Decides:** Kim. **Related:** Spike S10 (the pin), ADR-0036 (PHP versions from the panel), ADR-0077 (security updates).
 
 **Context.**
 
