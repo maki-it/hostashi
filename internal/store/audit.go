@@ -41,7 +41,8 @@ type AuditFilter struct {
 	// IP is the exact client address.
 	IP string
 	// Via "mcp" keeps the entries written during a tool call of an AI
-	// assistant (ADR-0073); empty keeps every entry.
+	// assistant (ADR-0073), "token" those written for a request with an
+	// API token outside of one; empty keeps every entry.
 	Via string
 	// Since and Until limit the time: Since <= at < Until.
 	Since, Until time.Time

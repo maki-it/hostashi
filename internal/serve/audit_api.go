@@ -77,7 +77,7 @@ var auditFilters = []openapi.Param{
 	{Name: "actor", Description: "account name"},
 	{Name: "target"},
 	{Name: "ip", Description: "client address"},
-	{Name: "via", Description: "mcp: only entries made by an AI assistant through the MCP endpoint"},
+	{Name: "via", Description: "mcp: only entries made by an AI assistant through the MCP endpoint; token: only entries made with an API token outside of it"},
 	{Name: "since", Description: "RFC 3339 time"},
 	{Name: "until", Description: "RFC 3339 time"},
 }
@@ -132,8 +132,8 @@ func parseAuditFilter(q url.Values) (store.AuditFilter, error) {
 	}
 
 	if v := q.Get("via"); v != "" {
-		if v != "mcp" {
-			return f, badAudit("via must be mcp")
+		if v != "mcp" && v != "token" {
+			return f, badAudit("via must be mcp or token")
 		}
 
 		f.Via = v

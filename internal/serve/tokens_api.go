@@ -96,6 +96,11 @@ func (a authn) scoped(scope string, h func(http.ResponseWriter, *http.Request, a
 			return
 		}
 
+		// The audit log tells a token's actions from the panel's.
+		if p.IsToken() {
+			r = r.WithContext(store.WithAPIToken(r.Context(), p.TokenID, p.TokenName))
+		}
+
 		h(w, r, p)
 	}
 }

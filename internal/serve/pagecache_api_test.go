@@ -5,7 +5,11 @@ package serve
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
+	"strings"
 	"testing"
+
+	"github.com/maki-it/hostashi/internal/store"
 )
 
 func TestPageCacheOverHTTP(t *testing.T) {
@@ -82,6 +86,39 @@ func TestPageCacheOverHTTP(t *testing.T) {
 
 	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/beta/page-cache/purge", header: h}); rec.Code != http.StatusNotFound {
 		t.Fatalf("other site: %d %s", rec.Code, rec.Body)
+	}
+
+	// The audit log tells the token's purge from one in the panel.
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/beta/page-cache/purge", cookie: c}); rec.Code != http.StatusNoContent {
+		t.Fatalf("panel purge: %d %s", rec.Code, rec.Body)
+	}
+
+	purges, _, err := e.st.AuditEntries(t.Context(), store.AuditFilter{Action: "site.pagecache.purge"}, 0, 10)
+	if err != nil || len(purges) != 2 {
+		t.Fatalf("purge entries: %v %v", purges, err)
+	}
+
+	for _, p := range purges {
+		var d map[string]string
+		if err := json.Unmarshal(p.Detail, &d); err != nil {
+			t.Fatal(err)
+		}
+
+		switch p.Target {
+		case "alpha":
+			if d["via"] != "token" || d["apiToken"] != "wordpress" || d["apiTokenId"] != strconv.FormatInt(tok.ID, 10) {
+				t.Errorf("token purge detail: %s", p.Detail)
+			}
+		case "beta":
+			if len(d) != 0 {
+				t.Errorf("panel purge detail: %s", p.Detail)
+			}
+		}
+	}
+
+	rec = e.do(t, reqOpts{method: "GET", path: "/api/v1/audit?via=token&action=site.pagecache.purge", cookie: c})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"apiToken":"wordpress"`) || strings.Contains(rec.Body.String(), `"beta"`) {
+		t.Fatalf("via=token: %d %s", rec.Code, rec.Body)
 	}
 
 	for _, r := range []reqOpts{

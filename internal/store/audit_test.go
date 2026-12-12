@@ -5,6 +5,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"slices"
@@ -272,6 +273,52 @@ func TestWithClientIP(t *testing.T) {
 		if got := ClientIP(WithClientIP(ctx, in)); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestAuditMarksTheAPIToken(t *testing.T) {
+	s := open(t, dbPath(t))
+	tok := WithAPIToken(t.Context(), 7, "wordpress")
+
+	cases := []struct {
+		name string
+		ctx  context.Context
+		want map[string]string
+	}{
+		{"session", t.Context(), map[string]string{"via": "x"}},
+		// The marks win over detail keys of the same name.
+		{"token", tok, map[string]string{"via": "token", "apiToken": "wordpress", "apiTokenId": "7"}},
+		{"mcp", WithMCPTool(tok, "purge_site_page_cache"), map[string]string{"via": "mcp", "mcpTool": "purge_site_page_cache", "apiToken": "wordpress", "apiTokenId": "7"}},
+	}
+
+	for _, c := range cases {
+		if err := s.Audit(c.ctx, nil, "test."+c.name, "alpha", map[string]string{"via": "x"}); err != nil {
+			t.Fatal(err)
+		}
+
+		got, _, err := s.AuditEntries(t.Context(), AuditFilter{Action: "test." + c.name}, 0, 10)
+		if err != nil || len(got) != 1 {
+			t.Fatalf("%s: %v %v", c.name, got, err)
+		}
+
+		var d map[string]string
+		if err := json.Unmarshal(got[0].Detail, &d); err != nil {
+			t.Fatal(err)
+		}
+
+		if len(d) != len(c.want) {
+			t.Errorf("%s: %v, want %v", c.name, d, c.want)
+		}
+
+		for k, v := range c.want {
+			if d[k] != v {
+				t.Errorf("%s: %s = %q, want %q", c.name, k, d[k], v)
+			}
+		}
+	}
+
+	if got, _, err := s.AuditEntries(t.Context(), AuditFilter{Via: "token"}, 0, 10); err != nil || len(got) != 1 || got[0].Action != "test.token" {
+		t.Fatalf("via token: %v %v", got, err)
 	}
 }
 

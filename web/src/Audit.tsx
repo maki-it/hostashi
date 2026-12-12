@@ -245,6 +245,7 @@ export function Audit({ query = new URLSearchParams(), onQuery = () => undefined
           />
           <select className="ui-select" aria-label={t("audit.filters.via")} value={filter.via} onChange={(e) => set({ via: e.target.value })}>
             <option value="">{t("audit.filters.viaAll")}</option>
+            <option value="token">{t("audit.filters.viaToken")}</option>
             <option value="mcp">{t("audit.filters.viaMCP")}</option>
           </select>
           <div className="ui-audit-dates">

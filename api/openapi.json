@@ -12888,7 +12888,7 @@
             }
           },
           {
-            "description": "mcp: only entries made by an AI assistant through the MCP endpoint",
+            "description": "mcp: only entries made by an AI assistant through the MCP endpoint; token: only entries made with an API token outside of it",
             "in": "query",
             "name": "via",
             "required": false,
@@ -13055,7 +13055,7 @@
             }
           },
           {
-            "description": "mcp: only entries made by an AI assistant through the MCP endpoint",
+            "description": "mcp: only entries made by an AI assistant through the MCP endpoint; token: only entries made with an API token outside of it",
             "in": "query",
             "name": "via",
             "required": false,

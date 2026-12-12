@@ -30,6 +30,30 @@ func ClientIP(ctx context.Context) string {
 	return ip
 }
 
+type apiTokenKey struct{}
+
+// AuditToken names the API token a request authenticated with.
+type AuditToken struct {
+	ID   int64
+	Name string
+}
+
+// WithAPIToken returns ctx marking the work as done with an API token
+// (ADR-0018), so that every audit entry written for it records "via":
+// "token" and the token's name and id in its detail. A browser session
+// leaves ctx unmarked.
+func WithAPIToken(ctx context.Context, id int64, name string) context.Context {
+	return context.WithValue(ctx, apiTokenKey{}, AuditToken{ID: id, Name: name})
+}
+
+// APITokenOf returns the token WithAPIToken put in ctx; ok is false for
+// none.
+func APITokenOf(ctx context.Context) (AuditToken, bool) {
+	t, ok := ctx.Value(apiTokenKey{}).(AuditToken)
+
+	return t, ok
+}
+
 type mcpToolKey struct{}
 
 // WithMCPTool returns ctx marking the work as a call of an MCP tool

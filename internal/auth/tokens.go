@@ -57,8 +57,10 @@ var (
 // Principal is who a request acts as.
 type Principal struct {
 	User    store.User
-	TokenID int64    // 0 for a browser session
-	Scopes  []string // only for tokens
+	TokenID int64 // 0 for a browser session
+	// TokenName is the token's name, for the audit log; "" for a session.
+	TokenName string
+	Scopes    []string // only for tokens
 	// Sites limits a token to these sites; nil means every site the owner
 	// reaches (ADR-0018, ADR-0035).
 	Sites []string
@@ -483,7 +485,7 @@ func (s *Service) AuthenticateToken(ctx context.Context, raw, ip string) (Princi
 		return Principal{}, fmt.Errorf("auth: %w", err)
 	}
 
-	return Principal{User: u, TokenID: t.ID, Scopes: t.Scopes, Sites: t.Sites}, nil
+	return Principal{User: u, TokenID: t.ID, TokenName: t.Name, Scopes: t.Scopes, Sites: t.Sites}, nil
 }
 
 // SessionPrincipal returns the principal of a browser session.

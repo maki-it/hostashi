@@ -64,7 +64,7 @@ export function auditQuery(f: AuditFilter): URLSearchParams {
   if (f.actor?.trim()) q.set("actor", f.actor.trim());
   if (f.target?.trim()) q.set("target", f.target.trim());
   if (f.ip?.trim()) q.set("ip", f.ip.trim());
-  if (f.via === "mcp") q.set("via", "mcp");
+  if (f.via === "mcp" || f.via === "token") q.set("via", f.via);
   const since = f.from ? localDay(f.from) : null;
   const until = f.to ? localDay(f.to, 1) : null;
   if (since) q.set("since", since.toISOString());

@@ -137,6 +137,7 @@ describe("audit helpers", () => {
 
   it("filters for AI assistants only with via=mcp", () => {
     expect(auditQuery({ via: "mcp" }).get("via")).toBe("mcp");
+    expect(auditQuery({ via: "token" }).get("via")).toBe("token");
     expect(auditQuery({ via: "" }).has("via")).toBe(false);
     expect(auditQuery({ via: "other" }).has("via")).toBe(false);
   });

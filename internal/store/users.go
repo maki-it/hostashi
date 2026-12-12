@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"strconv"
 	"time"
 )
 
@@ -216,10 +217,25 @@ func (s *Store) AuditChange(ctx context.Context, userID *int64, action, target s
 		detail = map[string]string{}
 	}
 
-	if tool := MCPTool(ctx); tool != "" {
-		d := make(map[string]string, len(detail)+2)
+	// The marks overwrite keys of the same name in detail, so that a
+	// caller cannot fake where the action came from.
+	tok, isToken := APITokenOf(ctx)
+	tool := MCPTool(ctx)
+
+	if isToken || tool != "" {
+		d := make(map[string]string, len(detail)+4)
 		maps.Copy(d, detail)
-		d["via"], d["mcpTool"] = "mcp", tool
+
+		if isToken {
+			d["via"], d["apiToken"], d["apiTokenId"] = "token", tok.Name, strconv.FormatInt(tok.ID, 10)
+		}
+
+		// An AI assistant calls through a token too; MCP is the more
+		// telling mark.
+		if tool != "" {
+			d["via"], d["mcpTool"] = "mcp", tool
+		}
+
 		detail = d
 	}
 

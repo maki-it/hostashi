@@ -30,6 +30,7 @@
     "ip": "IP-Adresse",
     "via": "Gemacht über",
     "viaAll": "Panel, API und KI-Assistenten",
+    "viaToken": "Nur API-Tokens",
     "viaMCP": "Nur KI-Assistenten (MCP)",
     "from": "Von",
     "to": "Bis"
