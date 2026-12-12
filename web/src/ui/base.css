@@ -93,7 +93,7 @@ span[aria-busy="true"]::before {
   border: 2px solid var(--line);
   border-top-color: var(--accent);
   border-radius: 50%;
-  animation: ui-boot-spin 0.8s linear infinite;
+  animation: ui-boot-spin 1.2s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   p[aria-busy="true"]::before,
