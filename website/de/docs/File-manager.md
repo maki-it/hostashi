@@ -1,7 +1,7 @@
 ---
 tags:
   - Dateien
-source_hash: fc8ac20925d0
+source_hash: a9a5bff85c1f
 ---
 
 # Dateimanager
