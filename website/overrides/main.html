@@ -5,6 +5,28 @@
 -#}
 {% extends "base.html" %}
 {% block extrahead %}
+  {#-
+    The theme keeps the repository facts in the header (latest release,
+    stars, forks) in sessionStorage without an expiry, so a tab that stays
+    open for days keeps showing an old release. Drop them after an hour so
+    the theme fetches them again. Runs before the theme's bundle, which
+    reads the cache.
+  -#}
+  <script>
+    (function () {
+      try {
+        var store = sessionStorage
+        var key = __md_scope.pathname + ".__source"
+        var stamp = key + "_at"
+        var now = Date.now()
+        var at = Number(store.getItem(stamp))
+        if (!at || now - at > 3600000) {
+          store.removeItem(key)
+          store.setItem(stamp, String(now))
+        }
+      } catch (e) {}
+    })()
+  </script>
   {#- A page can keep itself out of search engines with "robots:" in its front matter (stats.md). -#}
   {% if page and page.meta and page.meta.robots %}
   <meta name="robots" content="{{ page.meta.robots }}">
