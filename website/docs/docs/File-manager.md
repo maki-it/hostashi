@@ -16,7 +16,10 @@ Every site has a **Files › File manager** tab between "Domains & HTTPS" and "P
 - Scan a selection for viruses while the [virus scan](Virus-scan.md#scan-some-files-or-folders) is on.
 - Change the mode (for example `644` or `755`). setuid, setgid and the sticky bit cannot be set.
 - Extract a ZIP into a folder. Files that exist already are kept unless you choose to replace them.
+- View images up to 20 MiB: click the name of a PNG, JPEG, GIF, WebP, AVIF, BMP, ICO or SVG file to see it with its size in pixels. The type is read from the file's content, not its name. SVG files are shown as a picture only, so scripts in them do not run; open them with Edit in the row's menu to change their code. Each preview counts as a download in the audit log.
 - Edit text files up to 1 MiB: click the file's name to open it in the code editor, with syntax highlighting, find and replace (the magnifier or Ctrl+F), a full screen switch and saving with Ctrl+S. A file too large for the editor downloads when you click its name. If someone changed the file since you opened it, saving is refused instead of overwriting their change.
+
+![The preview of a PNG image with its type, size in pixels and file size](images/files-image-preview.png)
 
 Deleting asks once and lists what it deletes. There is no recycle bin; backups are the way back.
 
@@ -26,6 +29,7 @@ Deleting asks once and lists what it deletes. There is no recycle bin; backups a
 |------|-------|
 | entries shown in one folder | 20,000 (use SFTP for more) |
 | file size in the editor | 1 MiB, UTF-8 text |
+| file size in the image preview | 20 MiB |
 | ZIP extraction | 100,000 entries and 10 GiB unpacked |
 | folder and file names | 255 bytes |
 

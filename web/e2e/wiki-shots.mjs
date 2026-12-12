@@ -14,7 +14,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
-import { answer, runningMove, sites as allSites, updatedOverview } from "./wiki-fixtures.mjs";
+import { answer, runningMove, sites as allSites, updatedOverview, uploadsPath } from "./wiki-fixtures.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 // SHOTS_OUT, SHOTS_SCHEME (light, dark), SHOTS_WIDTH and SHOTS_LOCALE
@@ -1039,7 +1039,44 @@ const shots = [
     act: async (page) => page.getByRole("list", { name: /move|Umzugs/ }).evaluate((h) => h.scrollIntoView({ block: "center" })),
   },
   { name: "pools-moved", hash: "#/pools", ready: "table", full: true },
+  {
+    name: "files-image-preview",
+    hash: "#/sites/blog/files?path=" + encodeURIComponent(uploadsPath),
+    ready: "table",
+    before: (page) => serveImages(page),
+    act: async (page) => {
+      await page.getByRole("button", { name: /team-photo\.png/ }).first().click();
+      await page.getByRole("img", { name: /team-photo\.png/ }).waitFor();
+    },
+  },
 ];
+
+// The images of the upload folder: an SVG logo, and a PNG drawn from an
+// SVG in the browser, so that no extra picture file lives in the repository.
+const logoSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="120" viewBox="0 0 320 120">
+<rect x="8" y="8" width="104" height="104" rx="22" fill="#ff6f61"/>
+<text x="60" y="84" font-family="sans-serif" font-size="72" font-weight="700" text-anchor="middle" fill="#0d1f1a">B</text>
+<text x="132" y="76" font-family="sans-serif" font-size="44" font-weight="700" fill="#1f6b55">Bakery</text>
+</svg>`;
+const sceneSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd8a8"/><stop offset="1" stop-color="#ff8f70"/></linearGradient></defs>
+<rect width="1200" height="800" fill="url(#sky)"/><circle cx="880" cy="300" r="120" fill="#fff4d6"/>
+<path d="M0 560 L240 380 L420 520 L640 300 L900 560 L1200 420 L1200 800 L0 800 Z" fill="#1f6b55"/>
+<path d="M0 660 L300 540 L560 640 L820 520 L1200 640 L1200 800 L0 800 Z" fill="#0d1f1a" opacity="0.85"/>
+</svg>`;
+let scenePng;
+async function serveImages(page) {
+  if (!scenePng) {
+    const p = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+    await p.setContent(`<body style="margin:0">${sceneSvg}</body>`);
+    scenePng = await p.screenshot({ type: "png" });
+    await p.close();
+  }
+  await page.route("**/api/v1/sites/blog/files/content?**", (route) => {
+    const path = new URL(route.request().url()).searchParams.get("path") ?? "";
+    return route.fulfill({ contentType: "application/octet-stream", body: path.endsWith(".svg") ? logoSvg : scenePng });
+  });
+}
 
 const only = process.argv.slice(2);
 // The panel shows the host name it runs under; map an example one.
@@ -1072,6 +1109,7 @@ try {
     if (only.length && !only.includes(s.name)) continue;
     const page = await context.newPage();
     if (s.height) await page.setViewportSize({ width, height: s.height });
+    if (s.before) await s.before(page);
     // A shot can answer some calls itself, for a state the sample data
     // does not have.
     for (const [glob, body] of Object.entries(s.answers ?? {})) {

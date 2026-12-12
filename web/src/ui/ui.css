@@ -1598,6 +1598,32 @@ html:has(.ui-files) {
   font-family: var(--font-mono);
   font-size: 13px;
 }
+/* The image preview of the file manager: the editor's dialog, the picture
+   centred and never larger than the space, on a checkerboard so that
+   transparent parts can be told apart */
+.ui-preview-body {
+  overflow: auto;
+}
+.ui-preview-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  padding: var(--space-5);
+  background-color: var(--surface);
+  background-image:
+    linear-gradient(45deg, var(--sunken) 25%, transparent 25%, transparent 75%, var(--sunken) 75%),
+    linear-gradient(45deg, var(--sunken) 25%, transparent 25%, transparent 75%, var(--sunken) 75%);
+  background-position: 0 0, 8px 8px;
+  background-size: 16px 16px;
+}
+.ui-preview-stage img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 220px);
+  object-fit: contain;
+  box-shadow: 0 0 0 1px var(--line);
+}
 /* The audit log: the detail of an entry as small key and value lines */
 .ui-audit-detail {
   display: grid;

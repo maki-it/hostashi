@@ -17,7 +17,10 @@ Jede Site hat einen Tab **Dateien › Dateimanager** zwischen „Domains & HTTPS
 - Eine Auswahl auf Viren scannen, solange der [Virenscan](Virus-scan.md#scan-some-files-or-folders) an ist.
 - Die Rechte ändern (zum Beispiel `644` oder `755`). setuid, setgid und das Sticky-Bit lassen sich nicht setzen.
 - Ein ZIP in einen Ordner entpacken. Vorhandene Dateien bleiben erhalten, es sei denn, du wählst, sie zu ersetzen.
+- Bilder bis 20 MiB ansehen: Klick auf den Namen einer PNG-, JPEG-, GIF-, WebP-, AVIF-, BMP-, ICO- oder SVG-Datei, um sie mit ihrer Größe in Pixeln zu sehen. Der Typ wird aus dem Inhalt der Datei gelesen, nicht aus ihrem Namen. SVG-Dateien werden nur als Bild gezeigt, Skripte darin laufen also nicht; zum Ändern ihres Codes öffnest du sie mit „Bearbeiten“ im Menü der Zeile. Jede Vorschau zählt im Audit-Log als Download.
 - Textdateien bis 1 MiB bearbeiten: Klick auf den Namen der Datei, um sie im Code-Editor zu öffnen, mit Syntaxhervorhebung, Suchen und Ersetzen (die Lupe oder Strg+F), einem Vollbild-Schalter und Speichern mit Strg+S. Eine Datei, die für den Editor zu groß ist, wird beim Klick auf ihren Namen heruntergeladen. Hat jemand die Datei geändert, seit du sie geöffnet hast, wird das Speichern abgelehnt, statt seine Änderung zu überschreiben.
+
+![Die Vorschau eines PNG-Bilds mit Typ, Größe in Pixeln und Dateigröße](images/files-image-preview.png)
 
 Löschen fragt einmal nach und listet, was es löscht. Es gibt keinen Papierkorb; der Weg zurück sind Backups.
 
@@ -27,6 +30,7 @@ Löschen fragt einmal nach und listet, was es löscht. Es gibt keinen Papierkorb
 |-----|--------|
 | angezeigte Einträge in einem Ordner | 20.000 (für mehr SFTP nehmen) |
 | Dateigröße im Editor | 1 MiB, UTF-8-Text |
+| Dateigröße in der Bildvorschau | 20 MiB |
 | ZIP entpacken | 100.000 Einträge und 10 GiB entpackt |
 | Ordner- und Dateinamen | 255 Byte |
 

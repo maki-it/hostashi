@@ -125,6 +125,32 @@ describe("FileManager", () => {
     ).toHaveAttribute("aria-current", "page");
   });
 
+  it("opens images in the preview and offers to edit only SVG", async () => {
+    const pics: FileEntry[] = [
+      { name: "logo.png", type: "file", size: 5 << 20, modified: at, mode: "0644" },
+      { name: "icon.svg", type: "file", size: 300, modified: at, mode: "0644" },
+      { name: "huge.jpg", type: "file", size: 30 << 20, modified: at, mode: "0644" },
+    ];
+    mockFetch({
+      [list("")]: { body: { path: "", entries: pics, truncated: false, unnamed: 0 } },
+    });
+    render(<FileManager site={site} path="" onPath={() => undefined} />);
+
+    const table = await screen.findByRole("table");
+    expect(within(table).getByRole("button", { name: "View logo.png" })).toBeInTheDocument();
+    expect(within(table).getByRole("button", { name: "View icon.svg" })).toBeInTheDocument();
+    expect(within(table).queryByRole("button", { name: "View huge.jpg" })).toBeNull();
+
+    await userEvent.click(within(table).getByRole("button", { name: "More actions for logo.png" }));
+    expect(screen.getByRole("menuitem", { name: "View" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Edit" })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+
+    await userEvent.click(within(table).getByRole("button", { name: "More actions for icon.svg" }));
+    expect(screen.getByRole("menuitem", { name: "View" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Edit" })).toBeInTheDocument();
+  });
+
   it("opens a symlink target inside the home, and leaves outside or broken targets as text", async () => {
     const links: FileEntry[] = [
       {

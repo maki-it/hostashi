@@ -13,6 +13,7 @@ import type { TFunction } from "i18next";
 import { createEditor, language, type EditorHandle } from "./codemirror";
 import { downloadUrl, fileVersion, parentPath, filesMessage, maxEditBytes, saveFile, type FileEntry } from "./files";
 import { ApiError } from "./api";
+import { sniffImage } from "./image";
 import { Badge, Button, IconButton, Notice } from "./ui";
 
 type Props = {
@@ -23,6 +24,8 @@ type Props = {
   onClose: () => void;
   /** Called after each save, with the saved entry. */
   onSaved: (e: FileEntry) => void;
+  /** Called instead of an error when the file turns out to be an image. */
+  onImage?: () => void;
 };
 
 type Loaded = { text: string; version: string; crlf: boolean; bom: boolean };
@@ -63,13 +66,17 @@ export async function loadText(site: string, path: string): Promise<Loaded> {
   }
   const buf = new Uint8Array(await res.arrayBuffer());
   if (buf.length > maxEditBytes) throw new ApiError(413, "files_too_large", "files: larger than 1 MiB; download it instead");
-  let text: string;
+  let text: string | null = null;
   try {
     text = new TextDecoder("utf-8", { fatal: true }).decode(buf);
   } catch {
+    // not UTF-8, see below
+  }
+  if (text === null || text.includes("\0")) {
+    // An image with a name that does not say so, such as "logo".
+    if (sniffImage(buf) !== "") throw new ApiError(422, "files_image", "an image");
     throw new ApiError(422, "files_not_text", "not UTF-8 text");
   }
-  if (text.includes("\0")) throw new ApiError(422, "files_not_text", "not text");
   const bom = buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf;
   return { text, version: res.headers.get("X-Hostashi-Version") ?? "", crlf: text.includes("\r\n"), bom };
 }
@@ -97,7 +104,7 @@ function editorPhrases(t: TFunction): Record<string, string> {
   return Object.fromEntries(Object.entries(phraseKeys).map(([phrase, key]) => [phrase, t(`files.editor.phrases.${key}`)]));
 }
 
-export default function EditorDialog({ site, path, entry, onClose, onSaved }: Props) {
+export default function EditorDialog({ site, path, entry, onClose, onSaved, onImage }: Props) {
   const { t } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -142,7 +149,11 @@ export default function EditorDialog({ site, path, entry, onClose, onSaved }: Pr
       (err: unknown) => {
         if (!live) return;
         const code = err instanceof ApiError ? err.code : "";
-        setLoadError(code === "files_not_text" ? t("files.editor.notText") : code === "files_too_large" ? t("files.editor.tooLarge") : filesMessage(err));
+        if (code === "files_image" && onImage) {
+          onImage();
+          return;
+        }
+        setLoadError(code === "files_not_text" || code === "files_image" ? t("files.editor.notText") : code === "files_too_large" ? t("files.editor.tooLarge") : filesMessage(err));
       },
     );
     return () => {

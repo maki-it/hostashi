@@ -41,6 +41,8 @@
     "downloadNameZip": "Download {{name}} as ZIP",
     "edit": "Edit",
     "editName": "Edit {{name}}",
+    "view": "View",
+    "viewName": "View {{name}}",
     "extract": "Extract…",
     "rename": "Rename",
     "move": "Move…",
@@ -213,5 +215,12 @@
       "replacedMatches": "replaced $ matches",
       "replacedOnLine": "replaced match on line $"
     }
+  },
+  "preview": {
+    "notImage": "This file is not an image the browser can show. Download it instead.",
+    "tooLarge": "The file is larger than {{max}} and is not shown here. Download it instead.",
+    "broken": "The browser could not show this image. It may be damaged. Download it instead.",
+    "alt": "Preview of {{name}}",
+    "dims": "{{w}} × {{h}} px"
   }
 }
