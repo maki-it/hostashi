@@ -34,7 +34,13 @@ cleanup() {
 trap cleanup EXIT
 
 step() { echo "=== $*"; }
-fail() { echo "FAIL: $*" >&2; docker exec "$NAME" journalctl --no-pager -u hostashi-agent -u hostashi -u 'hostashi-dbjob@*' -n 50 >&2 || true; exit 1; }
+fail() {
+  echo "FAIL: $*" >&2
+  docker exec "$NAME" journalctl --no-pager -u hostashi-agent -u hostashi -u 'hostashi-dbjob@*' -n 50 >&2 || true
+  # nginx says why it did not start only in its own journal.
+  docker exec "$NAME" journalctl --no-pager -u nginx -n 20 >&2 || true
+  exit 1
+}
 
 step "prepare $IMG with systemd"
 docker run -d --name "$NAME-prep" --network host "$IMG" sleep infinity >/dev/null
@@ -1576,7 +1582,7 @@ wpq_cli() {
   x runuser -u wpq -- env HOME=/home/wpq "php$ver" "$(x sh -c 'ls -d /opt/hostashi/wp-cli/*/wp-cli.phar | tail -n 1')" \
     --path=/home/wpq/htdocs --skip-plugins --skip-themes "$@"
 }
-wpq_cli plugin install akismet --version=5.0 --force >/dev/null 2>&1 || fail "install of an older akismet"
+out=$(wpq_cli plugin install akismet --version=5.0 --force 2>&1) || fail "install of an older akismet (from wordpress.org): $out"
 wpq_cli option update hostashi_marker before >/dev/null || fail "set the marker option"
 wp_wait() {
   state=running
