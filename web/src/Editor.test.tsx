@@ -127,6 +127,14 @@ describe("EditorDialog", () => {
     render(<EditorDialog site="blog" path="htdocs/index.php" entry={entry} onClose={() => undefined} onSaved={() => undefined} />);
     expect(await screen.findByText(/not UTF-8 text and cannot be edited here/)).toBeInTheDocument();
   });
+
+  it("hands an image without an image name to the preview", async () => {
+    stubFetch(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]));
+    const onImage = vi.fn();
+    render(<EditorDialog site="blog" path="htdocs/logo" entry={{ ...entry, name: "logo" }} onClose={() => undefined} onSaved={() => undefined} onImage={onImage} />);
+    await waitFor(() => expect(onImage).toHaveBeenCalled());
+    expect(screen.queryByText(/not UTF-8 text/)).toBeNull();
+  });
 });
 
 describe("language", () => {

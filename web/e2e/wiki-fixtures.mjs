@@ -363,6 +363,14 @@ const homeFiles = [
   { name: "backup.tar.gz", type: "file", size: 48_000_000, modified: day(3), mode: "0600" },
 ];
 
+// A WordPress upload folder with images for the file manager's preview.
+export const uploadsPath = "htdocs/wp-content/uploads/2026/12";
+const uploadFiles = [
+  { name: "team-photo.png", type: "file", size: 412_604, modified: day(0), mode: "0644" },
+  { name: "logo.svg", type: "file", size: 1_284, modified: day(2), mode: "0644" },
+  { name: "brochure.pdf", type: "file", size: 2_310_442, modified: day(4), mode: "0644" },
+];
+
 // Application profiles (ADR-0069), as GET /api/v1/profiles lists them.
 const wpRules = { configFiles: true, noPhpDirs: ["wp-content/uploads"], denyFiles: ["xmlrpc.php", "readme.html"], limitFiles: ["wp-login.php"] };
 const wpChecklist = ["xmlrpc.php is blocked; allow it in the hardening settings if an app or plugin needs it.", "wp-login.php is rate limited per address."];
@@ -762,7 +770,10 @@ const routes = [
     exclude: ["/members*"],
     choices: { presets: ["wordpress", "woocommerce", "php"], minutes: [1, 5, 10, 15, 30, 60], sizesMB: [64, 128, 256, 512, 1024, 2048, 4096], maxExclude: 50 },
   })],
-  ["GET", /^\/sites\/([^/]+)\/files$/, () => ({ path: "", entries: homeFiles, truncated: false, unnamed: 0 })],
+  ["GET", /^\/sites\/([^/]+)\/files$/, (_, q) =>
+    q.get("path") === uploadsPath
+      ? { path: uploadsPath, entries: uploadFiles, truncated: false, unnamed: 0 }
+      : { path: "", entries: homeFiles, truncated: false, unnamed: 0 }],
   [
     "POST",
     /^\/sites\/([^/]+)\/permissions\/reset$/,

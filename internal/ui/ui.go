@@ -25,7 +25,9 @@ var embedded embed.FS
 
 // CSP for the frontend. Scripts and styles only from the panel itself, no
 // inline code, no eval. The API keeps its own stricter policy.
-const csp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+// Images may come from blob: addresses: the file manager's preview shows
+// a site's image (SVG too) that way, only ever in an <img> element.
+const csp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; " +
 	"connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 // The code editor of the file manager (CodeMirror, ADR-0040) injects its

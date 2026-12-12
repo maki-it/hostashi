@@ -3,7 +3,7 @@
 // The "Files" tab of a site (ADR-0040): one folder at a time, its path in
 // the address (?path=), a bar with the folder, filter and toolbar, a table
 // with checkboxes and row actions, and a bar for the selection. A click on
-// a file's name opens the editor. Steps for one entry open in its row;
+// a file's name opens the editor, or the preview for an image. Steps for one entry open in its row;
 // steps for the selection or a new entry are cards above the table.
 
 import {
@@ -15,6 +15,7 @@ import {
   DownloadSimple,
   File as FileIcon,
   FileArchive,
+  FileImage,
   FilePlus,
   Folder,
   FolderPlus,
@@ -71,6 +72,7 @@ import {
   type LinkTarget,
   type Listing,
 } from "./files";
+import { looksLikeImage, maxPreviewBytes } from "./image";
 import { formatHash } from "./routes";
 import { getSiteScan, maxScanPaths, scanMessage, startScan } from "./scan";
 import type { Site } from "./sites";
@@ -114,10 +116,19 @@ type UploadRow = { name: string; size: number; sent: number; error?: string };
 
 // CodeMirror is loaded only when the editor opens (ADR-0040).
 const EditorDialog = lazy(() => import("./Editor"));
+const PreviewDialog = lazy(() => import("./Preview"));
 
 const isZip = (e: FileEntry) =>
   e.type === "file" && e.name.toLowerCase().endsWith(".zip");
-const editable = (e: FileEntry) => e.type === "file" && e.size <= maxEditBytes;
+// An image opens in the preview; of the images only SVG (text) can be
+// edited as well.
+const viewable = (e: FileEntry) =>
+  e.type === "file" && e.size <= maxPreviewBytes && looksLikeImage(e.name);
+const isSvg = (e: FileEntry) => /\.svg$/i.test(e.name);
+const editable = (e: FileEntry) =>
+  e.type === "file" &&
+  e.size <= maxEditBytes &&
+  (!looksLikeImage(e.name) || isSvg(e));
 
 /** symbolicMode spells out octal permission bits, "0644" as "rw-r--r--". */
 export function symbolicMode(mode: string): string {
@@ -145,6 +156,7 @@ export function FileManager({ site, path, onPath }: Props) {
   const [uploads, setUploads] = useState<UploadRow[]>([]);
   const [dragging, setDragging] = useState(false);
   const [editing, setEditing] = useState<FileEntry | null>(null);
+  const [viewing, setViewing] = useState<FileEntry | null>(null);
   const [scanOn, setScanOn] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanNote, setScanNote] = useState<{
@@ -193,6 +205,7 @@ export function FileManager({ site, path, onPath }: Props) {
     setSelected(new Set());
     setDialog(null);
     setEditing(null);
+    setViewing(null);
     setDone("");
     void load();
   }, [load]);
@@ -367,6 +380,12 @@ export function FileManager({ site, path, onPath }: Props) {
     const items: MenuItem[] = [];
     const dl = download(e);
     if (phone && dl) items.push(dl);
+    if (viewable(e))
+      items.push({
+        label: t("files.actions.view"),
+        icon: <FileImage size={16} aria-hidden="true" />,
+        onSelect: () => setViewing(e),
+      });
     if (editable(e))
       items.push({
         label: t("files.actions.edit"),
@@ -476,6 +495,7 @@ export function FileManager({ site, path, onPath }: Props) {
               entry={e}
               onOpen={() => onPath(joinPath(path, e.name))}
               onEdit={() => setEditing(e)}
+              onView={() => setViewing(e)}
               onFollow={follow}
               href={
                 e.type === "file"
@@ -894,6 +914,28 @@ export function FileManager({ site, path, onPath }: Props) {
                 void load();
               }}
               onSaved={() => setDone(t("files.saved", { name: editing.name }))}
+              onImage={() => {
+                setViewing(editing);
+                setEditing(null);
+              }}
+            />
+          </Suspense>
+        )}
+        {viewing && (
+          <Suspense fallback={<p aria-busy="true">{t("files.loading")}</p>}>
+            <PreviewDialog
+              site={site.name}
+              path={joinPath(path, viewing.name)}
+              entry={viewing}
+              onClose={() => setViewing(null)}
+              onEdit={
+                editable(viewing)
+                  ? () => {
+                      setEditing(viewing);
+                      setViewing(null);
+                    }
+                  : undefined
+              }
             />
           </Suspense>
         )}
@@ -1038,18 +1080,20 @@ function LinkTargetView({
   );
 }
 
-/** The name of an entry: a folder opens, a text file opens in the editor,
- *  a file too large for it downloads. */
+/** The name of an entry: a folder opens, an image opens in the preview, a
+ *  text file opens in the editor, a file too large for both downloads. */
 function EntryName({
   entry,
   onOpen,
   onEdit,
+  onView,
   onFollow,
   href,
 }: {
   entry: FileEntry;
   onOpen: () => void;
   onEdit: () => void;
+  onView: () => void;
   onFollow: (l: LinkTarget) => void;
   href: string;
 }) {
@@ -1075,6 +1119,19 @@ function EntryName({
           <LinkTargetView entry={entry} onFollow={onFollow} />
         </span>
       </span>
+    );
+  }
+  if (viewable(entry)) {
+    return (
+      <button
+        type="button"
+        className="ui-files-name ui-files-file"
+        onClick={onView}
+        aria-label={t("files.actions.viewName", { name: entry.name })}
+      >
+        <FileImage size={18} aria-hidden="true" />
+        <span>{entry.name}</span>
+      </button>
     );
   }
   if (editable(entry)) {
