@@ -74,6 +74,34 @@ h3 {
   }
 }
 
+/* Every "Loading…" or "Installing…" line in the panel is a <p> or <span>
+   with aria-busy="true". They all get the same small spinner in front of
+   the text, so no page needs its own markup. The ring is empty content, so
+   screen readers still read only the text. Containers that set aria-busy
+   (divs, buttons) are left alone. With reduced motion the ring stands
+   still. */
+p[aria-busy="true"]::before,
+span[aria-busy="true"]::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 0.9em;
+  height: 0.9em;
+  margin-inline-end: 0.5em;
+  vertical-align: -0.125em;
+  box-sizing: border-box;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: ui-boot-spin 1.2s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  p[aria-busy="true"]::before,
+  span[aria-busy="true"]::before {
+    animation: none;
+  }
+}
+
 /* Login, setup, invitation and the second factor: one narrow column. */
 .ui-auth {
   display: grid;
