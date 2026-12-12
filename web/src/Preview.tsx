@@ -5,7 +5,7 @@
 // (image.ts) and shows the picture from a blob: address in an <img>
 // element only, which keeps scripts in an SVG from running.
 
-import { X } from "@phosphor-icons/react";
+import { DownloadSimple, NotePencil, X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -169,11 +169,16 @@ export default function PreviewDialog({ site, path, entry, onClose, onEdit }: Pr
           )}
         </div>
         <div className="ui-row">
-          {svg && onEdit && <Button onClick={onEdit}>{t("files.actions.edit")}</Button>}
+          {svg && onEdit && (
+            <Button icon={<NotePencil size={16} aria-hidden="true" />} onClick={onEdit}>
+              {t("files.actions.edit")}
+            </Button>
+          )}
           <a className="ui-btn" href={downloadUrl(site, path)} download>
+            <DownloadSimple size={16} aria-hidden="true" />
             {t("files.actions.download")}
           </a>
-          <Button variant="primary" onClick={onClose}>
+          <Button variant="primary" icon={<X size={16} aria-hidden="true" />} onClick={onClose}>
             {t("files.editor.close")}
           </Button>
         </div>
