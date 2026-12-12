@@ -263,11 +263,36 @@ check() {
   fi
 }
 
+# refresh_files rewrites the sury.org pin and source without apt, during an
+# upgrade of the hostashi package (HOSTASHI_NO_APT=yes): a newer Hostashi
+# may change the pin (ADR-0019 Addendum 2 added PCRE2), and check then fails
+# although every version is installed. Only for versions that are recorded
+# and installed, with a valid key; anything else needs apt. apt applies the
+# new pin on its next run.
+refresh_files() {
+  local v
+  for v in "$@"; do
+    if ! grep -qx "$v" "$PHP_STATE" 2>/dev/null || ! pkg_installed "php$v-fpm"; then
+      no_apt "installing PHP $*"; return 1
+    fi
+  done
+  if [ ! -f "$SURY_KEYRING" ] || ! key_check "$SURY_KEYRING" >/dev/null; then
+    no_apt "fetching the sury.org key"; return 1
+  fi
+  sury_pin "$@" | put "$SURY_PIN" 0644 || return 1
+  sury_source | put "$SURY_SOURCE" 0644 || return 1
+  say "updated the sury.org pin and source for PHP $*; apt uses them on its next run"
+}
+
 install_versions() {
   local v p u tmp why extra pkgs=() new=()
   extra=$(php_extra "$@")
   [ -n "$extra" ] || { say "nothing to install: the versions are the distribution's default"; return 0; }
-  no_apt "installing PHP $extra" || return 1
+  if [ "${HOSTASHI_NO_APT:-}" = yes ]; then
+    # shellcheck disable=SC2086 # one version per word
+    refresh_files $extra
+    return
+  fi
   # shellcheck disable=SC2086 # one version per word
   set -- $extra
   for v in "$@"; do

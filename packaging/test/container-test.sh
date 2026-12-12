@@ -2942,6 +2942,17 @@ origins=$(x unattended-upgrade --dry-run -d 2>&1 | sed -n 's/^Allowed origins ar
 grep -qF "origin=deb.sury.org,archive=$codename" <<<"$origins" || fail "sury.org not in unattended-upgrades: $origins"
 out=$(inst apply --yes)
 grep -q 'changes=0' <<<"$out" || { echo "$out"; fail "a run without --php-versions changed something"; }
+# A newer Hostashi changes the pin (1.31.4 -> 1.32.0 added PCRE2): the
+# package upgrade runs without apt and rewrites the pin instead of refusing.
+pin=$(x cat /etc/apt/preferences.d/hostashi-sury-php)
+x sed -i 's/ libpcre2-\*//' /etc/apt/preferences.d/hostashi-sury-php
+out=$(inst apply --yes --no-apt 2>&1) || { echo "$out"; x tail -n 30 /var/log/hostashi-install.log >&2 || true; fail "apply --no-apt with an old sury.org pin failed"; }
+grep -q 'apply.*phpversions' <<<"$out" || { echo "$out"; fail "phpversions not applied with an old pin"; }
+[ "$(x cat /etc/apt/preferences.d/hostashi-sury-php)" = "$pin" ] || fail "pin not rewritten: $(x cat /etc/apt/preferences.d/hostashi-sury-php)"
+expect_mode /etc/apt/preferences.d/hostashi-sury-php "644 root:root"
+# A version that is not installed still needs apt.
+out=$(x env HOSTASHI_NO_APT=yes /usr/local/lib/hostashi/php-install install 8.2 2>&1) && fail "php-install installed PHP 8.2 without apt"
+grep -q 'REFUSED: installing PHP .*8.2 needs apt' <<<"$out" || fail "no refusal for PHP 8.2: $out"
 # New Hostashi versions automatically with --auto-update or the panel's
 # switch (ADR-0050): both write 53hostashi-auto-update, which a later run
 # without the option leaves as it is and the saved options do not hold.
