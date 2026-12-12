@@ -1,0 +1,110 @@
+Package: hostashi
+Architecture: amd64
+Version: 1.31.2
+Priority: optional
+Section: admin
+Maintainer: Maki IT <kontakt@maki-it.de>
+Installed-Size: 50183
+Depends: adduser, dbus, fail2ban, libheif-plugin-aomenc, libnginx-mod-http-brotli-filter, libnginx-mod-http-brotli-static, locales, logrotate, mariadb-server, nftables, nginx, openssh-client, openssh-server, php-bcmath, php-cli, php-curl, php-fpm, php-gd, php-gmp, php-intl, php-mbstring, php-mysql, php-soap, php-xml, php-zip, python3-systemd, restic, tzdata, unattended-upgrades, valkey-server
+Recommends: quota
+Filename: pool/main/h/hostashi/hostashi_1.31.2_amd64.deb
+Size: 19132440
+MD5sum: a03eb77fc3150dba388db593a8821633
+SHA1: b1829085660ec3108cab4db70264dab979fbf199
+SHA256: c76cf6adaaf157e0f71a86741ac3c3b49f7c6dd0f5f97f4298e3a6539c58e61f
+SHA512: ff3d2267345a503a3d285d21e4996c2076851449b6654915ee41827287af2f6ab0fef309061233196b3143bf5de5a85f8176312b38ffe50a9d6624349752baf8
+Homepage: https://github.com/maki-it/hostashi
+Description: Hosting control panel for a single Linux server
+ Hostashi runs websites with nginx, PHP-FPM and MariaDB on one Debian or
+ Ubuntu server. The web panel runs without root; a small agent performs
+ typed operations. After installing this package, configure the server
+ with /usr/share/hostashi/install.sh.
+
+Package: hostashi
+Architecture: amd64
+Version: 1.31.3
+Priority: optional
+Section: admin
+Maintainer: Maki IT <kontakt@maki-it.de>
+Installed-Size: 50183
+Depends: adduser, dbus, fail2ban, libheif-plugin-aomenc, libnginx-mod-http-brotli-filter, libnginx-mod-http-brotli-static, locales, logrotate, mariadb-server, nftables, nginx, openssh-client, openssh-server, php-bcmath, php-cli, php-curl, php-fpm, php-gd, php-gmp, php-intl, php-mbstring, php-mysql, php-soap, php-xml, php-zip, python3-systemd, restic, tzdata, unattended-upgrades, valkey-server
+Recommends: quota
+Filename: pool/main/h/hostashi/hostashi_1.31.3_amd64.deb
+Size: 19133398
+MD5sum: b2ef9383884490e5481ab67645d3055e
+SHA1: 519dd85695e2250ae104280b0668e8f16a8da84a
+SHA256: 2704334562624425587309118aa9a30e49b63007ca27aacf401a26a97bbffcba
+SHA512: cee554aaab3fd53d227a094f065ec72aaf0a044b48988e5763e5fb1bd4c94c37c0cf45f6c3d3257a6f6bed1579b966fcdb26637f5d4c04ecbea6e3232f18a472
+Homepage: https://github.com/maki-it/hostashi
+Description: Hosting control panel for a single Linux server
+ Hostashi runs websites with nginx, PHP-FPM and MariaDB on one Debian or
+ Ubuntu server. The web panel runs without root; a small agent performs
+ typed operations. After installing this package, configure the server
+ with /usr/share/hostashi/install.sh.
+
+Package: hostashi
+Architecture: amd64
+Version: 1.31.4
+Priority: optional
+Section: admin
+Maintainer: Maki IT <kontakt@maki-it.de>
+Installed-Size: 50203
+Depends: adduser, dbus, fail2ban, libheif-plugin-aomenc, libnginx-mod-http-brotli-filter, libnginx-mod-http-brotli-static, locales, logrotate, mariadb-server, nftables, nginx, openssh-client, openssh-server, php-bcmath, php-cli, php-curl, php-fpm, php-gd, php-gmp, php-intl, php-mbstring, php-mysql, php-soap, php-xml, php-zip, python3-systemd, restic, tzdata, unattended-upgrades, valkey-server
+Recommends: quota
+Filename: pool/main/h/hostashi/hostashi_1.31.4_amd64.deb
+Size: 19143840
+MD5sum: c10d63d4a984237f8ea76d906a2035e8
+SHA1: 1bcb3ec5f5948f4aa2dfa94d068225b44182385e
+SHA256: 8d4934db7352337a660b4d82ff44e7e143023f6e0cf9ad9ac35a70c6eb9d3277
+SHA512: e427d8fea2f034fd74b6f172fbe560a7db0f464b304670ca07444a02bf4b9de08209fbc55fbadad0133d7941377f6802fe8e8579b967c31c91f560d503bd68d4
+Homepage: https://github.com/maki-it/hostashi
+Description: Hosting control panel for a single Linux server
+ Hostashi runs websites with nginx, PHP-FPM and MariaDB on one Debian or
+ Ubuntu server. The web panel runs without root; a small agent performs
+ typed operations. After installing this package, configure the server
+ with /usr/share/hostashi/install.sh.
+
+Package: hostashi
+Architecture: amd64
+Version: 1.32.0
+Priority: optional
+Section: admin
+Maintainer: Maki IT <kontakt@maki-it.de>
+Installed-Size: 50275
+Depends: adduser, dbus, fail2ban, libheif-plugin-aomenc, libnginx-mod-http-brotli-filter, libnginx-mod-http-brotli-static, locales, logrotate, mariadb-server, nftables, nginx, openssh-client, openssh-server, php-bcmath, php-cli, php-curl, php-fpm, php-gd, php-gmp, php-intl, php-mbstring, php-mysql, php-soap, php-xml, php-zip, python3-systemd, restic, tzdata, unattended-upgrades, valkey-server
+Recommends: quota
+Filename: pool/main/h/hostashi/hostashi_1.32.0_amd64.deb
+Size: 19174172
+MD5sum: 8092aba4b6b93bcd56dd4f7edcdebea5
+SHA1: 6ebdc2113c9e84e98708d1aa263065a5d561c6f2
+SHA256: 77931fd1583bf29d9a657fd93fa13efb97695a210a3defcb96bb5a5e8d4be7a7
+SHA512: f6352dadc1a2f99c7dc6f48abdc20d37ec1675d0aa076f5d5124b8122019482cab0f6487d768c94512ca7df12c778abe771bb156dec126804091fe5992ef3778
+Homepage: https://github.com/maki-it/hostashi
+Description: Hosting control panel for a single Linux server
+ Hostashi runs websites with nginx, PHP-FPM and MariaDB on one Debian or
+ Ubuntu server. The web panel runs without root; a small agent performs
+ typed operations. After installing this package, configure the server
+ with /usr/share/hostashi/install.sh.
+
+Package: hostashi
+Architecture: amd64
+Version: 1.32.1
+Priority: optional
+Section: admin
+Maintainer: Maki IT <kontakt@maki-it.de>
+Installed-Size: 50276
+Depends: adduser, dbus, fail2ban, libheif-plugin-aomenc, libnginx-mod-http-brotli-filter, libnginx-mod-http-brotli-static, locales, logrotate, mariadb-server, nftables, nginx, openssh-client, openssh-server, php-bcmath, php-cli, php-curl, php-fpm, php-gd, php-gmp, php-intl, php-mbstring, php-mysql, php-soap, php-xml, php-zip, python3-systemd, restic, tzdata, unattended-upgrades, valkey-server
+Recommends: quota
+Filename: pool/main/h/hostashi/hostashi_1.32.1_amd64.deb
+Size: 19174390
+MD5sum: eba3a7b7d54ae1472ec746f584f10257
+SHA1: 816dba042eb8802d0fa4da0805960fccb6830db6
+SHA256: 644384024cf88c8feb2a67b1af3c8d3edffe0ca0f49f30219ef2b6a20c453c21
+SHA512: 2d4324acb0798a1801f2bcb6929d532716620c79c14afc666cb121ca758f5f1b61d47f92a6a50e0df1928d15b4ae32875ec7109f2f68df645bc9e003af5c7c20
+Homepage: https://github.com/maki-it/hostashi
+Description: Hosting control panel for a single Linux server
+ Hostashi runs websites with nginx, PHP-FPM and MariaDB on one Debian or
+ Ubuntu server. The web panel runs without root; a small agent performs
+ typed operations. After installing this package, configure the server
+ with /usr/share/hostashi/install.sh.
+
