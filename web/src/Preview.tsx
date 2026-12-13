@@ -6,11 +6,12 @@
 // element only, which keeps scripts in an SVG from running.
 
 import { DownloadSimple, NotePencil, X } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { ApiError } from "./api";
-import { downloadUrl, filesMessage, formatSize, parentPath, type FileEntry } from "./files";
+import { InFileDialog, useFileDialog, type FileBytes } from "./FileDialog";
+import { downloadUrl, fetchFile, filesMessage, formatSize, parentPath, type FileEntry } from "./files";
 import { maxPreviewBytes, sniffImage } from "./image";
 import { Button, IconButton, Notice } from "./ui";
 
@@ -20,11 +21,14 @@ type Props = {
   path: string;
   entry: FileEntry;
   onClose: () => void;
-  /** Opens the file in the editor; offered for SVG, which is text. */
-  onEdit?: (() => void) | undefined;
+  /** The file's bytes when they are loaded already (from the editor). */
+  initial?: FileBytes | undefined;
+  /** Opens the file in the editor with its bytes; offered for SVG, which
+   *  is text. */
+  onEdit?: ((b: FileBytes) => void) | undefined;
 };
 
-type Loaded = { url: string; type: string; size: number };
+type Loaded = { url: string; type: string; size: number; bytes: FileBytes };
 
 // Short names of the types for the status line.
 const typeLabel: Record<string, string> = {
@@ -38,96 +42,86 @@ const typeLabel: Record<string, string> = {
   "image/svg+xml": "SVG",
 };
 
-/** loadImage fetches a file and returns a blob: address of it with the
- *  type found in its bytes, or explains why it cannot be shown. */
-export async function loadImage(site: string, path: string): Promise<Loaded> {
-  const res = await fetch(downloadUrl(site, path), { credentials: "same-origin", headers: { Accept: "application/octet-stream" } });
-  if (!res.ok) {
-    let code = "http_" + String(res.status);
-    let message = res.statusText;
-    try {
-      const b = (await res.json()) as { error?: { code?: string; message?: string } };
-      code = b.error?.code ?? code;
-      message = b.error?.message ?? message;
-    } catch {
-      // not JSON
-    }
-    throw new ApiError(res.status, code, message);
-  }
-  const buf = new Uint8Array(await res.arrayBuffer());
+/** toImage returns a blob: address of a file's bytes with the type found
+ *  in them, or explains why they cannot be shown. */
+export function toImage(bytes: FileBytes): Loaded {
+  const { buf } = bytes;
   if (buf.length > maxPreviewBytes) throw new ApiError(413, "files_preview_large", "larger than the preview limit");
   const type = sniffImage(buf);
   if (type === "") throw new ApiError(422, "files_not_image", "not an image");
-  return { url: URL.createObjectURL(new Blob([buf], { type })), type, size: buf.length };
+  return { url: URL.createObjectURL(new Blob([buf as BlobPart], { type })), type, size: buf.length, bytes };
 }
 
-export default function PreviewDialog({ site, path, entry, onClose, onEdit }: Props) {
+export default function PreviewDialog(props: Props) {
+  return (
+    <InFileDialog>
+      <Preview {...props} />
+    </InFileDialog>
+  );
+}
+
+function Preview({ site, path, entry, onClose, initial, onEdit }: Props) {
   const { t } = useTranslation();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const shell = useFileDialog();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState("");
   const [broken, setBroken] = useState(false);
   const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
 
-  useEffect(() => {
-    const d = dialog.current;
-    if (!d) return;
-    if (typeof d.showModal === "function") d.showModal();
-    else d.setAttribute("open", "");
-    return () => {
-      if (typeof d.close === "function") d.close();
-    };
+  const fail = (err: unknown) => {
+    const code = err instanceof ApiError ? err.code : "";
+    setLoadError(
+      code === "files_not_image"
+        ? t("files.preview.notImage")
+        : code === "files_preview_large"
+          ? t("files.preview.tooLarge", { max: formatSize(maxPreviewBytes) })
+          : filesMessage(err),
+    );
+  };
+
+  // Bytes handed over by the editor are shown before the first paint, so
+  // switching shows no "Loading" in between.
+  const url = useRef("");
+  useLayoutEffect(() => {
+    if (!initial) return;
+    try {
+      const l = toImage(initial);
+      url.current = l.url;
+      setLoaded(l);
+    } catch (err) {
+      fail(err);
+    }
   }, []);
 
   useEffect(() => {
     let live = true;
-    let url = "";
-    loadImage(site, path).then(
-      (l) => {
-        url = l.url;
-        if (!live) {
-          URL.revokeObjectURL(url);
-          return;
-        }
-        setLoaded(l);
-      },
-      (err: unknown) => {
+    if (!initial)
+      fetchFile(site, path).then((b) => {
         if (!live) return;
-        const code = err instanceof ApiError ? err.code : "";
-        setLoadError(
-          code === "files_not_image"
-            ? t("files.preview.notImage")
-            : code === "files_preview_large"
-              ? t("files.preview.tooLarge", { max: formatSize(maxPreviewBytes) })
-              : filesMessage(err),
-        );
-      },
-    );
+        try {
+          const l = toImage(b);
+          url.current = l.url;
+          setLoaded(l);
+        } catch (err) {
+          fail(err);
+        }
+      }, (err: unknown) => live && fail(err));
     return () => {
       live = false;
-      if (url) URL.revokeObjectURL(url);
+      if (url.current) URL.revokeObjectURL(url.current);
     };
   }, [site, path]);
+
+  shell.onDismiss.current = onClose;
 
   const folder = parentPath(path);
   const svg = loaded?.type === "image/svg+xml";
 
   return (
-    <dialog
-      ref={dialog}
-      className="ui-editor ui-preview"
-      aria-labelledby="preview-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={(e) => {
-        if (e.target === dialog.current) onClose();
-      }}
-    >
+    <>
       <div className="ui-editor-head">
         <div className="ui-editor-title">
-          <h2 id="preview-title" className="ui-flush">
+          <h2 id={shell.labelId} className="ui-flush">
             {entry.name}
           </h2>
           {folder !== "" && (
@@ -170,7 +164,7 @@ export default function PreviewDialog({ site, path, entry, onClose, onEdit }: Pr
         </div>
         <div className="ui-row">
           {svg && onEdit && (
-            <Button icon={<NotePencil size={16} aria-hidden="true" />} onClick={onEdit}>
+            <Button icon={<NotePencil size={16} aria-hidden="true" />} onClick={() => onEdit(loaded.bytes)}>
               {t("files.actions.edit")}
             </Button>
           )}
@@ -183,6 +177,6 @@ export default function PreviewDialog({ site, path, entry, onClose, onEdit }: Pr
           </Button>
         </div>
       </div>
-    </dialog>
+    </>
   );
 }

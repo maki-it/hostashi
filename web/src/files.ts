@@ -5,6 +5,7 @@
 // the helper runs as the site user, so files keep the site's owner.
 
 import { ApiError, request } from "./api";
+import type { FileBytes } from "./FileDialog";
 import { formatCount, formatNumber } from "./format";
 import i18n, { areaErrorText } from "./i18n";
 
@@ -183,6 +184,24 @@ export async function saveFile(
 /** downloadUrl is the address of one file; the browser downloads it. */
 export const downloadUrl = (site: string, path: string) =>
   "/api/v1" + base(site) + "/content" + q({ path });
+
+/** fetchFile loads the bytes of a file and their version. */
+export async function fetchFile(site: string, path: string): Promise<FileBytes> {
+  const res = await fetch(downloadUrl(site, path), { credentials: "same-origin", headers: { Accept: "application/octet-stream" } });
+  if (!res.ok) {
+    let code = "http_" + String(res.status);
+    let message = res.statusText;
+    try {
+      const b = (await res.json()) as { error?: { code?: string; message?: string } };
+      code = b.error?.code ?? code;
+      message = b.error?.message ?? message;
+    } catch {
+      // not JSON
+    }
+    throw new ApiError(res.status, code, message);
+  }
+  return { buf: new Uint8Array(await res.arrayBuffer()), version: res.headers.get("X-Hostashi-Version") ?? "" };
+}
 
 // Browsers and nginx accept addresses of about 8 KiB; a longer selection
 // cannot go into one ZIP link.

@@ -11,8 +11,9 @@ import { Trans, useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 
 import { createEditor, language, type EditorHandle } from "./codemirror";
-import { downloadUrl, fileVersion, parentPath, filesMessage, maxEditBytes, saveFile, type FileEntry } from "./files";
+import { fetchFile, fileVersion, parentPath, filesMessage, maxEditBytes, saveFile, type FileEntry } from "./files";
 import { ApiError } from "./api";
+import { InFileDialog, useFileDialog, type FileBytes } from "./FileDialog";
 import { sniffImage } from "./image";
 import { Badge, Button, IconButton, Notice } from "./ui";
 
@@ -24,10 +25,13 @@ type Props = {
   onClose: () => void;
   /** Called after each save, with the saved entry. */
   onSaved: (e: FileEntry) => void;
+  /** The file's bytes when they are loaded already (from the preview). */
+  initial?: FileBytes | undefined;
   /** Called instead of an error when the file turns out to be an image. */
-  onImage?: () => void;
-  /** Switches to the image preview; offered for SVG, which is an image too. */
-  onPreview?: (() => void) | undefined;
+  onImage?: (b: FileBytes) => void;
+  /** Switches to the image preview with the saved bytes; offered for SVG,
+   *  which is an image too. */
+  onPreview?: ((b: FileBytes | undefined) => void) | undefined;
 };
 
 type Loaded = { text: string; version: string; crlf: boolean; bom: boolean };
@@ -51,22 +55,8 @@ function storeFlag(key: string, on: boolean) {
   }
 }
 
-/** loadText fetches a file and decodes it as UTF-8, or explains why not. */
-export async function loadText(site: string, path: string): Promise<Loaded> {
-  const res = await fetch(downloadUrl(site, path), { credentials: "same-origin", headers: { Accept: "application/octet-stream" } });
-  if (!res.ok) {
-    let code = "http_" + String(res.status);
-    let message = res.statusText;
-    try {
-      const b = (await res.json()) as { error?: { code?: string; message?: string } };
-      code = b.error?.code ?? code;
-      message = b.error?.message ?? message;
-    } catch {
-      // not JSON
-    }
-    throw new ApiError(res.status, code, message);
-  }
-  const buf = new Uint8Array(await res.arrayBuffer());
+/** decodeText decodes a file's bytes as UTF-8 text, or explains why not. */
+export function decodeText({ buf, version }: FileBytes): Loaded {
   if (buf.length > maxEditBytes) throw new ApiError(413, "files_too_large", "files: larger than 1 MiB; download it instead");
   let text: string | null = null;
   try {
@@ -80,7 +70,12 @@ export async function loadText(site: string, path: string): Promise<Loaded> {
     throw new ApiError(422, "files_not_text", "not UTF-8 text");
   }
   const bom = buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf;
-  return { text, version: res.headers.get("X-Hostashi-Version") ?? "", crlf: text.includes("\r\n"), bom };
+  return { text, version, crlf: text.includes("\r\n"), bom };
+}
+
+/** loadText fetches a file and decodes it as UTF-8, or explains why not. */
+export async function loadText(site: string, path: string): Promise<Loaded> {
+  return decodeText(await fetchFile(site, path));
 }
 
 // CodeMirror's phrases (the search bar) and their keys in the catalog.
@@ -106,15 +101,38 @@ function editorPhrases(t: TFunction): Record<string, string> {
   return Object.fromEntries(Object.entries(phraseKeys).map(([phrase, key]) => [phrase, t(`files.editor.phrases.${key}`)]));
 }
 
-export default function EditorDialog({ site, path, entry, onClose, onSaved, onImage, onPreview }: Props) {
+export default function EditorDialog(props: Props) {
+  return (
+    <InFileDialog>
+      <Editor {...props} />
+    </InFileDialog>
+  );
+}
+
+// tryDecode decodes bytes that are at hand already; an error is shown as if
+// they had just been loaded.
+function tryDecode(b: FileBytes | undefined): Loaded | ApiError | null {
+  if (!b) return null;
+  try {
+    return decodeText(b);
+  } catch (err) {
+    return err instanceof ApiError ? err : null;
+  }
+}
+
+function Editor({ site, path, entry, onClose, onSaved, initial, onImage, onPreview }: Props) {
   const { t } = useTranslation();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const shell = useFileDialog();
+  const [first] = useState(() => tryDecode(initial));
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorHandle | null>(null);
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const firstLoaded = first && !(first instanceof ApiError) ? first : null;
+  const [loaded, setLoaded] = useState<Loaded | null>(firstLoaded);
   const [loadError, setLoadError] = useState("");
-  const [original, setOriginal] = useState("");
-  const [doc, setDoc] = useState("");
+  const [original, setOriginal] = useState(() => firstLoaded?.text.replace(/\r\n/g, "\n") ?? "");
+  const [doc, setDoc] = useState(() => firstLoaded?.text.replace(/\r\n/g, "\n") ?? "");
+  // The bytes of the file as last loaded or saved, for the preview.
+  const bytes = useRef<FileBytes | undefined>(initial);
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
   const [wrap, setWrap] = useState(() => readFlag(wrapKey));
   const [saving, setSaving] = useState(false);
@@ -130,37 +148,34 @@ export default function EditorDialog({ site, path, entry, onClose, onSaved, onIm
   const lang = language(entry.name).label;
   const langLabel = lang === "Plain text" ? t("files.editor.plain") : lang;
 
-  // Opens as a modal: the page behind it is inert, so the site's tabs
-  // cannot be switched while it is open.
-  useEffect(() => {
-    const d = dialog.current;
-    if (!d) return;
-    if (typeof d.showModal === "function") d.showModal();
-    else d.setAttribute("open", "");
-    return () => {
-      if (typeof d.close === "function") d.close();
-    };
-  }, []);
-
   useEffect(() => {
     let live = true;
-    loadText(site, path).then(
-      (l) => {
+    const fail = (err: unknown) => {
+      if (!live) return;
+      const code = err instanceof ApiError ? err.code : "";
+      if (code === "files_image" && onImage && bytes.current) {
+        onImage(bytes.current);
+        return;
+      }
+      setLoadError(code === "files_not_text" || code === "files_image" ? t("files.editor.notText") : code === "files_too_large" ? t("files.editor.tooLarge") : filesMessage(err));
+    };
+    // Bytes handed over by the preview need no second load.
+    if (first instanceof ApiError) fail(first);
+    else if (first === null)
+      fetchFile(site, path).then((b) => {
         if (!live) return;
+        bytes.current = b;
+        let l: Loaded;
+        try {
+          l = decodeText(b);
+        } catch (err) {
+          fail(err);
+          return;
+        }
         setLoaded(l);
         setOriginal(l.text.replace(/\r\n/g, "\n"));
         setDoc(l.text.replace(/\r\n/g, "\n"));
-      },
-      (err: unknown) => {
-        if (!live) return;
-        const code = err instanceof ApiError ? err.code : "";
-        if (code === "files_image" && onImage) {
-          onImage();
-          return;
-        }
-        setLoadError(code === "files_not_text" || code === "files_image" ? t("files.editor.notText") : code === "files_too_large" ? t("files.editor.tooLarge") : filesMessage(err));
-      },
-    );
+      }, fail);
     return () => {
       live = false;
     };
@@ -177,6 +192,7 @@ export default function EditorDialog({ site, path, entry, onClose, onSaved, onIm
       let body = loaded.crlf ? current.replace(/\n/g, "\r\n") : current;
       if (loaded.bom && !body.startsWith("﻿")) body = "﻿" + body;
       const e = await saveFile(site, path, body, loaded.version);
+      bytes.current = { buf: new TextEncoder().encode(body), version: fileVersion(e) };
       setLoaded({ ...loaded, version: fileVersion(e) });
       setOriginal(current);
       setSaved(true);
@@ -251,7 +267,10 @@ export default function EditorDialog({ site, path, entry, onClose, onSaved, onIm
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  useEffect(() => storeFlag(fullKey, full), [full]);
+  useEffect(() => {
+    storeFlag(fullKey, full);
+    shell.setFull(full);
+  }, [full]);
 
   const folder = parentPath(path);
 
@@ -262,25 +281,18 @@ export default function EditorDialog({ site, path, entry, onClose, onSaved, onIm
   };
   const requestClose = () => requestLeave(onClose);
 
+  // Esc and a click beside the window: never close with unsaved changes
+  // without asking; Esc while asking keeps editing.
+  shell.onDismiss.current = () => {
+    if (asking) setAsking(false);
+    else requestClose();
+  };
+
   return (
-    <dialog
-      ref={dialog}
-      className="ui-editor"
-      data-full={full}
-      aria-labelledby="editor-title"
-      onCancel={(e) => {
-        // Esc: never close with unsaved changes without asking.
-        e.preventDefault();
-        if (asking) setAsking(false);
-        else requestClose();
-      }}
-      onClick={(e) => {
-        if (e.target === dialog.current) requestClose();
-      }}
-    >
+    <>
       <div className="ui-editor-head">
         <div className="ui-editor-title">
-          <h2 id="editor-title" className="ui-flush">
+          <h2 id={shell.labelId} className="ui-flush">
             {entry.name}
           </h2>
           {folder !== "" && (
@@ -374,7 +386,7 @@ export default function EditorDialog({ site, path, entry, onClose, onSaved, onIm
         </label>
         <div className="ui-row">
           {onPreview && (
-            <Button icon={<ImageIcon size={16} aria-hidden="true" />} onClick={() => requestLeave(onPreview)}>
+            <Button icon={<ImageIcon size={16} aria-hidden="true" />} onClick={() => requestLeave(() => onPreview(bytes.current))}>
               {t("files.editor.preview")}
             </Button>
           )}
@@ -385,6 +397,6 @@ export default function EditorDialog({ site, path, entry, onClose, onSaved, onIm
           </Button>
         </div>
       </div>
-    </dialog>
+    </>
   );
 }

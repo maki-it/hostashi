@@ -72,7 +72,9 @@ import {
   type LinkTarget,
   type Listing,
 } from "./files";
+import { FileDialog, type FileBytes } from "./FileDialog";
 import { looksLikeImage, maxPreviewBytes } from "./image";
+import PreviewDialog from "./Preview";
 import { formatHash } from "./routes";
 import { getSiteScan, maxScanPaths, scanMessage, startScan } from "./scan";
 import type { Site } from "./sites";
@@ -114,9 +116,17 @@ type Dialog =
 
 type UploadRow = { name: string; size: number; sent: number; error?: string };
 
-// CodeMirror is loaded only when the editor opens (ADR-0040).
-const EditorDialog = lazy(() => import("./Editor"));
-const PreviewDialog = lazy(() => import("./Preview"));
+// CodeMirror is loaded only when the editor is needed (ADR-0040). The
+// preview of an SVG loads it ahead; once loaded, the editor renders without
+// a "Loading" step, since a lazy component always waits once.
+type EditorModule = typeof import("./Editor");
+let editorModule: EditorModule | null = null;
+const loadEditor = () =>
+  import("./Editor").then((m) => {
+    editorModule = m;
+    return m;
+  });
+const LazyEditor = lazy(loadEditor);
 
 const isZip = (e: FileEntry) =>
   e.type === "file" && e.name.toLowerCase().endsWith(".zip");
@@ -155,8 +165,21 @@ export function FileManager({ site, path, onPath }: Props) {
   const [done, setDone] = useState("");
   const [uploads, setUploads] = useState<UploadRow[]>([]);
   const [dragging, setDragging] = useState(false);
-  const [editing, setEditing] = useState<FileEntry | null>(null);
-  const [viewing, setViewing] = useState<FileEntry | null>(null);
+  // The file open in the editor or the preview. Both share one window, and
+  // switching hands over the bytes, so nothing closes or loads again.
+  const [opened, setOpened] = useState<{
+    entry: FileEntry;
+    mode: "edit" | "view";
+    bytes?: FileBytes | undefined;
+  } | null>(null);
+  const setEditing = (e: FileEntry) => setOpened({ entry: e, mode: "edit" });
+  const setViewing = (e: FileEntry) => setOpened({ entry: e, mode: "view" });
+  const svgOpen = opened?.mode === "view" && editable(opened.entry);
+  const [, setEditorReady] = useState(false);
+  useEffect(() => {
+    if (svgOpen) void loadEditor().then(() => setEditorReady(true));
+  }, [svgOpen]);
+  const EditorDialog = editorModule?.default ?? LazyEditor;
   const [scanOn, setScanOn] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanNote, setScanNote] = useState<{
@@ -204,8 +227,7 @@ export function FileManager({ site, path, onPath }: Props) {
   useEffect(() => {
     setSelected(new Set());
     setDialog(null);
-    setEditing(null);
-    setViewing(null);
+    setOpened(null);
     setDone("");
     void load();
   }, [load]);
@@ -901,51 +923,51 @@ export function FileManager({ site, path, onPath }: Props) {
             </p>
           )}
         </div>
-        {editing && (
-          <Suspense
-            fallback={<p aria-busy="true">{t("files.loadingEditor")}</p>}
-          >
-            <EditorDialog
-              site={site.name}
-              path={joinPath(path, editing.name)}
-              entry={editing}
-              onClose={() => {
-                setEditing(null);
-                void load();
-              }}
-              onSaved={() => setDone(t("files.saved", { name: editing.name }))}
-              onImage={() => {
-                setViewing(editing);
-                setEditing(null);
-              }}
-              onPreview={
-                viewable(editing)
-                  ? () => {
-                      setViewing(editing);
-                      setEditing(null);
-                    }
-                  : undefined
-              }
-            />
-          </Suspense>
-        )}
-        {viewing && (
-          <Suspense fallback={<p aria-busy="true">{t("files.loading")}</p>}>
-            <PreviewDialog
-              site={site.name}
-              path={joinPath(path, viewing.name)}
-              entry={viewing}
-              onClose={() => setViewing(null)}
-              onEdit={
-                editable(viewing)
-                  ? () => {
-                      setEditing(viewing);
-                      setViewing(null);
-                    }
-                  : undefined
-              }
-            />
-          </Suspense>
+        {opened && (
+          <FileDialog>
+            {opened.mode === "view" ? (
+              <PreviewDialog
+                key={"view:" + opened.entry.name}
+                site={site.name}
+                path={joinPath(path, opened.entry.name)}
+                entry={opened.entry}
+                initial={opened.bytes}
+                onClose={() => setOpened(null)}
+                onEdit={
+                  editable(opened.entry)
+                    ? (bytes) => setOpened({ entry: opened.entry, mode: "edit", bytes })
+                    : undefined
+                }
+              />
+            ) : (
+              <Suspense
+                fallback={
+                  <p className="ui-card-body" aria-busy="true">
+                    {t("files.loadingEditor")}
+                  </p>
+                }
+              >
+                <EditorDialog
+                  key={"edit:" + opened.entry.name}
+                  site={site.name}
+                  path={joinPath(path, opened.entry.name)}
+                  entry={opened.entry}
+                  initial={opened.bytes}
+                  onClose={() => {
+                    setOpened(null);
+                    void load();
+                  }}
+                  onSaved={() => setDone(t("files.saved", { name: opened.entry.name }))}
+                  onImage={(bytes) => setOpened({ entry: opened.entry, mode: "view", bytes })}
+                  onPreview={
+                    viewable(opened.entry)
+                      ? (bytes) => setOpened({ entry: opened.entry, mode: "view", bytes })
+                      : undefined
+                  }
+                />
+              </Suspense>
+            )}
+          </FileDialog>
         )}
       </div>
     </Card>
