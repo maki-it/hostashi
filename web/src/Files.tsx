@@ -918,6 +918,14 @@ export function FileManager({ site, path, onPath }: Props) {
                 setViewing(editing);
                 setEditing(null);
               }}
+              onPreview={
+                viewable(editing)
+                  ? () => {
+                      setViewing(editing);
+                      setEditing(null);
+                    }
+                  : undefined
+              }
             />
           </Suspense>
         )}

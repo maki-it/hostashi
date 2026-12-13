@@ -5,7 +5,7 @@
 // with unsaved changes asks first; leaving the page triggers the browser's
 // own warning. Footer buttons are labelled; icons are for toolbars.
 
-import { ArrowsIn, ArrowsOut, MagnifyingGlass, X } from "@phosphor-icons/react";
+import { ArrowsIn, ArrowsOut, Image as ImageIcon, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -26,6 +26,8 @@ type Props = {
   onSaved: (e: FileEntry) => void;
   /** Called instead of an error when the file turns out to be an image. */
   onImage?: () => void;
+  /** Switches to the image preview; offered for SVG, which is an image too. */
+  onPreview?: (() => void) | undefined;
 };
 
 type Loaded = { text: string; version: string; crlf: boolean; bom: boolean };
@@ -104,7 +106,7 @@ function editorPhrases(t: TFunction): Record<string, string> {
   return Object.fromEntries(Object.entries(phraseKeys).map(([phrase, key]) => [phrase, t(`files.editor.phrases.${key}`)]));
 }
 
-export default function EditorDialog({ site, path, entry, onClose, onSaved, onImage }: Props) {
+export default function EditorDialog({ site, path, entry, onClose, onSaved, onImage, onPreview }: Props) {
   const { t } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -118,6 +120,9 @@ export default function EditorDialog({ site, path, entry, onClose, onSaved, onIm
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [asking, setAsking] = useState(false);
+  // What happens once the question about unsaved changes is answered:
+  // closing, or switching to the preview.
+  const leave = useRef<() => void>(onClose);
   const [saved, setSaved] = useState(false);
   const [full, setFull] = useState(() => readFlag(fullKey));
 
@@ -250,10 +255,12 @@ export default function EditorDialog({ site, path, entry, onClose, onSaved, onIm
 
   const folder = parentPath(path);
 
-  const requestClose = () => {
+  const requestLeave = (then: () => void) => {
+    leave.current = then;
     if (dirty) setAsking(true);
-    else onClose();
+    else then();
   };
+  const requestClose = () => requestLeave(onClose);
 
   return (
     <dialog
@@ -331,14 +338,14 @@ export default function EditorDialog({ site, path, entry, onClose, onSaved, onIm
               disabled={saving}
               onClick={() =>
                 void save().then((ok) => {
-                  if (ok) onClose();
+                  if (ok) leave.current();
                   else setAsking(false);
                 })
               }
             >
               {t("files.editor.saveClose")}
             </Button>
-            <Button variant="danger" onClick={onClose}>
+            <Button variant="danger" onClick={() => leave.current()}>
               {t("files.editor.discard")}
             </Button>
           </div>
@@ -366,6 +373,11 @@ export default function EditorDialog({ site, path, entry, onClose, onSaved, onIm
           {t("files.editor.wrap")}
         </label>
         <div className="ui-row">
+          {onPreview && (
+            <Button icon={<ImageIcon size={16} aria-hidden="true" />} onClick={() => requestLeave(onPreview)}>
+              {t("files.editor.preview")}
+            </Button>
+          )}
           <Button onClick={requestClose}>{t("files.editor.close")}</Button>
           <Button variant="primary" disabled={!dirty || saving} onClick={() => void save()}>
             {saving ? t("files.editor.saving") : t("files.editor.save")}

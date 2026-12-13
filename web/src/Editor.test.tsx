@@ -128,6 +128,28 @@ describe("EditorDialog", () => {
     expect(await screen.findByText(/not UTF-8 text and cannot be edited here/)).toBeInTheDocument();
   });
 
+  it("switches an SVG to the preview, asking first about unsaved changes", async () => {
+    stubFetch("<svg/>\n");
+    const onPreview = vi.fn();
+    const onClose = vi.fn();
+    render(<EditorDialog site="blog" path="logo.svg" entry={{ ...entry, name: "logo.svg" }} onClose={onClose} onSaved={() => undefined} onPreview={onPreview} />);
+
+    await opened("LF");
+    type("<!-- x -->");
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect(onPreview).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole("button", { name: "Discard changes" }));
+    expect(onPreview).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("offers no preview for other files", async () => {
+    stubFetch("<?php\n");
+    render(<EditorDialog site="blog" path="htdocs/index.php" entry={entry} onClose={() => undefined} onSaved={() => undefined} />);
+    await opened("LF");
+    expect(screen.queryByRole("button", { name: "Preview" })).toBeNull();
+  });
+
   it("hands an image without an image name to the preview", async () => {
     stubFetch(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]));
     const onImage = vi.fn();
