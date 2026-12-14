@@ -149,7 +149,19 @@ linters:
             - fmt.Fprintln
             - io.Closer.Close
             - io.Writer.Write
+            # Writes to in-memory buffers never return an error (documented
+            # in bytes and strings); revive 2.16+ names them by type.
+            - bytes.Buffer.Write
+            - bytes.Buffer.WriteByte
+            - bytes.Buffer.WriteRune
+            - bytes.Buffer.WriteString
+            - strings.Builder.Write
+            - strings.Builder.WriteByte
+            - strings.Builder.WriteRune
             - strings.Builder.WriteString
+            # Same as io.Closer.Close above; revive no longer matches it
+            # through the interface. Rows.Err is checked after the loop.
+            - database/sql.Rows.Close
         - name: unreachable-code
         - name: unused-parameter
         - name: var-declaration

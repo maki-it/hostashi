@@ -614,7 +614,7 @@ func run(ctx context.Context, args []string, euid int, stdout, stderr io.Writer)
 		dbPath := fs.String("db", store.DefaultPath, "SQLite database path")
 		publicURL := fs.String("public-url", "", "panel address for the link (default: from "+envFile+")")
 
-		if len(args) == 0 || args[0] != "recover" || fs.Parse(args[1:]) != nil || fs.NArg() != 1 {
+		if len(args) == 0 || args[0] != "recover" || fs.Parse(args[1:]) != nil || fs.NArg() != 1 { //nolint:gosec // G602 false positive: len(args) == 0 is checked first
 			fmt.Fprint(stderr, usage)
 
 			return 2

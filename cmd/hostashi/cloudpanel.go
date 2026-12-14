@@ -28,7 +28,7 @@ import (
 // run as root on the old CloudPanel server, or on a read-only copy of its
 // disk, and only reads.
 func cloudpanelCmd(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 || args[0] != "scan" {
+	if len(args) == 0 || args[0] != "scan" { //nolint:gosec // G602 false positive: len(args) == 0 is checked first
 		fmt.Fprint(stderr, usage)
 
 		return 2
@@ -42,6 +42,7 @@ func cloudpanelCmd(args []string, stdout, stderr io.Writer) int {
 	strict := fs.Bool("strict", true, "refuse config files that are not root-owned or are writable by others")
 	noUsage := fs.Bool("no-usage", false, "do not measure each site's home (reads every directory below it)")
 
+	//nolint:gosec // G602 false positive: args is not empty, checked above
 	if fs.Parse(args[1:]) != nil || fs.NArg() != 0 {
 		return 2
 	}
