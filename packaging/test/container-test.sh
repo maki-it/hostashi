@@ -39,6 +39,12 @@ fail() {
   docker exec "$NAME" journalctl --no-pager -u hostashi-agent -u hostashi -u 'hostashi-dbjob@*' -n 50 >&2 || true
   # nginx says why it did not start only in its own journal.
   docker exec "$NAME" journalctl --no-pager -u nginx -n 20 >&2 || true
+  # The container shares the host network, so a port that nginx cannot
+  # bind may be held by a process outside it; name the listeners on 80
+  # and 443 (sudo shows processes of all users and the container).
+  echo "--- listeners on ports 80 and 443 (host network)" >&2
+  { sudo -n ss -Hltnp '( sport = :80 or sport = :443 )' 2>/dev/null ||
+    ss -Hltnp '( sport = :80 or sport = :443 )'; } >&2 || true
   exit 1
 }
 
