@@ -50,6 +50,8 @@ github.com/go-acme/lego/v5 v5.9.0 h1:lcUQQWIDf5FB5oEJ8bVkJX1hL3QNyrwQh7houyMNyBY
 github.com/go-acme/lego/v5 v5.9.0/go.mod h1:Nz/bDbY88oklGQItSMqQjtd0pRwTPZozGE6WRLDPYAo=
 github.com/go-acme/lego/v5 v5.10.0 h1:gHiAfdLcWlC2c5vFPwm3JbMDDkSN3OXcFoeGVImlMY8=
 github.com/go-acme/lego/v5 v5.10.0/go.mod h1:1UYgeJQ9XE6dnP8v2RDrkA5OgSv3AfWSd137JhfLwUY=
+github.com/go-acme/lego/v5 v5.10.1 h1:1U0uJSvcKLReXsUMh6H25hdY3tb66iYqewMzhy3bTls=
+github.com/go-acme/lego/v5 v5.10.1/go.mod h1:3JVYhD47tO08DByLNfipx4kGx/xYo+d48HEg4sW+MEE=
 github.com/go-git/gcfg v1.5.1-0.20230307220236-3a3c6141e376 h1:+zs/tPmkDkHx3U66DAb0lQFJrpS6731Oaa12ikc+DiI=
 github.com/go-git/gcfg v1.5.1-0.20230307220236-3a3c6141e376/go.mod h1:an3vInlBmSxCcxctByoQdvwPiA7DTK7jaaFDBTtu0ic=
 github.com/go-git/go-billy/v5 v5.9.2 h1:OXFSRyz4g20upsGDJgQG9Bak1l/ZEv8GHVYB52O71sE=
