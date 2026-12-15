@@ -21,7 +21,7 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 
 | Option | Pro | Contra |
 |---|---|---|
-| **A. Server-wide setting for site disk warnings: on/off, warning, critical and email percent; the agent keeps a copy** | One place; Health, CLI, CheckMK, email and meters agree; defaults stay as today; no migration; agent stays stateless | Not per site |
+| **A. Server-wide setting for site disk warnings: on/off, warning, critical and email percent** | One place; Health, CLI, CheckMK, email and meters agree; defaults stay as today; no migration; agent stays stateless | Not per site |
 | B. Like A, plus an override per site and per limit preset | Fine control for single customers | More UI and API; needs a migration |
 | C. Email threshold only, the rest stays fixed | Small change | Health and CheckMK keep warning where Kim does not want it; no off switch |
 | D. Nothing new | No work | Kim's request stays open |
