@@ -2,7 +2,7 @@
 
 import { useRef, type KeyboardEvent } from "react";
 
-export type Tab = { id: string; label: string };
+type Tab = { id: string; label: string };
 
 type TabsProps = {
   /** Accessible name of the tab list, for example the site's name. */

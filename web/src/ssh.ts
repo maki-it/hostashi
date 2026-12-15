@@ -34,7 +34,7 @@ export const hostKeys = () => request<{ keys: SSHHostKey[] }>("GET", "/ssh/host-
 // Mirrors of internal/sshkeys so a form can say what is wrong before a
 // request. The server parses the key itself.
 export const maxSSHKeys = 50;
-export const maxLabelBytes = 64;
+const maxLabelBytes = 64;
 
 const keyTypes = [
   "ssh-ed25519",

@@ -14,7 +14,7 @@ import { Badge, Card, RelTime, Table, type Column, type Tone } from "./ui";
 export const diskWarnPercent = 90;
 
 /** How many sites the card lists; the rest are on the Sites page. */
-export const shownSites = 8;
+const shownSites = 8;
 
 /** diskPercent is how full the site's disk limit is, null without a limit or a measurement. */
 export function diskPercent(s: SiteSummary | undefined): number | null {
@@ -27,7 +27,7 @@ type Row = { site: Site; sum: SiteSummary | undefined };
 const rank: Record<Tone, number> = { err: 0, warn: 1, off: 2, ok: 3 };
 
 /** rowTone is the worst state of a row: what the card sorts first. */
-export function rowTone(r: Row): Tone {
+function rowTone(r: Row): Tone {
   const tones: Tone[] = [];
   const st = siteStatus(r.site);
   if (st.tone === "warn") tones.push("warn");
@@ -42,7 +42,7 @@ export function rowTone(r: Row): Tone {
 }
 
 /** orderRows puts problems first, then the busiest sites. */
-export function orderRows(rows: Row[]): Row[] {
+function orderRows(rows: Row[]): Row[] {
   return [...rows].sort((a, b) => rank[rowTone(a)] - rank[rowTone(b)] || (b.sum?.requests ?? 0) - (a.sum?.requests ?? 0) || a.site.name.localeCompare(b.site.name));
 }
 

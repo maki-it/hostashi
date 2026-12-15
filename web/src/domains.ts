@@ -19,7 +19,7 @@ const partnerOf = (d: string) => (d.startsWith("www.") ? d.slice(4) : "www." + d
 
 // oldNames are the old primary domain and its www partner if the site
 // serves it.
-export function oldNames(site: Site): string[] {
+function oldNames(site: Site): string[] {
   const primary = site.domains[0];
   if (!primary) return [];
   const partner = partnerOf(primary);

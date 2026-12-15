@@ -54,7 +54,7 @@ export type AssertionJSON = {
   response: { authenticatorData: string; clientDataJSON: string; signature: string; userHandle?: string };
 };
 
-export function assertionToJSON(cred: PublicKeyCredential): AssertionJSON {
+function assertionToJSON(cred: PublicKeyCredential): AssertionJSON {
   const r = cred.response as AuthenticatorAssertionResponse;
   const response: AssertionJSON["response"] = {
     authenticatorData: bytesToBase64url(r.authenticatorData),
@@ -119,7 +119,7 @@ export type AttestationJSON = {
   response: { attestationObject: string; clientDataJSON: string; transports?: string[] };
 };
 
-export function attestationToJSON(cred: PublicKeyCredential): AttestationJSON {
+function attestationToJSON(cred: PublicKeyCredential): AttestationJSON {
   const r = cred.response as AuthenticatorAttestationResponse;
   const response: AttestationJSON["response"] = {
     attestationObject: bytesToBase64url(r.attestationObject),

@@ -45,7 +45,7 @@ export const getLogRetention = () => request<LogRetention>("GET", "/settings/log
 export const setLogRetention = (days: number) => request<LogRetention>("PUT", "/settings/logs", { days });
 
 // The most lines the view keeps; older ones drop off the top.
-export const maxShownLines = 2000;
+const maxShownLines = 2000;
 
 // appendLines adds new lines and keeps the last maxShownLines.
 export function appendLines(old: string[], add: string[], max = maxShownLines): string[] {

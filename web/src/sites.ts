@@ -96,7 +96,7 @@ export type Site = {
 };
 
 /** A domain change that waits for a certificate for its names (ADR-0068). */
-export type PendingDomains = {
+type PendingDomains = {
   domains: string[];
   redirectDomains: string[];
   requestedAt: string;

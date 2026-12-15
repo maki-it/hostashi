@@ -114,7 +114,7 @@ export const inputOf = (j: CronJob): CronInput => ({
 // Mirrors of internal/cron so a form can say what is wrong before a
 // request. The server checks again.
 export const maxCronJobs = 50;
-export const maxCommandBytes = 4096;
+const maxCommandBytes = 4096;
 export const defaultTimeoutMin = 60;
 export const maxTimeoutMin = 24 * 60;
 export const defaultNice = 10;

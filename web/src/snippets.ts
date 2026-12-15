@@ -23,7 +23,7 @@ export type DraftItem = {
 export type SnippetDraft = { server: string; root: string; items: DraftItem[] };
 
 // maxSnippetBytes mirrors agentapi.MaxSnippetBytes; the server checks again.
-export const maxSnippetBytes = 64 * 1024;
+const maxSnippetBytes = 64 * 1024;
 
 const snippetsPath = (site: string) => "/sites/" + encodeURIComponent(site) + "/snippets";
 

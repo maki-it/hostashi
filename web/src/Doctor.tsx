@@ -34,7 +34,7 @@ export type SiteChecks = { site: string; status: DoctorStatus; checks: DoctorChe
 const byStatus = (a: DoctorCheck, b: DoctorCheck) => rank[a.status] - rank[b.status] || compare(checkTitle(a.id), checkTitle(b.id));
 
 /** groupSites puts the site checks together per site. */
-export function groupSites(checks: readonly DoctorCheck[]): SiteChecks[] {
+function groupSites(checks: readonly DoctorCheck[]): SiteChecks[] {
   const bySite = new Map<string, DoctorCheck[]>();
   for (const c of checks) {
     if (!c.site) continue;

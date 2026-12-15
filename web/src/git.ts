@@ -91,7 +91,7 @@ export const rollback = (site: string, id: number) => request<Deploy>("POST", ba
 export const deployLog = (site: string, id: number) => request<DeployLog>("GET", base(site) + "/deploys/" + String(id) + "/log");
 
 /** The site types that deploy from Git: those whose files Hostashi serves or runs. */
-export const gitSiteTypes = ["static", "php", "node", "app", "python"];
+const gitSiteTypes = ["static", "php", "node", "app", "python"];
 
 export const canDeploy = (s: Site) => s.account !== false && gitSiteTypes.includes(siteType(s));
 
@@ -121,8 +121,8 @@ export const isSSHURL = (url: string) => /^ssh:\/\//i.test(url.trim()) || /^[^/@
 
 // Mirrors of internal/agentapi so a form can say what is wrong before a
 // request; the server checks again.
-export const maxShared = 32;
-export const maxCommands = 20;
+const maxShared = 32;
+const maxCommands = 20;
 export const minKeep = 2;
 export const maxKeep = 20;
 export const maxBuildMinutes = 60;

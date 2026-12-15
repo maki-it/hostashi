@@ -98,7 +98,7 @@ function strip(l: Limits): Limits {
   return rest;
 }
 
-export const KiB = 1024;
+const KiB = 1024;
 export const MiB = 1024 * KiB;
 export const GiB = 1024 * MiB;
 
@@ -178,14 +178,14 @@ function whole(s: string, what: string, min: number, max: number): number | stri
 // formatCores shows a CPU quota in percent of one core as cores: 150 is
 // "1.5", 0 is "0". It is what a form field holds, so it stays in the
 // number format the field reads; displayCores is for text.
-export const formatCores = (percent: number) => String(Math.round(percent) / 100);
+const formatCores = (percent: number) => String(Math.round(percent) / 100);
 
 /** displayCores shows a CPU quota as cores in the panel's language: "1,5" in German. */
 export const displayCores = (percent: number) => formatNumber(Math.round(percent) / 100, { maximumFractionDigits: 2 });
 
 // coresToPercent reads a number of cores with up to two decimals and turns
 // it into percent of one core, or returns the problem.
-export function coresToPercent(s: string): number | string {
+function coresToPercent(s: string): number | string {
   const t = s.trim().replace(",", ".");
   if (!/^[0-9]+(\.[0-9]{1,2})?$/.test(t)) return i18n.t("limits.problems.coresFormat");
   const v = Math.round(Number(t) * 100);

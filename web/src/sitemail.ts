@@ -6,7 +6,7 @@
 import { ApiError, request } from "./api";
 import i18n from "./i18n";
 
-export type SiteMailEngine = {
+type SiteMailEngine = {
   /** off, installing, removing, on or failed; empty when unknown. */
   state: string;
   firewall: boolean;
@@ -14,7 +14,7 @@ export type SiteMailEngine = {
   error?: string;
 };
 
-export type DKIMRecord = { name: string; value: string };
+type DKIMRecord = { name: string; value: string };
 
 export type SenderDomain = {
   domain: string;

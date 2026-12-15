@@ -10,10 +10,10 @@ import { request } from "./api";
  * The last backup run's result for one site. It carries no error text: that
  * can name the backup target, which only admins see.
  */
-export type SiteBackupSummary = { at: string; ok: boolean };
+type SiteBackupSummary = { at: string; ok: boolean };
 
 /** The newest deploy run of a site (ADR-0062). */
-export type SiteDeploySummary = { number: number; state: string; at: string };
+type SiteDeploySummary = { number: number; state: string; at: string };
 
 export type SiteSummary = {
   site: string;

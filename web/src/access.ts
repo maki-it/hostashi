@@ -7,7 +7,7 @@ import { ApiError, request } from "./api";
 import i18n from "./i18n";
 import { splitRanges } from "./realip";
 
-export type IPMode = "" | "allow" | "deny";
+type IPMode = "" | "allow" | "deny";
 
 export type AccessSettings = {
   ipMode: IPMode;
@@ -70,7 +70,7 @@ export function toAccessForm(a: AccessSettings): AccessForm {
 }
 
 // splitPaths takes one path per line or separated by spaces or commas.
-export function splitPaths(text: string): string[] {
+function splitPaths(text: string): string[] {
   return text
     .split(/[\s,]+/)
     .map((s) => s.trim())

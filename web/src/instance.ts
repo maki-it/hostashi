@@ -27,7 +27,7 @@ export type InstanceSource = {
   ready: boolean;
 };
 
-export type ImportJob = {
+type ImportJob = {
   state: "queued" | "running" | "done" | "failed";
   step?: string;
   error?: string;
@@ -40,7 +40,7 @@ export type ImportJob = {
   backup?: boolean;
 };
 
-export type ManifestSite = { name: string; type: string; php?: string; pool: string; home?: string };
+type ManifestSite = { name: string; type: string; php?: string; pool: string; home?: string };
 
 export type Manifest = {
   version: string;
@@ -52,9 +52,9 @@ export type Manifest = {
 
 export type Problem = { code: string; detail?: string };
 
-export type RunProgress = { step: string; running: boolean; done: number; total: number; site?: string };
+type RunProgress = { step: string; running: boolean; done: number; total: number; site?: string };
 
-export type FinalStatus = { total: number; synced: Record<string, string>; pending: string[] };
+type FinalStatus = { total: number; synced: Record<string, string>; pending: string[] };
 
 /** The new server's state of the migration; empty state before a start. */
 export type ImportStatus = {
@@ -78,7 +78,6 @@ export const finishMigration = () => request<Grant>("POST", `${base}/finish`);
 export const getInstanceSource = () => request<InstanceSource>("GET", `${base}/source`);
 export const setInstanceSource = (host: string, port: number) => request<InstanceSource>("PUT", `${base}/source`, { host, port });
 export const setInstanceHostKey = (key: string) => request<InstanceSource>("PUT", `${base}/source/hostkey`, { key });
-export const deleteInstanceSource = () => request<InstanceSource>("DELETE", `${base}/source`);
 
 export const getInstanceImport = () => request<ImportStatus>("GET", `${base}/import`);
 export const startInstanceImport = () => request<ImportStatus>("POST", `${base}/import`);

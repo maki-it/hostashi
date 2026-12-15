@@ -141,7 +141,7 @@ export const LOCAL_SERVER = "localhost";
 
 // DBServer is a database server the panel creates databases on (ADR-0041).
 // adminUser, clientHost and lastError are only sent to administrators.
-export type TLSMode = "socket" | "verify" | "verify-ca" | "none";
+type TLSMode = "socket" | "verify" | "verify-ca" | "none";
 
 export type DBServer = {
   name: string;

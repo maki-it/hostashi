@@ -44,7 +44,7 @@ const typeLabel: Record<string, string> = {
 
 /** toImage returns a blob: address of a file's bytes with the type found
  *  in them, or explains why they cannot be shown. */
-export function toImage(bytes: FileBytes): Loaded {
+function toImage(bytes: FileBytes): Loaded {
   const { buf } = bytes;
   if (buf.length > maxPreviewBytes) throw new ApiError(413, "files_preview_large", "larger than the preview limit");
   const type = sniffImage(buf);

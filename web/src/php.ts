@@ -7,7 +7,7 @@ import { formatDate } from "./format";
 import i18n from "./i18n";
 import type { PHPVersions } from "./sites";
 
-export type PHPInstallState = "idle" | "running" | "succeeded" | "failed";
+type PHPInstallState = "idle" | "running" | "succeeded" | "failed";
 
 export type PHPInstall = {
   version?: string;

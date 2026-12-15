@@ -6,7 +6,7 @@
 import { ApiError, request } from "./api";
 import i18n from "./i18n";
 
-export type PermissionsSkip = { path: string; reason: string };
+type PermissionsSkip = { path: string; reason: string };
 
 export type PermissionsReset = {
   checked: number;

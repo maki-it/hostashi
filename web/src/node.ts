@@ -86,7 +86,7 @@ export function programProblem(program: string): string {
 
 /** The most arguments of a program, and the longest one in bytes (agentapi). */
 export const maxArgs = 16;
-export const maxArgBytes = 256;
+const maxArgBytes = 256;
 
 /** parseArgs takes one argument per line; empty lines are left out. */
 export const parseArgs = (text: string): string[] => text.split("\n").map((l) => l.replace(/\r$/, "")).filter((l) => l !== "");
@@ -165,9 +165,9 @@ export const setAppEnv = (name: string, variables: EnvVar[]) =>
 
 const envNameRe = /^[A-Z_][A-Z0-9_]{0,63}$/;
 /** Names Hostashi sets for every app (agentapi.reservedAppEnv). */
-export const reservedEnv = ["HOST", "PORT", "HOME", "USER", "LOGNAME", "PATH"];
-export const maxEnv = 100;
-export const maxEnvValue = 4096;
+const reservedEnv = ["HOST", "PORT", "HOME", "USER", "LOGNAME", "PATH"];
+const maxEnv = 100;
+const maxEnvValue = 4096;
 
 /** formatEnv writes variables as the NAME=value lines the editor shows. */
 export const formatEnv = (vars: EnvVar[]) => vars.map((v) => v.name + "=" + v.value).join("\n");

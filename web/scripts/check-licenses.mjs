@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // Keep in sync with ALLOWED in .github/workflows/licenses.yml (Go).
-export const ALLOWED = new Set([
+const ALLOWED = new Set([
   "0BSD",
   "Apache-2.0",
   "BSD-2-Clause",
@@ -25,7 +25,7 @@ export const ALLOWED = new Set([
 // Licenses allowed only for packages under a given scope. Fonts under the
 // SIL Open Font License may be bundled with AGPL software (ADR-0037); the
 // license is not accepted for code.
-export const ALLOWED_FOR_SCOPE = new Map([["@fontsource/", new Set(["OFL-1.1"])]]);
+const ALLOWED_FOR_SCOPE = new Map([["@fontsource/", new Set(["OFL-1.1"])]]);
 
 // allowedFor reports whether the license of the named package is allowed,
 // either generally or for the package's scope.

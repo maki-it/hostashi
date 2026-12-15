@@ -6,10 +6,10 @@ import { useTranslation } from "react-i18next";
 import { Badge, Button, Field, IconButton } from "./ui";
 
 /** searchFrom is the number of sites from which the picker offers a search and the bulk buttons. */
-export const searchFrom = 8;
+const searchFrom = 8;
 
 /** matchSites returns the sites whose name contains the query, ignoring case and spaces around it. */
-export function matchSites(sites: readonly string[], query: string): string[] {
+function matchSites(sites: readonly string[], query: string): string[] {
   const q = query.trim().toLowerCase();
   return q === "" ? [...sites] : sites.filter((s) => s.toLowerCase().includes(q));
 }

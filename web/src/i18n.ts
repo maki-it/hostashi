@@ -61,7 +61,7 @@ function browserLanguages(): readonly string[] {
 const pickedKey = "hostashi.language";
 
 /** pickedLanguage is the language picked on the login page in this browser. */
-export function pickedLanguage(): Lang | null {
+function pickedLanguage(): Lang | null {
   try {
     const v = localStorage.getItem(pickedKey) ?? "";
     return isLang(v) ? v : null;

@@ -19,7 +19,7 @@ export function wwwExample(site: Site): { bare: string; www: string } {
 }
 
 // wwwMessage says what a saved mode does.
-export function wwwMessage(mode: WWWMode): string {
+function wwwMessage(mode: WWWMode): string {
   switch (mode) {
     case "to-www":
       return i18n.t("siteDomains.www.saved.toWWW");

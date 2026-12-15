@@ -9,7 +9,7 @@ import type { FileBytes } from "./FileDialog";
 import { formatCount, formatNumber } from "./format";
 import i18n, { areaErrorText } from "./i18n";
 
-export type FileType = "file" | "dir" | "symlink" | "other";
+type FileType = "file" | "dir" | "symlink" | "other";
 
 /** Where a symlink leads. Only a target inside the home can be opened; the
  *  helper resolves it beneath the home and never follows a link outside. */
@@ -215,7 +215,7 @@ export function zipUrl(site: string, paths: string[]): string {
 }
 
 /** The chunk size of uploads (files.MaxChunk). */
-export const chunkSize = 8 << 20;
+const chunkSize = 8 << 20;
 
 type Upload = { id: string; received: number; done: boolean };
 

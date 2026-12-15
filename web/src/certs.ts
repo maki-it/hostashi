@@ -9,7 +9,7 @@ import i18n from "./i18n";
 
 export type CertSource = "letsencrypt" | "custom";
 
-export type CertDetails = {
+type CertDetails = {
   domains: string[];
   issuer: string;
   notBefore: string | null;
@@ -24,8 +24,8 @@ export type CertUpload = { certificate: string; chain: string; key: string; allo
 
 // Limits of the server (internal/agentapi): certificate and chain together,
 // and the key.
-export const maxChainBytes = 32 << 10;
-export const maxKeyBytes = 16 << 10;
+const maxChainBytes = 32 << 10;
+const maxKeyBytes = 16 << 10;
 
 // The certificate routes of a site, a parked domain or the panel address.
 export const siteCertBase = (name: string) => "/sites/" + encodeURIComponent(name) + "/tls";

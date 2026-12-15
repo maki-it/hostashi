@@ -24,7 +24,7 @@ import { siteType, type Site } from "./sites";
 import { Button, Card, Field, Notice } from "./ui";
 
 // How often the view asks for new lines while it follows a log.
-export const followInterval = 2000;
+const followInterval = 2000;
 
 const tailChoices = [100, 200, 500, 1000];
 

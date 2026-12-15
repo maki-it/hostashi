@@ -36,7 +36,7 @@ type RebootState = { phase: "idle" } | { phase: "going-down" | "starting" } | { 
 
 export type SystemTab = "server" | "panel" | "logs";
 
-export function systemTab(query?: URLSearchParams): SystemTab {
+function systemTab(query?: URLSearchParams): SystemTab {
   const tab = query?.get("tab");
   return tab === "panel" || tab === "logs" ? tab : "server";
 }

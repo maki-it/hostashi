@@ -5,7 +5,7 @@
 
 import { ApiError, request } from "./api";
 
-export type MovePhase =
+type MovePhase =
   | "copying"
   | "stopping"
   | "syncing"
@@ -19,7 +19,7 @@ export type MovePhase =
   | "failed"
   | "canceled";
 
-export type MovePass = {
+type MovePass = {
   /** The final pass, which runs on the stopped site. */
   final: boolean;
   dirs: number;

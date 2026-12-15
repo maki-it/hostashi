@@ -10,7 +10,7 @@
 // and may end in ?key=value pairs for a table's sort and filter, which
 // pages read with route.query.
 
-export const pages = [
+const pages = [
   "home",
   "sites",
   "databases",
@@ -38,7 +38,7 @@ export const pages = [
 
 export type Page = (typeof pages)[number];
 
-export const siteTabs = ["overview", "domains", "access", "web", "files", "git", "malware", "php", "mail", "cache", "wordpress", "databases", "cron", "ssh", "limits", "usage", "logs", "nginx", "backups", "https", "headers", "realip", "hardening", "services"] as const;
+const siteTabs = ["overview", "domains", "access", "web", "files", "git", "malware", "php", "mail", "cache", "wordpress", "databases", "cron", "ssh", "limits", "usage", "logs", "nginx", "backups", "https", "headers", "realip", "hardening", "services"] as const;
 
 export type SiteTab = (typeof siteTabs)[number];
 

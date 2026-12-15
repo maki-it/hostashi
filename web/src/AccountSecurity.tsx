@@ -11,7 +11,7 @@ import { Button, Card, Field, IconButton, Notice, RelTime } from "./ui";
 import { passkeysSupported } from "./webauthn";
 
 // securityMessage explains the errors of the account security forms.
-export function securityMessage(err: unknown): string {
+function securityMessage(err: unknown): string {
   if (err instanceof ApiError) {
     const key = `account.security.errors.${err.code}`;
     if (i18n.exists(key)) return (i18n.t as (k: string) => string)(key);

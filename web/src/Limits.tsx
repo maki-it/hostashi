@@ -66,7 +66,7 @@ const Unlimited = () => {
 
 // LimitFacts lists limits; an unlimited one is marked, so it is never
 // mistaken for a small number.
-export function LimitFacts({ limits, label }: { limits: Limits; label: string }) {
+function LimitFacts({ limits, label }: { limits: Limits; label: string }) {
   const { t } = useTranslation();
   return (
     <dl className="ui-facts" aria-label={label}>

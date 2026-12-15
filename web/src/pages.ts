@@ -26,8 +26,8 @@ export type StatusPage = {
   updatedAt: string | null;
 };
 
-export const maxPageBytes = 2 << 20;
-export const maxAllowIps = 20;
+const maxPageBytes = 2 << 20;
+const maxAllowIps = 20;
 
 const pagePath = (id: string) => "/status-pages/" + encodeURIComponent(id);
 
@@ -51,7 +51,7 @@ export function updatePage(id: string, change: { name?: string; kind?: PageKind;
 }
 
 /** previewLink returns a short-lived, sandboxed link that shows the page. */
-export const previewLink = (id: string) => request<{ url: string; expires: string }>("POST", pagePath(id) + "/preview");
+const previewLink = (id: string) => request<{ url: string; expires: string }>("POST", pagePath(id) + "/preview");
 
 /**
  * openPreview opens the page in a new tab. The tab opens at once, before
@@ -75,7 +75,7 @@ export async function openPreview(id: string, open: typeof window.open = window.
 /** setDefaultPage makes the page the default of its kind; a built-in page drops the own default. */
 export const setDefaultPage = (id: string) => request<StatusPage>("PUT", pagePath(id) + "/default");
 
-export const builtinPageId = (kind: PageKind) => (kind === "parking" ? "builtin-parking" : "builtin-maintenance");
+const builtinPageId = (kind: PageKind) => (kind === "parking" ? "builtin-parking" : "builtin-maintenance");
 
 /** defaultPageId is the id of the default page of kind among pages, else the built-in page. */
 export const defaultPageId = (pages: StatusPage[], kind: PageKind) => pages.find((p) => p.kind === kind && p.default)?.id ?? builtinPageId(kind);

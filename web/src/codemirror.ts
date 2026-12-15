@@ -145,7 +145,7 @@ export type EditorOptions = {
 };
 
 /** styleNonce is the nonce the panel gives index.html for injected styles. */
-export function styleNonce(): string {
+function styleNonce(): string {
   return document.querySelector<HTMLMetaElement>('meta[name="hostashi-style-nonce"]')?.content ?? "";
 }
 

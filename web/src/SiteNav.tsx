@@ -41,7 +41,7 @@ export const siteGroups: readonly SiteGroup[] = [
 ];
 
 /** visibleGroups keeps the tabs that pass shown, and the groups left with one. */
-export function visibleGroups(shown: (tab: SiteTab) => boolean): SiteGroup[] {
+function visibleGroups(shown: (tab: SiteTab) => boolean): SiteGroup[] {
   return siteGroups.map((g) => ({ id: g.id, label: g.label, tabs: g.tabs.filter((t) => shown(t.id)) })).filter((g) => g.tabs.length > 0);
 }
 
@@ -77,7 +77,7 @@ export function groupsForSite(site: Site, wordpress = false, admin = false): Sit
 }
 
 /** groupOf returns the group that holds a tab. */
-export function groupOf(groups: readonly SiteGroup[], tab: SiteTab): SiteGroup | undefined {
+function groupOf(groups: readonly SiteGroup[], tab: SiteTab): SiteGroup | undefined {
   return groups.find((g) => g.tabs.some((t) => t.id === tab));
 }
 

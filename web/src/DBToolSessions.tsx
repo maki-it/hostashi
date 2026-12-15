@@ -7,7 +7,7 @@ import { endToolSession, extendToolSession, listToolSessions, toolMessage, type 
 import { Badge, Button, Card, exactTime, IconButton, Notice, RelTime, RowActions } from "./ui";
 
 // minutesLeft is the rounded-up time until an ISO date, never below 0.
-export const minutesLeft = (iso: string, now = Date.now()) => Math.max(0, Math.ceil((Date.parse(iso) - now) / 60000));
+const minutesLeft = (iso: string, now = Date.now()) => Math.max(0, Math.ceil((Date.parse(iso) - now) / 60000));
 
 // ToolSessions lists the Adminer sessions open on one database (ADR-0038
 // addendum 1). Extending moves the end 30 minutes later; ending drops the

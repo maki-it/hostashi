@@ -34,7 +34,7 @@ type GroupID = keyof Catalog["shell"]["nav"]["groups"];
  * catalog (ADR-0071). also: more pages the entry stands for, such as the
  * tabs of Runtimes.
  */
-export type NavItem = { page: NavPage; icon: Icon; roles: readonly string[]; also?: readonly Page[] };
+type NavItem = { page: NavPage; icon: Icon; roles: readonly string[]; also?: readonly Page[] };
 /** A group of the sidebar; id null is the top without a heading. */
 export type NavGroup = { id: GroupID | null; items: readonly NavItem[] };
 

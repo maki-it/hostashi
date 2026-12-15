@@ -40,7 +40,7 @@ const scopeGroups: { id: GroupID; areas: string[] }[] = [
 ];
 
 /** mcpScope lets an AI assistant use a token (ADR-0073). It is never ticked by a shortcut except the AI preset. */
-export const mcpScope = "mcp:use";
+const mcpScope = "mcp:use";
 
 /** aiReadOnly is the preset for an AI assistant: the MCP scope and every reading scope. */
 export const aiReadOnly = (s: Scope) => s.name === mcpScope || s.name.endsWith(":read");

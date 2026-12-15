@@ -19,7 +19,7 @@ export type SearchItem = { group: "sites" | "parked" | "sections" | "pages"; lab
 const perGroup = 6;
 
 /** seesParked tells whether a role has the parked domains page (ADR-0048, ADR-0088). */
-export const seesParked = (role: string): boolean => navFor(role).some((g) => g.items.some((i) => i.page === "parked"));
+const seesParked = (role: string): boolean => navFor(role).some((g) => g.items.some((i) => i.page === "parked"));
 
 /**
  * searchItems builds what the search can find for a role, its sites and its

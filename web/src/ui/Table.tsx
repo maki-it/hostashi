@@ -4,7 +4,7 @@ import { CaretDown, CaretUp, CaretUpDown } from "@phosphor-icons/react";
 import { Fragment, type ReactNode } from "react";
 import { compare } from "../format";
 
-export type SortDir = "asc" | "desc";
+type SortDir = "asc" | "desc";
 export type Sort = { key: string; dir: SortDir };
 
 export type Column<T> = {

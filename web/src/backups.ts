@@ -41,7 +41,7 @@ export type Settings = {
 // The intervals the agent accepts (ADR-0008, amendment 2026-11-25).
 export const intervals = [1, 2, 3, 4, 6, 8, 12, 24];
 
-export type ItemResult = {
+type ItemResult = {
   kind: string;
   site?: string;
   database?: string;
@@ -55,7 +55,7 @@ export type ItemResult = {
   at?: string;
 };
 
-export type Status = {
+type Status = {
   running: boolean;
   started?: string;
   finished?: string;
@@ -98,7 +98,7 @@ export type BackupInfo = {
 export const exclusionOf = (info: BackupInfo | null | undefined, site: string) => info?.excluded?.find((x) => x.site === site);
 
 /** The result of a connection test (ADR-0081, recommendation 6). */
-export type TestResult = "ready" | "empty" | "auth" | "notFound" | "tls" | "network" | "wrongPassword" | "hostKey" | "error";
+type TestResult = "ready" | "empty" | "auth" | "notFound" | "tls" | "network" | "wrongPassword" | "hostKey" | "error";
 
 export type BackupTest = {
   running: boolean;
@@ -181,7 +181,7 @@ export const siteSnapshots = async (site: string) =>
  * SiteBackupState is what everyone with a site may know about its backups
  * (ADR-0008 addendum 1): no error text, which can name the backup target.
  */
-export type SiteBackupState = {
+type SiteBackupState = {
   ready: boolean;
   running: boolean;
   overdue: boolean;

@@ -9,7 +9,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { backupMessage, getTest, poll, startTest, type BackupTest, type S3Target, type Target } from "./backups";
 import { Button, Field, Notice, type NoticeTone } from "./ui";
 
-export const presets = ["aws", "hetzner", "backblaze", "wasabi", "r2", "selfHosted", "other"] as const;
+const presets = ["aws", "hetzner", "backblaze", "wasabi", "r2", "selfHosted", "other"] as const;
 export type Preset = (typeof presets)[number];
 
 type PresetValues = { endpoint: string; region: string; bucketLookup: "auto" | "path"; placeholder: string };

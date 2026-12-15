@@ -5,7 +5,7 @@
 import { ApiError, request } from "./api";
 import i18n from "./i18n";
 
-export type WordPressState = "none" | "running" | "succeeded" | "failed";
+type WordPressState = "none" | "running" | "succeeded" | "failed";
 
 export type WordPressStatus = {
   state: WordPressState;
@@ -152,7 +152,7 @@ export type WPItem = {
   autoUpdate?: boolean;
 };
 
-export type WPOverview = {
+type WPOverview = {
   version: string;
   coreUpdate?: string;
   plugins: WPItem[];
@@ -161,7 +161,7 @@ export type WPOverview = {
 };
 
 // What an update did to one item; core is named "wordpress".
-export type WPUpdateItem = {
+type WPUpdateItem = {
   kind: "core" | "plugin" | "theme";
   name: string;
   oldVersion?: string;
@@ -169,7 +169,7 @@ export type WPUpdateItem = {
   error?: string;
 };
 
-export type WPUpdateResult = {
+type WPUpdateResult = {
   // The dump written before the update.
   dump: string;
   items: WPUpdateItem[];

@@ -102,7 +102,7 @@ function highest(series: readonly Series[], i: number): number | null {
 }
 
 /** SNAP is how close, in pixels, the pointer has to be to a spike to show it. */
-export const SNAP = 8;
+const SNAP = 8;
 
 /**
  * snap picks the point the tooltip shows for the pointer at point i: the

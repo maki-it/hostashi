@@ -26,9 +26,9 @@ export type CloneStart = {
   access?: { user: string; password: string };
 };
 
-export type CloneDatabase = { source: string; target: string; done: boolean };
+type CloneDatabase = { source: string; target: string; done: boolean };
 
-export type CloneFiles = {
+type CloneFiles = {
   dirs: number;
   files: number;
   links: number;

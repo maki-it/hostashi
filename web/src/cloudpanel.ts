@@ -7,8 +7,8 @@ import { ApiError, RawJSON, request } from "./api";
 import { nameProblem } from "./databases";
 import i18n, { apiErrorText, areaErrorText } from "./i18n";
 
-export type PlanAction = "import" | "review" | "skip";
-export type PlanReason = { code: string; msg: string };
+type PlanAction = "import" | "review" | "skip";
+type PlanReason = { code: string; msg: string };
 
 export type PlanSite = {
   name: string;
@@ -40,7 +40,7 @@ export type PlanSite = {
   source: string;
 };
 
-export type PlanDatabase = { name: string; source: string };
+type PlanDatabase = { name: string; source: string };
 
 export type Plan = {
   sites: PlanSite[];
@@ -234,7 +234,7 @@ export const getImport = (id: string) =>
 // DNS cut-over of an imported site (ADR-0031): the person points the
 // domains at this server; the panel checks them every minute and turns
 // HTTPS on once all of them resolve only here.
-export type CutoverState = "waiting" | "switched" | "failed" | "canceled";
+type CutoverState = "waiting" | "switched" | "failed" | "canceled";
 export type DomainAnswer = {
   domain: string;
   addrs: string[];
@@ -467,7 +467,7 @@ export function migrationMessage(err: unknown): string {
 
 // Finishing an import: remove what the import left in the site's home.
 
-export type LeftoverKind = "import" | "dumps" | "webroot" | "wpconfig";
+type LeftoverKind = "import" | "dumps" | "webroot" | "wpconfig";
 export type Leftover = {
   path: string;
   kind: LeftoverKind;

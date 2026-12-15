@@ -18,7 +18,7 @@ export type WebHardening = {
 
 // AICrawlers is what nginx does with known AI crawlers (ADR-0095): "" lets
 // them through like everyone, "limit" slows them down, "block" refuses them.
-export type AICrawlers = "" | "limit" | "block";
+type AICrawlers = "" | "limit" | "block";
 
 export type Profile = {
   name: string;
@@ -169,7 +169,7 @@ export const importProfile = (yaml: string) => request<Profile>("POST", "/profil
 export const exportUrl = (name: string) => "/api/v1" + ownPath(name) + "/yaml";
 
 // Limits of an own profile, as the server checks them.
-export const maxNameLength = 40;
+const maxNameLength = 40;
 const nameRe = /^[a-z][a-z0-9-]*$/;
 
 /** profileNameProblem checks a new name; the names in taken exist. */

@@ -50,7 +50,7 @@ function shown(r: ServiceRow, a: ServiceAction): boolean {
 type Pending = { row: ServiceRow; action: ServiceAction };
 
 /** problem: the service failed or systemd restarted it today. */
-export const problem = (r: ServiceRow) => stateWord(r).tone === "err" || r.restarts24h > 0;
+const problem = (r: ServiceRow) => stateWord(r).tone === "err" || r.restarts24h > 0;
 
 type Group = "all" | "server" | "sites" | "problems";
 

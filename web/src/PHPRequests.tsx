@@ -11,7 +11,7 @@ import { getSitePHPRequests, phpRequestWindows, type PHPRequest, type PHPRequest
 export const requestsEvery = 60_000;
 
 /** nearLimit is the share of memory_limit from which a request is marked. */
-export const nearLimit = 0.8;
+const nearLimit = 0.8;
 
 /** duration writes microseconds as ms below a second, else as s. */
 export function duration(micros: number): string {

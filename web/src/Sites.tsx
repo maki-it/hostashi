@@ -181,7 +181,7 @@ function useBackupStatus(admin: boolean): BackupView | null {
 
 // summaryBackup is backupOf for the summary of a site that is not the
 // administrator's view: the site's own result in the last run.
-export function summaryBackup(x: SiteSummary | undefined): BackupCell {
+function summaryBackup(x: SiteSummary | undefined): BackupCell {
   if (!x) return { word: "", at: 0 };
   if (x.backupExcluded) return { word: i18n.t("sites.list.backupExcluded"), at: 0 };
   if (!x.backup) return { word: "", at: 0 };
@@ -224,7 +224,7 @@ function matches(s: Site, q: string, state: string, m: SiteMarks | undefined, di
 
 // siteIssues lists what needs a look on a site: maintenance and a
 // certificate that is missing or failed. Errors sort first.
-export function siteIssues(s: Site): { word: string; tone: "ok" | "warn" | "err" | "off" }[] {
+function siteIssues(s: Site): { word: string; tone: "ok" | "warn" | "err" | "off" }[] {
   const out: { word: string; tone: "ok" | "warn" | "err" | "off" }[] = [];
   const st = siteStatus(s);
   if (st.key === "maintenance") out.push({ word: st.word, tone: st.tone });

@@ -24,7 +24,7 @@ export function ownTarget(site: Site): string {
 }
 
 // proxyExample is a WebSocket path with a long timeout to the own target.
-export const proxyExample = (target: string) => `location /ws/ {\n    proxy_pass ${target};\n    proxy_read_timeout 1h;\n}\n`;
+const proxyExample = (target: string) => `location /ws/ {\n    proxy_pass ${target};\n    proxy_read_timeout 1h;\n}\n`;
 
 // SnippetSettings shows the custom nginx snippets of a site and edits them.
 // They load with the tab, so anyone who may read the site sees them without

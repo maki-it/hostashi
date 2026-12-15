@@ -6,7 +6,7 @@
 // short sentence and keep the raw text one click away.
 
 /** The kinds of failure the panel can name; "other" for the rest. */
-export type CertProblemKind =
+type CertProblemKind =
   | "elsewhere"
   | "notFound"
   | "dns"

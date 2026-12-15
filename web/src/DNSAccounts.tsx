@@ -22,7 +22,7 @@ import i18n from "./i18n";
 import { formatHash } from "./routes";
 import { Badge, Button, Card, Field, IconButton, Notice, PageHead, RelTime, RowActions, Table, type Column, type Tone } from "./ui";
 
-export const dnsHref = (q: Record<string, string> = {}) => formatHash({ page: "dns", query: new URLSearchParams(q) });
+const dnsHref = (q: Record<string, string> = {}) => formatHash({ page: "dns", query: new URLSearchParams(q) });
 
 const stateTone: Record<DNSAccount["state"], Tone> = { ok: "ok", error: "err", unchecked: "off" };
 

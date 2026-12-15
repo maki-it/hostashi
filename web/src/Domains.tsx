@@ -52,7 +52,7 @@ function useAct(onChange: () => Promise<void>) {
 }
 
 // savedMessage says what a saved domain change does now.
-export function savedMessage(s: Site): string {
+function savedMessage(s: Site): string {
   const p = s.pendingDomains;
   if (p) return i18n.t("siteDomains.saved.waits", { domain: p.domains[0] });
   if (s.tls.enabled && uncovered(s, [...s.domains, ...(s.redirectDomains ?? [])]).length > 0) return i18n.t("siteDomains.saved.http");

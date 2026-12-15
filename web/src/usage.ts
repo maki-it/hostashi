@@ -94,7 +94,7 @@ export type MemoryParts = {
   kernel: number; // kernel memory charged to the site
 };
 
-export type MemoryUnitKind = "php" | "cache" | "app" | "sessions" | "cron" | "files" | "deploy" | "ended" | "other";
+type MemoryUnitKind = "php" | "cache" | "app" | "sessions" | "cron" | "files" | "deploy" | "ended" | "other";
 
 export type MemoryUnit = MemoryParts & {
   kind: MemoryUnitKind;
