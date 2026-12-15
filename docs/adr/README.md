@@ -89,6 +89,7 @@ Full drafts for the decisions that need the project owner's input. The overview 
 | [0094](0094-migrating-an-instance-to-a-new-server.md) | Migrating a whole Hostashi instance to a new server | Accepted |
 | [0096](0096-memory-per-php-request.md) | Memory per PHP request | Accepted |
 | [0097](0097-php-mail-per-site.md) | PHP `mail()` per site, delivered directly from the server | Accepted |
+| [0098](0098-configurable-site-disk-warnings.md) | Configurable site disk warnings | Proposed |
 
 Only the project owner sets a status to `Accepted`.
 
