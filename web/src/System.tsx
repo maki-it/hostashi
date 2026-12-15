@@ -4,6 +4,7 @@ import { PencilSimple, Power } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { PanelCertificate } from "./Certificate";
+import { SiteDiskWarningsCard } from "./DiskWarnings";
 import { HostashiUsage } from "./HostashiUsage";
 import { LogRetentionCard } from "./Logs";
 import { MalwareEngineCard } from "./Malware";
@@ -151,6 +152,7 @@ export function System({ query, onQuery = () => {}, wait = waitForPanel }: Syste
             <HostashiUsage />
             <PanelCertificate />
             <PanelRealIPCard />
+            <SiteDiskWarningsCard />
             <MetricsCard />
           </>
         )}

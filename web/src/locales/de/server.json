@@ -634,5 +634,33 @@
       "none": "Keine Python-Version wird angeboten.",
       "footer": "Eine Python-Site läuft auf der Version aus ihren App-Einstellungen, in ihrer eigenen Umgebung ~/.venv. Ein neueres Release oder Build einer Linie behält die Umgebungen und startet ihre Apps neu. Eine Version lässt sich entfernen, sobald keine Site sie nutzt."
     }
+  },
+  "diskWarnings": {
+    "title": "Speicherwarnungen der Sites",
+    "intro": "Ab wann Speicherplatz, Dateien und Datenbanken einer Site als fast voll gelten, gemessen an den Limits der Site. Gilt für Zustand, hostashi doctor, CheckMK, die Übersicht und E-Mails.",
+    "loading": "Wird geladen…",
+    "badge": {
+      "on": "An",
+      "off": "Aus"
+    },
+    "enabled": "Warnen, wenn eine Site ihre Limits füllt",
+    "offNotice": "Aus: Keine Site zeigt eine Speicher- oder Datenbankwarnung und es gehen keine E-Mails raus. Die Limits gelten weiter, eine volle Site fällt also erst auf, wenn Schreibzugriffe scheitern.",
+    "warning": "Warnung ab (%)",
+    "warningHint": "Wird als Warnung gezeigt.",
+    "critical": "Kritisch ab (%)",
+    "criticalHint": "Wird als Fehler gezeigt.",
+    "mail": "E-Mail ab (%)",
+    "mailHint": "Admins mit Speicher-E-Mails bekommen eine.",
+    "problem": {
+      "range": "Gib ganze Zahlen von 1 bis 100 ein.",
+      "order": "Die Warnung darf nicht über der kritischen Schwelle liegen."
+    },
+    "scope": "Die Platten des Servers selbst sind nicht betroffen, sie behalten ihre festen Schwellen.",
+    "save": "Speichern",
+    "reset": "Auf Standard zurücksetzen",
+    "done": {
+      "on": "Gespeichert. Warnung ab {{warning}} %, kritisch ab {{critical}} %, E-Mail ab {{mail}} %.",
+      "off": "Gespeichert. Speicherwarnungen der Sites sind aus."
+    }
   }
 }

@@ -19,7 +19,7 @@ import { bytes } from "./services";
 import { cronFailing, listCron } from "./cron";
 import { groupsForSite } from "./SiteNav";
 import { getSitesSummary, type SitesSummary } from "./overview";
-import { diskPercent, diskWarnPercent, SitesCard } from "./OverviewSites";
+import { defaultDiskWarnings, diskPercent, diskTone, SitesCard } from "./OverviewSites";
 import { listPools, listSitesMarked, poolUsed, type Pool, type Site, type SiteMarks, type SiteType } from "./sites";
 import { Badge, Card, Meter, Notice, PageHead, RelTime, type Tone } from "./ui";
 
@@ -154,11 +154,12 @@ export function attention(d: Data): Item[] {
       });
     }
     const pct = diskPercent(s);
-    if (pct !== null && pct >= diskWarnPercent) {
+    const disk = diskTone(pct, d.summary?.diskWarnings ?? defaultDiskWarnings);
+    if (pct !== null && disk) {
       items.push({
         key: "disk-" + s.site,
-        tone: pct >= 100 ? "err" : "warn",
-        word: pct >= 100 ? failed : warning,
+        tone: disk,
+        word: disk === "err" ? failed : warning,
         title: t("overview.attention.diskFull", { site: s.site, percent: Math.round(pct) }),
         detail: t("overview.attention.diskFullDetail"),
         href: formatHash({ page: "sites", site: { name: s.site, tab: "limits" } }),

@@ -852,6 +852,7 @@ const routes = [
   ["GET", /^\/system$/, () => ({ hostname: "web1", transientHostname: "web1", timezone: "Europe/Berlin", time: "2026-11-22T18:00:00Z", uptimeSeconds: 1_234_567, ntpSynchronized: true, rebootRequired: false, cloudInit: false, updates: { installed: "0.13.0", available: "0.13.0", update: false, auto: false, listedAt: "2026-11-22T06:12:00Z", runtimes: "20261122050000", runtimesAuto: true }, host: { os: "Debian GNU/Linux 13 (trixie)", kernel: "6.12.57+deb13-amd64", arch: "x86_64", cpus: 4, cpuModel: "AMD EPYC-Genoa Processor", memoryBytes: 8_221_904_896, ipv4: ["203.0.113.10"], ipv6: ["2001:db8:1234::1"], nat: false } })],
   ["GET", /^\/system\/timezones$/, () => ({ zones: ["Europe/Berlin", "UTC"] })],
   ["GET", /^\/settings\/metrics$/, () => ({ enabled: true })],
+  ["GET", /^\/settings\/site-disk-warnings$/, () => ({ enabled: true, warning: 80, critical: 95, mail: 90, defaults: { enabled: true, warning: 80, critical: 95, mail: 90 } })],
   ["GET", /^\/settings\/logs$/, () => ({ days: 14, minDays: 1, maxDays: 365, defaultDays: 14 })],
   ["GET", /^\/sites\/([^/]+)\/git$/, (m) => git[m[1]] ?? gitBase],
   ["GET", /^\/sites\/([^/]+)\/deploys$/, (m) => deploys[m[1]] ?? []],

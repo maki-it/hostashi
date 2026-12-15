@@ -634,5 +634,33 @@
       "none": "No Python version is offered.",
       "footer": "A Python site runs on the version chosen in its app settings, from its own environment ~/.venv. A newer release or build of a line keeps the environments and restarts their apps. A version can be removed once no site uses it."
     }
+  },
+  "diskWarnings": {
+    "title": "Site disk warnings",
+    "intro": "When the disk space, files and databases of a site count as almost full, measured against the site's limits. Applies to Health, hostashi doctor, CheckMK, the overview and emails.",
+    "loading": "Loading…",
+    "badge": {
+      "on": "On",
+      "off": "Off"
+    },
+    "enabled": "Warn when a site fills its limits",
+    "offNotice": "Off: no site shows a disk or database warning and no email goes out. The limits still apply, so a full site only shows when its writes fail.",
+    "warning": "Warning from (%)",
+    "warningHint": "Shown as a warning.",
+    "critical": "Critical from (%)",
+    "criticalHint": "Shown as an error.",
+    "mail": "Email from (%)",
+    "mailHint": "Admins who chose disk emails get one.",
+    "problem": {
+      "range": "Enter whole numbers from 1 to 100.",
+      "order": "The warning must not be above the critical level."
+    },
+    "scope": "The server's own disks are not affected; they keep their fixed thresholds.",
+    "save": "Save",
+    "reset": "Reset to defaults",
+    "done": {
+      "on": "Saved. Warning from {{warning}} %, critical from {{critical}} %, email from {{mail}} %.",
+      "off": "Saved. Site disk warnings are off."
+    }
   }
 }

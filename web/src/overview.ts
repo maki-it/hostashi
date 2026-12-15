@@ -32,6 +32,10 @@ export type SiteSummary = {
   deploy?: SiteDeploySummary;
 };
 
-export type SitesSummary = { sites: SiteSummary[] };
+/** When a site's disk counts as almost full, in percent of its limit (ADR-0098). */
+export type DiskWarnings = { enabled: boolean; warning: number; critical: number };
+
+// diskWarnings is missing from panels older than ADR-0098.
+export type SitesSummary = { sites: SiteSummary[]; diskWarnings?: DiskWarnings };
 
 export const getSitesSummary = () => request<SitesSummary>("GET", "/overview/sites");

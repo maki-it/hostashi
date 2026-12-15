@@ -748,6 +748,16 @@ const shots = [
     ready: "text=Automatic updates",
   },
   {
+    name: "system-site-disk-warnings",
+    hash: "#/system?tab=panel",
+    ready: "text=/Warn when a site fills its limits|Warnen, wenn eine Site ihre Limits füllt/",
+    act: async (page) =>
+      page.getByRole("heading", { name: /^(Site disk warnings|Speicherwarnungen der Sites)/ }).evaluate((h) => {
+        h.style.scrollMarginTop = "96px";
+        h.scrollIntoView({ block: "start" });
+      }),
+  },
+  {
     name: "system-metrics",
     hash: "#/system?tab=panel",
     ready: "text=Serve /metrics",
