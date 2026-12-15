@@ -14,7 +14,7 @@ Hostashi shows the server's hostname, time zone, clock and uptime, changes the h
 Open **System** in the Server part of the menu. The page has three tabs:
 
 - **Server**: the server's facts, hostname, time zone, updates and reboot.
-- **Panel**: the panel's certificate, its real IP and the [metrics](Metrics.md).
+- **Panel**: the panel's certificate, its real IP, the site disk warnings and the [metrics](Metrics.md).
 - **Logs & virus scan**: how long [site logs](Site-logs.md) are kept and the [virus scan](Virus-scan.md).
 
 Links from the Health page and from emails open the right tab, for example `#/system?tab=panel`.
@@ -77,6 +77,22 @@ The **Health** page warns about the certificate as **Panel certificate**: 21 day
 ## Real IP of the panel
 
 On the **Panel** tab. Only for a panel address behind a CDN or load balancer. See [Real IP](Real-visitor-address.md).
+
+## Site disk warnings
+
+On the **Panel** tab. Sets when a site's disk space, files and [databases](Database-limits.md) count as almost full, measured against the site's [limits](Limits.md) ([ADR-0098](https://github.com/maki-it/hostashi/blob/main/docs/adr/0098-configurable-site-disk-warnings.md)). One setting for all sites:
+
+| Field | Default | What it does |
+|---|---|---|
+| Warning from | 80 % | A warning on the **Health** page, in `hostashi doctor` and [Checkmk](Checkmk.md), on the site's **Limits** tab and on the overview |
+| Critical from | 95 % | The same as an error |
+| Email from | 90 % | An email in the category *Disk space* of the [email notifications](Email-notifications.md) |
+
+Clear **Warn when a site fills its limits** to turn these warnings off: no site then shows a disk or database warning and no email goes out. The limits still apply, so a full site only shows when its writes fail. The numbers are kept for when you turn the warnings on again. **Reset to defaults** fills in the values above.
+
+The server's own disks are not part of this setting and keep their fixed thresholds. `hostashi doctor` and Checkmk take a change within five minutes.
+
+![The site disk warnings on the Panel tab](images/system-site-disk-warnings.png)
 
 ## Reboot
 

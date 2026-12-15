@@ -67,7 +67,7 @@ Gib unter **Dein Konto → E-Mail** deine Adresse ein. Hostashi schickt einen Li
 | E-Mail-Versand | Eine Site hat den [E-Mail-Versand](Sending-email.md) eingeschaltet oder ein Versandlimit erreicht (höchstens einmal in 6 Stunden pro Site). |
 | Git-Deploys | Ein [Git-Deploy](Git-deploy.md) einer Site ist fehlgeschlagen: sein Build, sein Wechsel auf das neue Release oder sein Start. Einmal pro Lauf, mit dem Commit, wer ihn gestartet hat, und dem Fehler; das Log bleibt im Panel. Ein fehlgeschlagenes Zurückrollen schickt keine, weil das Panel es sofort zeigt. |
 | PHP-Versionen | Einmal pro Woche und Site, wenn eine Site eine PHP-Version nutzt, die innerhalb von 60 Tagen keine Sicherheitskorrekturen mehr bekommt oder schon keine mehr bekommt. |
-| Speicherplatz | Eine Disk des Servers oder das Speicherlimit einer Site ist zu 90 Prozent oder mehr voll, oder die Datenbanken einer Site erreichen 90 Prozent ihrer [Warngröße](Database-limits.md). Höchstens einmal am Tag. Außerdem ein [Umzug in einen anderen Pool](Moving-a-site.md), der fehlgeschlagen ist oder rückgängig gemacht wurde. |
+| Speicherplatz | Eine Disk des Servers ist zu 90 Prozent oder mehr voll, oder das Speicherlimit einer Site oder die [Warngröße](Database-limits.md) ihrer Datenbanken erreicht die E-Mail-Schwelle der [Speicherwarnungen der Sites](System-settings.md#site-disk-warnings) (standardmäßig 90 Prozent; keine, wenn sie aus sind). Höchstens einmal am Tag. Außerdem ein [Umzug in einen anderen Pool](Moving-a-site.md), der fehlgeschlagen ist oder rückgängig gemacht wurde. |
 
 ### Sprache {#language}
 

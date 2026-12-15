@@ -35,6 +35,8 @@ The size is **only a warning**. Nothing stops a database from growing past it, b
 - the **Health** page, check *Database size*: a warning from 80 percent and an error from 95 percent,
 - an email from 90 percent, in the category *Disk space* of the [email notifications](Email-notifications.md), at most once a day.
 
+These are the defaults. Admins change them, or turn the warnings off, under [System › Panel](System-settings.md#site-disk-warnings); they apply to disk space and databases alike.
+
 When the warning comes, look for data the site no longer needs (old logs, sessions, post revisions, cached data in tables), or raise the threshold if the server's disk has room. Databases live in `/var/lib/mysql` and do not count against the site's disk space.
 
 ## Database connections

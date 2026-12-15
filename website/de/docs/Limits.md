@@ -27,7 +27,7 @@ Jede Site mit Linux-Benutzer hat ihre eigenen Limits, damit eine stark belastete
 
 Speicherlimits brauchen Projekt-Quota auf dem Dateisystem. Hat der Server keine, sagt der Tab das, und Speicherlimits werden nicht durchgesetzt.
 
-Hat eine Site 95 % eines Speicherlimits belegt, warnt das Panel. Ist es voll, schlägt das Schreiben neuer Dateien fehl.
+Standardmäßig warnt das Panel, wenn eine Site 80 % eines Speicherlimits belegt hat, und zeigt ab 95 % einen Fehler. Ist es voll, schlägt das Schreiben neuer Dateien fehl. Admins können diese Schwellen unter [System › Panel](System-settings.md#site-disk-warnings) ändern oder die Warnungen ausschalten.
 
 ## Vorlagen {#presets}
 

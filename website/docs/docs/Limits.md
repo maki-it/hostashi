@@ -26,7 +26,7 @@ Each site with a Linux user has its own limits, so one busy or broken site canno
 
 Disk limits need project quota on the file system. If the server has none, the tab says so and disk limits are not enforced.
 
-When a site has used 95 % of a disk limit, the panel warns. When it is full, writing new files fails.
+By default the panel warns when a site has used 80 % of a disk limit and shows an error from 95 %. When it is full, writing new files fails. Admins can change these thresholds or turn the warnings off under [System › Panel](System-settings.md#site-disk-warnings).
 
 ## Presets
 

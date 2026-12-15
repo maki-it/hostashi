@@ -15,7 +15,7 @@ Hostashi zeigt Hostname, Zeitzone, Uhr und Laufzeit des Servers, ändert Hostnam
 Öffne **System** im Serverteil des Menüs. Die Seite hat drei Tabs:
 
 - **Server**: die Daten des Servers, Hostname, Zeitzone, Updates und Neustart.
-- **Panel**: das Zertifikat des Panels, seine echte IP und die [Metriken](Metrics.md).
+- **Panel**: das Zertifikat des Panels, seine echte IP, die Speicherwarnungen der Sites und die [Metriken](Metrics.md).
 - **Logs & Virenscan**: wie lange [Site-Logs](Site-logs.md) aufbewahrt werden, und der [Virenscan](Virus-scan.md).
 
 Links von der Seite **Zustand** und aus E-Mails öffnen den passenden Tab, zum Beispiel `#/system?tab=panel`.
@@ -78,6 +78,22 @@ Die Seite **Zustand** warnt vor dem Zertifikat als **Panel-Zertifikat**: 21 Tage
 ## Echte IP des Panels {#real-ip-of-the-panel}
 
 Im Tab **Panel**. Nur für eine Panel-Adresse hinter einem CDN oder Load Balancer. Siehe [Echte IP](Real-visitor-address.md).
+
+## Speicherwarnungen der Sites {#site-disk-warnings}
+
+Im Tab **Panel**. Legt fest, ab wann Speicherplatz, Dateien und [Datenbanken](Database-limits.md) einer Site als fast voll gelten, gemessen an den [Limits](Limits.md) der Site ([ADR-0098](https://github.com/maki-it/hostashi/blob/main/docs/adr/0098-configurable-site-disk-warnings.md)). Eine Einstellung für alle Sites:
+
+| Feld | Standard | Wirkung |
+|---|---|---|
+| Warnung ab | 80 % | Eine Warnung auf der Seite **Zustand**, in `hostashi doctor` und [Checkmk](Checkmk.md), im Tab **Limits** der Site und in der Übersicht |
+| Kritisch ab | 95 % | Dasselbe als Fehler |
+| E-Mail ab | 90 % | Eine E-Mail in der Kategorie *Speicherplatz* der [E-Mail-Benachrichtigungen](Email-notifications.md) |
+
+Nimm den Haken bei **Warnen, wenn eine Site ihre Limits füllt** heraus, um diese Warnungen auszuschalten: Dann zeigt keine Site eine Speicher- oder Datenbankwarnung und es gehen keine E-Mails raus. Die Limits gelten weiter, eine volle Site fällt also erst auf, wenn Schreibzugriffe scheitern. Die Zahlen bleiben gespeichert, falls du die Warnungen wieder einschaltest. **Auf Standard zurücksetzen** trägt die Werte oben ein.
+
+Die Platten des Servers selbst gehören nicht zu dieser Einstellung und behalten ihre festen Schwellen. `hostashi doctor` und Checkmk übernehmen eine Änderung innerhalb von fünf Minuten.
+
+![Die Speicherwarnungen der Sites im Tab Panel](images/system-site-disk-warnings.png)
 
 ## Neustart {#reboot}
 

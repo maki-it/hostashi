@@ -66,7 +66,7 @@ On **Your account → Email**, enter your address. Hostashi sends a link to it; 
 | Sending email | A site turned on [sending email](Sending-email.md), or reached a sending limit (at most once in 6 hours per site). |
 | Git deploys | A [Git deploy](Git-deploy.md) of a site failed: its build, its switch to the new release, or its start. Once per run, with the commit, who started it and the error; the log stays in the panel. A failed rollback sends none, as the panel shows it right away. |
 | PHP versions | Once a week per site, when a site uses a PHP version that loses security fixes within 60 days or already has. |
-| Disk space | A disk of the server or a site's disk limit is 90 percent full or more, or a site's databases reach 90 percent of their [warning size](Database-limits.md). At most once a day. Also a [move to another pool](Moving-a-site.md) that failed or was undone. |
+| Disk space | A disk of the server is 90 percent full or more, or a site's disk limit or the [warning size](Database-limits.md) of its databases reaches the email threshold of the [site disk warnings](System-settings.md#site-disk-warnings) (90 percent by default; none when they are off). At most once a day. Also a [move to another pool](Moving-a-site.md) that failed or was undone. |
 
 ### Language
 
