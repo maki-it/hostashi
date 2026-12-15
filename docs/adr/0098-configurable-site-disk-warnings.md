@@ -14,6 +14,7 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
   - The panel draws meters at 80/90 % (`web/src/ui/Chart.tsx`) and the overview lists sites from 90 % (`web/src/OverviewSites.tsx`).
 - The doctor checks run in the agent. The panel, `hostashi doctor` and the CheckMK local check all ask the agent for them, so the agent must know the thresholds; a value passed only by the panel would make CLI and CheckMK disagree with the Health page [V: `internal/agent/doctor.go`, `cmd/hostashi/doctor.go`].
 - The panel already has a key/value table `settings`, so no migration is needed [V: migration 0004].
+- A server-wide setting is enough; no override per site [V: Kim, 2026-12-15].
 - Some sites get a disk limit only as a safety net, for example sites a customer manages, and a warning at 80 % of it is noise there [A].
 
 ## Options
@@ -27,7 +28,7 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 
 ## Recommendation
 
-**Option A.** B can follow later as an addendum if a real case appears.
+**Option A.** Kim chose server-wide only (2026-12-15); B can follow later as an addendum if a real case appears.
 
 1. **Scope.** The setting covers `site.disk` (disk space and files against the site's limit) and `site.database` (database size against its warning threshold, ADR-0057), which share the 80/95 % today. The server's own file systems (`system.disk`) keep their fixed thresholds.
 2. **Values.** Warning 80, critical 95, email 90, all in percent of the limit, whole numbers 1–100, warning ≤ critical. The defaults are today's behaviour.
