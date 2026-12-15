@@ -39,17 +39,23 @@ fail() {
   docker exec "$NAME" journalctl --no-pager -u hostashi-agent -u hostashi -u 'hostashi-dbjob@*' -n 50 >&2 || true
   # nginx says why it did not start only in its own journal.
   docker exec "$NAME" journalctl --no-pager -u nginx -n 20 >&2 || true
-  # The container shares the host network, so a port that nginx cannot
-  # bind may be held by a process outside it; name the listeners on 80
-  # and 443 (sudo shows processes of all users and the container).
-  echo "--- listeners on ports 80 and 443 (host network)" >&2
-  { sudo -n ss -Hltnp '( sport = :80 or sport = :443 )' 2>/dev/null ||
-    ss -Hltnp '( sport = :80 or sport = :443 )'; } >&2 || true
+  # Name the listeners on 80 and 443 in the container's network, in case
+  # another process holds a port that nginx cannot bind.
+  echo "--- listeners on ports 80 and 443" >&2
+  docker exec "$NAME" ss -Hltnp '( sport = :80 or sport = :443 )' >&2 || true
   exit 1
 }
 
+# The containers get a network of their own (Docker's default bridge),
+# not the host's: on some CI runners a host process listens on
+# 127.0.0.2:443, and nginx's bind to 0.0.0.0:443 then fails with "Address
+# already in use". A build sandbox (HOSTASHI_TEST_CA) reaches its proxy
+# only from the host's network, so there they share it.
+net=()
+if [ -n "${HOSTASHI_TEST_CA:-}" ]; then net=(--network host); fi
+
 step "prepare $IMG with systemd"
-docker run -d --name "$NAME-prep" --network host "$IMG" sleep infinity >/dev/null
+docker run -d --name "$NAME-prep" "${net[@]}" "$IMG" sleep infinity >/dev/null
 if [ -n "${HOSTASHI_TEST_CA:-}" ]; then
   docker exec "$NAME-prep" mkdir -p /etc/ssl/certs
   docker cp "$HOSTASHI_TEST_CA" "$NAME-prep:/etc/ssl/certs/ca-certificates.crt"
@@ -72,7 +78,7 @@ if [ "$(stat -fc %T /sys/fs/cgroup)" = cgroup2fs ]; then
 else
   cg=(--cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw)
 fi
-docker run -d --name "$NAME" --privileged --network host "${cg[@]}" \
+docker run -d --name "$NAME" --privileged "${net[@]}" "${cg[@]}" \
   --tmpfs /run --tmpfs /run/lock "$BASE" /lib/systemd/systemd >/dev/null
 state=""
 for _ in $(seq 1 60); do
@@ -128,9 +134,8 @@ fi
 out=$(x /opt/hostashi/install.sh plan --binary /opt/hostashi/hostashi --no-firewall --panel-domain Panel.Example.com 2>&1)
 grep -q 'https://panel.example.com:8443' <<<"$out" || fail "--panel-domain not lower-cased into the public URL: $out"
 
-# The container shares the host's network (--network host), so every run
-# passes --no-firewall: the rules would land on the host. The firewall
-# step is tested in a container of its own (packaging/test/firewall-test.sh).
+# Every run passes --no-firewall. The firewall step is tested in a
+# container of its own (packaging/test/firewall-test.sh).
 step "apply"
 x /opt/hostashi/install.sh apply --yes --binary /opt/hostashi/hostashi --no-firewall --panel-domain panel.example.com || {
   x tail -n 60 /var/log/hostashi-install.log >&2 || true
@@ -252,7 +257,7 @@ grep -Eq "^  WARN  system.quota " <<<"$doc" || fail "doctor: no quota warning on
 for id in system.updates system.reboot system.php system.files system.sysctl system.proc system.fstab; do
   grep -Eq "^  ok    $id " <<<"$doc" || fail "doctor: $id is not ok"
 done
-# This test passes --no-firewall (the container shares the host's network).
+# This test passes --no-firewall.
 grep -Eq "^  WARN  system.firewall .*--no-firewall" <<<"$doc" || fail "doctor: no warning for --no-firewall"
 grep -Eq "^  (ok  |WARN)  system.ssh " <<<"$doc" || fail "doctor: no SSH check"
 [ "$rc" = 0 ] || fail "doctor exited $rc"
@@ -2921,7 +2926,7 @@ fi
 fi # core
 
 if [ "$PART" != core ]; then
-# The container shares the host network; its first address is the
+# The container's first address that is not loopback is the
 # external server address for the PostgreSQL part below.
 ext_ip=${ext_ip:-$(x sh -c "hostname -I | tr ' ' '\n' | grep -E '^[0-9]+(\.[0-9]+){3}$' | grep -v '^127\.' | head -n1")}
 
@@ -3462,7 +3467,7 @@ done
 x grep -q '"available":true' /tmp/api.out || fail "database tool not available: $(x cat /tmp/api.out)"
 
 step "a database on an external PostgreSQL server in the web database tool (ADR-0051)"
-# A PostgreSQL container on the host's network stands in for the
+# A PostgreSQL container in the test container's network stands in for the
 # external server, with TLS from a test CA: Adminer's pgsql driver must
 # check the certificate and the address (verify-full) against the
 # server's own CA.
@@ -3476,7 +3481,7 @@ openssl x509 -req -in "$pgcerts/server.csr" -CA "$pgcerts/ca.pem" -CAkey "$pgcer
   -extfile <(printf 'subjectAltName=IP:%s' "$ext_ip") -out "$pgcerts/server.pem" 2>/dev/null
 chmod 0644 "$pgcerts"/*
 # shellcheck disable=SC2016 # expanded by the container's shell
-docker run -d --name "$pgname" --network host -v "$pgcerts:/certs:ro" \
+docker run -d --name "$pgname" --network "container:$NAME" -v "$pgcerts:/certs:ro" \
   -e POSTGRES_PASSWORD=Pg-super-pw-1234 -e POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256 --entrypoint sh "postgres:$PG_NEWEST" -c '
     install -m 0600 -o postgres /certs/server.key /certs/server.pem /tmp/ &&
     exec docker-entrypoint.sh postgres -c listen_addresses="$0" -c port=55433 -c ssl=on \
@@ -3538,7 +3543,7 @@ docker rm -f "$pgname" >/dev/null
 rm -rf "$pgcerts"
 
 step "a database on an external MySQL 8 server with its own CA in the web database tool (ADR-0041)"
-# A MySQL 8.4 container on the host's network stands in for the external
+# A MySQL 8.4 container in the test container's network stands in for the external
 # server. It takes only TLS connections (require_secure_transport), with a
 # certificate from a test CA for a name, not an address: a login proves
 # that Adminer (PHP's mysqli) checked the chain and the name against the
@@ -3559,7 +3564,7 @@ mycert() { # NAME: the server's certificate for NAME, from the test CA
   chmod 0644 "$mycerts"/*
 }
 mycert mysql8.test
-docker run -d --name "$myname" --network host -v "$mycerts:/certs:ro" -e MYSQL_ROOT_PASSWORD=My-root-pw-1234 mysql:8.4 \
+docker run -d --name "$myname" --network "container:$NAME" -v "$mycerts:/certs:ro" -e MYSQL_ROOT_PASSWORD=My-root-pw-1234 mysql:8.4 \
   --bind-address="$ext_ip" --port=33306 --mysqlx=OFF --require-secure-transport=ON \
   --ssl-ca=/certs/ca.pem --ssl-cert=/certs/server.pem --ssl-key=/certs/server.key >/dev/null || fail "MySQL container did not start"
 mysu() { docker exec "$myname" mysql -h"$ext_ip" -P33306 -uroot -pMy-root-pw-1234 --ssl-mode=REQUIRED -N -B "$@" 2>/dev/null; }
