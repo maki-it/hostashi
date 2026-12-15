@@ -25,7 +25,7 @@ func (s *Store) SiteDiskWarnings(ctx context.Context) (agentapi.SiteDiskWarnings
 	}
 
 	var w agentapi.SiteDiskWarnings
-	if err := json.Unmarshal([]byte(v), &w); err != nil || w.Validate() != nil {
+	if json.Unmarshal([]byte(v), &w) != nil || w.Validate() != nil {
 		return def, nil
 	}
 

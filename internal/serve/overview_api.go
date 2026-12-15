@@ -112,6 +112,7 @@ func registerOverview(mux *routeMux, a authn, src OverviewSources, log *slog.Log
 		}
 
 		sd := agentapi.DefaultSiteDiskWarnings()
+
 		if src.SiteDisk != nil {
 			if v, err := src.SiteDisk(r.Context()); err != nil {
 				log.WarnContext(r.Context(), "overview: site disk warnings", "err", err)

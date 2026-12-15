@@ -125,6 +125,7 @@ func (w *Watcher) Check(ctx context.Context) {
 		w.lastDoctor = w.Now()
 
 		sd := agentapi.DefaultSiteDiskWarnings()
+
 		if w.SiteDisk != nil {
 			if v, err := w.SiteDisk(ctx); err != nil {
 				w.Log.WarnContext(ctx, "notify: site disk warnings", "err", err)
