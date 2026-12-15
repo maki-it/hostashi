@@ -2,7 +2,7 @@
 tags:
   - Monitoring
   - Panel-Admin
-source_hash: 61bab9b01544
+source_hash: ea984acbd240
 ---
 
 # E-Mail-Benachrichtigungen
