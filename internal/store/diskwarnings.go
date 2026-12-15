@@ -20,16 +20,26 @@ func (s *Store) SiteDiskWarnings(ctx context.Context) (agentapi.SiteDiskWarnings
 	def := agentapi.DefaultSiteDiskWarnings()
 
 	v, ok, err := s.Setting(ctx, SiteDiskWarningsKey)
-	if err != nil || !ok {
+	if err != nil {
 		return def, err
 	}
 
-	var w agentapi.SiteDiskWarnings
-	if json.Unmarshal([]byte(v), &w) != nil || w.Validate() != nil {
+	if !ok {
 		return def, nil
 	}
 
-	return w, nil
+	return parseSiteDiskWarnings(v), nil
+}
+
+// parseSiteDiskWarnings reads a stored value, the defaults when it does
+// not parse or validate.
+func parseSiteDiskWarnings(v string) agentapi.SiteDiskWarnings {
+	var w agentapi.SiteDiskWarnings
+	if json.Unmarshal([]byte(v), &w) != nil || w.Validate() != nil {
+		return agentapi.DefaultSiteDiskWarnings()
+	}
+
+	return w
 }
 
 // SetSiteDiskWarnings stores w after checking it.
