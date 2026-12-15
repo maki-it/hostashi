@@ -1,6 +1,6 @@
 # ADR-0098 Configurable site disk warnings
 
-**Status:** Proposed. **Date drafted:** 2026-12-15. **Decides:** Kim. **Related:** ADR-0015 (per-site limits), ADR-0022 (metrics), ADR-0044 (outgoing email), ADR-0052 (server dashboard), ADR-0057 (database size), ADR-0083 (CheckMK local check).
+**Status:** Accepted (Kim, 2026-12-15: option A, server-wide only). **Date drafted:** 2026-12-15. **Decides:** Kim. **Related:** ADR-0015 (per-site limits), ADR-0022 (metrics), ADR-0044 (outgoing email), ADR-0052 (server dashboard), ADR-0057 (database size), ADR-0083 (CheckMK local check).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
