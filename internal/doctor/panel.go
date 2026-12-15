@@ -40,6 +40,9 @@ const panelReportMax = 4 << 20
 type PanelReport struct {
 	CheckedAt time.Time `json:"checkedAt"`
 	Checks    []Check   `json:"checks"`
+	// SiteDisk are the panel's site disk warnings (ADR-0098), which
+	// hostashi doctor passes on to the agent; nil: the defaults.
+	SiteDisk *agentapi.SiteDiskWarnings `json:"siteDisk,omitempty"`
 }
 
 // WritePanelReport replaces the file at path with r in one step, so a
@@ -99,6 +102,18 @@ func ReadPanelReport(path string, now time.Time) []Check {
 	}
 
 	return r.Checks
+}
+
+// PanelSiteDisk returns the site disk warnings from the file at path, nil
+// when it is missing, unreadable or holds none or invalid ones. A stale
+// file still counts: the setting does not age.
+func PanelSiteDisk(path string) *agentapi.SiteDiskWarnings {
+	r, err := readPanelReport(path)
+	if err != nil || r.SiteDisk == nil || r.SiteDisk.Validate() != nil {
+		return nil
+	}
+
+	return r.SiteDisk
 }
 
 func readPanelReport(path string) (PanelReport, error) {

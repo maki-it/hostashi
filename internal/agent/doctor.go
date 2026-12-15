@@ -78,8 +78,13 @@ type doctorOps struct {
 func registerDoctor(s *agentrpc.Server, env DoctorEnv, stateDir string, h *siteOps, fw *firewall.Manager, node *nodeinstall.Manager, f2b *f2bctl.Controller, mail *mailunit.Engine, dbTool bool) {
 	d := &doctorOps{env: env, stateDir: stateDir, h: h, fw: fw, node: node, f2b: f2b, mail: mail, dbTool: dbTool}
 
-	agentrpc.Handle(s, agentapi.Doctor, func(ctx context.Context, _ agentrpc.Caller, _ agentapi.DoctorRequest) (agentapi.DoctorReport, error) {
-		return d.run(ctx), nil
+	agentrpc.Handle(s, agentapi.Doctor, func(ctx context.Context, _ agentrpc.Caller, req agentapi.DoctorRequest) (agentapi.DoctorReport, error) {
+		w := agentapi.DefaultSiteDiskWarnings()
+		if req.SiteDisk != nil {
+			w = *req.SiteDisk
+		}
+
+		return d.run(ctx, w), nil
 	})
 }
 
@@ -100,7 +105,7 @@ func orDefault(v, def string) string {
 }
 
 // run never fails as a whole: a check that cannot run reports that.
-func (d *doctorOps) run(ctx context.Context) agentapi.DoctorReport {
+func (d *doctorOps) run(ctx context.Context, w agentapi.SiteDiskWarnings) agentapi.DoctorReport {
 	sys := d.env.System
 	out := []agentapi.DoctorCheck{sys.OS()}
 
@@ -199,7 +204,7 @@ func (d *doctorOps) run(ctx context.Context) agentapi.DoctorReport {
 	}
 
 	if d.h != nil {
-		out = append(out, d.sites(ctx)...)
+		out = append(out, d.sites(ctx, w)...)
 		out = append(out, d.h.pageCacheChecks()...)
 	}
 
@@ -308,7 +313,7 @@ func (d *doctorOps) mariadb(ctx context.Context) agentapi.DoctorCheck {
 }
 
 // sites checks each site's disk use, its slice and its certificate.
-func (d *doctorOps) sites(ctx context.Context) []agentapi.DoctorCheck {
+func (d *doctorOps) sites(ctx context.Context, w agentapi.SiteDiskWarnings) []agentapi.DoctorCheck {
 	var out []agentapi.DoctorCheck
 
 	count := func(n uint64) string { return strconv.FormatUint(n, 10) }
@@ -335,8 +340,8 @@ func (d *doctorOps) sites(ctx context.Context) []agentapi.DoctorCheck {
 				if q, err := d.h.readQuota(home, s.UID); err != nil {
 					out = append(out, doctor.NewSite(agentapi.DoctorFail, "site.disk", s.User, "sitedisk.error", "", doctor.P{"error": err.Error()}))
 				} else {
-					out = append(out, doctor.Usage(s.User, "disk space", q.Bytes, q.BytesLimit, doctor.Bytes))
-					out = append(out, doctor.Usage(s.User, "files", q.Inodes, q.InodesLimit, count))
+					out = append(out, doctor.Usage(s.User, "disk space", q.Bytes, q.BytesLimit, doctor.Bytes, w))
+					out = append(out, doctor.Usage(s.User, "files", q.Inodes, q.InodesLimit, count, w))
 				}
 			}
 		}

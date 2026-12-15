@@ -33,6 +33,8 @@ type OverviewSources struct {
 	// sites (ADR-0084).
 	BackupStatus func(ctx context.Context) (agentapi.BackupStatus, error)
 	BackupInfo   func(ctx context.Context) (agentapi.BackupInfo, error)
+	// SiteDisk are the site disk warnings (ADR-0098); nil: the defaults.
+	SiteDisk func(ctx context.Context) (agentapi.SiteDiskWarnings, error)
 }
 
 // overviewTimeout bounds the agent calls of the overview: the page shows
@@ -63,6 +65,15 @@ type siteSummaryJSON struct {
 
 type sitesSummaryJSON struct {
 	Sites []siteSummaryJSON `json:"sites"`
+	// DiskWarnings say from which share of its limit a site's disk is a
+	// warning or critical (ADR-0098); enabled false: never.
+	DiskWarnings diskWarningsJSON `json:"diskWarnings"`
+}
+
+type diskWarningsJSON struct {
+	Enabled  bool `json:"enabled"`
+	Warning  int  `json:"warning"`
+	Critical int  `json:"critical"`
 }
 
 // registerOverview adds the overview of the visible sites. It answers
@@ -100,7 +111,19 @@ func registerOverview(mux *routeMux, a authn, src OverviewSources, log *slog.Log
 			visible = append(visible, s)
 		}
 
-		out := sitesSummaryJSON{Sites: make([]siteSummaryJSON, 0, len(visible))}
+		sd := agentapi.DefaultSiteDiskWarnings()
+		if src.SiteDisk != nil {
+			if v, err := src.SiteDisk(r.Context()); err != nil {
+				log.WarnContext(r.Context(), "overview: site disk warnings", "err", err)
+			} else {
+				sd = v
+			}
+		}
+
+		out := sitesSummaryJSON{
+			Sites:        make([]siteSummaryJSON, 0, len(visible)),
+			DiskWarnings: diskWarningsJSON{Enabled: sd.Enabled, Warning: sd.Warning, Critical: sd.Critical},
+		}
 		if len(visible) == 0 {
 			writeJSON(w, http.StatusOK, out)
 
@@ -273,6 +296,7 @@ func overviewSources(deps Deps) OverviewSources {
 		DiskLimits: deps.Sites.DiskLimits,
 		Deploys:    deps.Sites.LatestDeploys,
 		Disk:       deps.SiteDisk,
+		SiteDisk:   deps.Sites.SiteDiskWarnings,
 	}
 
 	if deps.Usage != nil {

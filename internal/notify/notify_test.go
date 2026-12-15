@@ -450,3 +450,45 @@ func TestWatcherDoctor(t *testing.T) {
 		t.Fatalf("runs %d, sent %d more", runs, len(ob.sent)-before)
 	}
 }
+
+// The site disk warnings (ADR-0098) set when a site's disk or databases
+// are emailed, and turned off they send nothing.
+func TestWatcherSiteDiskWarnings(t *testing.T) {
+	rep := agentapi.DoctorReport{Checks: []agentapi.DoctorCheck{
+		{ID: "site.disk", Site: "shop", Status: agentapi.DoctorWarn, Summary: "files: 7.0 GB of 10 GB (70 %)"},
+		{ID: "site.disk", Site: "blog", Status: agentapi.DoctorOK, Summary: "files: 5.0 GB of 10 GB (50 %)"},
+		{ID: "site.database", Site: "shop", Status: agentapi.DoctorWarn, Summary: "databases: 1.5 GiB of 2.0 GiB (75 %)"},
+	}}
+
+	for _, tc := range []struct {
+		name string
+		sd   agentapi.SiteDiskWarnings
+		want string
+	}{
+		{"defaults", agentapi.DefaultSiteDiskWarnings(), ""},
+		{"lower", agentapi.SiteDiskWarnings{Enabled: true, Warning: 60, Critical: 90, Mail: 70}, "The site shop is almost full|The databases of the site shop passed 70 % of their warning threshold"},
+		{"off", agentapi.SiteDiskWarnings{Warning: 10, Critical: 20, Mail: 10}, ""},
+	} {
+		n, _, ob := newNotifier(t)
+		sd := tc.sd
+		w := &Watcher{
+			Notifier: n, Now: time.Now, Log: n.Log,
+			Doctor:   func(context.Context) (agentapi.DoctorReport, error) { return rep, nil },
+			SiteDisk: func(context.Context) (agentapi.SiteDiskWarnings, error) { return sd, nil },
+		}
+
+		w.Check(t.Context())
+
+		var got []string
+
+		for _, m := range ob.sent {
+			if m.To == "kim@example.com" {
+				got = append(got, m.Subject)
+			}
+		}
+
+		if s := strings.Join(got, "|"); s != tc.want {
+			t.Errorf("%s:\n%s\nwant\n%s", tc.name, s, tc.want)
+		}
+	}
+}

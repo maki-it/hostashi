@@ -113,13 +113,6 @@ func (c presetCachesJSON) caches() store.PresetCaches {
 	return store.PresetCaches{ObjectCacheMB: c.ObjectCacheMB, PageCacheMB: c.PageCacheMB}
 }
 
-// Warning levels of the disk use (ADR-0015): from 80 and 95 percent of a
-// limit.
-const (
-	usageWarnPercent     = 80
-	usageCriticalPercent = 95
-)
-
 type usageJSON struct {
 	// Enforced is false when the file system has no project quota: the
 	// disk limits are then not enforced and the numbers are zero.
@@ -128,7 +121,7 @@ type usageJSON struct {
 	Inodes        uint64 `json:"inodes"`
 	BytesPercent  int    `json:"bytesPercent"`  // of the limit; 0 without one
 	InodesPercent int    `json:"inodesPercent"` // of the limit; 0 without one
-	Level         string `json:"level"`         // ok, warning, critical
+	Level         string `json:"level"`         // ok, warning, critical; ok when the warnings are off (ADR-0098)
 }
 
 func percent(used, limit uint64) int {
@@ -139,18 +132,26 @@ func percent(used, limit uint64) int {
 	return int(min(used*100/limit, 999))
 }
 
-func toUsageJSON(q agentapi.SiteQuota) usageJSON {
+// usageLevel names the level of a use of pct percent with the site disk
+// warnings w (ADR-0098).
+func usageLevel(pct int, w agentapi.SiteDiskWarnings) string {
+	switch w.Level(uint64(max(pct, 0))) {
+	case agentapi.DoctorFail:
+		return "critical"
+	case agentapi.DoctorWarn:
+		return "warning"
+	}
+
+	return "ok"
+}
+
+func toUsageJSON(q agentapi.SiteQuota, w agentapi.SiteDiskWarnings) usageJSON {
 	u := usageJSON{
 		Enforced: q.Available, Bytes: q.Bytes, Inodes: q.Inodes,
 		BytesPercent: percent(q.Bytes, q.BytesLimit), InodesPercent: percent(q.Inodes, q.InodesLimit), Level: "ok",
 	}
 
-	switch top := max(u.BytesPercent, u.InodesPercent); {
-	case top >= usageCriticalPercent:
-		u.Level = "critical"
-	case top >= usageWarnPercent:
-		u.Level = "warning"
-	}
+	u.Level = usageLevel(max(u.BytesPercent, u.InodesPercent), w)
 
 	return u
 }
@@ -176,18 +177,13 @@ type dbUsageJSON struct {
 	MeasuredAt int64  `json:"measuredAt"` // Unix seconds
 }
 
-func toDBUsageJSON(u hosting.DatabaseUsage, threshold int64) dbUsageJSON {
+func toDBUsageJSON(u hosting.DatabaseUsage, threshold int64, w agentapi.SiteDiskWarnings) dbUsageJSON {
 	out := dbUsageJSON{Bytes: u.Bytes, Databases: u.Databases, Level: "ok", MeasuredAt: u.MeasuredAt.Unix()}
 	if threshold > 0 && u.Bytes >= 0 {
 		out.Percent = percent(uint64(u.Bytes), uint64(threshold))
 	}
 
-	switch {
-	case out.Percent >= usageCriticalPercent:
-		out.Level = "critical"
-	case out.Percent >= usageWarnPercent:
-		out.Level = "warning"
-	}
+	out.Level = usageLevel(out.Percent, w)
 
 	return out
 }
@@ -335,18 +331,25 @@ func registerLimits(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logg
 
 		out := toSiteLimitsJSON(v)
 
+		warn, err := svc.SiteDiskWarnings(r.Context())
+		if err != nil {
+			limitsFail(log, w, err, "get site disk warnings")
+
+			return
+		}
+
 		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
 		defer cancel()
 
 		if q, err := svc.SiteUsage(ctx, site); err == nil {
-			u := toUsageJSON(q)
+			u := toUsageJSON(q, warn)
 			out.Usage = &u
 		} else if !errors.Is(err, hosting.ErrNoLimits) {
 			log.WarnContext(r.Context(), "site usage", "site", site, "err", err)
 		}
 
 		if du, err := svc.SiteDatabaseUsage(ctx, site); err == nil {
-			j := toDBUsageJSON(du, v.Limits.DatabaseBytes)
+			j := toDBUsageJSON(du, v.Limits.DatabaseBytes, warn)
 			out.DatabaseUsage = &j
 		} else if !errors.Is(err, hosting.ErrNoDBSizes) {
 			log.WarnContext(r.Context(), "site database usage", "site", site, "err", err)

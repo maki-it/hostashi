@@ -96,3 +96,41 @@ func TestPanelReportBroken(t *testing.T) {
 		t.Errorf("summary = %q", got[0].Summary)
 	}
 }
+
+func TestPanelSiteDisk(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "doctor-panel.json")
+	old := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) // stale on purpose
+
+	if got := PanelSiteDisk(path); got != nil {
+		t.Fatalf("missing file: %+v", got)
+	}
+
+	if err := WritePanelReport(path, PanelReport{CheckedAt: old}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := PanelSiteDisk(path); got != nil {
+		t.Fatalf("none set: %+v", got)
+	}
+
+	off := agentapi.SiteDiskWarnings{Warning: 70, Critical: 90, Mail: 80}
+	if err := WritePanelReport(path, PanelReport{CheckedAt: old, SiteDisk: &off}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := PanelSiteDisk(path); got == nil || *got != off {
+		t.Fatalf("set: %+v", got)
+	}
+
+	bad := agentapi.SiteDiskWarnings{Enabled: true, Warning: 99, Critical: 10, Mail: 80}
+	if err := WritePanelReport(path, PanelReport{CheckedAt: old, SiteDisk: &bad}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := PanelSiteDisk(path); got != nil {
+		t.Fatalf("invalid: %+v", got)
+	}
+}

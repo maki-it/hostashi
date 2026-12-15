@@ -186,6 +186,9 @@ func TestQuota(t *testing.T) {
 	}
 }
 
+// def are the default site disk warnings.
+var def = agentapi.DefaultSiteDiskWarnings()
+
 func TestUsage(t *testing.T) {
 	for _, tc := range []struct {
 		used, limit uint64
@@ -199,13 +202,13 @@ func TestUsage(t *testing.T) {
 		{95, 100, agentapi.DoctorFail},
 		{120, 100, agentapi.DoctorFail},
 	} {
-		c := Usage("shop", "disk space", tc.used, tc.limit, Bytes)
+		c := Usage("shop", "disk space", tc.used, tc.limit, Bytes, def)
 		if c.Status != tc.status || c.Site != "shop" || c.ID != "site.disk" {
 			t.Errorf("%d of %d: %+v", tc.used, tc.limit, c)
 		}
 	}
 
-	if c := Usage("shop", "disk space", 9<<30, 10<<30, Bytes); c.Summary != "disk space: 9.0 GiB of 10.0 GiB (90 %)" {
+	if c := Usage("shop", "disk space", 9<<30, 10<<30, Bytes, def); c.Summary != "disk space: 9.0 GiB of 10.0 GiB (90 %)" {
 		t.Errorf("summary %q", c.Summary)
 	}
 }
@@ -221,7 +224,7 @@ func TestDatabaseUsage(t *testing.T) {
 		{95, 100, agentapi.DoctorFail},
 		{300, 100, agentapi.DoctorFail},
 	} {
-		c := DatabaseUsage("shop", tc.used, tc.limit)
+		c := DatabaseUsage("shop", tc.used, tc.limit, def)
 		if c.Status != tc.status || c.Site != "shop" || c.ID != "site.database" {
 			t.Errorf("%d of %d: %+v", tc.used, tc.limit, c)
 		}
@@ -231,8 +234,39 @@ func TestDatabaseUsage(t *testing.T) {
 		}
 	}
 
-	if c := DatabaseUsage("shop", 9<<30, 10<<30); c.Summary != "databases: 9.0 GiB of 10.0 GiB (90 %)" {
+	if c := DatabaseUsage("shop", 9<<30, 10<<30, def); c.Summary != "databases: 9.0 GiB of 10.0 GiB (90 %)" {
 		t.Errorf("summary %q", c.Summary)
+	}
+}
+
+func TestUsageSettings(t *testing.T) {
+	custom := agentapi.SiteDiskWarnings{Enabled: true, Warning: 50, Critical: 70, Mail: 60}
+	off := agentapi.SiteDiskWarnings{Enabled: false, Warning: 80, Critical: 95, Mail: 90}
+
+	for _, tc := range []struct {
+		name   string
+		w      agentapi.SiteDiskWarnings
+		used   uint64
+		status string
+	}{
+		{"custom below", custom, 49, agentapi.DoctorOK},
+		{"custom warning", custom, 50, agentapi.DoctorWarn},
+		{"custom critical", custom, 70, agentapi.DoctorFail},
+		{"off full", off, 100, agentapi.DoctorOK},
+		{"off over", off, 300, agentapi.DoctorOK},
+	} {
+		if c := Usage("shop", "files", tc.used, 100, Bytes, tc.w); c.Status != tc.status {
+			t.Errorf("%s: disk %+v", tc.name, c)
+		}
+
+		if c := DatabaseUsage("shop", tc.used, 100, tc.w); c.Status != tc.status {
+			t.Errorf("%s: database %+v", tc.name, c)
+		}
+	}
+
+	// Off still shows the use.
+	if c := Usage("shop", "disk space", 9<<30, 10<<30, Bytes, off); c.Summary != "disk space: 9.0 GiB of 10.0 GiB (90 %)" {
+		t.Errorf("off summary %q", c.Summary)
 	}
 }
 

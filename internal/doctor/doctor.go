@@ -41,12 +41,6 @@ const (
 	DiskFailBytes   = 1 << 30 // below 1 GiB free is a failure on any size
 )
 
-// Thresholds of a site's disk use against its limit, as in the panel.
-const (
-	UsageWarnPercent = 80
-	UsageFailPercent = 95
-)
-
 // Days before a certificate expires. lego renews 30 days before, so a
 // certificate this close to the end was not renewed.
 const (
@@ -369,7 +363,8 @@ func Panel(ctx context.Context, socket string) Check {
 
 // Usage checks a site's disk use against its limit. A limit of 0 means
 // unlimited, which is a choice and not a problem.
-func Usage(site, what string, used, limit uint64, format func(uint64) string) Check {
+// w sets the thresholds (ADR-0098).
+func Usage(site, what string, used, limit uint64, format func(uint64) string, w agentapi.SiteDiskWarnings) Check {
 	const id = "site.disk"
 
 	if limit == 0 {
@@ -379,10 +374,10 @@ func Usage(site, what string, used, limit uint64, format func(uint64) string) Ch
 	pct := used * 100 / limit
 	params := P{"what": what, "used": format(used), "limit": format(limit), "percent": strconv.FormatUint(pct, 10)}
 
-	switch {
-	case pct >= UsageFailPercent:
+	switch w.Level(pct) {
+	case agentapi.DoctorFail:
 		return NewSite(agentapi.DoctorFail, id, site, "usage", "usage.fail.hint", params)
-	case pct >= UsageWarnPercent:
+	case agentapi.DoctorWarn:
 		return NewSite(agentapi.DoctorWarn, id, site, "usage", "usage.warn.hint", params)
 	}
 
@@ -392,7 +387,8 @@ func Usage(site, what string, used, limit uint64, format func(uint64) string) Ch
 // DatabaseUsage checks the size of a site's local databases against its
 // warning threshold (ADR-0057). Nothing stops a database at the
 // threshold, so a full one is a warning to act on, not a failed write.
-func DatabaseUsage(site string, used, limit uint64) Check {
+// w sets the thresholds (ADR-0098).
+func DatabaseUsage(site string, used, limit uint64, w agentapi.SiteDiskWarnings) Check {
 	const id = "site.database"
 
 	if limit == 0 {
@@ -402,11 +398,8 @@ func DatabaseUsage(site string, used, limit uint64) Check {
 	pct := used * 100 / limit
 	params := P{"used": Bytes(used), "limit": Bytes(limit), "percent": strconv.FormatUint(pct, 10)}
 
-	switch {
-	case pct >= UsageFailPercent:
-		return NewSite(agentapi.DoctorFail, id, site, "db.usage", "db.usage.hint", params)
-	case pct >= UsageWarnPercent:
-		return NewSite(agentapi.DoctorWarn, id, site, "db.usage", "db.usage.hint", params)
+	if st := w.Level(pct); st != agentapi.DoctorOK {
+		return NewSite(st, id, site, "db.usage", "db.usage.hint", params)
 	}
 
 	return NewSite(agentapi.DoctorOK, id, site, "db.usage", "", params)

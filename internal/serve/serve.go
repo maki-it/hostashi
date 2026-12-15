@@ -433,6 +433,10 @@ func handler(cfg Config, deps Deps) (http.Handler, *routeMux) {
 
 		registerMCP(mux, authn{svc: deps.Auth, fail: newFail(log)}, mcpToolList(), cfg.Version, cfg.PublicURL, log)
 
+		if sd, ok := deps.Settings.(siteDiskStore); ok {
+			registerSiteDiskWarnings(mux, authn{svc: deps.Auth, fail: newFail(log)}, sd, log)
+		}
+
 		if deps.Metrics != nil && deps.Settings != nil {
 			registerMetrics(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Metrics, deps.Settings, log)
 		}
@@ -616,7 +620,7 @@ func Run(ctx context.Context, cfg Config) error {
 		Backups:     RPCBackups{C: client, BeforeRun: panelCopy},
 		Metrics:     m,
 		Settings:    st,
-		Doctor:      RPCDoctor(client),
+		Doctor:      RPCDoctor(client, st.SiteDiskWarnings),
 		Pools:       RPCPools(client),
 		PoolAdmin:   RPCPoolAdmin{C: client},
 		PoolSites:   st,
@@ -706,6 +710,7 @@ func Run(ctx context.Context, cfg Config) error {
 		BackupInfo: deps.Backups.Get,
 		Certs:      notifyCerts(st, deps.Sites, PanelDomain(cfg.PublicURL)),
 		Doctor:     withDatabaseChecks(deps.Doctor, deps.Sites.DatabaseDoctor),
+		SiteDisk:   st.SiteDiskWarnings,
 		Now:        time.Now,
 		Log:        cfg.Log,
 	}
@@ -811,7 +816,7 @@ func Run(ctx context.Context, cfg Config) error {
 	// hostashi doctor and its Checkmk local check read the panel's own
 	// checks from a file (ADR-0083).
 	if pc := panelChecks(deps); pc != nil {
-		go panelDoctorLoop(ctx, pc, deps.PingAgent, PanelDoctorPath(cfg.DBPath), cfg.Log)
+		go panelDoctorLoop(ctx, pc, st.SiteDiskWarnings, deps.PingAgent, PanelDoctorPath(cfg.DBPath), cfg.Log)
 	}
 
 	h := Handler(cfg, deps)

@@ -53,10 +53,21 @@ func TestUsageLevels(t *testing.T) {
 		{agentapi.SiteQuota{Available: true, Bytes: 1 << 40}, "ok", 0}, // unlimited
 		{agentapi.SiteQuota{Available: true, Inodes: 96, InodesLimit: 100, Bytes: 1, BytesLimit: 100}, "critical", 1},
 	} {
-		u := toUsageJSON(c.q)
+		u := toUsageJSON(c.q, agentapi.DefaultSiteDiskWarnings())
 		if u.Level != c.level || u.BytesPercent != c.pct {
 			t.Errorf("%+v: %+v, want %s %d", c.q, u, c.level, c.pct)
 		}
+	}
+
+	// ADR-0098: other thresholds, and off.
+	q := agentapi.SiteQuota{Available: true, Bytes: 60, BytesLimit: 100}
+	if u := toUsageJSON(q, agentapi.SiteDiskWarnings{Enabled: true, Warning: 50, Critical: 60, Mail: 55}); u.Level != "critical" {
+		t.Errorf("custom: %+v", u)
+	}
+
+	q.Bytes = 500
+	if u := toUsageJSON(q, agentapi.SiteDiskWarnings{Warning: 80, Critical: 95, Mail: 90}); u.Level != "ok" || u.BytesPercent != 500 {
+		t.Errorf("off: %+v", u)
 	}
 }
 
@@ -239,7 +250,7 @@ func TestDatabaseUsageOverHTTP(t *testing.T) {
 		pct          int
 		level        string
 	}{{0, 0, 0, "ok"}, {5 << 30, 0, 0, "ok"}, {95, 100, 95, "critical"}, {79, 100, 79, "ok"}, {80, 100, 80, "warning"}} {
-		if u := toDBUsageJSON(hosting.DatabaseUsage{Bytes: c.bytes}, c.limit); u.Percent != c.pct || u.Level != c.level {
+		if u := toDBUsageJSON(hosting.DatabaseUsage{Bytes: c.bytes}, c.limit, agentapi.DefaultSiteDiskWarnings()); u.Percent != c.pct || u.Level != c.level {
 			t.Errorf("%d of %d: %+v", c.bytes, c.limit, u)
 		}
 	}

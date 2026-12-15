@@ -35,7 +35,7 @@ func TestWritePanelDoctor(t *testing.T) {
 		return []agentapi.DoctorCheck{ptr}, errors.New("database tool down")
 	}
 
-	if err := writePanelDoctor(context.Background(), panel, path, now, nil); err != nil {
+	if err := writePanelDoctor(context.Background(), panel, nil, path, now, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -48,7 +48,7 @@ func TestWritePanelDoctor(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	if err := writePanelDoctor(ctx, func(context.Context, time.Time) ([]agentapi.DoctorCheck, error) { return nil, nil }, path, now, nil); err == nil {
+	if err := writePanelDoctor(ctx, func(context.Context, time.Time) ([]agentapi.DoctorCheck, error) { return nil, nil }, nil, path, now, nil); err == nil {
 		t.Fatal("canceled: no error")
 	}
 
@@ -59,6 +59,29 @@ func TestWritePanelDoctor(t *testing.T) {
 
 // While the agent does not answer, as at the panel's start, the panel
 // writes nothing and tries again soon.
+// The panel leaves its site disk warnings (ADR-0098) for hostashi doctor.
+func TestWritePanelDoctorSiteDisk(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "doctor-panel.json")
+	none := func(context.Context, time.Time) ([]agentapi.DoctorCheck, error) { return nil, nil }
+	off := agentapi.SiteDiskWarnings{Warning: 70, Critical: 90, Mail: 80}
+
+	if err := writePanelDoctor(context.Background(), none, func(context.Context) (agentapi.SiteDiskWarnings, error) { return off, nil }, path, time.Now(), nil); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := doctor.PanelSiteDisk(path); got == nil || *got != off {
+		t.Fatalf("site disk = %+v", got)
+	}
+
+	if err := writePanelDoctor(context.Background(), none, func(context.Context) (agentapi.SiteDiskWarnings, error) {
+		return agentapi.SiteDiskWarnings{}, errors.New("database locked")
+	}, path, time.Now(), nil); err == nil {
+		t.Fatal("no error")
+	}
+}
+
 func TestPanelDoctorOnceWaitsForAgent(t *testing.T) {
 	t.Parallel()
 
@@ -68,7 +91,7 @@ func TestPanelDoctorOnceWaitsForAgent(t *testing.T) {
 	}
 	down := func(context.Context) error { return errors.New("permission denied") }
 
-	if wait := panelDoctorOnce(context.Background(), panel, down, path, nil); wait != panelDoctorRetry {
+	if wait := panelDoctorOnce(context.Background(), panel, nil, down, path, nil); wait != panelDoctorRetry {
 		t.Errorf("agent down: next in %v, want %v", wait, panelDoctorRetry)
 	}
 
@@ -77,7 +100,7 @@ func TestPanelDoctorOnceWaitsForAgent(t *testing.T) {
 	}
 
 	up := func(context.Context) error { return nil }
-	if wait := panelDoctorOnce(context.Background(), panel, up, path, nil); wait != doctor.PanelReportEvery {
+	if wait := panelDoctorOnce(context.Background(), panel, nil, up, path, nil); wait != doctor.PanelReportEvery {
 		t.Errorf("agent up: next in %v, want %v", wait, doctor.PanelReportEvery)
 	}
 
@@ -86,7 +109,7 @@ func TestPanelDoctorOnceWaitsForAgent(t *testing.T) {
 	}
 
 	// The directory is gone: try again soon.
-	if wait := panelDoctorOnce(context.Background(), panel, up, filepath.Join(path, "x", "y"), nil); wait != panelDoctorRetry {
+	if wait := panelDoctorOnce(context.Background(), panel, nil, up, filepath.Join(path, "x", "y"), nil); wait != panelDoctorRetry {
 		t.Errorf("unwritable: next in %v, want %v", wait, panelDoctorRetry)
 	}
 }

@@ -21,10 +21,22 @@ import (
 // Doctor runs the read-only checks of hostashi doctor in the agent.
 type Doctor func(ctx context.Context) (agentapi.DoctorReport, error)
 
-// RPCDoctor asks the agent over c.
-func RPCDoctor(c *agentrpc.Client) Doctor {
+// RPCDoctor asks the agent over c, with the site disk warnings from
+// siteDisk (ADR-0098); nil: the agent's defaults.
+func RPCDoctor(c *agentrpc.Client, siteDisk func(context.Context) (agentapi.SiteDiskWarnings, error)) Doctor {
 	return func(ctx context.Context) (agentapi.DoctorReport, error) {
-		return agentapi.Doctor.Call(ctx, c, agentapi.DoctorRequest{})
+		var req agentapi.DoctorRequest
+
+		if siteDisk != nil {
+			w, err := siteDisk(ctx)
+			if err != nil {
+				return agentapi.DoctorReport{}, err
+			}
+
+			req.SiteDisk = &w
+		}
+
+		return agentapi.Doctor.Call(ctx, c, req)
 	}
 }
 

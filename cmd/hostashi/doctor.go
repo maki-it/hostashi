@@ -29,9 +29,15 @@ const (
 )
 
 // doctorCmd runs the checks through the agent, adds the panel's own checks
-// from the file at panel (none if empty) and prints them.
+// from the file at panel (none if empty) and prints them. The site disk
+// warnings set in the panel (ADR-0098) come from the same file.
 func doctorCmd(ctx context.Context, c *agentrpc.Client, panel string, format doctorFormat, stdout, stderr io.Writer) int {
-	r, err := agentapi.Doctor.Call(ctx, c, agentapi.DoctorRequest{})
+	var req agentapi.DoctorRequest
+	if panel != "" {
+		req.SiteDisk = doctor.PanelSiteDisk(panel)
+	}
+
+	r, err := agentapi.Doctor.Call(ctx, c, req)
 	if err != nil {
 		if format == doctorCheckMK {
 			// Checkmk reads only stdout: say it there, as a critical

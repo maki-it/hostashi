@@ -41,12 +41,13 @@ func panelChecks(deps Deps) PanelChecks {
 
 // panelDoctorLoop writes the panel's checks to path every
 // doctor.PanelReportEvery, so hostashi doctor, which asks only the agent,
-// can show them too. While the agent does not answer, as at the panel's
+// can show them too, with the site disk warnings (ADR-0098) it passes on
+// to the agent. While the agent does not answer, as at the panel's
 // start, it writes nothing and tries again soon: most checks ask the agent
 // and would only report that it is away.
-func panelDoctorLoop(ctx context.Context, panel PanelChecks, ping func(context.Context) error, path string, log *slog.Logger) {
+func panelDoctorLoop(ctx context.Context, panel PanelChecks, siteDisk SiteDiskSource, ping func(context.Context) error, path string, log *slog.Logger) {
 	for {
-		t := time.NewTimer(panelDoctorOnce(ctx, panel, ping, path, log))
+		t := time.NewTimer(panelDoctorOnce(ctx, panel, siteDisk, ping, path, log))
 
 		select {
 		case <-ctx.Done():
@@ -60,12 +61,12 @@ func panelDoctorLoop(ctx context.Context, panel PanelChecks, ping func(context.C
 
 // panelDoctorOnce writes the file once, if the agent answers, and returns
 // when to do it next.
-func panelDoctorOnce(ctx context.Context, panel PanelChecks, ping func(context.Context) error, path string, log *slog.Logger) time.Duration {
+func panelDoctorOnce(ctx context.Context, panel PanelChecks, siteDisk SiteDiskSource, ping func(context.Context) error, path string, log *slog.Logger) time.Duration {
 	if pingAgent(ctx, ping) != nil {
 		return panelDoctorRetry
 	}
 
-	if err := writePanelDoctor(ctx, panel, path, time.Now(), log); err != nil {
+	if err := writePanelDoctor(ctx, panel, siteDisk, path, time.Now(), log); err != nil {
 		if ctx.Err() == nil && log != nil {
 			log.WarnContext(ctx, "doctor: write the panel's checks", "path", path, "err", err)
 		}
@@ -91,7 +92,10 @@ func pingAgent(ctx context.Context, ping func(context.Context) error) error {
 	return ping(ctx)
 }
 
-func writePanelDoctor(ctx context.Context, panel PanelChecks, path string, now time.Time, log *slog.Logger) error {
+// SiteDiskSource gives the server's site disk warnings (ADR-0098).
+type SiteDiskSource func(ctx context.Context) (agentapi.SiteDiskWarnings, error)
+
+func writePanelDoctor(ctx context.Context, panel PanelChecks, siteDisk SiteDiskSource, path string, now time.Time, log *slog.Logger) error {
 	ctx, cancel := context.WithTimeout(ctx, agentTimeout)
 	defer cancel()
 
@@ -109,5 +113,16 @@ func writePanelDoctor(ctx context.Context, panel PanelChecks, path string, now t
 		return ctx.Err()
 	}
 
-	return doctor.WritePanelReport(path, doctor.PanelReport{CheckedAt: now.UTC().Truncate(time.Second), Checks: checks})
+	r := doctor.PanelReport{CheckedAt: now.UTC().Truncate(time.Second), Checks: checks}
+
+	if siteDisk != nil {
+		w, err := siteDisk(ctx)
+		if err != nil {
+			return err
+		}
+
+		r.SiteDisk = &w
+	}
+
+	return doctor.WritePanelReport(path, r)
 }

@@ -267,7 +267,7 @@ func TestDoctorDBTool(t *testing.T) {
 			e.DBToolSocket = tc.socket
 			d := &doctorOps{env: e, dbTool: true}
 
-			c := byID(d.run(context.Background()))["service.dbtool"]
+			c := byID(d.run(context.Background(), agentapi.DefaultSiteDiskWarnings()))["service.dbtool"]
 			if len(c) != 1 || c[0].Status != tc.want || (tc.want != agentapi.DoctorOK && c[0].Hint == "") {
 				t.Errorf("service.dbtool = %+v, want %s", c, tc.want)
 			}

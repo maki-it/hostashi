@@ -3285,6 +3285,26 @@
         },
         "type": "object"
       },
+      "DiskWarnings": {
+        "additionalProperties": false,
+        "properties": {
+          "critical": {
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "warning": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "critical",
+          "enabled",
+          "warning"
+        ],
+        "type": "object"
+      },
       "DnsAccount": {
         "additionalProperties": false,
         "properties": {
@@ -9593,6 +9613,88 @@
         },
         "type": "object"
       },
+      "SiteDisk": {
+        "additionalProperties": false,
+        "properties": {
+          "critical": {
+            "type": "integer"
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/SiteDiskWarnings"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "mail": {
+            "type": "integer"
+          },
+          "warning": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "critical",
+          "defaults",
+          "enabled",
+          "mail",
+          "warning"
+        ],
+        "type": "object"
+      },
+      "SiteDiskRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "critical": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "mail": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "warning": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "SiteDiskWarnings": {
+        "additionalProperties": false,
+        "properties": {
+          "critical": {
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "mail": {
+            "type": "integer"
+          },
+          "warning": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "critical",
+          "enabled",
+          "mail",
+          "warning"
+        ],
+        "type": "object"
+      },
       "SiteDomainsRequest": {
         "additionalProperties": false,
         "properties": {
@@ -10570,6 +10672,9 @@
       "SitesSummary": {
         "additionalProperties": false,
         "properties": {
+          "diskWarnings": {
+            "$ref": "#/components/schemas/DiskWarnings"
+          },
           "sites": {
             "items": {
               "$ref": "#/components/schemas/SiteSummary"
@@ -10581,6 +10686,7 @@
           }
         },
         "required": [
+          "diskWarnings",
           "sites"
         ],
         "type": "object"
@@ -22294,6 +22400,90 @@
           }
         ],
         "summary": "Start PHP on demand and stop it when idle, or keep it running",
+        "tags": [
+          "settings"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "settings:write"
+      }
+    },
+    "/api/v1/settings/site-disk-warnings": {
+      "get": {
+        "operationId": "getSiteDiskWarnings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDisk"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "When site disk warnings appear and are emailed",
+        "tags": [
+          "settings"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "settings:read"
+      },
+      "put": {
+        "operationId": "setSiteDiskWarnings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteDiskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteDisk"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Set or turn off the site disk warnings",
         "tags": [
           "settings"
         ],

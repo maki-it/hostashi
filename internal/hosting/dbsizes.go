@@ -139,7 +139,8 @@ func (s *Service) SiteDatabaseUsage(ctx context.Context, name string) (DatabaseU
 }
 
 // DatabaseDoctor checks the size of each active site's local databases
-// against its threshold (ADR-0057): warning from 80 %, failed from 95 %.
+// against its threshold (ADR-0057), with the server's site disk warnings
+// (ADR-0098; by default warning from 80 %, failed from 95 %).
 // Sites without a local database get no check. A server without
 // MariaDB, or a panel that cannot measure, reports nothing.
 func (s *Service) DatabaseDoctor(ctx context.Context, _ time.Time) ([]agentapi.DoctorCheck, error) {
@@ -151,6 +152,11 @@ func (s *Service) DatabaseDoctor(ctx context.Context, _ time.Time) ([]agentapi.D
 	}
 
 	sites, err := s.st.Sites(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	w, err := s.st.SiteDiskWarnings(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -188,8 +194,13 @@ func (s *Service) DatabaseDoctor(ctx context.Context, _ time.Time) ([]agentapi.D
 			return out, err
 		}
 
-		out = append(out, doctor.DatabaseUsage(site.Name, uint64(max(used, 0)), uint64(max(l.Limits.DatabaseBytes, 0))))
+		out = append(out, doctor.DatabaseUsage(site.Name, uint64(max(used, 0)), uint64(max(l.Limits.DatabaseBytes, 0)), w))
 	}
 
 	return out, nil
+}
+
+// SiteDiskWarnings returns the server's site disk warnings (ADR-0098).
+func (s *Service) SiteDiskWarnings(ctx context.Context) (agentapi.SiteDiskWarnings, error) {
+	return s.st.SiteDiskWarnings(ctx)
 }

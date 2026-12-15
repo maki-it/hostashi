@@ -28,7 +28,8 @@ const (
 	doctorEvery = time.Hour
 	// week is the window of the PHP end-of-life reminder (ADR-0036).
 	week = 7 * 24 * time.Hour
-	// fullPercent is the disk use that ADR-0044 reports.
+	// fullPercent is the server disk use that ADR-0044 reports. Sites
+	// use the mail value of their disk warnings (ADR-0098).
 	fullPercent = 90
 )
 
@@ -62,8 +63,10 @@ type Watcher struct {
 	Certs      func(ctx context.Context) ([]Cert, error)
 	// Doctor runs the server checks; nil: none. It runs at most hourly.
 	Doctor func(ctx context.Context) (agentapi.DoctorReport, error)
-	Now    func() time.Time
-	Log    *slog.Logger
+	// SiteDisk gives the site disk warnings (ADR-0098); nil: the defaults.
+	SiteDisk func(ctx context.Context) (agentapi.SiteDiskWarnings, error)
+	Now      func() time.Time
+	Log      *slog.Logger
 
 	lastDoctor time.Time
 }
@@ -121,7 +124,16 @@ func (w *Watcher) Check(ctx context.Context) {
 
 		w.lastDoctor = w.Now()
 
-		for _, ev := range w.doctorEvents(rep) {
+		sd := agentapi.DefaultSiteDiskWarnings()
+		if w.SiteDisk != nil {
+			if v, err := w.SiteDisk(ctx); err != nil {
+				w.Log.WarnContext(ctx, "notify: site disk warnings", "err", err)
+			} else {
+				sd = v
+			}
+		}
+
+		for _, ev := range w.doctorEvents(rep, sd) {
 			w.notify(ctx, ev)
 		}
 	}
@@ -339,7 +351,7 @@ func (w *Watcher) certEvents(c Cert) []Event {
 // doctorEvents turns a report into one daily digest of errors for admins,
 // a weekly reminder per site on an old PHP version, and a note per disk,
 // site or site's databases above 90 percent.
-func (w *Watcher) doctorEvents(rep agentapi.DoctorReport) []Event {
+func (w *Watcher) doctorEvents(rep agentapi.DoctorReport, sd agentapi.SiteDiskWarnings) []Event {
 	var (
 		out           []Event
 		digest, liste []string
@@ -358,7 +370,7 @@ func (w *Watcher) doctorEvents(rep agentapi.DoctorReport) []Event {
 					"die Site " + c.Site + ": " + sumDE + ".", hintDE,
 				}}},
 			})
-		case c.ID == "site.disk" && c.Site != "" && used(c, false) >= fullPercent:
+		case c.ID == "site.disk" && c.Site != "" && sd.Mails(used(c, false)):
 			what, _, _ := strings.Cut(c.Summary, ":")
 			out = append(out, Event{
 				Category: Disk, Site: c.Site, Key: "disk:" + c.Site + ":" + what, Fragment: "sites/" + c.Site + "/limits",
@@ -368,13 +380,13 @@ func (w *Watcher) doctorEvents(rep agentapi.DoctorReport) []Event {
 					"die Site " + c.Site + ", " + sumDE + ".", hintDE,
 				}}},
 			})
-		case c.ID == "site.database" && c.Site != "" && used(c, false) >= fullPercent:
+		case c.ID == "site.database" && c.Site != "" && sd.Mails(used(c, false)):
 			// A warning threshold only (ADR-0057): the databases keep growing.
 			out = append(out, Event{
 				Category: Disk, Site: c.Site, Key: "database:" + c.Site, Fragment: "sites/" + c.Site + "/limits",
-				Mail: mail.OpsEvent{Template: "disk-full", Subject: "The databases of the site " + c.Site + " passed 90 % of their warning threshold", Lines: []string{
+				Mail: mail.OpsEvent{Template: "disk-full", Subject: "The databases of the site " + c.Site + " passed " + strconv.Itoa(sd.Mail) + " % of their warning threshold", Lines: []string{
 					"The site " + c.Site + ", " + c.Summary + ".", c.Hint,
-				}, German: mail.OpsText{Subject: "Die Datenbanken der Site " + c.Site + " haben 90 % ihrer Warnschwelle überschritten", Lines: []string{
+				}, German: mail.OpsText{Subject: "Die Datenbanken der Site " + c.Site + " haben " + strconv.Itoa(sd.Mail) + " % ihrer Warnschwelle überschritten", Lines: []string{
 					"die Site " + c.Site + ", " + sumDE + ".", hintDE,
 				}}},
 			})

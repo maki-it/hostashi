@@ -48,7 +48,7 @@ func everyEvent(t *testing.T) []Event {
 		{ID: "site.php", Site: "shop", Status: agentapi.DoctorWarn, Summary: "PHP 8.1: EOL"},
 		{ID: "hostashi.update", Status: agentapi.DoctorWarn, Summary: "hostashi 0.2.0"},
 		{ID: "site.home", Site: "shop", Status: agentapi.DoctorFail, Summary: "home: 0755"},
-	}})...)
+	}}, agentapi.DefaultSiteDiskWarnings())...)
 
 	se := store.ServiceEvent{Service: "php", Site: "shop", At: now, Detail: "exit-code"}
 	out = append(out, downEvent(se), crashingEvent(se, 3), backEvent(&outage{id: "nginx", since: now}, now.Add(time.Hour)))
