@@ -21,7 +21,7 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 
 | Option | Pro | Contra |
 |---|---|---|
-| **A. Server-wide setting for site disk warnings: on/off, warning, critical and email percent; the agent keeps a copy** | One place; Health, CLI, CheckMK, email and meters agree; defaults stay as today; no migration | Not per site |
+| **A. Server-wide setting for site disk warnings: on/off, warning, critical and email percent; the agent keeps a copy** | One place; Health, CLI, CheckMK, email and meters agree; defaults stay as today; no migration; agent stays stateless | Not per site |
 | B. Like A, plus an override per site and per limit preset | Fine control for single customers | More UI and API; needs a migration |
 | C. Email threshold only, the rest stays fixed | Small change | Health and CheckMK keep warning where Kim does not want it; no off switch |
 | D. Nothing new | No work | Kim's request stays open |
@@ -33,7 +33,7 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 1. **Scope.** The setting covers `site.disk` (disk space and files against the site's limit) and `site.database` (database size against its warning threshold, ADR-0057), which share the 80/95 % today. The server's own file systems (`system.disk`) keep their fixed thresholds.
 2. **Values.** Warning 80, critical 95, email 90, all in percent of the limit, whole numbers 1–100, warning ≤ critical. The defaults are today's behaviour.
 3. **Off switch.** "Site disk warnings" on/off, default on. Off means: the checks report OK and still show the use, no warning or failure, no email, no meter colours and no entry in the overview list; CheckMK sees OK. The quota itself stays enforced: a site at its limit still cannot write, it just is not reported. The card says so.
-4. **Storage.** The panel keeps the values in `settings` and, on change and at start, sends them to the agent with a typed operation `doctor.thresholds.set`. The agent writes them as JSON to `/etc/hostashi-agent/doctor.json` (root, 0600) and its doctor checks read them; a missing or broken file means the defaults. No `os/exec`.
+4. **Storage and agent.** The panel keeps the values in its `settings` table. The agent stays stateless: `doctor.run` gets an optional `siteDisk` field with the switch and the two thresholds, validates it (whole numbers 1–100, warning ≤ critical) and uses the defaults when it is missing. The panel sends its values with every call. `hostashi doctor` (and so CheckMK) reads them from the panel's report file `/var/lib/hostashi/doctor-panel.json`, which the panel already writes every 5 minutes, and passes them on; without the file it uses the defaults. No new agent operation, no new file, no `os/exec`. `site.database` is a check of the panel and reads the setting directly.
 5. **Email.** `internal/notify` uses the email value instead of the fixed 90 for site checks, and sends nothing when the switch is off.
 6. **Panel.** A card "Site disk warnings" on System → Panel (admins only): switch, three numbers, reset to defaults. Meters and the overview list use the same values via the API. Screenshots before the UI PR.
 7. **API.** `GET`/`PUT /api/v1/settings/site-disk-warnings`, admin scope, OpenAPI updated; audit log entry with the diff.
@@ -43,5 +43,5 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 
 - ADR-0015, ADR-0044 and ADR-0057 keep their numbers as defaults for sites; they become settings.
 - With the switch off, a full site is only noticed when its writes fail.
-- CheckMK and `hostashi doctor` follow the panel's values once the panel has sent them.
-- The agent has one more small file it trusts; it validates the ranges and falls back to the defaults.
+- CheckMK and `hostashi doctor` follow the panel's values within 5 minutes of a change.
+- The root CLI reads three numbers and a switch from a file the unprivileged panel writes; the agent validates them, and the worst a bad value can do is hide or show a site disk warning.
