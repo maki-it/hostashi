@@ -204,6 +204,9 @@ type siteMarksJSON struct {
 	CloneOf string `json:"cloneOf"`
 	// Staging: the copy is a staging site of CloneOf.
 	Staging bool `json:"staging"`
+	// Notes holds the start of the first line of each note of the site
+	// that the caller may read, by kind (ADR-0099).
+	Notes map[string]string `json:"notes,omitempty"`
 }
 
 // enabledRequest switches one setting of a site on or off.
@@ -494,6 +497,17 @@ func registerSites(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 			return
 		}
 
+		var notes map[int64]map[string]string
+
+		readable := readableNotes(p)
+		if len(readable) > 0 {
+			if notes, err = svc.NoteHeads(r.Context()); err != nil {
+				siteFail(log, w, err, "list sites")
+
+				return
+			}
+		}
+
 		out := make([]siteJSON, 0, len(sites))
 		outMarks := map[string]siteMarksJSON{}
 
@@ -504,9 +518,25 @@ func registerSites(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 
 			out = append(out, toSiteJSON(svc, s))
 
-			if m, ok := marks[s.ID]; ok {
-				outMarks[s.Name] = siteMarksJSON{OpenFindings: m.OpenFindings, CloneOf: m.CloneOf, Staging: m.Staging}
+			m, ok := marks[s.ID]
+			own := map[string]string{}
+
+			for kind, head := range notes[s.ID] {
+				if readable[kind] {
+					own[kind] = head
+				}
 			}
+
+			if !ok && len(own) == 0 {
+				continue
+			}
+
+			mj := siteMarksJSON{OpenFindings: m.OpenFindings, CloneOf: m.CloneOf, Staging: m.Staging}
+			if len(own) > 0 {
+				mj.Notes = own
+			}
+
+			outMarks[s.Name] = mj
 		}
 
 		writeJSON(w, http.StatusOK, siteListJSON{Sites: out, Marks: outMarks})

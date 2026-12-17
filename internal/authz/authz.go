@@ -289,6 +289,14 @@ var table = map[Action]Rule{
 	// The site's own logs (ADR-0053); they hold its visitors' addresses.
 	"sites.logs:read": ownSite("logs:read"),
 
+	// Notes per site (ADR-0099): the internal note stays with admins and
+	// managers, the agency note is read and written by the agency of the
+	// site too. Users see neither.
+	"sites.note.internal:read":  mgrSite("sites:read"),
+	"sites.note.internal:write": mgrSite("sites:write"),
+	"sites.note.agency:read":    agcSite("sites:read"),
+	"sites.note.agency:write":   agcSite("sites:write"),
+
 	// The MCP endpoint for AI assistants (ADR-0073). Every role may use
 	// it; each tool still needs its own action and scope.
 	MCPUse: all("mcp:use"),
