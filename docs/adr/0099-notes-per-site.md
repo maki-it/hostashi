@@ -1,6 +1,6 @@
 # ADR-0099 Notes per site
 
-**Status:** Proposed (Kim chose option B on 2026-12-17). **Date drafted:** 2026-12-17. **Decides:** Kim. **Related:** ADR-0018 (public API), ADR-0035 (roles), ADR-0072 (display name), ADR-0073 (MCP server), ADR-0088 (agency role), ADR-0094 (instance migration).
+**Status:** Accepted (Kim, 2026-12-17: option B). **Date drafted:** 2026-12-17. **Decides:** Kim. **Related:** ADR-0018 (public API), ADR-0035 (roles), ADR-0072 (display name), ADR-0073 (MCP server), ADR-0088 (agency role), ADR-0094 (instance migration).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
