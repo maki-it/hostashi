@@ -112,6 +112,20 @@ describe("Audit", () => {
   });
 });
 
+describe("Audit of a bulk action", () => {
+  it("shows only the run's entries until the filter is dropped", async () => {
+    const user = userEvent.setup();
+    const lists = stubAudit(() => ({ entries: [entry(1)], next: null }));
+    render(<Harness initial="bulk=AAAAAAAAAAAAAAAAAAAA-_" />);
+    await screen.findByRole("table", { name: "Audit log" });
+    expect(lists.at(-1)?.get("bulk")).toBe("AAAAAAAAAAAAAAAAAAAA-_");
+    expect(screen.getByText("Entries of one bulk action")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show all entries" }));
+    await waitFor(() => expect(lists.at(-1)?.has("bulk")).toBe(false));
+    expect(screen.queryByText("Entries of one bulk action")).not.toBeInTheDocument();
+  });
+});
+
 describe("Audit in German", () => {
   it("names the columns and the action groups", async () => {
     setLanguage("de");
@@ -140,6 +154,12 @@ describe("audit helpers", () => {
     expect(auditQuery({ via: "token" }).get("via")).toBe("token");
     expect(auditQuery({ via: "" }).has("via")).toBe(false);
     expect(auditQuery({ via: "other" }).has("via")).toBe(false);
+  });
+
+  it("filters for one bulk action only with an id of the right form", () => {
+    expect(auditQuery({ bulk: "AAAAAAAAAAAAAAAAAAAA-_" }).get("bulk")).toBe("AAAAAAAAAAAAAAAAAAAA-_");
+    expect(auditQuery({ bulk: "short" }).has("bulk")).toBe(false);
+    expect(auditQuery({ bulk: "AAAAAAAAAAAAAAAAAAAA+/" }).has("bulk")).toBe(false);
   });
 
   it("orders the changes and fills a missing side", () => {

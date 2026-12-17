@@ -78,6 +78,7 @@ var auditFilters = []openapi.Param{
 	{Name: "target"},
 	{Name: "ip", Description: "client address"},
 	{Name: "via", Description: "mcp: only entries made by an AI assistant through the MCP endpoint; token: only entries made with an API token outside of it"},
+	{Name: "bulk", Description: "only the entries of one bulk action in the panel: the id the panel sent in the X-Hostashi-Bulk header (22 characters, base64url)"},
 	{Name: "since", Description: "RFC 3339 time"},
 	{Name: "until", Description: "RFC 3339 time"},
 }
@@ -137,6 +138,14 @@ func parseAuditFilter(q url.Values) (store.AuditFilter, error) {
 		}
 
 		f.Via = v
+	}
+
+	if v := q.Get("bulk"); v != "" {
+		if !store.ValidBulkID(v) {
+			return f, badAudit("bulk must be the id of a bulk action: 22 characters of base64url")
+		}
+
+		f.Bulk = v
 	}
 
 	for _, p := range []struct {
@@ -283,7 +292,7 @@ func registerAudit(mux *routeMux, a authn, al AuditLog, log *slog.Logger) {
 		// any row leaves the server.
 		detail := map[string]string{"format": format}
 
-		for _, k := range []string{"action", "actor", "target", "ip", "via", "since", "until"} {
+		for _, k := range []string{"action", "actor", "target", "ip", "via", "bulk", "since", "until"} {
 			if v := q.Get(k); v != "" {
 				detail[k] = v
 			}

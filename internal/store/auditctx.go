@@ -54,6 +54,47 @@ func APITokenOf(ctx context.Context) (AuditToken, bool) {
 	return t, ok
 }
 
+type bulkKey struct{}
+
+// BulkIDLen is the length of a bulk run's id: 16 random bytes in base64url
+// without padding (ADR-0100).
+const BulkIDLen = 22
+
+// ValidBulkID reports whether id has the form of a bulk run's id.
+func ValidBulkID(id string) bool {
+	if len(id) != BulkIDLen {
+		return false
+	}
+
+	for _, c := range id {
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == '-', c == '_':
+		default:
+			return false
+		}
+	}
+
+	return true
+}
+
+// WithBulk returns ctx marking the work as one item of a bulk action in the
+// panel (ADR-0100), so that every audit entry written for it records the
+// run's id as "bulk" in its detail. An id of the wrong form is dropped.
+func WithBulk(ctx context.Context, id string) context.Context {
+	if !ValidBulkID(id) {
+		return ctx
+	}
+
+	return context.WithValue(ctx, bulkKey{}, id)
+}
+
+// BulkOf returns the id WithBulk put in ctx, or "".
+func BulkOf(ctx context.Context) string {
+	id, _ := ctx.Value(bulkKey{}).(string)
+
+	return id
+}
+
 type mcpToolKey struct{}
 
 // WithMCPTool returns ctx marking the work as a call of an MCP tool

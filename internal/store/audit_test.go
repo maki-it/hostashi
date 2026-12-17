@@ -289,6 +289,9 @@ func TestAuditMarksTheAPIToken(t *testing.T) {
 		// The marks win over detail keys of the same name.
 		{"token", tok, map[string]string{"via": "token", "apiToken": "wordpress", "apiTokenId": "7"}},
 		{"mcp", WithMCPTool(tok, "purge_site_page_cache"), map[string]string{"via": "mcp", "mcpTool": "purge_site_page_cache", "apiToken": "wordpress", "apiTokenId": "7"}},
+		{"bulk", WithBulk(t.Context(), "AAAAAAAAAAAAAAAAAAAA-_"), map[string]string{"via": "x", "bulk": "AAAAAAAAAAAAAAAAAAAA-_"}},
+		// A bulk mark of the wrong form is dropped, not stored.
+		{"badbulk", WithBulk(t.Context(), "short"), map[string]string{"via": "x"}},
 	}
 
 	for _, c := range cases {
@@ -319,6 +322,27 @@ func TestAuditMarksTheAPIToken(t *testing.T) {
 
 	if got, _, err := s.AuditEntries(t.Context(), AuditFilter{Via: "token"}, 0, 10); err != nil || len(got) != 1 || got[0].Action != "test.token" {
 		t.Fatalf("via token: %v %v", got, err)
+	}
+
+	if got, _, err := s.AuditEntries(t.Context(), AuditFilter{Bulk: "AAAAAAAAAAAAAAAAAAAA-_"}, 0, 10); err != nil || len(got) != 1 || got[0].Action != "test.bulk" {
+		t.Fatalf("bulk: %v %v", got, err)
+	}
+}
+
+func TestValidBulkID(t *testing.T) {
+	for id, want := range map[string]bool{
+		"AAAAAAAAAAAAAAAAAAAA-_":  true,
+		"abcdefghijklmnopqrstuv":  true,
+		"":                        false,
+		"AAAAAAAAAAAAAAAAAAAAA":   false,
+		"AAAAAAAAAAAAAAAAAAAAAAA": false,
+		"AAAAAAAAAAAAAAAAAAAA+/":  false,
+		"AAAAAAAAAAAAAAAAAAAA\n_": false,
+		"AAAAAAAAAAAAAAAAAAAAä":   false,
+	} {
+		if got := ValidBulkID(id); got != want {
+			t.Errorf("ValidBulkID(%q) = %v, want %v", id, got, want)
+		}
 	}
 }
 

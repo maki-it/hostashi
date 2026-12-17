@@ -44,6 +44,8 @@ type AuditFilter struct {
 	// assistant (ADR-0073), "token" those written for a request with an
 	// API token outside of one; empty keeps every entry.
 	Via string
+	// Bulk keeps the entries of one bulk action in the panel (ADR-0100).
+	Bulk string
 	// Since and Until limit the time: Since <= at < Until.
 	Since, Until time.Time
 }
@@ -92,6 +94,11 @@ func (f AuditFilter) where(before int64) (string, []any) {
 	if f.Via != "" {
 		conds = append(conds, "json_extract(detail, '$.via') = ?")
 		args = append(args, f.Via)
+	}
+
+	if f.Bulk != "" {
+		conds = append(conds, "json_extract(detail, '$.bulk') = ?")
+		args = append(args, f.Bulk)
 	}
 
 	if !f.Since.IsZero() {

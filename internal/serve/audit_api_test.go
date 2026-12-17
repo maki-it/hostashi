@@ -339,3 +339,43 @@ func mustJSON(t *testing.T, v any) []byte {
 
 	return b
 }
+
+// TestAuditBulkMark checks that a request naming a bulk action in the
+// X-Hostashi-Bulk header marks its audit entries, that the audit log
+// filters by the mark, and that a mark of the wrong form is ignored
+// (ADR-0100).
+func TestAuditBulkMark(t *testing.T) {
+	e := newAPI(t)
+	c := e.adminCookie(t)
+
+	const id = "bulkRun0123456789_-abc"
+
+	for i, h := range []string{id, "not-a-bulk-id"} {
+		body := `{"enabled":true}`
+		if i == 1 {
+			body = `{"enabled":false}`
+		}
+
+		rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/settings/metrics", cookie: c, body: body, header: map[string]string{BulkHeader: h}})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("metrics %d: %d %s", i, rec.Code, rec.Body)
+		}
+	}
+
+	got := e.auditPage(t, c, "bulk="+id)
+	if len(got.Entries) != 1 || got.Entries[0].Action != "settings.metrics" || !strings.Contains(string(got.Entries[0].Detail), `"bulk":"`+id+`"`) {
+		t.Fatalf("bulk filter: %+v", got.Entries)
+	}
+
+	all := e.auditPage(t, c, "action=settings.metrics")
+	if len(all.Entries) != 2 || strings.Contains(string(all.Entries[0].Detail), "bulk") {
+		t.Errorf("a bad mark reached the log: %+v", all.Entries)
+	}
+
+	for _, q := range []string{"bulk=short", "bulk=" + strings.Repeat("a", 21) + "%2B"} {
+		rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/audit?" + q, cookie: c})
+		if rec.Code != http.StatusBadRequest || errCode(t, rec) != "invalid_query" {
+			t.Errorf("%s: %d %s", q, rec.Code, rec.Body)
+		}
+	}
+}

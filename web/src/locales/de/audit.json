@@ -76,5 +76,10 @@
   "more": "Ältere Einträge zeigen",
   "errors": {
     "forbidden": "Nur Admins können das Audit-Log lesen."
+  },
+  "bulk": {
+    "title": "Einträge einer Sammelaktion",
+    "text": "Es werden nur die Einträge eines Laufs einer Sammelaktion gezeigt.",
+    "all": "Alle Einträge zeigen"
   }
 }

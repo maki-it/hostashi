@@ -221,9 +221,10 @@ func (s *Store) AuditChange(ctx context.Context, userID *int64, action, target s
 	// caller cannot fake where the action came from.
 	tok, isToken := APITokenOf(ctx)
 	tool := MCPTool(ctx)
+	bulk := BulkOf(ctx)
 
-	if isToken || tool != "" {
-		d := make(map[string]string, len(detail)+4)
+	if isToken || tool != "" || bulk != "" {
+		d := make(map[string]string, len(detail)+5)
 		maps.Copy(d, detail)
 
 		if isToken {
@@ -234,6 +235,10 @@ func (s *Store) AuditChange(ctx context.Context, userID *int64, action, target s
 		// telling mark.
 		if tool != "" {
 			d["via"], d["mcpTool"] = "mcp", tool
+		}
+
+		if bulk != "" {
+			d["bulk"] = bulk
 		}
 
 		detail = d

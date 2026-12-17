@@ -778,13 +778,10 @@
       "all": "Select all {{what}}",
       "one": "Select {{name}}",
       "bar": "Selected {{what}}",
-      "count_one": "{{count}} selected",
-      "count_other": "{{count}} selected",
       "update_one": "Update {{count}}",
       "update_other": "Update {{count}}",
       "autoOn": "Turn auto-updates on",
       "autoOff": "Turn auto-updates off",
-      "clear": "Clear selection",
       "autoRunning": "Changing the auto-updates …",
       "autoFailed": "The auto-updates could not be changed: {{error}}.",
       "autoFailedPlain": "The auto-updates could not be changed."

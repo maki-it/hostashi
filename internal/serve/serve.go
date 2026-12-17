@@ -467,11 +467,21 @@ func withRequestID(next http.Handler) http.Handler {
 	})
 }
 
-// withAuditIP puts the client's address into the request's context, so
-// that every audit entry written while serving it records the address.
+// BulkHeader carries the id of a bulk action in the panel (ADR-0100). It
+// only marks audit entries; it grants nothing.
+const BulkHeader = "X-Hostashi-Bulk"
+
+// withAuditIP puts the client's address, and the id of a bulk action if the
+// request names one, into the request's context, so that every audit entry
+// written while serving it records them.
 func withAuditIP(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r.WithContext(store.WithClientIP(r.Context(), clientIP(r))))
+		ctx := store.WithClientIP(r.Context(), clientIP(r))
+		if id := r.Header.Get(BulkHeader); id != "" {
+			ctx = store.WithBulk(ctx, id)
+		}
+
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
