@@ -90,7 +90,7 @@ Full drafts for the decisions that need the project owner's input. The overview 
 | [0096](0096-memory-per-php-request.md) | Memory per PHP request | Accepted |
 | [0097](0097-php-mail-per-site.md) | PHP `mail()` per site, delivered directly from the server | Accepted |
 | [0098](0098-configurable-site-disk-warnings.md) | Configurable site disk warnings | Accepted |
-| [0100](0100-bulk-actions-in-lists.md) | Bulk actions in lists | Proposed |
+| [0100](0100-bulk-actions-in-lists.md) | Bulk actions in lists | Accepted |
 
 Only the project owner sets a status to `Accepted`.
 

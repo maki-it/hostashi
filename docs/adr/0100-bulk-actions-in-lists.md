@@ -1,6 +1,6 @@
 # ADR-0100 Bulk actions in lists
 
-**Status:** Proposed. **Date drafted:** 2026-12-17. **Decides:** Kim. **Related:** ADR-0008 (backups, addendum 1: backups on demand), ADR-0035 (roles), ADR-0037 (UI), ADR-0040 (file manager), ADR-0046 (page cache), ADR-0064 (malware scan), ADR-0080 (WordPress), ADR-0088 (agency role).
+**Status:** Accepted (Kim, 2026-12-17). **Date drafted:** 2026-12-17. **Decides:** Kim. **Related:** ADR-0008 (backups, addendum 1: backups on demand), ADR-0035 (roles), ADR-0037 (UI), ADR-0040 (file manager), ADR-0046 (page cache), ADR-0064 (malware scan), ADR-0080 (WordPress), ADR-0088 (agency role).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
