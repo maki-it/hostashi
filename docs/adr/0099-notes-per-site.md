@@ -17,8 +17,8 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 
 | Option | Pro | Contra |
 |---|---|---|
-| **A. One internal note per site, admins and managers read and write it** | Simple; nothing about a customer leaks to the customer or the agency; one table | An agency cannot keep its own notes in the panel |
-| B. Like A, plus a second note the agency (and user) of the site sees and edits | Agency gets notes for its own customers | Two notes per site, two cards, more API; users rarely need it [A] |
+| A. One internal note per site, admins and managers read and write it | Simple; nothing about a customer leaks to the customer or the agency; one table | An agency cannot keep its own notes in the panel |
+| **B. Like A, plus a second note the agency of the site sees and edits** | Agency gets notes for its own customers; internal remarks stay internal | Two notes per site, more API and UI |
 | C. One note, every role with the site sees it | Smallest | Internal remarks reach customers; Kim would have to keep them out by hand |
 | D. Notes as Markdown with formatting | Headings, lists, links | Renderer and sanitiser in the panel, an XSS surface for little gain |
 
