@@ -100,7 +100,33 @@ const userAnswers = {
   "**/api/v1/overview/sites": { sites: agencySummary.sites.filter((x) => userSites.includes(x.site)) },
 };
 
+// scrollToNotes brings the notes of a site to the top (ADR-0099).
+const scrollToNotes = async (page) => {
+  await page.getByRole("heading", { name: /^(Internal note|Interne Notiz|Agency note|Agentur-Notiz)$/ }).first().evaluate((h) => {
+    h.style.scrollMarginTop = "96px";
+    h.scrollIntoView({ block: "start" });
+  });
+};
+
 const shots = [
+  { name: "site-notes", hash: "#/sites/shop", ready: "text=/Last changed by|Zuletzt geändert von/", act: scrollToNotes },
+  {
+    name: "site-notes-edit",
+    hash: "#/sites/shop",
+    ready: "text=/Last changed by|Zuletzt geändert von/",
+    act: async (page) => {
+      await page.getByRole("button", { name: /^(Edit note|Notiz bearbeiten)$/ }).first().click();
+      await scrollToNotes(page);
+    },
+  },
+  {
+    name: "site-notes-agency",
+    hash: "#/sites/shop",
+    ready: "text=/Last changed by|Zuletzt geändert von/",
+    answers: { ...agencyAnswers, "**/api/v1/sites": { sites: allSites.slice(0, 2), marks: { shop: { openFindings: 0, cloneOf: "", staging: false, notes: { agency: "Child theme" } } } } },
+    act: scrollToNotes,
+  },
+  { name: "sites-notes", hash: "#/sites", ready: "table" },
   { name: "sites-user", hash: "#/sites", ready: "text=/Last backup|Letztes Backup/", answers: userAnswers },
   { name: "site-backup-user", hash: "#/sites/blog", ready: "text=/Backup/", answers: userAnswers },
   {

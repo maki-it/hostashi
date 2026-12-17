@@ -3398,3 +3398,13 @@ html:has(.ui-files) {
   flex: none;
   color: var(--muted);
 }
+/* A note of a site (ADR-0099): plain text with its line breaks */
+.ui-note-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ui-note-mark {
+  display: inline-flex;
+  color: var(--muted);
+}

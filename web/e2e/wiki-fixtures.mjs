@@ -741,7 +741,36 @@ const shopMailLog = [
   { id: 39, at: "2026-12-09T16:05:00Z", sender: "", recipients: "", count: 0, size: 900, messageId: "", result: "refused", reason: "the message has no recipients" },
 ];
 
+// Notes per site (ADR-0099): the shop has both, the blog only an agency
+// note, the other sites none.
+const notes = {
+  shop: {
+    internal: {
+      body: "Customer: Müller Handels GmbH, contact Jana Müller (jana.mueller@example.com, +49 30 1234567).\nContract: hosting + maintenance until 2027-06-30, invoices go to buchhaltung@example.com.\nAsk Jana before WooCommerce major updates: the payment plugin is custom.\nTicket history: https://support.example.com/customers/mueller",
+      updatedAt: "2026-11-20T14:12:00Z",
+      updatedBy: "kim",
+    },
+    agency: {
+      body: "Child theme \"storefront-mueller\" in wp-content/themes, built by Pixelwerk.\nStaging: staging-shop.example.com, deploy after approval by Jana.",
+      updatedAt: "2026-11-21T09:30:00Z",
+      updatedBy: "pixelwerk",
+    },
+  },
+  blog: { agency: { body: "Newsletter form posts to the CRM, see https://crm.example.com/forms/12.", updatedAt: "2026-11-18T16:05:00Z", updatedBy: "pixelwerk" } },
+};
+const noteOf = (site, kind) => ({ kind, body: "", maxLength: 10000, ...notes[site]?.[kind] });
+const noteHead = (body) => {
+  const line = body.split("\n")[0];
+  return line.length > 120 ? line.slice(0, 120).trim() + "…" : line;
+};
+// The marks of the site list carry the start of each note.
+const siteMarks = () =>
+  Object.fromEntries(
+    Object.entries(notes).map(([name, kinds]) => [name, { openFindings: 0, cloneOf: "", staging: false, notes: Object.fromEntries(Object.entries(kinds).map(([k, n]) => [k, noteHead(n.body)])) }]),
+  );
+
 const routes = [
+  ["GET", /^\/sites\/([^/]+)\/notes\/(internal|agency)$/, (m) => noteOf(m[1], m[2])],
   ["GET", /^\/sites\/intranet\/snippets$/, () => ({
     server: "location /ws/ {\n    proxy_pass http://10.0.0.5:8080;\n    proxy_read_timeout 1h;\n}\n",
     root: "proxy_read_timeout 120s;\n",
@@ -781,7 +810,7 @@ const routes = [
   ],
   ["GET", /^\/auth\/me$/, () => me],
   ["GET", /^\/setup$/, () => ({ required: false })],
-  ["GET", /^\/sites$/, () => ({ sites })],
+  ["GET", /^\/sites$/, () => ({ sites, marks: siteMarks() })],
   ["GET", /^\/sites\/([^/]+)$/, (m) => sites.find((s) => s.name === m[1])],
   [
     "GET",

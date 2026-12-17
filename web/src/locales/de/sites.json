@@ -836,5 +836,23 @@
     "oldCopy": "Die alten Dateien bleiben bis {{date}} als <code>{{name}}</code> auf <code>{{pool}}</code>. Früher löschen kannst du sie unter Server › Storage-Pools.",
     "failed": "Der Umzug ist fehlgeschlagen. Die Site läuft wie vorher auf {{pool}}.",
     "canceled": "Der Umzug wurde abgebrochen. Die Site läuft wie vorher auf {{pool}}."
+  },
+  "notes": {
+    "internal": "Interne Notiz",
+    "agency": "Agentur-Notiz",
+    "internalWho": "Admins und Manager",
+    "agencyWho": "Auch die Agentur der Site",
+    "empty": "Noch keine Notiz.",
+    "changedBy": "Zuletzt geändert von {{user}}",
+    "changed": "Zuletzt geändert",
+    "label": "Notiz",
+    "hint": "Klartext, Links und E-Mail-Adressen werden anklickbar. {{length}} von {{max}} Zeichen. Keine Passwörter: Notizen werden unverschlüsselt gespeichert.",
+    "tooLong": "Die Notiz hat mehr als {{max}} Zeichen.",
+    "save": "Notiz speichern",
+    "edit": "Notiz bearbeiten",
+    "add": "Notiz hinzufügen",
+    "saved": "Die Notiz ist gespeichert.",
+    "removed": "Die Notiz ist entfernt.",
+    "listTip": "Notizen"
   }
 }
