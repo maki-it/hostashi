@@ -96,7 +96,7 @@ Index of all architecture decision records; the full texts are in [`adr/`](adr/)
 | 0095 | Slowing down or blocking AI crawlers per site | Accepted on 2026-12-07 ([adr/0095](adr/0095-ai-crawlers-per-site.md)) | |
 | 0096 | Memory per PHP request | Accepted on 2026-12-08 ([adr/0096](adr/0096-memory-per-php-request.md)) | |
 | 0097 | PHP `mail()` per site, delivered directly from the server | Accepted on 2026-12-09 ([adr/0097](adr/0097-php-mail-per-site.md)) | |
-| 0099 | Notes per site | Proposed ([adr/0099](adr/0099-notes-per-site.md)) | Open question: does the agency see the note of its own sites? |
+| 0099 | Notes per site | Proposed ([adr/0099](adr/0099-notes-per-site.md)) | Option B chosen: internal note plus agency note |
 
 ---
 
