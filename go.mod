@@ -8,7 +8,7 @@ require (
 	github.com/emersion/go-msgauth v0.7.1
 	github.com/fxamacker/cbor/v2 v2.10.0
 	github.com/getkin/kin-openapi v0.154.0
-	github.com/go-acme/lego/v5 v5.10.2
+	github.com/go-acme/lego/v5 v5.10.3
 	github.com/go-git/go-git/v5 v5.19.4
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/go-webauthn/webauthn v0.18.2
@@ -62,7 +62,7 @@ require (
 	github.com/kolo/xmlrpc v0.0.0-20220921171641-a4b6fa1dd06b // indirect
 	github.com/kr/fs v0.1.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
-	github.com/miekg/dns v1.1.73 // indirect
+	github.com/miekg/dns v1.1.74 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect
 	github.com/nrdcg/goinwx v0.12.0 // indirect
