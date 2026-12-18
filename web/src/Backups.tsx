@@ -877,7 +877,7 @@ function SnapshotsCard({
       </div>
       {!gone && site && !exclusion(site) && (
         <BackUpSite
-          key={site}
+          key={"backup-now:" + site}
           site={site}
           onDone={reloadSnaps}
         />
@@ -939,10 +939,10 @@ function SnapshotsCard({
           compact
         />
       )}
-      {goneInfo && <DeleteBackups key={goneInfo.name} site={goneInfo} onChange={() => void loadDeleted()} />}
+      {goneInfo && <DeleteBackups key={"delete:" + goneInfo.name} site={goneInfo} onChange={() => void loadDeleted()} />}
       {!gone && site && canExclude && (
         <SiteExclusion
-          key={site}
+          key={"exclusion:" + site}
           site={site}
           exclusion={exclusion(site)}
           onChange={(x) => {

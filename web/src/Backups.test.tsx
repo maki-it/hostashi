@@ -570,6 +570,26 @@ describe("Backups", () => {
     expect(calls.some((c) => c.path === "/api/v1/sites/blog/backups")).toBe(false);
   });
 
+  it("keeps one back-up-now row when switching between sites", async () => {
+    const user = userEvent.setup();
+    mockFetch({
+      "GET /api/v1/backups": { body: ready },
+      "GET /api/v1/sites": { body: { sites: [{ name: "blog", state: "active" }, { name: "shop", state: "active" }, { name: "wiki", state: "active" }] } },
+      "GET /api/v1/sites/blog/backups": { body: { snapshots: [] } },
+      "GET /api/v1/sites/shop/backups": { body: { snapshots: [] } },
+      "GET /api/v1/sites/wiki/backups": { body: { snapshots: [] } },
+    });
+    render(<Harness initial="site=blog" />);
+    expect(await screen.findByText("No backups of this site yet.")).toBeInTheDocument();
+    const picker = screen.getByRole("combobox", { name: "Site" });
+    for (const name of ["shop", "wiki", "blog"]) {
+      await user.selectOptions(picker, "s:" + name);
+      expect(await screen.findByText(name, { selector: "p code" })).toBeInTheDocument();
+      expect(screen.getAllByText(/in addition to the scheduled backups/)).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: "Disable backups…" })).toHaveLength(1);
+    }
+  });
+
   it("excludes a site from backups only after asking, and backs it up again", async () => {
     const user = userEvent.setup();
     let excluded: { site: string; since: string }[] = [];
