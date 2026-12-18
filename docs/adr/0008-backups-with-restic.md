@@ -131,3 +131,50 @@ Options **A, A, A** (restic source decided by Kim, 2026-11-19: the distribution'
 1. ~~Is 30 minutes per site between manual backups right, and for whom?~~ Decided by Kim (2026-12-04): 30 minutes, for every role except admins.
 2. ~~Should the safety snapshot be optional?~~ Decided by Kim (2026-12-04): no, always.
 3. ~~Restore in place for databases on external servers?~~ Decided by Kim (2026-12-04): later; copy restore for them until then.
+
+## Addendum 2: restore files and databases of one backup together (2026-12-18)
+
+**Status:** Proposed. Kim wants to restore the database and the files of one backup at the same time (Kim, 2026-12-18).
+
+**Context**
+
+- A backup run writes one restic snapshot per item: the site's home (`kind:files`) and one per database (`kind:db`, `db:<name>`), in that order per site [V: `internal/backup/run.go` `Plan`, `Runner.items`]. "Back up now" for one site uses the same items [V: addendum 1, recommendation 1].
+- The snapshots carry no run id. Retention groups by host and tags, so a new tag per run would put every run into its own group and break retention [V: addendum 1, Context]. A snapshot's time is when restic started that item [U: restic documentation].
+- The Backups page lists every snapshot as its own row, and a restore takes exactly one snapshot [V: `web/src/Backups.tsx` `SnapshotsCard`, `agentapi.BackupRestoreRequest`]. Restoring a site completely today means two or more restores one after another, each with its own dialog, typed name and safety snapshot; files and database can end up from different points in time.
+- The restore unit holds one lock, so restores already run one at a time [V: `internal/backup/restore_run.go` `restoreLock`].
+
+**Options**
+
+| Option | Pro | Contra |
+|---|---|---|
+| **A. Group the snapshots of one run into a "backup" row; one restore takes the files and any of its databases together** | Matches how people think of "a backup"; one dialog, one confirmation; all safety snapshots are taken before anything is replaced | Grouping by time, not by a stored id; changes the snapshot list, the restore record and the restore unit |
+| B. Keep the list; the restore dialog of a files snapshot offers "also restore the databases of this backup" | Smaller UI change | The list still shows three rows for one backup; a database row has no way to bring its files along |
+| C. The panel starts the existing restores one after another | No agent change | The files are already replaced when the database's safety snapshot fails; two safety snapshots at different times |
+
+**Recommendation: A.**
+
+1. **Grouping.** A `kind:db` snapshot belongs to the newest `kind:files` snapshot of the same site with the same `reason` that started at or before it, when no other files snapshot of that site lies between them and it started at most 6 hours later [A: no single site's run takes longer]. A snapshot that fits no group stays a group of its own. The agent computes this when it writes the snapshot list and gives each entry `backup` (the id of the group's first snapshot); no new restic tag, so retention is unchanged. Safety snapshots of a combined restore form their own group the same way.
+2. **List.** The Backups page shows one row per backup: time, content ("Files + 2 databases"), total size. The restore dialog lists the parts with a checkbox each, all ticked by default, and the mode (copy or replace) as today. At least one part must be ticked.
+3. **Restore.** The restore request gets `include`: further snapshot ids of the same backup (at most one files snapshot in total). The agent checks that all ids belong to one group of that site and that the sum of their sizes fits (quota check as today). The restore record lists its parts, each with its kind, database, dump file and safety snapshot.
+   - **Copy:** files and dumps go into the same `<home>/restore-<time>`; each dump can be imported into a new database as today.
+   - **Replace:** first a safety snapshot of every part that will be replaced (home, each database). If one fails, nothing is replaced. Then everything is extracted, then the home is swapped as in addendum 1, then the panel imports the dumps over the live databases one after another (as in addendum 1).
+   - A database on an external server is only offered as a copy (addendum 1, question 3): in replace mode its checkbox is off and says so.
+4. **Failure after the swap.** If a dump import fails after the files were replaced, the panel says which part failed and that the safety backup from just before holds the old state of every part. Because the safety snapshots form one group, "restore" on that group in replace mode undoes the whole restore. No automatic rollback [A: an automatic rollback that fails too is worse than a clear message].
+5. **Confirmation and audit.** One typed site name for the whole restore (in code style with a copy button, as today); the dialog names every part that will be replaced. One audit entry `backup.restore` with all snapshot ids and safety snapshot ids. Rights and the 30-minute limit are unchanged (`backups:restore`).
+6. **Compatibility.** Without `include` the API behaves as today. Deleted sites (ADR-0074) get the grouped list too; their restore stays a copy.
+
+**Consequences**
+
+- Agent: `backup` per snapshot entry; `include` in `backup.restore`; the restore unit handles several parts; tests for grouping (hourly runs, "back up now", safety groups, a database without files), a foreign or ungrouped id, a failed safety snapshot that leaves everything in place, and quota on the sum.
+- API: `include` on `POST /api/v1/sites/{name}/backups/{snapshot}/restore`, `backup` on snapshots, `parts` on restores; OpenAPI document updated. CLI and MCP read the new fields.
+- Panel: grouped snapshot list and the dialog with parts; screenshots first (German and English, light and dark). Docs page on backups in English and German.
+- No panel migration.
+
+**Risks to name openly**
+
+- Grouping by time can be wrong when a site's backup takes longer than 6 hours or snapshots were made by hand with the same tags; then a database shows as a backup of its own and can still be restored alone.
+- A combined restore in place replaces more at once. A wrong pick costs more, but every part has its safety snapshot, and they can be restored together.
+
+**Open questions for Kim**
+
+1. Grouped list (option A) or only a checkbox in today's dialog (option B)?
