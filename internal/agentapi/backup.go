@@ -584,6 +584,10 @@ type BackupSnapshot struct {
 	// belongs to: the site's files and its databases of one run form one
 	// backup (ADR-0008 addendum 2). Set by GroupBackups.
 	Backup string `json:"backup,omitempty"`
+	// CopyOnly: this database snapshot cannot be restored in place,
+	// because the database is on another server or no longer the site's
+	// (ADR-0008 addendum 1, question 3).
+	CopyOnly bool `json:"copyOnly,omitempty"`
 }
 
 // BackupSitesRequest asks for every site name that has snapshots.

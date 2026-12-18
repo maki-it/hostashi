@@ -368,6 +368,24 @@ func (a *Agent) Snapshots(site string) ([]agentapi.BackupSnapshot, error) {
 
 	if site != "" {
 		agentapi.GroupBackups(out)
+
+		// Only a database of the site on this server's MariaDB can be
+		// restored in place (ADR-0008 addendum 1, question 3).
+		local := map[string]bool{}
+
+		if sites, err := Sites(a.stateDir(), owner()); err == nil {
+			for _, s := range sites {
+				if s.Name == site {
+					for _, d := range s.Databases {
+						local[d] = true
+					}
+				}
+			}
+		}
+
+		for i := range out {
+			out[i].CopyOnly = out[i].Kind == KindDB && !local[out[i].Database]
+		}
 	}
 
 	return out, nil
