@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { ApiError } from "./api";
 import { formatBytes } from "./format";
-import { Badge, Button, Card, Field, Notice, RelTime, Table, type Column } from "./ui";
+import { Badge, Button, Card, Field, Notice, RelTime, selectColumn, SelectionBar, Table, useSelection, type Column } from "./ui";
 import {
   getWordPressOverview,
   listWordPressDumps,
@@ -429,51 +429,18 @@ function ItemTable({
   onAutoUpdates: (names: string[], enable: boolean) => Promise<boolean>;
 }) {
   const { t } = useTranslation();
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const sel = useSelection(rows.map((p) => p.name));
   const sorted = [...rows].sort((a, b) => Number(!!b.update) - Number(!!a.update));
   // Only rows that still exist count, after the overview was read again.
-  const picked = rows.filter((p) => selected.has(p.name));
-  const allSelected = rows.length > 0 && picked.length === rows.length;
+  const picked = rows.filter((p) => sel.has(p.name));
   const toUpdate = picked.filter((p) => p.update).map((p) => p.name);
-  const toggle = (name: string) =>
-    setSelected((s) => {
-      const n = new Set(s);
-      if (!n.delete(name)) n.add(name);
-      return n;
-    });
-  const act = (run: Promise<boolean>) => void run.then((ok) => ok && setSelected(new Set()));
+  const act = (run: Promise<boolean>) => void run.then((ok) => ok && sel.clear());
 
   const columns: Column<WPItem>[] = [
-    {
-      key: "select",
-      header: t("sites.wordpress.select.column"),
-      srHeader: true,
-      headerCell: (
-        <label className="ui-check-cell">
-          <input
-            type="checkbox"
-            className="ui-check"
-            aria-label={t("sites.wordpress.select.all", { what: label })}
-            checked={allSelected}
-            disabled={rows.length === 0}
-            onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((p) => p.name)))}
-          />
-        </label>
-      ),
-      cell: (p) => (
-        <label className="ui-check-cell">
-          <input
-            type="checkbox"
-            className="ui-check"
-            aria-label={t("sites.wordpress.select.one", {
-              name: p.title || p.name,
-            })}
-            checked={selected.has(p.name)}
-            onChange={() => toggle(p.name)}
-          />
-        </label>
-      ),
-    },
+    selectColumn(sel, rows, (p) => p.name, {
+      all: t("sites.wordpress.select.all", { what: label }),
+      one: (p) => t("sites.wordpress.select.one", { name: p.title || p.name }),
+    }),
     {
       key: "name",
       header: t("sites.wordpress.overview.name"),
@@ -525,45 +492,39 @@ function ItemTable({
       <h3 className="ui-flush">
         {label} <span className="ui-hint">({rows.length})</span>
       </h3>
-      {picked.length > 0 && (
-        <div className="ui-wp-selection" role="region" aria-label={t("sites.wordpress.select.bar", { what: label })}>
-          <strong>{t("sites.wordpress.select.count", { count: picked.length })}</strong>
-          <Button small variant="primary" disabled={locked || toUpdate.length === 0} onClick={() => act(onUpdate(toUpdate))}>
-            {t("sites.wordpress.select.update", { count: toUpdate.length })}
-          </Button>
-          <Button
-            small
-            disabled={locked || picked.every((p) => p.autoUpdate)}
-            onClick={() =>
-              act(
-                onAutoUpdates(
-                  picked.filter((p) => !p.autoUpdate).map((p) => p.name),
-                  true,
-                ),
-              )
-            }
-          >
-            {t("sites.wordpress.select.autoOn")}
-          </Button>
-          <Button
-            small
-            disabled={locked || picked.every((p) => !p.autoUpdate)}
-            onClick={() =>
-              act(
-                onAutoUpdates(
-                  picked.filter((p) => p.autoUpdate).map((p) => p.name),
-                  false,
-                ),
-              )
-            }
-          >
-            {t("sites.wordpress.select.autoOff")}
-          </Button>
-          <Button small onClick={() => setSelected(new Set())}>
-            {t("sites.wordpress.select.clear")}
-          </Button>
-        </div>
-      )}
+      <SelectionBar label={t("sites.wordpress.select.bar", { what: label })} count={picked.length} onClear={sel.clear}>
+        <Button small variant="primary" disabled={locked || toUpdate.length === 0} onClick={() => act(onUpdate(toUpdate))}>
+          {t("sites.wordpress.select.update", { count: toUpdate.length })}
+        </Button>
+        <Button
+          small
+          disabled={locked || picked.every((p) => p.autoUpdate)}
+          onClick={() =>
+            act(
+              onAutoUpdates(
+                picked.filter((p) => !p.autoUpdate).map((p) => p.name),
+                true,
+              ),
+            )
+          }
+        >
+          {t("sites.wordpress.select.autoOn")}
+        </Button>
+        <Button
+          small
+          disabled={locked || picked.every((p) => !p.autoUpdate)}
+          onClick={() =>
+            act(
+              onAutoUpdates(
+                picked.filter((p) => p.autoUpdate).map((p) => p.name),
+                false,
+              ),
+            )
+          }
+        >
+          {t("sites.wordpress.select.autoOff")}
+        </Button>
+      </SelectionBar>
       <Table label={label} columns={columns} rows={sorted} rowKey={(p) => p.name} empty={empty} />
     </section>
   );

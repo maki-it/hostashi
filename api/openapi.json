@@ -13054,6 +13054,15 @@
             }
           },
           {
+            "description": "only the entries of one bulk action in the panel: the id the panel sent in the X-Hostashi-Bulk header (22 characters, base64url)",
+            "in": "query",
+            "name": "bulk",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "description": "RFC 3339 time",
             "in": "query",
             "name": "since",
@@ -13215,6 +13224,15 @@
             "description": "mcp: only entries made by an AI assistant through the MCP endpoint; token: only entries made with an API token outside of it",
             "in": "query",
             "name": "via",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "only the entries of one bulk action in the panel: the id the panel sent in the X-Hostashi-Bulk header (22 characters, base64url)",
+            "in": "query",
+            "name": "bulk",
             "required": false,
             "schema": {
               "type": "string"

@@ -76,5 +76,10 @@
   "more": "Show older entries",
   "errors": {
     "forbidden": "Only administrators can read the audit log."
+  },
+  "bulk": {
+    "title": "Entries of one bulk action",
+    "text": "Only the entries of one run of a bulk action are shown.",
+    "all": "Show all entries"
   }
 }

@@ -25,5 +25,30 @@
     "saveBeforeLeaving": "Speichere sie, bevor du diesen Tab verlässt.",
     "stay": "Hierbleiben",
     "drop": "Änderungen verwerfen"
+  },
+  "bulk": {
+    "selected_one": "{{count}} ausgewählt",
+    "selected_other": "{{count}} ausgewählt",
+    "clear": "Auswahl aufheben",
+    "confirm": "Tippe <code>{{phrase}}</code> zur Bestätigung",
+    "confirmHint_one": "Die Aktion läuft für {{count}} Eintrag. Übersprungene Einträge bleiben außen vor.",
+    "confirmHint_other": "Die Aktion läuft für {{count}} Einträge. Übersprungene Einträge bleiben außen vor.",
+    "copyPhrase": "Text zum Eintippen kopieren",
+    "cancel": "Abbrechen",
+    "running": "{{done}} von {{count}} fertig",
+    "keepOpen": "Lass diesen Tab offen, bis der Lauf endet. Schließt du ihn, starten die restlichen Einträge nicht mehr.",
+    "summary": "{{done}} erledigt, {{skipped}} übersprungen, {{failed}} fehlgeschlagen, {{waiting}} nicht gestartet",
+    "stop": "Anhalten",
+    "retry_one": "{{count}} fehlgeschlagenen erneut versuchen",
+    "retry_other": "{{count}} fehlgeschlagene erneut versuchen",
+    "close": "Schließen",
+    "audit": "Im Audit-Log zeigen",
+    "states": {
+      "waiting": "wartet",
+      "running": "läuft",
+      "done": "erledigt",
+      "skipped": "übersprungen",
+      "failed": "fehlgeschlagen"
+    }
   }
 }

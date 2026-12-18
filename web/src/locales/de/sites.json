@@ -778,13 +778,10 @@
       "all": "Alle {{what}} auswählen",
       "one": "{{name}} auswählen",
       "bar": "Ausgewählte {{what}}",
-      "count_one": "{{count}} ausgewählt",
-      "count_other": "{{count}} ausgewählt",
       "update_one": "{{count}} aktualisieren",
       "update_other": "{{count}} aktualisieren",
       "autoOn": "Auto-Updates an",
       "autoOff": "Auto-Updates aus",
-      "clear": "Auswahl aufheben",
       "autoRunning": "Auto-Updates werden geändert …",
       "autoFailed": "Die Auto-Updates konnten nicht geändert werden: {{error}}.",
       "autoFailedPlain": "Die Auto-Updates konnten nicht geändert werden."

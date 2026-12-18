@@ -42,7 +42,7 @@ export function shortIp(ip: string, max = 20): string {
 }
 
 /** The filters of the page, as the address keeps them. Dates are local days (YYYY-MM-DD). */
-export type AuditFilter = { action?: string; actor?: string; target?: string; ip?: string; via?: string; from?: string; to?: string };
+export type AuditFilter = { action?: string; actor?: string; target?: string; ip?: string; via?: string; bulk?: string; from?: string; to?: string };
 
 const day = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -65,6 +65,7 @@ export function auditQuery(f: AuditFilter): URLSearchParams {
   if (f.target?.trim()) q.set("target", f.target.trim());
   if (f.ip?.trim()) q.set("ip", f.ip.trim());
   if (f.via === "mcp" || f.via === "token") q.set("via", f.via);
+  if (f.bulk && /^[A-Za-z0-9_-]{22}$/.test(f.bulk)) q.set("bulk", f.bulk);
   const since = f.from ? localDay(f.from) : null;
   const until = f.to ? localDay(f.to, 1) : null;
   if (since) q.set("since", since.toISOString());

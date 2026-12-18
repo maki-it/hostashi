@@ -55,6 +55,7 @@ export function Audit({ query = new URLSearchParams(), onQuery = () => undefined
     target: query.get("target") ?? "",
     ip: query.get("ip") ?? "",
     via: query.get("via") ?? "",
+    bulk: query.get("bulk") ?? "",
     from: query.get("from") ?? "",
     to: query.get("to") ?? "",
   };
@@ -201,6 +202,16 @@ export function Audit({ query = new URLSearchParams(), onQuery = () => undefined
       />
       {error && <Notice tone="err" title={error} />}
       {badRange && <Notice tone="warn" title={t("audit.badRange")} />}
+      {filter.bulk && (
+        <Notice tone="info" title={t("audit.bulk.title")}>
+          <div className="ui-row">
+            <span>{t("audit.bulk.text")}</span>
+            <Button small onClick={() => set({ bulk: "" })}>
+              {t("audit.bulk.all")}
+            </Button>
+          </div>
+        </Notice>
+      )}
       <Card padded={false}>
         <div className="ui-filters">
           <select className="ui-select" aria-label={t("audit.columns.action")} value={filter.action} onChange={(e) => set({ action: e.target.value })}>

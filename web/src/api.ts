@@ -59,11 +59,30 @@ export function onSessionExpired(fn: SessionListener): () => void {
   };
 }
 
+// The id of the bulk action whose request is being started (ADR-0100), sent
+// as X-Hostashi-Bulk so that the server marks its audit entries.
+let bulkId: string | undefined;
+
+/**
+ * withBulk calls start with every request it begins marked as part of the
+ * bulk action id. Only requests begun before start's first await are
+ * marked: request reads the mark before it awaits anything.
+ */
+export function withBulk<T>(id: string, start: () => Promise<T>): Promise<T> {
+  const outer = bulkId;
+  bulkId = id;
+  try {
+    return start();
+  } finally {
+    bulkId = outer;
+  }
+}
+
 export async function request<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
   const init: RequestInit = {
     method,
     credentials: "same-origin",
-    headers: { Accept: "application/json" },
+    headers: { Accept: "application/json", ...(bulkId && { "X-Hostashi-Bulk": bulkId }) },
   };
   if (body instanceof FormData) {
     // The browser sets multipart/form-data with its boundary.

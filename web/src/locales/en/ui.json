@@ -25,5 +25,30 @@
     "saveBeforeLeaving": "Save them before you leave this tab.",
     "stay": "Stay here",
     "drop": "Drop changes"
+  },
+  "bulk": {
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "clear": "Clear selection",
+    "confirm": "Type <code>{{phrase}}</code> to confirm",
+    "confirmHint_one": "The action runs for {{count}} item. Items marked as skipped are left out.",
+    "confirmHint_other": "The action runs for {{count}} items. Items marked as skipped are left out.",
+    "copyPhrase": "Copy the words to type",
+    "cancel": "Cancel",
+    "running": "{{done}} of {{count}} finished",
+    "keepOpen": "Keep this tab open until the run ends. Closing it stops the items that have not started yet.",
+    "summary": "{{done}} done, {{skipped}} skipped, {{failed}} failed, {{waiting}} not started",
+    "stop": "Stop",
+    "retry_one": "Try again for {{count}} failed",
+    "retry_other": "Try again for {{count}} failed",
+    "close": "Close",
+    "audit": "Show in audit log",
+    "states": {
+      "waiting": "waiting",
+      "running": "running",
+      "done": "done",
+      "skipped": "skipped",
+      "failed": "failed"
+    }
   }
 }
