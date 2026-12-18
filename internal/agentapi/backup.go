@@ -580,6 +580,10 @@ type BackupSnapshot struct {
 	// Reason is "pre-restore" for the safety snapshot a restore in place
 	// takes first, empty for scheduled and on-demand backups.
 	Reason string `json:"reason,omitempty"`
+	// Backup is the id of the first snapshot of the backup this snapshot
+	// belongs to: the site's files and its databases of one run form one
+	// backup (ADR-0008 addendum 2). Set by GroupBackups.
+	Backup string `json:"backup,omitempty"`
 }
 
 // BackupSitesRequest asks for every site name that has snapshots.

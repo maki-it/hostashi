@@ -1083,6 +1083,9 @@
       "BackupSnapshot": {
         "additionalProperties": false,
         "properties": {
+          "backup": {
+            "type": "string"
+          },
           "bytes": {
             "type": "integer"
           },

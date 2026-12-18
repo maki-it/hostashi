@@ -350,7 +350,8 @@ func (a *Agent) Status() (agentapi.BackupStatus, error) {
 }
 
 // Snapshots returns the snapshots of a site (or of the panel for "") as
-// the last run found them, newest first.
+// the last run found them, newest first. A site's snapshots carry the
+// backup they belong to (ADR-0008 addendum 2).
 func (a *Agent) Snapshots(site string) ([]agentapi.BackupSnapshot, error) {
 	all, err := ReadSnapshots(a.statusDir(), owner())
 	if err != nil {
@@ -363,6 +364,10 @@ func (a *Agent) Snapshots(site string) ([]agentapi.BackupSnapshot, error) {
 		if s.Site == site {
 			out = append(out, agentapi.BackupSnapshot{ID: s.ID, Time: s.Time, Kind: s.Kind, Database: s.Database, Bytes: s.Bytes, Files: s.Files, Reason: s.Reason})
 		}
+	}
+
+	if site != "" {
+		agentapi.GroupBackups(out)
 	}
 
 	return out, nil
