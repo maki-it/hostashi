@@ -1575,6 +1575,7 @@ describe("SitePage", () => {
 
 describe("Sites bulk actions (ADR-0100)", () => {
   const select = async (user: ReturnType<typeof userEvent.setup>, ...names: string[]) => {
+    await user.click(await screen.findByRole("button", { name: "Select" }));
     for (const n of names) await user.click(await screen.findByRole("checkbox", { name: "Select " + n }));
   };
 
@@ -1592,6 +1593,22 @@ describe("Sites bulk actions (ADR-0100)", () => {
     expect(calls.filter((c) => c.method === "POST").map((c) => c.path)).toEqual(["/api/v1/sites/blog/page-cache/purge"]);
     await user.click(within(panel).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("region", { name: "Selected sites" })).not.toBeInTheDocument();
+    // After a run without failures the select boxes go away again.
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
+  it("shows the select boxes only after Select, and hides them with Done", async () => {
+    const user = userEvent.setup();
+    mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [blog, shop] } } });
+    render(<ListHarness />);
+    await screen.findByRole("table", { name: "Sites" });
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select blog" }));
+    expect(screen.getByRole("region", { name: "Selected sites" })).toHaveTextContent("1 selected");
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Selected sites" })).not.toBeInTheDocument();
   });
 
   it("backs up sites one after another and keeps a failed one selected", async () => {
@@ -1604,7 +1621,8 @@ describe("Sites bulk actions (ADR-0100)", () => {
       "POST /api/v1/sites/wiki/backups/run": { status: 202, body: { id: "r2", site: "wiki", state: "failed", created: "", items: [], error: "repository locked" } },
     });
     render(<ListHarness />);
-    await user.click(await screen.findByRole("checkbox", { name: "Select all sites shown" }));
+    await select(user);
+    await user.click(screen.getByRole("checkbox", { name: "Select all sites shown" }));
     await user.click(within(screen.getByRole("region", { name: "Selected sites" })).getByRole("button", { name: "Back up now" }));
     const panel = screen.getByRole("region", { name: "Back up now" });
     expect(within(panel).getByText(/one after another/)).toBeInTheDocument();

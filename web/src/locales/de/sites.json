@@ -885,6 +885,8 @@
       "noHTTPS": "HTTPS ist aus",
       "disabled": "schon deaktiviert",
       "enabled": "schon aktiv"
-    }
+    },
+    "select": "Auswählen",
+    "done": "Fertig"
   }
 }

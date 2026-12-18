@@ -36,6 +36,7 @@ const siteAction = async (page, item) => {
 
 // pickSites selects four sites of the list for the bulk action shots.
 const pickSites = async (page) => {
+  await page.getByRole("button", { name: /^(Select|Auswählen)$/ }).click();
   for (const n of ["blog", "Müller Online-Shop", "docs", "news"]) {
     console.log("pick", n);
     await page.getByRole("checkbox", { name: new RegExp(`^(Select ${n}|${n} auswählen)$`) }).check({ timeout: 5000 });
@@ -213,7 +214,7 @@ const shots = [
   },
   { name: "sites", hash: "#/sites", ready: "table" },
   // Bulk actions in the list of sites (ADR-0100).
-  { name: "sites-bulk-hover", hash: "#/sites", ready: "table", act: async (page) => page.getByRole("link", { name: "docs", exact: true }).hover() },
+  { name: "sites-bulk-select", hash: "#/sites", ready: "table", act: async (page) => page.getByRole("button", { name: /^(Select|Auswählen)$/ }).click() },
   {
     name: "sites-bulk-bar",
     hash: "#/sites",

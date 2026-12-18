@@ -3407,19 +3407,15 @@ html:has(.ui-files) {
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
-/* The select boxes of a bulk action are a little smaller. While nothing
-   is selected they show only on the row under the pointer or with keyboard
-   focus, so the list stays calm (Kim, 2026-12-18); once a row is selected
-   all of them show. Without a pointer that hovers they always show. */
+/* The select boxes of a bulk action are a little smaller. */
 .ui-check-cell.ui-bulk-select input {
   width: 16px;
   height: 16px;
-  transition: opacity 0.12s;
 }
-@media (hover: hover) {
-  .ui-table:not(:has(.ui-bulk-select input:checked)) tr:not(:hover) .ui-bulk-select input:not(:focus-visible) {
-    opacity: 0;
-  }
+/* The button that shows the select boxes sits at the end of the filters. */
+.ui-filters > .ui-select-toggle {
+  align-self: center;
+  margin-left: auto;
 }
 .ui-bulk {
   padding: var(--space-4);
