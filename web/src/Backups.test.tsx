@@ -524,14 +524,14 @@ describe("Backups", () => {
       );
     }
     render(<Spy />);
-    expect(await screen.findByRole("tab", { name: "Status and snapshots", selected: true })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "Status and backups", selected: true })).toBeInTheDocument();
     expect(await screen.findByRole("table", { name: "Backups of blog" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Target and schedule" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Configuration" }));
     expect(screen.getByRole("heading", { name: "Target and schedule" })).toBeVisible();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(last.toString()).toBe("site=blog&tab=config");
-    await user.click(screen.getByRole("tab", { name: "Status and snapshots" }));
+    await user.click(screen.getByRole("tab", { name: "Status and backups" }));
     expect(last.toString()).toBe("site=blog");
   });
 
@@ -565,7 +565,7 @@ describe("Backups", () => {
       "GET /api/v1/sites/shop/backups": { body: { snapshots: [] } },
     });
     render(<Harness initial="site=shop" />);
-    expect(await screen.findByText("No snapshots of this site yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No backups of this site yet.")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Site" })).toHaveValue("s:shop");
     expect(calls.some((c) => c.path === "/api/v1/sites/blog/backups")).toBe(false);
   });
@@ -614,7 +614,7 @@ describe("Backups", () => {
       },
     });
     render(<Harness initial="site=shop" role="agency" />);
-    expect(await screen.findByText("No snapshots of this site yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No backups of this site yet.")).toBeInTheDocument();
     // No server state, target or deleted sites for an agency.
     expect(screen.queryByRole("tab", { name: "Configuration" })).not.toBeInTheDocument();
     expect(calls.some((c) => c.path === "/api/v1/backups" || c.path === "/api/v1/backups/deleted")).toBe(false);
@@ -651,7 +651,7 @@ describe("Backups", () => {
       "GET /api/v1/backups/site-runs/0123456789abcdef": { body: { ...job, state: "done", items: [{ kind: "files", site: "shop", dataAdded: 1, files: 1, bytes: 1 }] } },
     });
     render(<Harness initial="site=shop" role="user" />);
-    expect(await screen.findByText("No snapshots of this site yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No backups of this site yet.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Back up now" }));
     expect(await screen.findByText("shop is backed up. The new snapshots are in the list.")).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: /^Restore files of/ })).toBeInTheDocument();

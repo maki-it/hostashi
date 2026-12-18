@@ -1,6 +1,6 @@
 {
   "tabs": {
-    "status": "Status and snapshots",
+    "status": "Status and backups",
     "config": "Configuration"
   },
   "title": "Backups",
@@ -196,7 +196,7 @@
     "createSiteFirst": "Create a site first to restore these snapshots into.",
     "noSites": "No sites yet.",
     "tableLabel": "Backups of {{site}}",
-    "empty": "No snapshots of this site yet.",
+    "empty": "No backups of this site yet.",
     "restoreBackup": "the backup",
     "restoredDumps": "The database dumps are in <code>{{dir}}</code>. Load each into a new database below.",
     "contentWith_one": "Files + database {{names}}",
