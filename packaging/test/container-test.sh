@@ -2510,6 +2510,37 @@ done
 x grep -q '"state":"done"' /tmp/api.out || fail "import in place: $(x cat /tmp/api.out)"
 [ "$(x mariadb -N -e 'SELECT v FROM bk_db.t')" = "from the dump" ] || fail "live database not replaced: $(x mariadb -N -e 'SELECT v FROM bk_db.t')"
 [ "$(r snapshots --tag site:bk,kind:db,db:bk_db,reason:pre-restore --json | grep -o '"short_id"' | wc -l)" = 1 ] || fail "no database safety snapshot"
+# Files and database of one backup together, in place (ADR-0008 addendum
+# 2): a safety snapshot of each part, the files swapped, the dump next to
+# them and imported over the live database.
+[ "$(api GET /api/v1/sites/bk/backups)" = 200 ] || fail "snapshot list before the combined restore"
+x grep -q "\"id\":\"$db_snap\"[^}]*\"backup\":\"$files_snap\"" /tmp/api.out || fail "database snapshot not grouped with its files: $(x cat /tmp/api.out)"
+x sh -c 'echo again >/home/bk/htdocs/index.html'
+x mariadb -e "UPDATE bk_db.t SET v='again'"
+sleep 1 # the next directory name has a new second
+[ "$(api POST "/api/v1/sites/bk/backups/$files_snap/restore" "{\"replace\":true,\"include\":[\"$db_snap\"]}")" = 202 ] || fail "combined restore: $(x cat /tmp/api.out)"
+id=$(x grep -o '"id":"[0-9a-f]\{16\}"' /tmp/api.out | cut -d'"' -f4)
+for _ in $(seq 1 90); do
+  api GET "/api/v1/backups/restores/$id" >/dev/null
+  x grep -q '"state":"\(done\|failed\)"' /tmp/api.out && break
+  sleep 1
+done
+x grep -q '"state":"done"' /tmp/api.out || fail "combined restore: $(x cat /tmp/api.out; x journalctl -u "hostashi-restore@$id.service" --no-pager | tail -20)"
+[ "$(x grep -o '"safetySnapshot":"[0-9a-f]\{64\}"' /tmp/api.out | sort -u | wc -l)" = 2 ] || fail "combined restore without a safety snapshot per part: $(x cat /tmp/api.out)"
+[ "$(x cat /home/bk/htdocs/index.html)" = "backed up" ] || fail "combined restore did not replace the files"
+dumpdir=$(x grep -o '"dir":"restore-[0-9-]*-db"' /tmp/api.out | cut -d'"' -f4)
+x grep -q "from the dump" "/home/bk/$dumpdir/bk_db.sql" || fail "combined restore: dump not next to the files: $(x ls -a /home/bk)"
+if x test -e /home/bk/bk_db.sql; then fail "the dump went into the live home"; fi
+[ "$(api POST "/api/v1/backups/restores/$id/import" '{"database":"bk_db","dump":"bk_db","replace":true}')" = 202 ] || fail "combined import in place: $(x cat /tmp/api.out)"
+job=$(x grep -o '"id":"[0-9a-f]\{16\}"' /tmp/api.out | cut -d'"' -f4)
+for _ in $(seq 1 60); do
+  api GET "/api/v1/backups/imports/$job" >/dev/null
+  x grep -q '"state":"\(done\|failed\)"' /tmp/api.out && break
+  sleep 1
+done
+x grep -q '"state":"done"' /tmp/api.out || fail "combined import in place: $(x cat /tmp/api.out)"
+[ "$(x mariadb -N -e 'SELECT v FROM bk_db.t')" = "from the dump" ] || fail "combined restore did not replace the database"
+[ "$(r snapshots --tag site:bk,kind:db,db:bk_db,reason:pre-restore --json | grep -o '"short_id"' | wc -l)" = 2 ] || fail "no database safety snapshot of the combined restore"
 # The restore unit is no more exposed than the backup run.
 x systemd-analyze security "hostashi-restore@0000000000000000.service" | tail -1
 for d in bk_db bk_restored; do

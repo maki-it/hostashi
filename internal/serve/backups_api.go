@@ -301,6 +301,10 @@ type hostKeyRequest struct {
 
 type restoreImportRequest struct {
 	Database string `json:"database"`
+	// Dump names the database whose dump to import, for a restore of
+	// several snapshots (ADR-0008 addendum 2); empty means the restore's
+	// first database.
+	Dump string `json:"dump,omitempty"`
 	// Replace imports over the live database the dump was taken of, after
 	// a restore in place (ADR-0008 addendum 1); the database is emptied
 	// first.
@@ -313,6 +317,9 @@ type restoreRequest struct {
 	// replace the live home; a dump then goes over the live database with
 	// the import and replace (ADR-0008 addendum 1).
 	Replace bool `json:"replace,omitempty"`
+	// Include are further snapshots of the same backup, restored together
+	// with this one (ADR-0008 addendum 2).
+	Include []string `json:"include,omitempty"`
 }
 
 func backupFail(log *slog.Logger, w http.ResponseWriter, err error, what string) {
@@ -327,6 +334,9 @@ func backupFail(log *slog.Logger, w http.ResponseWriter, err error, what string)
 	case errors.Is(err, backup.ErrReplaceExternal),
 		errors.As(err, &ae) && ae.Code == agentrpc.CodePrecondition && ae.Message == agentapi.ReplaceExternalMessage:
 		writeError(w, http.StatusConflict, "external_database", agentapi.ReplaceExternalMessage)
+	case errors.Is(err, backup.ErrNotOneBackup),
+		errors.As(err, &ae) && ae.Code == agentrpc.CodePrecondition && ae.Message == agentapi.NotOneBackupMessage:
+		writeError(w, http.StatusConflict, "not_one_backup", agentapi.NotOneBackupMessage)
 	case errors.Is(err, agentapi.ErrBackupInvalid):
 		writeError(w, http.StatusUnprocessableEntity, "invalid_argument", err.Error())
 	case errors.Is(err, backup.ErrBadHostKey):
@@ -1049,8 +1059,14 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 			return
 		}
 
-		req := agentapi.BackupRestoreRequest{Site: r.PathValue("name"), Snapshot: r.PathValue("snapshot"), Replace: in.Replace}
+		req := agentapi.BackupRestoreRequest{Site: r.PathValue("name"), Snapshot: r.PathValue("snapshot"), Replace: in.Replace, Include: in.Include}
 		if req.Validate() != nil {
+			if (agentapi.BackupRestoreRequest{Site: req.Site, Snapshot: req.Snapshot}).Validate() == nil {
+				writeError(w, http.StatusBadRequest, "invalid_include", "include names each further snapshot once, by its full id")
+
+				return
+			}
+
 			writeError(w, http.StatusNotFound, "not_found", "no such snapshot or restore")
 
 			return
@@ -1065,10 +1081,12 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 			return
 		}
 
-		if !hasSnapshot(current, req.Snapshot) {
-			writeError(w, http.StatusNotFound, "not_found", "no such snapshot or restore")
+		for _, id := range append([]string{req.Snapshot}, req.Include...) {
+			if !hasSnapshot(current, id) {
+				writeError(w, http.StatusNotFound, "not_found", "no such snapshot or restore")
 
-			return
+				return
+			}
 		}
 
 		res, err := b.Restore(r.Context(), req)
@@ -1089,6 +1107,22 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 			detail := map[string]string{"snapshot": res.Snapshot, "kind": res.Kind, "mode": mode, "restore": res.ID}
 			if res.Database != "" {
 				detail["database"] = res.Database
+			}
+
+			if len(res.Parts) > 1 {
+				ids, dbs := []string{}, []string{}
+
+				for _, p := range res.Parts {
+					ids = append(ids, p.Snapshot)
+					if p.Database != "" {
+						dbs = append(dbs, p.Database)
+					}
+				}
+
+				detail["snapshots"] = strings.Join(ids, ",")
+				if len(dbs) > 0 {
+					detail["databases"] = strings.Join(dbs, ",")
+				}
 			}
 
 			if err := aud.Audit(r.Context(), &uid, "backup.restore", res.Site, detail); err != nil {
@@ -1127,12 +1161,22 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 			return
 		}
 
+		// The part with the dump: the one named, or the first database.
+		var part *agentapi.BackupRestorePart
+
+		parts := res.RestoreParts()
+		for i := range parts {
+			if parts[i].Kind == "db" && (in.Dump == parts[i].Database || in.Dump == "" && part == nil) {
+				part = &parts[i]
+			}
+		}
+
 		switch {
 		case dbs == nil:
 			writeError(w, http.StatusConflict, "unavailable", "databases are not managed by this panel")
 
 			return
-		case res.Kind != "db":
+		case part == nil:
 			writeError(w, http.StatusConflict, "not_a_dump", "this restore holds files, not a database dump")
 
 			return
@@ -1162,11 +1206,11 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 			writeError(w, http.StatusNotFound, "not_found", "no such database of this site")
 
 			return
-		case in.Replace && (!res.Replace || res.SafetySnapshot == ""):
+		case in.Replace && (!res.Replace || part.SafetySnapshot == ""):
 			writeError(w, http.StatusConflict, "not_in_place", "only a restore in place, with its safety snapshot, goes over the live database")
 
 			return
-		case in.Replace && (target.Name != res.Database || target.Server != store.LocalDBServer):
+		case in.Replace && (target.Name != part.Database || target.Server != store.LocalDBServer):
 			writeError(w, http.StatusConflict, "wrong_database", "a restore in place goes only over the database the dump was taken of, on this server")
 
 			return
@@ -1178,15 +1222,20 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 
 		// The dump's file name gives its format; restores recorded
 		// before DumpFile existed hold a MariaDB dump.
-		file := res.DumpFile
+		file := part.DumpFile
 		if file == "" {
-			file = res.Database + ".sql"
+			file = part.Database + ".sql"
 		}
 
-		if file != res.Database+".sql" && file != res.Database+agentapi.PGCustomSuffix {
+		if file != part.Database+".sql" && file != part.Database+agentapi.PGCustomSuffix {
 			writeError(w, http.StatusConflict, "not_a_dump", "this restore holds no database dump")
 
 			return
+		}
+
+		dumpPath := part.Dir + "/" + file
+		if part.Dir == "" {
+			dumpPath = res.Dir + "/" + file
 		}
 
 		var job agentapi.DBJob
@@ -1195,7 +1244,7 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 		case target.Server != store.LocalDBServer && jobs != nil:
 			// hosting checks that the format fits the server: a .dump
 			// loads only into PostgreSQL.
-			job, err = jobs.ImportDatabase(r.Context(), p.User.ID, target.Name, res.Dir+"/"+file)
+			job, err = jobs.ImportDatabase(r.Context(), p.User.ID, target.Name, dumpPath)
 			if err != nil {
 				dbFail(log, w, err, "import restored dump")
 
@@ -1206,7 +1255,7 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 
 			return
 		default:
-			job, err = b.Import(r.Context(), target.Name, res.Dir+"/"+file, in.Replace)
+			job, err = b.Import(r.Context(), target.Name, dumpPath, in.Replace)
 			if err != nil {
 				backupFail(log, w, err, "import restored dump")
 
@@ -1216,7 +1265,7 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 
 		if in.Replace && aud != nil {
 			uid := p.User.ID
-			detail := map[string]string{"restore": res.ID, "database": target.Name, "safetySnapshot": res.SafetySnapshot}
+			detail := map[string]string{"restore": res.ID, "database": target.Name, "safetySnapshot": part.SafetySnapshot}
 
 			if err := aud.Audit(r.Context(), &uid, "backup.restore.database", res.Site, detail); err != nil {
 				log.ErrorContext(r.Context(), "audit log", "action", "backup.restore.database", "err", err)

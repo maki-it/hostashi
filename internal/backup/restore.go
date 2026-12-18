@@ -39,6 +39,9 @@ var (
 	// ErrReplaceExternal refuses a restore in place of a database on an
 	// external server (ADR-0008 addendum 1, question 3).
 	ErrReplaceExternal = errors.New("backup: a database on an external server is restored as a copy only")
+	// ErrNotOneBackup refuses a restore of several snapshots that are not
+	// of one backup (ADR-0008 addendum 2).
+	ErrNotOneBackup = errors.New("backup: the snapshots are not of one backup")
 )
 
 // Space is what a site may still write under its disk limits.
@@ -127,7 +130,7 @@ func (a *Agent) StartRestoreRequest(ctx context.Context, req agentapi.BackupRest
 		return Restore{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 
-	site, snapshot, target := req.Site, req.Snapshot, req.Target
+	site, target := req.Site, req.Target
 
 	if target == "" {
 		target = site
@@ -150,26 +153,25 @@ func (a *Agent) StartRestoreRequest(ctx context.Context, req agentapi.BackupRest
 		return Restore{}, err
 	}
 
-	var snap *SnapshotEntry
-
-	for i, s := range snaps {
-		if s.ID == snapshot && s.Site == site && (s.Kind == KindFiles || s.Kind == KindDB) {
-			snap = &snaps[i]
-		}
+	parts, err := restoreParts(snaps, site, req)
+	if err != nil {
+		return Restore{}, err
 	}
 
-	if snap == nil {
-		return Restore{}, ErrSnapshotNotFound
-	}
+	if req.Replace {
+		for _, p := range parts {
+			if p.Kind != KindDB {
+				continue
+			}
 
-	if req.Replace && snap.Kind == KindDB {
-		local, err := a.localDatabase(site, snap.Database)
-		if err != nil {
-			return Restore{}, err
-		}
+			local, err := a.localDatabase(site, p.Database)
+			if err != nil {
+				return Restore{}, err
+			}
 
-		if !local {
-			return Restore{}, ErrReplaceExternal
+			if !local {
+				return Restore{}, ErrReplaceExternal
+			}
 		}
 	}
 
@@ -202,7 +204,14 @@ func (a *Agent) StartRestoreRequest(ctx context.Context, req agentapi.BackupRest
 			return Restore{}, fmt.Errorf("backup: space of site %s: %w", target, err)
 		}
 
-		if ok, why := fits(sp, snap.Bytes, snap.Files); !ok {
+		var bytes, files int64
+
+		for _, p := range parts {
+			bytes += p.Bytes
+			files += p.Files
+		}
+
+		if ok, why := fits(sp, bytes, files); !ok {
 			return Restore{}, fmt.Errorf("%w: %s", ErrNoSpace, why)
 		}
 	}
@@ -230,9 +239,26 @@ func (a *Agent) StartRestoreRequest(ctx context.Context, req agentapi.BackupRest
 	_, _ = rand.Read(id)
 
 	now := time.Now().UTC()
+	dir := RestoreDirPrefix + now.Format("20060102-150405")
 	r := Restore{
-		ID: hex.EncodeToString(id), Site: target, Source: source, Snapshot: snapshot, Kind: snap.Kind, Database: snap.Database,
-		Dir: RestoreDirPrefix + now.Format("20060102-150405"), State: agentapi.RestoreQueued, Created: now, Replace: req.Replace,
+		ID: hex.EncodeToString(id), Site: target, Source: source, Snapshot: parts[0].Snapshot, Kind: parts[0].Kind, Database: parts[0].Database,
+		Dir: dir, State: agentapi.RestoreQueued, Created: now, Replace: req.Replace,
+	}
+
+	if len(parts) > 1 {
+		// The files fill Dir; dumps go next to it, so that a restore in
+		// place does not move them into the home.
+		for i := range parts {
+			// The sizes were for the space check; the run counts what it
+			// wrote.
+			parts[i].Bytes, parts[i].Files = 0, 0
+			parts[i].Dir = dir
+			if parts[i].Kind == KindDB && parts[0].Kind == KindFiles {
+				parts[i].Dir = dir + RestoreDumpDirSuffix
+			}
+		}
+
+		r.Parts = parts
 	}
 
 	if err := writeJSON(a.statusDir(), restoreFile(r.ID), r); err != nil {
@@ -252,6 +278,67 @@ func (a *Agent) StartRestoreRequest(ctx context.Context, req agentapi.BackupRest
 	}
 
 	return r, nil
+}
+
+// RestoreDumpDirSuffix ends the directory of the dumps of a restore that
+// also restores files (ADR-0008 addendum 2).
+const RestoreDumpDirSuffix = "-db"
+
+// restoreParts finds the snapshots of req in the snapshot list: all of
+// site, files or db, of one backup, at most one of them files. The parts
+// come files first, then the databases in the order asked. Their Bytes and
+// Files are the snapshots' sizes.
+func restoreParts(snaps []SnapshotEntry, site string, req agentapi.BackupRestoreRequest) ([]agentapi.BackupRestorePart, error) {
+	own := []agentapi.BackupSnapshot{}
+
+	for _, s := range snaps {
+		if s.Site == site && (s.Kind == KindFiles || s.Kind == KindDB) {
+			own = append(own, agentapi.BackupSnapshot{ID: s.ID, Time: s.Time, Kind: s.Kind, Database: s.Database, Bytes: s.Bytes, Files: s.Files, Reason: s.Reason})
+		}
+	}
+
+	agentapi.GroupBackups(own)
+
+	find := func(id string) *agentapi.BackupSnapshot {
+		for i := range own {
+			if own[i].ID == id {
+				return &own[i]
+			}
+		}
+
+		return nil
+	}
+
+	first := find(req.Snapshot)
+	if first == nil {
+		return nil, ErrSnapshotNotFound
+	}
+
+	var files, dbs []agentapi.BackupRestorePart
+
+	for _, id := range append([]string{req.Snapshot}, req.Include...) {
+		s := find(id)
+		if s == nil {
+			return nil, ErrSnapshotNotFound
+		}
+
+		if s.Backup != first.Backup {
+			return nil, ErrNotOneBackup
+		}
+
+		p := agentapi.BackupRestorePart{Snapshot: s.ID, Kind: s.Kind, Database: s.Database, Bytes: s.Bytes, Files: s.Files}
+		if s.Kind == KindFiles {
+			files = append(files, p)
+		} else {
+			dbs = append(dbs, p)
+		}
+	}
+
+	if len(files) > 1 {
+		return nil, ErrNotOneBackup
+	}
+
+	return append(files, dbs...), nil
 }
 
 func restoreDropIn(home string) string {

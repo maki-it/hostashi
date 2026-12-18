@@ -1089,3 +1089,96 @@ func TestRestoreInPlaceOverHTTP(t *testing.T) {
 		}
 	}
 }
+
+// Files and a database of one backup are restored together in place; the
+// dump comes from its own directory and goes only over its own database
+// (ADR-0008 addendum 2).
+func TestRestorePartsOverHTTP(t *testing.T) {
+	e, lb, _ := newBackupAPI(t)
+	c := e.adminCookie(t)
+	readyRestores(t, e, lb, c, "blog", "shop")
+
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/blog/databases", cookie: c, body: `{"name":"blog_wp"}`}); rec.Code != http.StatusCreated {
+		t.Fatalf("create database: %d %s", rec.Code, rec.Body)
+	}
+
+	reg := `{"version":1,"databases":[{"name":"blog_wp","site":"blog","users":[]}]}`
+	if err := os.WriteFile(filepath.Join(lb.a.StateDir, "databases.json"), []byte(reg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Now().UTC().Add(time.Minute)
+	files, db, older, shop := strings.Repeat("ab", 32), strings.Repeat("cd", 32), strings.Repeat("12", 32), strings.Repeat("ef", 32)
+
+	if err := backup.WriteSnapshots(lb.a.StatusDir, []backup.SnapshotEntry{
+		{ID: db, Kind: backup.KindDB, Site: "blog", Database: "blog_wp", Time: now.Add(time.Second)},
+		{ID: files, Kind: backup.KindFiles, Site: "blog", Time: now},
+		{ID: older, Kind: backup.KindDB, Site: "blog", Database: "blog_wp", Time: now.Add(-30 * time.Second)},
+		{ID: shop, Kind: backup.KindFiles, Site: "shop", Time: now},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := e.do(t, reqOpts{method: "GET", path: "/api/v1/sites/blog/backups", cookie: c})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"id":"`+db+`"`) || !strings.Contains(rec.Body.String(), `"backup":"`+files+`"`) {
+		t.Fatalf("list: %d %s", rec.Code, rec.Body)
+	}
+
+	path := "/api/v1/sites/blog/backups/" + files + "/restore"
+	for body, code := range map[string]int{
+		`{"include":["abc"]}`:                          http.StatusBadRequest,
+		`{"include":["` + files + `"]}`:                http.StatusBadRequest,
+		`{"include":["` + shop + `"]}`:                 http.StatusNotFound,
+		`{"include":["` + older + `"],"replace":true}`: http.StatusConflict,
+	} {
+		if rec := e.do(t, reqOpts{method: "POST", path: path, cookie: c, body: body}); rec.Code != code {
+			t.Errorf("%s: %d %s", body, rec.Code, rec.Body)
+		}
+	}
+
+	rec = e.do(t, reqOpts{method: "POST", path: path, cookie: c, body: `{"include":["` + db + `"],"replace":true}`})
+
+	var r agentapi.BackupRestore
+	if rec.Code != http.StatusAccepted || json.Unmarshal(rec.Body.Bytes(), &r) != nil || len(r.Parts) != 2 || r.Parts[1].Dir != r.Dir+backup.RestoreDumpDirSuffix {
+		t.Fatalf("restore: %d %s", rec.Code, rec.Body)
+	}
+
+	r.State = agentapi.RestoreDone
+	r.Parts[0].SafetySnapshot, r.SafetySnapshot = strings.Repeat("98", 32), strings.Repeat("98", 32)
+	r.Parts[1].SafetySnapshot, r.Parts[1].DumpFile = strings.Repeat("99", 32), "blog_wp.sql"
+
+	raw, _ := json.Marshal(r)
+	if err := os.WriteFile(filepath.Join(lb.a.StatusDir, "restore-"+r.ID+".json"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	importPath := "/api/v1/backups/restores/" + r.ID + "/import"
+	if rec := e.do(t, reqOpts{method: "POST", path: importPath, cookie: c, body: `{"database":"blog_wp","dump":"blog_none","replace":true}`}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "not_a_dump") {
+		t.Errorf("unknown dump: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := e.do(t, reqOpts{method: "POST", path: importPath, cookie: c, body: `{"database":"blog_wp","dump":"blog_wp","replace":true}`}); rec.Code != http.StatusAccepted {
+		t.Fatalf("import: %d %s", rec.Code, rec.Body)
+	}
+
+	if len(lb.imports) != 1 || lb.imports[0] != "blog_wp "+r.Dir+backup.RestoreDumpDirSuffix+"/blog_wp.sql replace" {
+		t.Errorf("imports: %v", lb.imports)
+	}
+
+	entries, _, err := e.st.AuditEntries(t.Context(), store.AuditFilter{Action: "backup.restore"}, 0, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	found := false
+
+	for _, en := range entries {
+		if en.Action == "backup.restore" && strings.Contains(string(en.Detail), files+","+db) {
+			found = true
+		}
+	}
+
+	if !found {
+		t.Errorf("audit: %+v", entries)
+	}
+}

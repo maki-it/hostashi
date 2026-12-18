@@ -33,10 +33,10 @@ type safetyRepo interface {
 	BackupDatabase(ctx context.Context, tags []string, database string) (resticctl.Summary, error)
 }
 
-// safetySnapshot saves what a restore in place of r replaces: the site's
-// home for files, the one database for a dump. The snapshot carries the
-// usual tags and agentapi.RestoreSafetyTag.
-func safetySnapshot(ctx context.Context, repo safetyRepo, site Site, r Restore) (string, error) {
+// safetySnapshot saves what a restore in place of part r replaces: the
+// site's home for files, the one database for a dump. The snapshot carries
+// the usual tags and agentapi.RestoreSafetyTag.
+func safetySnapshot(ctx context.Context, repo safetyRepo, site Site, r agentapi.BackupRestorePart) (string, error) {
 	var (
 		sum resticctl.Summary
 		err error
@@ -260,10 +260,10 @@ func namesIn(dfd int) ([]string, error) {
 // listSafety puts a safety snapshot at the top of the snapshot list, so
 // it shows before the next run lists the repository again. A failure only
 // delays that; the next run writes the whole list.
-func listSafety(cfg RunConfig, r agentapi.BackupRestore, id string) {
+func listSafety(cfg RunConfig, site string, r agentapi.BackupRestorePart, id string) {
 	list, err := ReadSnapshots(cfg.StatusDir, owner())
 	if err == nil {
-		e := SnapshotEntry{ID: id, Time: time.Now().UTC(), Kind: r.Kind, Site: r.Site, Database: r.Database, Reason: SafetyReason}
+		e := SnapshotEntry{ID: id, Time: time.Now().UTC(), Kind: r.Kind, Site: site, Database: r.Database, Reason: SafetyReason}
 		err = WriteSnapshots(cfg.StatusDir, append([]SnapshotEntry{e}, list...))
 	}
 

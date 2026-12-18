@@ -11,6 +11,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -65,8 +66,13 @@ func RestoreOnce(ctx context.Context, cfg RunConfig, id string) error {
 
 	res, err := restore(ctx, cfg, r)
 
-	r.Files, r.Bytes, r.Skipped, r.DumpFile = res.files, res.bytes, res.skipped, res.dumpFile
-	r.SafetySnapshot = res.safety
+	r.Files, r.Bytes, r.Skipped = res.files, res.bytes, res.skipped
+	if len(res.parts) > 0 {
+		r.DumpFile, r.SafetySnapshot = res.parts[0].DumpFile, res.parts[0].SafetySnapshot
+		if len(r.Parts) > 0 {
+			r.Parts = res.parts
+		}
+	}
 	r.Finished = time.Now().UTC()
 	r.State = agentapi.RestoreDone
 
@@ -133,61 +139,127 @@ func restore(ctx context.Context, cfg RunConfig, r Restore) (extracted, error) {
 		}
 	}
 
-	// The snapshot must still be this host's, of the snapshot's site and
+	// Each snapshot must still be this host's, of the snapshot's site and
 	// kind; its single path is what the tar names start with.
-	tags := []string{"site:" + from, "kind:" + r.Kind}
-	if r.Kind == KindDB {
-		tags = append(tags, "db:"+r.Database)
+	parts := slices.Clone(r.RestoreParts())
+	prefixes := make([]string, len(parts))
+
+	for i, p := range parts {
+		if prefixes[i], err = snapshotPrefix(ctx, repo, from, p); err != nil {
+			return extracted{parts: parts}, err
+		}
+	}
+
+	res := extracted{parts: parts}
+
+	// A restore in place saves everything it is about to replace first;
+	// without all of those snapshots nothing is replaced (ADR-0008
+	// addenda 1 and 2).
+	if r.Replace {
+		if r.Source != "" && r.Source != r.Site {
+			return res, fmt.Errorf("%w: a restore in place goes only into the snapshot's own site", ErrInvalid)
+		}
+
+		for i, p := range parts {
+			safety, err := safetySnapshot(ctx, repo, *site, p)
+			if err != nil {
+				return res, fmt.Errorf("safety snapshot before the restore: %w", err)
+			}
+
+			parts[i].SafetySnapshot = safety
+			listSafety(cfg, r.Site, p, safety)
+		}
+	}
+
+	dirs := map[string]int{}
+
+	// Whatever happens, the directories end up the site user's, so they
+	// can look at or delete a partial restore.
+	defer func() {
+		for _, fd := range dirs {
+			_ = unix.Fchown(fd, int(site.UID), int(site.GID))
+			_ = unix.Fchmod(fd, 0o700)
+			_ = unix.Close(fd)
+		}
+	}()
+
+	for i, p := range parts {
+		fd, ok := dirs[p.Dir]
+		if !ok {
+			if fd, err = createRestoreDir(site.Home, p.Dir, site.UID); err != nil {
+				return res, err
+			}
+
+			dirs[p.Dir] = fd
+		}
+
+		n, err := extractSnapshot(ctx, repo, fd, prefixes[i], p.Snapshot, site)
+
+		parts[i].Files, parts[i].Bytes, parts[i].Skipped = n.files, n.bytes, n.skipped
+		res.files += n.files
+		res.bytes += n.bytes
+		res.skipped += n.skipped
+
+		if p.Kind == KindDB {
+			// The dump's name tells its format: <db>.sql (MariaDB) or
+			// <db>.dump (PostgreSQL, ADR-0051).
+			parts[i].DumpFile = path.Base(prefixes[i])
+		}
+
+		if err != nil {
+			return res, err
+		}
+	}
+
+	if r.Replace {
+		for _, p := range parts {
+			if p.Kind != KindFiles {
+				continue
+			}
+
+			if err := replaceHome(site.Home, site.UID, p.Dir, cfg.Log); err != nil {
+				return res, err
+			}
+		}
+	}
+
+	return res, nil
+}
+
+// restoreRepo is what a restore needs of the repository.
+type restoreRepo interface {
+	safetyRepo
+	Snapshots(ctx context.Context, tags []string) ([]resticctl.Snapshot, error)
+	Dump(ctx context.Context, snapshot string, w io.Writer) error
+}
+
+// snapshotPrefix checks that the snapshot of p is in the repository, of
+// site and of p's kind (and database), and returns its single path
+// without the leading slash.
+func snapshotPrefix(ctx context.Context, repo restoreRepo, site string, p agentapi.BackupRestorePart) (string, error) {
+	tags := []string{"site:" + site, "kind:" + p.Kind}
+	if p.Kind == KindDB {
+		tags = append(tags, "db:"+p.Database)
 	}
 
 	snaps, err := repo.Snapshots(ctx, tags)
 	if err != nil {
-		return extracted{}, err
+		return "", err
 	}
-
-	var prefix string
-
-	found := false
 
 	for _, s := range snaps {
-		if s.ID == r.Snapshot && len(s.Paths) == 1 {
-			prefix, found = strings.TrimPrefix(s.Paths[0], "/"), true
+		if s.ID == p.Snapshot && len(s.Paths) == 1 {
+			if prefix := strings.TrimPrefix(s.Paths[0], "/"); prefix != "" {
+				return prefix, nil
+			}
 		}
 	}
 
-	if !found || prefix == "" {
-		return extracted{}, ErrSnapshotNotFound
-	}
+	return "", ErrSnapshotNotFound
+}
 
-	// A restore in place saves what it is about to replace first; without
-	// that snapshot nothing is replaced (ADR-0008 addendum 1).
-	var safety string
-
-	if r.Replace {
-		if r.Source != "" && r.Source != r.Site {
-			return extracted{}, fmt.Errorf("%w: a restore in place goes only into the snapshot's own site", ErrInvalid)
-		}
-
-		if safety, err = safetySnapshot(ctx, repo, *site, r); err != nil {
-			return extracted{}, fmt.Errorf("safety snapshot before the restore: %w", err)
-		}
-
-		listSafety(cfg, r, safety)
-	}
-
-	target, err := createRestoreDir(site.Home, r.Dir, site.UID)
-	if err != nil {
-		return extracted{}, err
-	}
-	defer unix.Close(target)
-
-	// Whatever happens, the directory ends up the site user's, so they
-	// can look at or delete a partial restore.
-	defer func() {
-		_ = unix.Fchown(target, int(site.UID), int(site.GID))
-		_ = unix.Fchmod(target, 0o700)
-	}()
-
+// extractSnapshot writes the snapshot into the open directory target.
+func extractSnapshot(ctx context.Context, repo restoreRepo, target int, prefix, snapshot string, site *Site) (extracted, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -195,7 +267,7 @@ func restore(ctx context.Context, cfg RunConfig, r Restore) (extracted, error) {
 	dumpErr := make(chan error, 1)
 
 	go func() {
-		err := repo.Dump(ctx, r.Snapshot, pw)
+		err := repo.Dump(ctx, snapshot, pw)
 
 		_ = pw.CloseWithError(err)
 		dumpErr <- err
@@ -203,7 +275,7 @@ func restore(ctx context.Context, cfg RunConfig, r Restore) (extracted, error) {
 
 	x := &extractor{root: target, prefix: prefix, uid: int(site.UID), gid: int(site.GID)}
 
-	err = x.extract(pr)
+	err := x.extract(pr)
 	if err != nil {
 		// Stop restic; its error is the cancellation, not the cause.
 		cancel()
@@ -216,29 +288,11 @@ func restore(ctx context.Context, cfg RunConfig, r Restore) (extracted, error) {
 
 	derr := <-dumpErr
 
-	n := x.n
-	if r.Kind == KindDB {
-		// The dump's name tells its format: <db>.sql (MariaDB) or
-		// <db>.dump (PostgreSQL, ADR-0051).
-		n.dumpFile = path.Base(prefix)
+	if err != nil {
+		return x.n, err
 	}
 
-	n.safety = safety
-
-	switch {
-	case err != nil:
-		return n, err
-	case derr != nil:
-		return n, derr
-	}
-
-	if r.Replace && r.Kind == KindFiles {
-		if err := replaceHome(site.Home, site.UID, r.Dir, cfg.Log); err != nil {
-			return n, err
-		}
-	}
-
-	return n, nil
+	return x.n, derr
 }
 
 // createRestoreDir makes home/name, root-owned and mode 0700, and returns
@@ -284,9 +338,9 @@ func createRestoreDir(home, name string, uid uint32) (int, error) {
 
 type extracted struct {
 	files, bytes, skipped int64
-	dumpFile              string
-	// safety is the snapshot a restore in place took first.
-	safety string
+	// parts are the restore's parts as far as the run got, with what
+	// each wrote, its dump file and its safety snapshot.
+	parts []agentapi.BackupRestorePart
 }
 
 // extractor writes a tar stream from restic dump below root. Every path is

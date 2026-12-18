@@ -702,7 +702,14 @@ type BackupRestoreRequest struct {
 	// RestoreKeptDirs; a dump is only extracted, and the panel imports it
 	// over the live database afterwards. Not for a deleted site's snapshot.
 	Replace bool `json:"replace,omitempty"`
+	// Include are further snapshots of the same backup to restore with
+	// Snapshot (ADR-0008 addendum 2): at most one files snapshot in all,
+	// and the site's databases.
+	Include []string `json:"include,omitempty"`
 }
+
+// MaxRestoreParts is the most snapshots one restore takes.
+const MaxRestoreParts = 32
 
 // Validate checks the site names and the id's form.
 func (r BackupRestoreRequest) Validate() error {
@@ -724,6 +731,24 @@ func (r BackupRestoreRequest) Validate() error {
 		return errors.New("replace: only into the snapshot's own site")
 	}
 
+	if len(r.Include) >= MaxRestoreParts {
+		return fmt.Errorf("include: at most %d snapshots", MaxRestoreParts-1)
+	}
+
+	seen := map[string]bool{r.Snapshot: true}
+
+	for _, id := range r.Include {
+		if !snapshotIDRe.MatchString(id) {
+			return errors.New("include: each must be the full id of 64 hex digits")
+		}
+
+		if seen[id] {
+			return errors.New("include: a snapshot is named twice")
+		}
+
+		seen[id] = true
+	}
+
 	return nil
 }
 
@@ -740,6 +765,10 @@ var (
 // ReplaceExternalMessage is the fixed message of a refused restore in
 // place of a database on an external server.
 const ReplaceExternalMessage = "a database on an external server is restored as a copy only"
+
+// NotOneBackupMessage is the fixed message of a refused restore of
+// snapshots that are not of one backup (ADR-0008 addendum 2).
+const NotOneBackupMessage = "the snapshots are not of one backup"
 
 // RestoreSafetyTag marks the snapshot a restore in place takes before it
 // replaces anything. As an extra tag it puts the snapshot into a retention
@@ -784,6 +813,38 @@ type BackupRestore struct {
 	// files; they are left out.
 	Skipped int64  `json:"skipped,omitempty"`
 	Error   string `json:"error,omitempty"`
+	// Parts are the snapshots of a restore of several (ADR-0008
+	// addendum 2): the files first, then the databases. The fields above
+	// then describe the first part, apart from Files, Bytes and Skipped,
+	// which count all of them. Empty for a restore of one snapshot.
+	Parts []BackupRestorePart `json:"parts,omitempty"`
+}
+
+// BackupRestorePart is one snapshot of a restore of several.
+type BackupRestorePart struct {
+	Snapshot string `json:"snapshot"`
+	Kind     string `json:"kind"` // files or db
+	Database string `json:"database,omitempty"`
+	// Dir is where this part went, relative to the site's home.
+	Dir            string `json:"dir"`
+	DumpFile       string `json:"dumpFile,omitempty"`
+	SafetySnapshot string `json:"safetySnapshot,omitempty"`
+	Files          int64  `json:"files"`
+	Bytes          int64  `json:"bytes"`
+	Skipped        int64  `json:"skipped,omitempty"`
+}
+
+// RestoreParts returns the parts of r: Parts, or for a restore of one
+// snapshot that snapshot as the only part.
+func (r BackupRestore) RestoreParts() []BackupRestorePart {
+	if len(r.Parts) > 0 {
+		return r.Parts
+	}
+
+	return []BackupRestorePart{{
+		Snapshot: r.Snapshot, Kind: r.Kind, Database: r.Database, Dir: r.Dir, DumpFile: r.DumpFile,
+		SafetySnapshot: r.SafetySnapshot, Files: r.Files, Bytes: r.Bytes, Skipped: r.Skipped,
+	}}
 }
 
 // BackupRestoreGetRequest asks for one restore.

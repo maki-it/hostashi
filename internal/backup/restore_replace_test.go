@@ -188,7 +188,7 @@ func TestSafetySnapshot(t *testing.T) {
 	site := Site{Name: "blog", Home: "/home/blog", Databases: []string{"blog_wp"}}
 
 	f := &safetyRepoFake{}
-	if id, err := safetySnapshot(t.Context(), f, site, Restore{Kind: KindFiles}); err != nil || id != "safe" {
+	if id, err := safetySnapshot(t.Context(), f, site, agentapi.BackupRestorePart{Kind: KindFiles}); err != nil || id != "safe" {
 		t.Fatalf("files: %q %v", id, err)
 	}
 
@@ -197,16 +197,16 @@ func TestSafetySnapshot(t *testing.T) {
 	}
 
 	f = &safetyRepoFake{}
-	if id, err := safetySnapshot(t.Context(), f, site, Restore{Kind: KindDB, Database: "blog_wp"}); err != nil || id != "safedb" || f.db != "blog_wp" || !slices.Contains(f.tags, agentapi.RestoreSafetyTag) {
+	if id, err := safetySnapshot(t.Context(), f, site, agentapi.BackupRestorePart{Kind: KindDB, Database: "blog_wp"}); err != nil || id != "safedb" || f.db != "blog_wp" || !slices.Contains(f.tags, agentapi.RestoreSafetyTag) {
 		t.Fatalf("db: %q %v %+v", id, err, f)
 	}
 
-	if _, err := safetySnapshot(t.Context(), f, site, Restore{Kind: KindDB, Database: "other_db"}); !errors.Is(err, ErrReplaceExternal) {
+	if _, err := safetySnapshot(t.Context(), f, site, agentapi.BackupRestorePart{Kind: KindDB, Database: "other_db"}); !errors.Is(err, ErrReplaceExternal) {
 		t.Errorf("database not local: %v", err)
 	}
 
 	f = &safetyRepoFake{err: errors.New("target down")}
-	if _, err := safetySnapshot(t.Context(), f, site, Restore{Kind: KindFiles}); err == nil {
+	if _, err := safetySnapshot(t.Context(), f, site, agentapi.BackupRestorePart{Kind: KindFiles}); err == nil {
 		t.Error("failed safety snapshot accepted")
 	}
 }
@@ -256,7 +256,7 @@ func TestListSafety(t *testing.T) {
 	}
 
 	cfg := RunConfig{StatusDir: dir}.withDefaults()
-	listSafety(cfg, Restore{Kind: KindDB, Site: "blog", Database: "blog_wp"}, strings.Repeat("bb", 32))
+	listSafety(cfg, "blog", agentapi.BackupRestorePart{Kind: KindDB, Database: "blog_wp"}, strings.Repeat("bb", 32))
 
 	got, err := ReadSnapshots(dir, owner())
 	if err != nil || len(got) != 2 || got[0].ID != strings.Repeat("bb", 32) || got[0].Reason != SafetyReason ||

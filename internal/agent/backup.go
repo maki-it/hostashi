@@ -206,6 +206,8 @@ func mapBackupError(err error) error {
 		return &agentrpc.Error{Code: agentrpc.CodeNotFound, Message: "no such site to restore into"}
 	case errors.Is(err, backup.ErrReplaceExternal):
 		return &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: agentapi.ReplaceExternalMessage}
+	case errors.Is(err, backup.ErrNotOneBackup):
+		return &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: agentapi.NotOneBackupMessage}
 	case errors.Is(err, backup.ErrNoSpace):
 		return &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: err.Error()}
 	case errors.Is(err, backup.ErrSiteExcluded):

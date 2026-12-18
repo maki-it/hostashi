@@ -12,6 +12,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -271,7 +272,7 @@ func TestStartRestore(t *testing.T) {
 		t.Errorf("drop-in %q", drop)
 	}
 
-	if got, err := a.GetRestore(r.ID); err != nil || got != r {
+	if got, err := a.GetRestore(r.ID); err != nil || !reflect.DeepEqual(got, r) {
 		t.Errorf("get: %+v, %v", got, err)
 	}
 
@@ -447,7 +448,7 @@ func TestStartRestoreInto(t *testing.T) {
 		t.Errorf("drop-in %q", drop)
 	}
 
-	if got, err := a.GetRestore(r.ID); err != nil || got != r {
+	if got, err := a.GetRestore(r.ID); err != nil || !reflect.DeepEqual(got, r) {
 		t.Errorf("get: %+v, %v", got, err)
 	}
 }
@@ -542,5 +543,72 @@ func TestForgetMarks(t *testing.T) {
 
 	if m, err := ReadMarks(a.ConfigDir, owner()); err != nil || len(m) != 0 {
 		t.Errorf("file: %+v, %v", m, err)
+	}
+}
+
+func TestRestoreParts(t *testing.T) {
+	t0 := time.Date(2026, 12, 18, 3, 0, 0, 0, time.UTC)
+	id := func(c string) string { return strings.Repeat(c, 64) }
+	snaps := []SnapshotEntry{
+		{ID: id("4"), Time: t0.Add(24*time.Hour + time.Minute), Kind: KindDB, Site: "blog", Database: "blog_db"},
+		{ID: id("3"), Time: t0.Add(24 * time.Hour), Kind: KindFiles, Site: "blog"},
+		{ID: id("2"), Time: t0.Add(2 * time.Minute), Kind: KindDB, Site: "blog", Database: "blog_db", Bytes: 10},
+		{ID: id("5"), Time: t0.Add(time.Minute), Kind: KindDB, Site: "blog", Database: "blog_log", Bytes: 5},
+		{ID: id("1"), Time: t0, Kind: KindFiles, Site: "blog", Bytes: 100, Files: 3},
+		{ID: id("6"), Time: t0, Kind: KindFiles, Site: "shop"},
+	}
+
+	// Asked database first: the files still come first.
+	parts, err := restoreParts(snaps, "blog", agentapi.BackupRestoreRequest{Site: "blog", Snapshot: id("2"), Include: []string{id("1"), id("5")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := []string{}
+	for _, p := range parts {
+		got = append(got, p.Kind+":"+p.Database)
+	}
+
+	if strings.Join(got, ",") != "files:,db:blog_db,db:blog_log" || parts[0].Bytes != 100 || parts[0].Files != 3 {
+		t.Errorf("parts %+v", parts)
+	}
+
+	for name, include := range map[string][]string{
+		"another backup's database": {id("4")},
+		"two files snapshots":       {id("3")},
+		"another site's snapshot":   {id("6")},
+		"unknown snapshot":          {id("7")},
+	} {
+		_, err := restoreParts(snaps, "blog", agentapi.BackupRestoreRequest{Site: "blog", Snapshot: id("1"), Include: include})
+		if !errors.Is(err, ErrNotOneBackup) && !errors.Is(err, ErrSnapshotNotFound) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestStartRestoreParts(t *testing.T) {
+	ctx := context.Background()
+	a, _ := readyAgent(t)
+	t0 := time.Now().UTC().Add(-time.Hour)
+	files, db := strings.Repeat("ab", 32), strings.Repeat("cd", 32)
+
+	if err := WriteSnapshots(a.StatusDir, []SnapshotEntry{
+		{ID: db, Time: t0.Add(time.Minute), Kind: KindDB, Site: "blog", Database: "blog_db"},
+		{ID: files, Time: t0, Kind: KindFiles, Site: "blog"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	r, err := a.StartRestoreRequest(ctx, agentapi.BackupRestoreRequest{Site: "blog", Snapshot: db, Include: []string{files}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if r.Kind != KindFiles || r.Snapshot != files || len(r.Parts) != 2 {
+		t.Fatalf("restore %+v", r)
+	}
+
+	if r.Parts[0].Dir != r.Dir || r.Parts[1].Dir != r.Dir+RestoreDumpDirSuffix || r.Parts[1].Database != "blog_db" {
+		t.Errorf("parts %+v", r.Parts)
 	}
 }
