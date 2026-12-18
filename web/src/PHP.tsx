@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { PHPOnDemandCard } from "./PHPOnDemand";
-import { RuntimesHead } from "./Runtimes";
+import { RuntimeSites, RuntimesHead } from "./Runtimes";
 import { DownloadSimple, Trash } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -159,7 +159,7 @@ export function PHPPage({
         );
       },
     },
-    ...(sites ? [{ key: "sites", header: t("server.runtimes.sites"), sortValue: (r: Row) => r.sites ?? 0, cell: (r: Row) => r.sites ?? "" }] : []),
+    ...(sites ? [{ key: "sites", header: t("server.runtimes.sites"), sortValue: (r: Row) => r.sites ?? 0, cell: (r: Row) => <RuntimeSites count={r.sites} filter={{ type: "php", version: r.version }} /> }] : []),
     {
       key: "status",
       header: t("server.runtimes.status"),

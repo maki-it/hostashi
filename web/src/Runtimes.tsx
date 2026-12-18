@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formatHash, type Page } from "./routes";
+import { formatTypeFilter, typeFilterLabel, type TypeFilter } from "./sites";
 import { PageHead } from "./ui";
 
 /** The versions pages of the languages, one tab each on the Runtimes page. */
@@ -30,5 +31,21 @@ export function RuntimesHead({ active, description }: { active: Page; descriptio
         ))}
       </nav>
     </>
+  );
+}
+
+/**
+ * RuntimeSites is the number of sites on a runtime version, as a link to
+ * the sites list filtered by that version. No sites, no link.
+ */
+export function RuntimeSites({ count, filter }: { count: number | null; filter: TypeFilter }) {
+  const { t } = useTranslation();
+  if (count === null) return null;
+  if (count === 0) return <>0</>;
+  const query = new URLSearchParams({ type: formatTypeFilter(filter) });
+  return (
+    <a href={formatHash({ page: "sites", query })} aria-label={t("server.runtimes.showSites", { count, name: typeFilterLabel(filter) })}>
+      {count}
+    </a>
   );
 }

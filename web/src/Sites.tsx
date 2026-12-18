@@ -15,6 +15,11 @@ import { groupsForSite } from "./SiteNav";
 import {
   compareVersions,
   createSite,
+  formatTypeFilter,
+  matchesTypeFilter,
+  parseTypeFilter,
+  typeFilterChoices,
+  typeFilterLabel,
   domainsProblem,
   isWildcard,
   wildcardKind,
@@ -56,7 +61,7 @@ import { Badge, Button, Card, Field, Notice, PageHead, selectColumn, SelectToggl
 import { SiteBulk } from "./SiteBulk";
 
 type QueryProps = {
-  /** The address query: q (text filter), state, sort, dir, new. */
+  /** The address query: q (text filter), state, type, sort, dir, new. */
   query: URLSearchParams;
   /** Replaces the query in the address, without a new history entry for typing. */
   onQuery: (q: URLSearchParams) => void;
@@ -444,9 +449,10 @@ export function Sites({ query, onQuery, role = "user", maxSites = 0 }: QueryProp
 
   const q = (query.get("q") ?? "").trim().toLowerCase();
   const state = query.get("state") ?? "";
+  const typeFilter = parseTypeFilter(query.get("type"));
   const sortKey = query.get("sort");
   const sort: Sort | undefined = sortKey ? { key: sortKey, dir: query.get("dir") === "desc" ? "desc" : "asc" } : undefined;
-  const shown = (sites ?? []).filter((s) => matches(s, q, state, marks[s.name], disks[s.name], crons[s.name] ?? 0, backups));
+  const shown = (sites ?? []).filter((s) => matchesTypeFilter(s, typeFilter) && matches(s, q, state, marks[s.name], disks[s.name], crons[s.name] ?? 0, backups));
   const picked = (sites ?? []).filter((s) => sel.has(s.name));
   const withSelect = !mode.active ? columns : [selectColumn(sel, shown, (s) => s.name, { all: t("sites.bulk.selectAll"), one: (s) => t("sites.bulk.selectOne", { name: siteLabel(s) }) }), ...columns];
 
@@ -500,6 +506,14 @@ export function Sites({ query, onQuery, role = "user", maxSites = 0 }: QueryProp
               {stateFilters.map((f) => (
                 <option key={f.value} value={f.value}>
                   {t(`sites.list.filters.${f.key}`)}
+                </option>
+              ))}
+            </select>
+            <select className="ui-select" aria-label={t("sites.list.type")} value={typeFilter ? formatTypeFilter(typeFilter) : ""} onChange={(e) => set("type", e.target.value)}>
+              <option value="">{t("sites.list.allTypes")}</option>
+              {typeFilterChoices(sites, typeFilter).map((f) => (
+                <option key={formatTypeFilter(f)} value={formatTypeFilter(f)}>
+                  {typeFilterLabel(f)}
                 </option>
               ))}
             </select>

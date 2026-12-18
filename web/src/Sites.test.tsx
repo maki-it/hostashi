@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { SiteTab } from "./routes";
 import { SitePage } from "./SitePage";
 import { Sites } from "./Sites";
-import { compareVersions, domainsProblem, proxyProblem,
+import { compareVersions, domainsProblem, matchesTypeFilter, parseTypeFilter, proxyProblem,
   redirectProblem, httpsLabel, parseDomains, phpChoices, siteNameProblem, siteStatus, type Site, type SiteTLS } from "./sites";
 import { setLanguage } from "./i18n";
 import { mockFetch } from "./test-utils";
@@ -39,6 +39,32 @@ const php = { "GET /api/v1/php/versions": { body: { installed: ["8.2", "8.4"], s
   // The Domains & HTTPS tab reads the live certificate (Certificate.test.tsx tests it).
   "GET /api/v1/sites/blog/tls/certificate": { body: { certificate: null } },
 };
+
+describe("type filter", () => {
+  it.each([
+    [null, null],
+    ["", null],
+    ["php", { type: "php", version: "" }],
+    ["php:8.4", { type: "php", version: "8.4" }],
+    ["node:24", { type: "node", version: "24" }],
+    ["python:3.13", { type: "python", version: "3.13" }],
+    ["redirect", { type: "redirect", version: "" }],
+    ["redirect:1", null],
+    ["php:", { type: "php", version: "" }],
+    ["php:8.4;x", null],
+    ["mail", null],
+  ] as const)("parses %s", (raw, want) => {
+    expect(parseTypeFilter(raw)).toEqual(want);
+  });
+
+  it("matches a version by the runtime field, a type by the type", () => {
+    expect(matchesTypeFilter(blog, { type: "php", version: "8.4" })).toBe(true);
+    expect(matchesTypeFilter(blog, { type: "php", version: "8.3" })).toBe(false);
+    expect(matchesTypeFilter({ ...blog, php: "" }, { type: "static", version: "" })).toBe(true);
+    expect(matchesTypeFilter({ ...blog, type: "python", php: "", python: { version: "3.13" } as NonNullable<Site["python"]> }, { type: "python", version: "3.13" })).toBe(true);
+    expect(matchesTypeFilter(blog, null)).toBe(true);
+  });
+});
 
 describe("siteNameProblem", () => {
   it.each([
@@ -281,6 +307,37 @@ describe("Sites", () => {
 
     await user.type(screen.getByRole("searchbox", { name: "Filter sites" }), "müller");
     expect(rowNames()).toEqual(["Müller Online-Shop"]);
+  });
+
+  it("filters by type and by runtime version", async () => {
+    const user = userEvent.setup();
+    const old: Site = { ...blog, name: "old", php: "8.2", domains: ["old.example.com"] };
+    const api: Site = { ...blog, name: "api", type: "node", php: "", node: { version: "24" } as NonNullable<Site["node"]>, domains: ["api.example.com"] };
+    const fwd: Site = { ...blog, name: "fwd", type: "redirect", php: "", domains: ["fwd.example.com"] };
+    mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [blog, old, api, fwd] } } });
+    render(<ListHarness />);
+    await screen.findByRole("table", { name: "Sites" });
+    const type = screen.getByRole("combobox", { name: "Type" });
+    // Only the types and versions that are in use, newest version first.
+    expect(within(type).getAllByRole("option").map((o) => o.textContent)).toEqual(["All types", "PHP", "PHP 8.4", "PHP 8.2", "Node.js", "Node.js 24", "Redirect"]);
+    await user.selectOptions(type, "php");
+    expect(rowNames()).toEqual(["blog", "old"]);
+    await user.selectOptions(type, "php:8.2");
+    expect(rowNames()).toEqual(["old"]);
+    await user.selectOptions(type, "node:24");
+    expect(rowNames()).toEqual(["api"]);
+    await user.selectOptions(type, "redirect");
+    expect(rowNames()).toEqual(["fwd"]);
+    await user.selectOptions(type, "");
+    expect(rowNames()).toHaveLength(4);
+  });
+
+  it("reads the type filter from the address and keeps a version no site has", async () => {
+    mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [shop, blog] } } });
+    render(<ListHarness initial="type=php%3A8.3" />);
+    await screen.findByRole("table", { name: "Sites" });
+    expect(screen.getByRole("combobox", { name: "Type" })).toHaveValue("php:8.3");
+    expect(screen.getByText("No site matches the filter.")).toBeInTheDocument();
   });
 
   it("reads filter and sort from the address", async () => {

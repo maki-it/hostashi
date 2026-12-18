@@ -46,7 +46,11 @@ describe("PHPPage", () => {
     await screen.findByRole("columnheader", { name: "Sites" });
     expect(row("8.4").getByText("Installed")).toBeInTheDocument();
     expect(row("8.4").getByText("Distribution")).toBeInTheDocument();
-    expect(row("8.4").getByRole("cell", { name: "2" })).toBeInTheDocument();
+    // The number of sites links to the sites list filtered by the version.
+    const count = row("8.4").getByRole("link", { name: "Show the 2 sites with PHP 8.4" });
+    expect(count).toHaveTextContent("2");
+    expect(count).toHaveAttribute("href", "#/sites?type=php%3A8.4");
+    expect(row("8.5").queryByRole("link", { name: /Show the/ })).not.toBeInTheDocument();
     expect(row("8.5").queryByText("Distribution")).not.toBeInTheDocument();
     expect(row("8.5").getByText("Supported")).toBeInTheDocument();
     expect(row("8.2").getByText("Security fixes end in 41 days. Move its sites to a newer version.")).toBeInTheDocument();

@@ -256,6 +256,8 @@ const shots = [
     },
   },
   { name: "sites", hash: "#/sites", ready: "table" },
+  { name: "sites-type-filter", hash: "#/sites?type=php%3A8.4", ready: "table" },
+  { name: "runtimes-php", hash: "#/php", ready: "a[href*=\"type=php\"]" },
   // Bulk actions in the list of sites (ADR-0100).
   { name: "sites-bulk-select", hash: "#/sites", ready: "table", act: async (page) => page.getByRole("button", { name: /^(Select|Auswählen)$/ }).click() },
   {

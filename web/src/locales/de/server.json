@@ -552,6 +552,8 @@
     "version": "Version",
     "upstream": "Upstream-Support",
     "sites": "Sites",
+    "showSites_one": "Die {{count}} Site mit {{name}} zeigen",
+    "showSites_other": "Die {{count}} Sites mit {{name}} zeigen",
     "status": "Status",
     "installed": "Installiert",
     "installing": "Wird installiert …",

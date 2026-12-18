@@ -27,6 +27,8 @@ Eine Site ist alles, was für eine Gruppe von Domains antwortet: die Webserver-K
 
 Eine Site ohne Linux-Benutzer hat keine Dateien, Cron-Jobs, keinen SSH-Zugang und keine Limits. [Site-Typen](Site-types.md) beschreibt jeden Typ und wie du ihn später änderst.
 
+Um nur die Sites eines Typs zu sehen, wähle ihn im Typ-Filter über der Liste. Bei PHP, Node.js und Python bietet er auch jede genutzte Version an, zum Beispiel **PHP 8.4**. Unter **Server → Runtimes** führt die Zahl der Sites neben einer Version zur Liste mit diesem Filter. Der Filter steht in der Adresse, du kannst ihn also als Lesezeichen speichern.
+
 ## Site anlegen {#create-a-site}
 
 1. Öffne **Hosting → Sites** und wähle **Neue Site**.

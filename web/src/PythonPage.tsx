@@ -4,7 +4,7 @@
 // python-build-standalone, each checked against its pinned checksum
 // (ADR-0061).
 
-import { RuntimesHead } from "./Runtimes";
+import { RuntimeSites, RuntimesHead } from "./Runtimes";
 import { DownloadSimple, Trash } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -124,7 +124,7 @@ export function PythonPage({ today = todayUTC(), poll = 3000 }: { today?: string
         );
       },
     },
-    ...(sites ? [{ key: "sites", header: t("server.runtimes.sites"), cell: (r: Row) => r.sites ?? "" }] : []),
+    ...(sites ? [{ key: "sites", header: t("server.runtimes.sites"), cell: (r: Row) => <RuntimeSites count={r.sites} filter={{ type: "python", version: r.line }} /> }] : []),
     {
       key: "status",
       header: t("server.runtimes.status"),

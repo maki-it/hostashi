@@ -26,6 +26,8 @@ A site is everything that answers for a set of domains: the web server configura
 
 A site without a Linux user has no files, cron jobs, SSH access or limits. [Site types](Site-types.md) describes each type and how to change it later.
 
+To see the sites of one type, pick it in the type filter above the list. For PHP, Node.js and Python it also offers each version in use, for example **PHP 8.4**. Under **Server → Runtimes**, the number of sites beside a version links to the list with that filter. The filter stays in the address, so you can bookmark it.
+
 ## Create a site
 
 1. Open **Hosting → Sites** and choose **New site**.

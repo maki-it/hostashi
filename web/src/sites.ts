@@ -158,6 +158,83 @@ export function splitSeconds(seconds: number): { amount: number; unit: number } 
 /** The type of a site; answers without the field follow the PHP version. */
 export const siteType = (s: Pick<Site, "type" | "php">): SiteType => s.type ?? (s.php ? "php" : "static");
 
+// A type filter of the sites list is a type ("php") or a type with the
+// version of its runtime ("php:8.4", "node:24", "python:3.13"). The
+// runtime pages link to the list with one of those.
+export type TypeFilter = { type: SiteType; version: string };
+
+const filterTypes: readonly SiteType[] = ["static", "php", "node", "python", "app", "proxy", "redirect"];
+const versionTypes: readonly SiteType[] = ["php", "node", "python"];
+
+/** parseTypeFilter reads ?type=; anything unknown is no filter. */
+export function parseTypeFilter(raw: string | null): TypeFilter | null {
+  if (!raw) return null;
+  const at = raw.indexOf(":");
+  const type = (at < 0 ? raw : raw.slice(0, at)) as SiteType;
+  const version = at < 0 ? "" : raw.slice(at + 1);
+  if (!filterTypes.includes(type)) return null;
+  if (version && (!versionTypes.includes(type) || !/^[0-9][0-9.]{0,15}$/.test(version))) return null;
+  return { type, version };
+}
+
+/** formatTypeFilter is the inverse of parseTypeFilter. */
+export const formatTypeFilter = (f: TypeFilter): string => (f.version ? `${f.type}:${f.version}` : f.type);
+
+// runtimeVersion is the version a site's runtime filter goes by, the same
+// field the runtime pages count by: "" for types without one.
+function runtimeVersion(type: SiteType, s: Pick<Site, "type" | "php" | "node" | "python">): string {
+  switch (type) {
+    case "php":
+      return s.php;
+    case "node":
+      return s.node?.version ?? "";
+    case "python":
+      return s.python?.version ?? "";
+    default:
+      return "";
+  }
+}
+
+/** matchesTypeFilter says whether a site passes the filter. */
+export function matchesTypeFilter(s: Pick<Site, "type" | "php" | "node" | "python">, f: TypeFilter | null): boolean {
+  if (!f) return true;
+  // A version counts the way the runtime pages count it: by the field alone.
+  if (f.version) return runtimeVersion(f.type, s) === f.version;
+  return siteType(s) === f.type;
+}
+
+/** typeFilterLabel names a filter, for example "PHP 8.4" or "Node.js 24". */
+export function typeFilterLabel(f: TypeFilter): string {
+  if (!f.version) return i18n.t(`sites.type.${f.type}` as const);
+  return i18n.t("sites.type.withVersion", { type: i18n.t(`sites.type.${f.type}` as const), version: f.version });
+}
+
+/**
+ * typeFilterChoices lists the filters the sites list offers: each type
+ * that one of the sites has, followed by the runtime versions in use,
+ * newest first. The current filter stays in the list even without sites.
+ */
+export function typeFilterChoices(sites: Pick<Site, "type" | "php" | "node" | "python">[], current: TypeFilter | null): TypeFilter[] {
+  const out: TypeFilter[] = [];
+  for (const type of filterTypes) {
+    const versions = new Set<string>();
+    let has = false;
+    for (const s of sites) {
+      if (siteType(s) === type) has = true;
+      const v = runtimeVersion(type, s);
+      if (v) versions.add(v);
+    }
+    if (current?.type === type) {
+      has = true;
+      if (current.version) versions.add(current.version);
+    }
+    if (!has && versions.size === 0) continue;
+    out.push({ type, version: "" });
+    for (const v of [...versions].sort(compareVersions).reverse()) out.push({ type, version: v });
+  }
+  return out;
+}
+
 /** The type as the panel shows it, with the PHP version. */
 export function siteTypeLabel(s: Pick<Site, "type" | "php">): string {
   switch (siteType(s)) {

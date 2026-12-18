@@ -3,7 +3,7 @@
 // The Node.js LTS lines Hostashi installs from the official nodejs.org
 // builds, each checked against its pinned checksum (ADR-0054).
 
-import { RuntimesHead } from "./Runtimes";
+import { RuntimeSites, RuntimesHead } from "./Runtimes";
 import { DownloadSimple, Trash } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -123,7 +123,7 @@ export function NodePage({ today = todayUTC(), poll = 3000 }: { today?: string; 
         );
       },
     },
-    ...(sites ? [{ key: "sites", header: t("server.runtimes.sites"), cell: (r: Row) => r.sites ?? "" }] : []),
+    ...(sites ? [{ key: "sites", header: t("server.runtimes.sites"), cell: (r: Row) => <RuntimeSites count={r.sites} filter={{ type: "node", version: r.major }} /> }] : []),
     {
       key: "status",
       header: t("server.runtimes.status"),
