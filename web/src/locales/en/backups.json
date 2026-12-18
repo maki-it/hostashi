@@ -196,7 +196,11 @@
     "createSiteFirst": "Create a site first to restore these snapshots into.",
     "noSites": "No sites yet.",
     "tableLabel": "Snapshots of {{site}}",
-    "empty": "No snapshots of this site yet."
+    "empty": "No snapshots of this site yet.",
+    "restoreBackup": "the backup",
+    "restoredDumps": "The database dumps are in <code>{{dir}}</code>. Load each into a new database below.",
+    "contentWith_one": "Files + database {{names}}",
+    "contentWith_other": "Files + databases {{names}}"
   },
   "delete": {
     "marked": "Marked for deletion",
@@ -227,7 +231,8 @@
     "into": "Import into a new database",
     "server": "On the server",
     "thisMachine": "This machine ({{name}})",
-    "submit": "Create and import"
+    "submit": "Create and import",
+    "dumpOf": "Dump of {{database}}"
   },
   "errors": {
     "unreachable": "The backup target did not answer over SSH. Check host and port.",
@@ -276,6 +281,15 @@
     "loadDbFailed": "Loading the backup into {{database}} failed: {{error}}",
     "safetyNote": "The safety backup <code>{{id}}</code> holds the state from before.",
     "permissionsHint": "If a file shows wrong permissions afterwards, use “Reset file permissions” on the site's Files tab.",
-    "safetyBadge": "Safety backup"
+    "safetyBadge": "Safety backup",
+    "partsLegend": "What to restore",
+    "copyOnlyPart": "On another server or no longer this site's: only as a copy.",
+    "copyParts": "Writes the files into a new directory <code>restore-&lt;time&gt;</code> in the home and the dumps next to it. Afterwards you load each dump into a new database. The live site stays as it is.",
+    "replaceParts": "Replaces what you picked above with the backup. Changes since the backup are gone.",
+    "replacesTitle": "This replaces:",
+    "nothingChosen": "Pick at least one part.",
+    "replacedParts": "{{site}} is replaced by the backup of {{time}}.",
+    "partlyDone": "The other parts were replaced. The safety backups from just before hold the earlier state of every part; restore them together to go back.",
+    "safetyNoteParts": "The safety backups <code>{{id}}</code> hold the state from before."
   }
 }

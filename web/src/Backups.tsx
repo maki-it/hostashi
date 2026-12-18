@@ -15,6 +15,9 @@ import {
   getImport,
   getRestore,
   getSiteRun,
+  groupBackups,
+  restoreParts,
+  type Backup,
   runSiteBackup,
   type SiteRun,
   everyText,
@@ -38,6 +41,7 @@ import {
   type DeletedSite,
   type Exclusion,
   type Restore,
+  type RestorePart,
   type Settings,
   type Site,
   type Snapshot,
@@ -568,10 +572,18 @@ function HostKeyCard({ info, onConfirmed }: { info: BackupInfo; onConfirmed: (i:
 
 const snapLabel = (s: Snapshot) => (s.kind === "db" ? i18n.t("backups.snapshots.database", { name: s.database ?? "" }) : i18n.t("backups.snapshots.files"));
 // restoreWhat is the snapshot's content inside a sentence ("Restore files of …").
-// snapSize is the size of the snapshot's content, "" when unknown (made before restic 0.17).
-const snapSize = (s: Snapshot) => (s.bytes ? formatBytes(s.bytes) : "");
 const restoreWhat = (s: Snapshot) =>
   s.kind === "db" ? i18n.t("backups.snapshots.restoreDatabase", { name: s.database ?? "" }) : i18n.t("backups.snapshots.restoreFiles");
+// backupLabel lists a backup's content: "Files + databases blog_log, blog_wp".
+const backupLabel = (b: Backup) => {
+  const dbs = b.parts.filter((p) => p.kind === "db").map((p) => p.database ?? "");
+  if (b.parts.length > 1 && b.parts[0]?.kind === "files") return i18n.t("backups.snapshots.contentWith", { count: dbs.length, names: dbs.join(", ") });
+  return b.parts.map(snapLabel).join(", ");
+};
+// backupSize is the size of the backup's content, "" when unknown (made before restic 0.17).
+const backupSize = (b: Backup) => (b.bytes ? formatBytes(b.bytes) : "");
+// backupWhat is what a restore of these parts restores, inside a sentence.
+const backupWhat = (parts: Snapshot[]) => (parts.length === 1 && parts[0] ? restoreWhat(parts[0]) : i18n.t("backups.snapshots.restoreBackup"));
 
 // SnapshotsCard lists a site's snapshots to restore. Without info (not an
 // admin) it shows only the caller's sites, no deleted ones, and reads the
@@ -592,9 +604,11 @@ function SnapshotsCard({
   const [deleted, setDeleted] = useState<DeletedSite[]>([]);
   const [snaps, setSnaps] = useState<Snapshot[] | null>(null);
   const [error, setError] = useState("");
-  const [active, setActive] = useState<{ snap: Snapshot; restore: Restore | null; load?: Load } | null>(null);
-  // The snapshot whose restore the user is choosing how to do.
-  const [pick, setPick] = useState<Snapshot | null>(null);
+  // The restore under way: the backup, the parts asked for and, after a
+  // restore in place, how loading each dump over its database went.
+  const [active, setActive] = useState<{ backup: Backup; parts: Snapshot[]; restore: Restore | null; loads?: Record<string, Load> } | null>(null);
+  // The backup whose restore the user is choosing how to do.
+  const [pick, setPick] = useState<Backup | null>(null);
   const [restoreError, setRestoreError] = useState("");
   const [into, setInto] = useState("");
 
@@ -653,97 +667,110 @@ function SnapshotsCard({
     (admin ? siteSnapshots(site) : siteBackups(site).then((b) => b.snapshots)).then(setSnaps, () => undefined);
   };
 
-  // doRestore restores a snapshot as a copy or, with replace, in place
-  // (ADR-0008 addendum 1): the restore unit takes the safety snapshot and
-  // swaps the files; a dump then goes over the live database.
-  async function doRestore(snap: Snapshot, replace = false) {
+  // doRestore restores parts of a backup as a copy or, with replace, in
+  // place (ADR-0008 addenda 1 and 2): the restore unit takes a safety
+  // snapshot of every part and swaps the files; each dump then goes over
+  // its live database, one after another.
+  async function doRestore(backup: Backup, parts: Snapshot[], replace = false) {
     setPick(null);
-    setActive({ snap, restore: null });
+    setActive({ backup, parts, restore: null });
     setRestoreError("");
+    const [main, ...rest] = parts;
+    if (!main) return;
+    const include = rest.map((p) => p.id);
     try {
-      const r = gone ? await startDeletedRestore(gone, snap.id, into) : await startRestore(site, snap.id, replace);
-      setActive({ snap, restore: r });
+      const r = gone ? await startDeletedRestore(gone, main.id, into, include) : await startRestore(site, main.id, replace, include);
+      setActive({ backup, parts, restore: r });
       const end = await poll(() => getRestore(r.id), (x) => x.state === "done" || x.state === "failed");
-      setActive({ snap, restore: end });
+      setActive({ backup, parts, restore: end });
       if (!replace) return;
       reloadSnaps();
-      if (end.state !== "done" || end.kind !== "db") return;
-      setActive({ snap, restore: end, load: { state: "running" } });
-      try {
-        const job = await importDump(end.id, end.database ?? "", true);
-        const done = await poll(() => getImport(job.id), (j) => j.state !== "running");
-        setActive({ snap, restore: end, load: done.state === "failed" ? { state: "failed", error: done.error ?? t("backups.snapshots.unknownError") } : { state: "done" } });
-      } catch (err) {
-        setActive({ snap, restore: end, load: { state: "failed", error: backupMessage(err) } });
+      if (end.state !== "done") return;
+      const dbs = restoreParts(end).filter((p) => p.kind === "db");
+      const loads: Record<string, Load> = {};
+      for (const p of dbs) loads[p.database ?? ""] = { state: "running" };
+      for (const p of dbs) {
+        const database = p.database ?? "";
+        setActive({ backup, parts, restore: end, loads: { ...loads } });
+        try {
+          const job = await importDump(end.id, database, true, end.parts?.length ? database : "");
+          const done = await poll(() => getImport(job.id), (j) => j.state !== "running");
+          loads[database] = done.state === "failed" ? { state: "failed", error: done.error ?? t("backups.snapshots.unknownError") } : { state: "done" };
+        } catch (err) {
+          loads[database] = { state: "failed", error: backupMessage(err) };
+        }
       }
+      setActive({ backup, parts, restore: end, loads: { ...loads } });
     } catch (err) {
       setActive(null);
       setRestoreError(backupMessage(err));
     }
   }
 
-  const restoring =
-    (active !== null && active.restore?.state !== "done" && active.restore?.state !== "failed") || active?.load?.state === "running";
+  const loading = Object.values(active?.loads ?? {}).some((l) => l.state === "running");
+  const restoring = (active !== null && active.restore?.state !== "done" && active.restore?.state !== "failed") || loading;
   const exclusion = (name: string) => (admin ? exclusionOf(info, name) : name === site ? ownExclusion : undefined);
   const siteOption = (name: string) => (exclusion(name) ? t("backups.snapshots.excludedSite", { name }) : name);
-  const columns: Column<Snapshot>[] = [
+  const columns: Column<Backup>[] = [
     {
       key: "time",
       header: t("backups.snapshots.time"),
       main: true,
-      sortValue: (s) => s.time,
-      cell: (s) => (
+      sortValue: (b) => b.time,
+      cell: (b) => (
         <>
-          <RelTime iso={s.time} />
-          <span className="ui-phone-only ui-compact-meta">{[snapLabel(s), snapSize(s)].filter(Boolean).join(" · ")}</span>
+          <RelTime iso={b.time} />
+          <span className="ui-phone-only ui-compact-meta">{[backupLabel(b), backupSize(b)].filter(Boolean).join(" · ")}</span>
         </>
       ),
     },
     {
       key: "kind",
       header: t("backups.snapshots.content"),
-      sortValue: snapLabel,
-      cell: (s) =>
-        s.reason === "pre-restore" ? (
+      sortValue: backupLabel,
+      cell: (b) =>
+        b.reason === "pre-restore" ? (
           <>
-            {snapLabel(s)} <Badge tone="off">{t("backups.inPlace.safetyBadge")}</Badge>
+            {backupLabel(b)} <Badge tone="off">{t("backups.inPlace.safetyBadge")}</Badge>
           </>
         ) : (
-          snapLabel(s)
+          backupLabel(b)
         ),
     },
     {
       key: "size",
       header: t("backups.snapshots.size"),
-      sortValue: (s) => s.bytes ?? 0,
-      cell: (s) =>
-        !s.bytes ? (
-          <span className="ui-hint">{t("backups.snapshots.sizeUnknown")}</span>
-        ) : s.kind === "files" && s.files ? (
-          <span
-            className="ui-time"
-            data-tip={t("backups.snapshots.fileCount", { count: s.files, n: formatCount(s.files) })}
-            tabIndex={0}
-            aria-label={`${snapSize(s)}, ${t("backups.snapshots.fileCount", { count: s.files, n: formatCount(s.files) })}`}
-          >
-            {snapSize(s)}
-          </span>
-        ) : (
-          snapSize(s)
-        ),
+      sortValue: (b) => b.bytes,
+      cell: (b) => {
+        const only = b.parts.length === 1 ? b.parts[0] : undefined;
+        if (!b.bytes) return <span className="ui-hint">{t("backups.snapshots.sizeUnknown")}</span>;
+        if (only?.kind === "files" && only.files) {
+          return (
+            <span
+              className="ui-time"
+              data-tip={t("backups.snapshots.fileCount", { count: only.files, n: formatCount(only.files) })}
+              tabIndex={0}
+              aria-label={`${backupSize(b)}, ${t("backups.snapshots.fileCount", { count: only.files, n: formatCount(only.files) })}`}
+            >
+              {backupSize(b)}
+            </span>
+          );
+        }
+        return backupSize(b);
+      },
     },
     {
       key: "actions",
       header: t("backups.snapshots.actions"),
       srHeader: true,
-      cell: (s) => (
+      cell: (b) => (
         <RowActions>
           <IconButton
-            label={t("backups.snapshots.restoreLabel", { what: restoreWhat(s), time: exactTime(new Date(s.time)) })}
+            label={t("backups.snapshots.restoreLabel", { what: backupWhat(b.parts), time: exactTime(new Date(b.time)) })}
             text={t("backups.snapshots.restore")}
             icon={<ClockCounterClockwise size={16} />}
             disabled={restoring || (gone !== "" && !into)}
-            onClick={() => (gone ? void doRestore(s) : setPick(s))}
+            onClick={() => (gone && b.parts.length === 1 ? void doRestore(b, b.parts) : setPick(b))}
           />
         </RowActions>
       ),
@@ -827,35 +854,37 @@ function SnapshotsCard({
           onDone={reloadSnaps}
         />
       )}
-      {pick && site && (
+      {pick && (site || gone) && (
         <div className="ui-card-body">
-          <RestoreChoice key={pick.id} site={site} snap={pick} onCancel={() => setPick(null)} onStart={(replace) => void doRestore(pick, replace)} />
+          <RestoreChoice
+            key={pick.id}
+            site={site || into}
+            backup={pick}
+            copyOnly={gone !== ""}
+            onCancel={() => setPick(null)}
+            onStart={(parts, replace) => void doRestore(pick, parts, replace)}
+          />
         </div>
       )}
       {(error || restoreError || active || (gone && sites?.length === 0)) && (
         <div className="ui-card-body ui-stack">
           {error && <Notice tone="err" title={error} />}
           {restoreError && <Notice tone="err" title={restoreError} />}
-          {active && restoring && !active.load && (
+          {active && restoring && !active.loads && (
             <p aria-busy="true">
-              {r?.replace ? t("backups.inPlace.replacing", { what: restoreWhat(active.snap) }) : t("backups.snapshots.restoring", { what: restoreWhat(active.snap) })}
+              {r?.replace
+                ? t("backups.inPlace.replacing", { what: backupWhat(active.parts) })
+                : t("backups.snapshots.restoring", { what: backupWhat(active.parts) })}
             </p>
           )}
           {r?.state === "failed" && <Notice tone="err" title={t("backups.snapshots.restoreFailed", { error: r.error ?? t("backups.snapshots.unknownError") })} />}
-          {active && r?.state === "done" && r.replace && <ReplacedNotice restore={r} snap={active.snap} load={active.load} />}
-          {r?.state === "done" && !r.replace && (
-            <Notice tone="ok" title={t("backups.snapshots.restored")}>
-              <p>
-                <Trans
-                  i18nKey={r.source ? "backups.snapshots.restoredFilesOf" : "backups.snapshots.restoredFiles"}
-                  count={r.files}
-                  values={{ count: r.files, dir: r.dir, site: r.site }}
-                  components={{ code: <code /> }}
-                />
-              </p>
-            </Notice>
-          )}
-          {r?.state === "done" && !r.replace && r.kind === "db" && <ImportForm key={r.id} site={r.site} restore={r} />}
+          {active && r?.state === "done" && r.replace && <ReplacedNotice restore={r} time={active.backup.time} loads={active.loads} />}
+          {r?.state === "done" && !r.replace && <RestoredNotice restore={r} />}
+          {r?.state === "done" &&
+            !r.replace &&
+            restoreParts(r)
+              .filter((p) => p.kind === "db")
+              .map((p) => <ImportForm key={r.id + p.database} site={r.site} restore={r} part={p} several={(r.parts?.length ?? 0) > 1} />)}
           {gone && sites && sites.length === 0 && <Notice tone="warn" title={t("backups.snapshots.createSiteFirst")} />}
         </div>
       )}
@@ -867,8 +896,8 @@ function SnapshotsCard({
         <Table
           label={t("backups.snapshots.tableLabel", { site: gone || site })}
           columns={columns}
-          rows={snaps}
-          rowKey={(s) => s.id}
+          rows={groupBackups(snaps)}
+          rowKey={(b) => b.id}
           sort={sort}
           onSort={(x) => set({ sort: x.key, dir: x.dir })}
           empty={t("backups.snapshots.empty")}
@@ -1086,53 +1115,114 @@ function SiteExclusion({ site, exclusion, onChange }: { site: string; exclusion:
 // restore in place.
 type Load = { state: "running" | "done" | "failed"; error?: string };
 
-// RestoreChoice asks how to restore a snapshot: as a copy, which never
-// touches the live site, or in place (ADR-0008 addendum 1), which needs
-// the site's name typed and says what goes and that a safety backup comes
-// first.
-function RestoreChoice({ site, snap, onCancel, onStart }: { site: string; snap: Snapshot; onCancel: () => void; onStart: (replace: boolean) => void }) {
+// RestoreChoice asks what of a backup to restore and how: as a copy,
+// which never touches the live site, or in place (ADR-0008 addendum 1),
+// which needs the site's name typed and says what goes and that a safety
+// backup comes first. A backup of files and databases offers each part
+// (ADR-0008 addendum 2); a database on another server only as a copy.
+function RestoreChoice({
+  site,
+  backup,
+  copyOnly,
+  onCancel,
+  onStart,
+}: {
+  site: string;
+  backup: Backup;
+  /** Only a copy, as for a deleted site's backup (ADR-0074). */
+  copyOnly: boolean;
+  onCancel: () => void;
+  onStart: (parts: Snapshot[], replace: boolean) => void;
+}) {
   const { t } = useTranslation();
   const [replace, setReplace] = useState(false);
   const [typed, setTyped] = useState("");
-  const db = snap.kind === "db";
-  const radio = "restore-mode-" + snap.id;
+  const [chosen, setChosen] = useState<Set<string>>(() => new Set(backup.parts.map((p) => p.id)));
+  const several = backup.parts.length > 1;
+  const usable = (p: Snapshot) => !replace || !p.copyOnly;
+  const parts = backup.parts.filter((p) => chosen.has(p.id) && usable(p));
+  const only = parts.length === 1 ? parts[0] : undefined;
+  const db = only?.kind === "db";
+  const radio = "restore-mode-" + backup.id;
+  const title = t("backups.inPlace.title", { what: backupWhat(several ? backup.parts : parts), time: exactTime(new Date(backup.time)) });
+  const ready = parts.length > 0 && (!replace || typed === site);
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (replace && typed !== site) return;
-    onStart(replace);
+    if (!ready) return;
+    onStart(parts, replace);
   }
 
+  function toggle(id: string, on: boolean) {
+    const next = new Set(chosen);
+    if (on) next.add(id);
+    else next.delete(id);
+    setChosen(next);
+  }
+
+  const replaceText = (p: Snapshot) => (
+    <Trans
+      i18nKey={p.kind === "db" ? "backups.inPlace.replaceDb" : "backups.inPlace.replaceFiles"}
+      values={{ site, database: p.database ?? "" }}
+      components={{ code: <code /> }}
+    />
+  );
+
   return (
-    <form className="ui-stack" onSubmit={submit} aria-label={t("backups.inPlace.title", { what: restoreWhat(snap), time: exactTime(new Date(snap.time)) })}>
-      <h3 className="ui-flush">{t("backups.inPlace.title", { what: restoreWhat(snap), time: exactTime(new Date(snap.time)) })}</h3>
-      <fieldset className="ui-fieldset ui-stack-tight">
-        <legend>{t("backups.inPlace.legend")}</legend>
-        <label className="ui-check ui-check-hint">
-          <input type="radio" name={radio} checked={!replace} onChange={() => setReplace(false)} />
-          <span>
-            <strong>{t("backups.inPlace.copy")}</strong>
-            <span className="ui-hint ui-flush">
-              <Trans i18nKey={db ? "backups.inPlace.copyDb" : "backups.inPlace.copyFiles"} components={{ code: <code /> }} />
+    <form className="ui-stack" onSubmit={submit} aria-label={title}>
+      <h3 className="ui-flush">{title}</h3>
+      {several && (
+        <fieldset className="ui-fieldset ui-stack-tight">
+          <legend>{t("backups.inPlace.partsLegend")}</legend>
+          {backup.parts.map((p) => (
+            <label key={p.id} className="ui-check ui-check-hint">
+              <input type="checkbox" checked={chosen.has(p.id) && usable(p)} disabled={!usable(p)} onChange={(e) => toggle(p.id, e.target.checked)} />
+              <span>
+                <strong>{snapLabel(p)}</strong>
+                {p.bytes ? <span className="ui-hint ui-flush">{formatBytes(p.bytes)}</span> : null}
+                {replace && p.copyOnly && <span className="ui-hint ui-flush">{t("backups.inPlace.copyOnlyPart")}</span>}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {!copyOnly && (
+        <fieldset className="ui-fieldset ui-stack-tight">
+          <legend>{t("backups.inPlace.legend")}</legend>
+          <label className="ui-check ui-check-hint">
+            <input type="radio" name={radio} checked={!replace} onChange={() => setReplace(false)} />
+            <span>
+              <strong>{t("backups.inPlace.copy")}</strong>
+              <span className="ui-hint ui-flush">
+                <Trans i18nKey={several ? "backups.inPlace.copyParts" : db ? "backups.inPlace.copyDb" : "backups.inPlace.copyFiles"} components={{ code: <code /> }} />
+              </span>
             </span>
-          </span>
-        </label>
-        <label className="ui-check ui-check-hint">
-          <input type="radio" name={radio} checked={replace} onChange={() => setReplace(true)} />
-          <span>
-            <strong>{t("backups.inPlace.replace")}</strong>
-            <span className="ui-hint ui-flush">
-              <Trans
-                i18nKey={db ? "backups.inPlace.replaceDb" : "backups.inPlace.replaceFiles"}
-                values={{ site, database: snap.database ?? "" }}
-                components={{ code: <code /> }}
-              />
+          </label>
+          <label className="ui-check ui-check-hint">
+            <input type="radio" name={radio} checked={replace} onChange={() => setReplace(true)} />
+            <span>
+              <strong>{t("backups.inPlace.replace")}</strong>
+              <span className="ui-hint ui-flush">{several ? t("backups.inPlace.replaceParts") : only ? replaceText(only) : null}</span>
             </span>
-          </span>
-        </label>
-      </fieldset>
+          </label>
+        </fieldset>
+      )}
+      {copyOnly && several && (
+        <p className="ui-hint ui-flush">
+          <Trans i18nKey="backups.inPlace.copyParts" components={{ code: <code /> }} />
+        </p>
+      )}
       {replace && (
         <>
+          {several && parts.length > 0 && (
+            <Notice tone="warn" title={t("backups.inPlace.replacesTitle")}>
+              <ul className="ui-flush">
+                {parts.map((p) => (
+                  <li key={p.id}>{replaceText(p)}</li>
+                ))}
+              </ul>
+            </Notice>
+          )}
           <Notice tone="warn" title={t("backups.inPlace.safety")} />
           <div className="ui-narrow">
             <Field
@@ -1144,8 +1234,9 @@ function RestoreChoice({ site, snap, onCancel, onStart }: { site: string; snap: 
           </div>
         </>
       )}
+      {parts.length === 0 && <p className="ui-hint ui-flush">{t("backups.inPlace.nothingChosen")}</p>}
       <div className="ui-row">
-        <Button type="submit" variant={replace ? "danger" : "primary"} disabled={replace && typed !== site}>
+        <Button type="submit" variant={replace ? "danger" : "primary"} disabled={!ready}>
           {replace ? t("backups.inPlace.submitReplace") : t("backups.inPlace.submitCopy")}
         </Button>
         <Button onClick={onCancel}>{t("common.actions.cancel")}</Button>
@@ -1154,40 +1245,73 @@ function RestoreChoice({ site, snap, onCancel, onStart }: { site: string; snap: 
   );
 }
 
-// ReplacedNotice tells how a restore in place ended, with the safety
-// snapshot that holds the state from before.
-function ReplacedNotice({ restore, snap, load }: { restore: Restore; snap: Snapshot; load: Load | undefined }) {
+// ReplacedNotice tells how a restore in place ended: the files and each
+// database, with the safety snapshots that hold the state from before.
+function ReplacedNotice({ restore, time: at, loads }: { restore: Restore; time: string; loads: Record<string, Load> | undefined }) {
   const { t } = useTranslation();
-  const time = exactTime(new Date(snap.time));
-  const safety = restore.safetySnapshot ? (
-    <p>
-      <Trans i18nKey="backups.inPlace.safetyNote" values={{ id: restore.safetySnapshot.slice(0, 8) }} components={{ code: <code /> }} />
-    </p>
-  ) : undefined;
+  const time = exactTime(new Date(at));
+  const parts = restoreParts(restore);
+  const ids = parts.map((p) => p.safetySnapshot?.slice(0, 8)).filter(Boolean);
+  const safety =
+    ids.length > 0 ? (
+      <p>
+        <Trans i18nKey={ids.length > 1 ? "backups.inPlace.safetyNoteParts" : "backups.inPlace.safetyNote"} values={{ id: ids.join(", ") }} components={{ code: <code /> }} />
+      </p>
+    ) : undefined;
+  const dbs = parts.filter((p) => p.kind === "db");
+  const files = parts.some((p) => p.kind === "files");
+  const running = dbs.find((p) => !loads || loads[p.database ?? ""]?.state === "running");
+  if (running) return <p aria-busy="true">{t("backups.inPlace.loadingDb", { database: running.database ?? "" })}</p>;
+  const failed = dbs.filter((p) => loads?.[p.database ?? ""]?.state === "failed");
 
-  if (restore.kind === "db") {
-    const database = restore.database ?? "";
-    if (!load || load.state === "running") return <p aria-busy="true">{t("backups.inPlace.loadingDb", { database })}</p>;
-    if (load.state === "failed") {
-      return (
-        <Notice tone="err" title={t("backups.inPlace.loadDbFailed", { database, error: load.error ?? "" })}>
-          {safety}
-        </Notice>
-      );
-    }
+  if (failed.length > 0) {
     return (
-      <Notice tone="ok" title={t("backups.inPlace.replacedDb", { database, time })}>
+      <Notice tone="err" title={failed.map((p) => t("backups.inPlace.loadDbFailed", { database: p.database ?? "", error: loads?.[p.database ?? ""]?.error ?? "" })).join(" ")}>
+        {parts.length > 1 && <p>{t("backups.inPlace.partlyDone")}</p>}
         {safety}
       </Notice>
     );
   }
 
+  const title =
+    parts.length > 1
+      ? t("backups.inPlace.replacedParts", { site: restore.site, time })
+      : files
+        ? t("backups.inPlace.replacedFiles", { site: restore.site, time })
+        : t("backups.inPlace.replacedDb", { database: dbs[0]?.database ?? "", time });
+
   return (
-    <Notice tone="ok" title={t("backups.inPlace.replacedFiles", { site: restore.site, time })}>
+    <Notice tone="ok" title={title}>
       {safety}
-      <p>
-        {t("backups.inPlace.permissionsHint")}
-      </p>
+      {files && <p>{t("backups.inPlace.permissionsHint")}</p>}
+    </Notice>
+  );
+}
+
+// RestoredNotice tells where a restore as a copy put the files and dumps.
+function RestoredNotice({ restore: r }: { restore: Restore }) {
+  const { t } = useTranslation();
+  const parts = restoreParts(r);
+  const files = parts.find((p) => p.kind === "files");
+  const dumps = parts.find((p) => p.kind === "db");
+
+  return (
+    <Notice tone="ok" title={t("backups.snapshots.restored")}>
+      {(files || parts.length === 1) && (
+        <p>
+          <Trans
+            i18nKey={r.source ? "backups.snapshots.restoredFilesOf" : "backups.snapshots.restoredFiles"}
+            count={files?.files ?? r.files}
+            values={{ count: files?.files ?? r.files, dir: files?.dir ?? r.dir, site: r.site }}
+            components={{ code: <code /> }}
+          />
+        </p>
+      )}
+      {files && dumps && (
+        <p>
+          <Trans i18nKey="backups.snapshots.restoredDumps" values={{ dir: dumps.dir }} components={{ code: <code /> }} />
+        </p>
+      )}
     </Notice>
   );
 }
@@ -1195,10 +1319,10 @@ function ReplacedNotice({ restore, snap, load }: { restore: Restore; snap: Snaps
 // ImportForm loads a restored dump into a new database of the site. A
 // PostgreSQL dump (.dump, ADR-0051) needs a database on a PostgreSQL
 // server, a MariaDB dump one on this machine or a MariaDB/MySQL server.
-function ImportForm({ site, restore }: { site: string; restore: Restore }) {
+function ImportForm({ site, restore, part, several }: { site: string; restore: Restore; part: RestorePart; several: boolean }) {
   const { t } = useTranslation();
-  const postgres = restore.dumpFile?.endsWith(".dump") ?? false;
-  const [name, setName] = useState((restore.database ?? site) + "_restored");
+  const postgres = part.dumpFile?.endsWith(".dump") ?? false;
+  const [name, setName] = useState((part.database ?? site) + "_restored");
   const [servers, setServers] = useState<DBServer[] | null>(null);
   const [server, setServer] = useState("");
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
@@ -1225,7 +1349,7 @@ function ImportForm({ site, restore }: { site: string; restore: Restore }) {
     setError("");
     try {
       await createDatabase(site, name.trim(), server);
-      const job = await importDump(restore.id, name.trim());
+      const job = await importDump(restore.id, name.trim(), false, several ? (part.database ?? "") : "");
       const end = await poll(() => getImport(job.id), (j) => j.state !== "running");
       if (end.state === "failed") throw new Error(end.error ?? t("backups.snapshots.unknownError"));
       setState("done");
@@ -1243,6 +1367,7 @@ function ImportForm({ site, restore }: { site: string; restore: Restore }) {
 
   return (
     <form className="ui-stack" onSubmit={(e) => void submit(e)}>
+      {several && <h4 className="ui-flush">{t("backups.import.dumpOf", { database: part.database ?? "" })}</h4>}
       <Field label={t("backups.import.into")}>
         <input className="ui-input" value={name} onChange={(e) => setName(e.target.value)} required />
       </Field>

@@ -247,6 +247,78 @@ describe("Backups", () => {
     expect(calls.find((c) => c.path.endsWith("/import"))?.body).toEqual({ database: "blog_wp_restored" });
   });
 
+  describe("a backup of files and databases (ADR-0008 addendum 2)", () => {
+    const snapDB2 = "d".repeat(64);
+    const snapExt = "e".repeat(64);
+    const parts = [
+      { snapshot: snapFiles, kind: "files", dir: "restore-1", files: 3, bytes: 10, safetySnapshot: "1".repeat(64) },
+      { snapshot: snapDB, kind: "db", database: "blog_wp", dir: "restore-1-db", dumpFile: "blog_wp.sql", files: 1, bytes: 5, safetySnapshot: "2".repeat(64) },
+      { snapshot: snapDB2, kind: "db", database: "blog_log", dir: "restore-1-db", dumpFile: "blog_log.sql", files: 1, bytes: 5, safetySnapshot: "3".repeat(64) },
+    ];
+    const restore = { id: "1111111111111111", site: "blog", snapshot: snapFiles, kind: "files", dir: "restore-1", files: 5, bytes: 20, state: "done", parts };
+    const routes = {
+      "GET /api/v1/backups": { body: ready },
+      "GET /api/v1/sites": { body: { sites: [{ name: "blog", state: "active" }] } },
+      "GET /api/v1/sites/blog/backups": {
+        body: {
+          snapshots: [
+            { id: snapExt, time: "2026-11-19T01:15:00Z", kind: "db", database: "blog_ext", backup: snapFiles, copyOnly: true, bytes: 1024 },
+            { id: snapDB2, time: "2026-11-19T01:14:00Z", kind: "db", database: "blog_log", backup: snapFiles, bytes: 1024 },
+            { id: snapDB, time: "2026-11-19T01:13:00Z", kind: "db", database: "blog_wp", backup: snapFiles, bytes: 1024 },
+            { id: snapFiles, time: "2026-11-19T01:12:00Z", kind: "files", backup: snapFiles, bytes: 1024 },
+          ],
+        },
+      },
+      ["POST /api/v1/sites/blog/backups/" + snapFiles + "/restore"]: { status: 202, body: { ...restore, state: "queued" } },
+      "GET /api/v1/backups/restores/1111111111111111": { body: { ...restore, replace: true } },
+      "POST /api/v1/backups/restores/1111111111111111/import": { status: 202, body: { id: "3333333333333333", state: "running" } },
+      "GET /api/v1/backups/imports/3333333333333333": { body: { id: "3333333333333333", state: "done" } },
+    };
+
+    it("shows one row per backup and replaces files and databases together", async () => {
+      const user = userEvent.setup();
+      const calls = mockFetch(routes);
+      render(<Harness />);
+      const table = await screen.findByRole("table", { name: "Snapshots of blog" });
+      expect(within(table).getAllByRole("row")).toHaveLength(2);
+      expect(within(table).getByText("Files + databases blog_ext, blog_log, blog_wp")).toBeInTheDocument();
+      expect(within(table).getByText(/^4(\.0)? (KiB|kB)$/)).toBeInTheDocument();
+      await user.click(within(table).getByRole("button", { name: /^Restore the backup of / }));
+      for (const name of ["Files", "Database blog_wp", "Database blog_log", "Database blog_ext"]) {
+        expect(screen.getByRole("checkbox", { name: new RegExp("^" + name) })).toBeChecked();
+      }
+      await user.click(screen.getByRole("radio", { name: /Replace the live site/ }));
+      // The database on another server is left out of a restore in place.
+      expect(screen.getByRole("checkbox", { name: /^Database blog_ext/ })).not.toBeChecked();
+      expect(screen.getByRole("checkbox", { name: /^Database blog_ext/ })).toBeDisabled();
+      expect(screen.getByText("This replaces:")).toBeInTheDocument();
+      await user.type(screen.getByRole("textbox", { name: /to confirm/ }), "blog");
+      await user.click(screen.getByRole("button", { name: "Replace now" }));
+      expect(await screen.findByText(/blog is replaced by the backup of/)).toBeInTheDocument();
+      expect(calls.find((c) => c.method === "POST" && c.path.endsWith("/restore"))?.body).toEqual({ replace: true, include: [snapDB2, snapDB] });
+      expect(calls.filter((c) => c.path.endsWith("/import")).map((c) => c.body)).toEqual([
+        { database: "blog_wp", dump: "blog_wp", replace: true },
+        { database: "blog_log", dump: "blog_log", replace: true },
+      ]);
+    });
+
+    it("restores only the picked parts as a copy", async () => {
+      const user = userEvent.setup();
+      const calls = mockFetch({
+        ...routes,
+        "GET /api/v1/backups/restores/1111111111111111": { body: { ...restore, parts: [parts[0], parts[1]] } },
+      });
+      render(<Harness />);
+      await user.click(await screen.findByRole("button", { name: /^Restore the backup of / }));
+      await user.click(screen.getByRole("checkbox", { name: /^Database blog_log/ }));
+      await user.click(screen.getByRole("checkbox", { name: /^Database blog_ext/ }));
+      await user.click(screen.getByRole("button", { name: "Restore as a copy" }));
+      expect(await screen.findByText(/The database dumps are in/)).toHaveTextContent("restore-1-db");
+      expect(screen.getByRole("heading", { name: "Dump of blog_wp" })).toBeInTheDocument();
+      expect(calls.find((c) => c.method === "POST" && c.path.endsWith("/restore"))?.body).toEqual({ include: [snapDB] });
+    });
+  });
+
   describe("a restore in place", () => {
     const safety = "c".repeat(64);
     const done = { site: "blog", files: 3, bytes: 10, state: "done", replace: true, safetySnapshot: safety };

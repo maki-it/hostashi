@@ -128,7 +128,38 @@ export type Snapshot = {
   files?: number;
   /** "pre-restore": the safety snapshot a restore in place took first. */
   reason?: string;
+  /** The id of the backup's first snapshot: a run's files and databases form one backup (ADR-0008 addendum 2). */
+  backup?: string;
+  /** A database that is restored as a copy only: on another server, or no longer the site's. */
+  copyOnly?: boolean;
 };
+
+/** One backup: the snapshots of one run, the files first. */
+export type Backup = {
+  id: string;
+  time: string;
+  parts: Snapshot[];
+  bytes: number;
+  reason?: string;
+};
+
+// groupBackups puts the snapshots of one backup together, newest backup
+// first; inside, the files come first, then the databases by name.
+export function groupBackups(snaps: Snapshot[]): Backup[] {
+  const byId = new Map<string, Backup>();
+  for (const s of snaps) {
+    const id = s.backup || s.id;
+    const b: Backup = byId.get(id) ?? { id, time: s.time, parts: [], bytes: 0, ...(s.reason ? { reason: s.reason } : {}) };
+    b.parts.push(s);
+    b.bytes += s.bytes ?? 0;
+    if (s.time < b.time) b.time = s.time;
+    byId.set(id, b);
+  }
+  const rank = (s: Snapshot) => (s.kind === "files" ? "0" : "1" + (s.database ?? ""));
+  return [...byId.values()]
+    .map((b) => ({ ...b, parts: [...b.parts].sort((x, y) => rank(x).localeCompare(rank(y))) }))
+    .sort((x, y) => (x.time < y.time ? 1 : x.time > y.time ? -1 : 0));
+}
 
 export type Restore = {
   id: string;
@@ -149,7 +180,26 @@ export type Restore = {
   /** A restore in place (ADR-0008 addendum 1) and the safety snapshot it took first. */
   replace?: boolean;
   safetySnapshot?: string;
+  /** The snapshots of a restore of several (ADR-0008 addendum 2), the files first. */
+  parts?: RestorePart[];
 };
+
+export type RestorePart = {
+  snapshot: string;
+  kind: string;
+  database?: string | undefined;
+  dir: string;
+  dumpFile?: string | undefined;
+  safetySnapshot?: string | undefined;
+  files: number;
+  bytes: number;
+};
+
+/** restoreParts are the parts of a restore; a restore of one snapshot is its only part. */
+export const restoreParts = (r: Restore): RestorePart[] =>
+  r.parts?.length
+    ? r.parts
+    : [{ snapshot: r.snapshot, kind: r.kind, database: r.database, dir: r.dir, dumpFile: r.dumpFile, safetySnapshot: r.safetySnapshot, files: r.files, bytes: r.bytes }];
 
 export type ImportJob = { id: string; database: string; state: "running" | "done" | "failed"; error?: string };
 
@@ -205,13 +255,17 @@ export type SiteRun = {
 };
 export const runSiteBackup = (site: string) => request<SiteRun>("POST", "/sites/" + encodeURIComponent(site) + "/backups/run");
 export const getSiteRun = (id: string) => request<SiteRun>("GET", "/backups/site-runs/" + id);
-export const startRestore = (site: string, snapshot: string, replace = false) =>
-  request<Restore>("POST", "/sites/" + encodeURIComponent(site) + "/backups/" + snapshot + "/restore", replace ? { replace } : undefined);
+export const startRestore = (site: string, snapshot: string, replace = false, include: string[] = []) =>
+  request<Restore>(
+    "POST",
+    "/sites/" + encodeURIComponent(site) + "/backups/" + snapshot + "/restore",
+    replace || include.length ? { ...(replace ? { replace } : {}), ...(include.length ? { include } : {}) } : undefined,
+  );
 export const listDeleted = async () => (await request<{ sites: DeletedSite[] }>("GET", "/backups/deleted")).sites;
 export const deletedSnapshots = async (site: string) =>
   (await request<{ snapshots: Snapshot[] }>("GET", "/backups/deleted/" + encodeURIComponent(site))).snapshots;
-export const startDeletedRestore = (site: string, snapshot: string, target: string) =>
-  request<Restore>("POST", "/backups/deleted/" + encodeURIComponent(site) + "/" + snapshot + "/restore", { target });
+export const startDeletedRestore = (site: string, snapshot: string, target: string, include: string[] = []) =>
+  request<Restore>("POST", "/backups/deleted/" + encodeURIComponent(site) + "/" + snapshot + "/restore", include.length ? { target, include } : { target });
 export const markRemoval = (site: string, confirm: string) =>
   request<unknown>("PUT", "/backups/deleted/" + encodeURIComponent(site) + "/removal", { confirm });
 export const keepBackups = (site: string) => request<unknown>("DELETE", "/backups/deleted/" + encodeURIComponent(site) + "/removal");
@@ -222,8 +276,12 @@ export const includeSite = (site: string) =>
 export const getRestore = (id: string) => request<Restore>("GET", "/backups/restores/" + id);
 export const createDatabase = (site: string, name: string, server = "") =>
   request<unknown>("POST", "/sites/" + encodeURIComponent(site) + "/databases", { name, ...(server ? { server } : {}) });
-export const importDump = (restore: string, database: string, replace = false) =>
-  request<ImportJob>("POST", "/backups/restores/" + restore + "/import", replace ? { database, replace } : { database });
+export const importDump = (restore: string, database: string, replace = false, dump = "") =>
+  request<ImportJob>("POST", "/backups/restores/" + restore + "/import", {
+    database,
+    ...(dump ? { dump } : {}),
+    ...(replace ? { replace } : {}),
+  });
 export const getImport = (id: string) => request<ImportJob>("GET", "/backups/imports/" + id);
 
 // backupMessage turns an API error into a sentence in the current

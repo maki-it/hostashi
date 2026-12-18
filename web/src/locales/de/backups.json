@@ -196,7 +196,11 @@
     "createSiteFirst": "Lege zuerst eine Site an, in die diese Snapshots wiederhergestellt werden können.",
     "noSites": "Noch keine Sites.",
     "tableLabel": "Snapshots von {{site}}",
-    "empty": "Noch keine Snapshots dieser Site."
+    "empty": "Noch keine Snapshots dieser Site.",
+    "restoreBackup": "das Backup",
+    "restoredDumps": "Die Datenbank-Dumps liegen in <code>{{dir}}</code>. Lade jeden unten in eine neue Datenbank.",
+    "contentWith_one": "Dateien + Datenbank {{names}}",
+    "contentWith_other": "Dateien + Datenbanken {{names}}"
   },
   "delete": {
     "marked": "Zum Löschen vorgemerkt",
@@ -227,7 +231,8 @@
     "into": "In eine neue Datenbank importieren",
     "server": "Auf dem Server",
     "thisMachine": "Dieser Rechner ({{name}})",
-    "submit": "Anlegen und importieren"
+    "submit": "Anlegen und importieren",
+    "dumpOf": "Dump von {{database}}"
   },
   "errors": {
     "unreachable": "Das Backup-Ziel hat über SSH nicht geantwortet. Prüfe Host und Port.",
@@ -276,6 +281,15 @@
     "loadDbFailed": "Laden des Backups in {{database}} fehlgeschlagen: {{error}}",
     "safetyNote": "Das Sicherheits-Backup <code>{{id}}</code> enthält den Stand von vorher.",
     "permissionsHint": "Zeigt eine Datei danach falsche Rechte, nutze „Dateirechte zurücksetzen“ im Tab Dateien der Site.",
-    "safetyBadge": "Sicherheits-Backup"
+    "safetyBadge": "Sicherheits-Backup",
+    "partsLegend": "Was wiederherstellen",
+    "copyOnlyPart": "Auf einem anderen Server oder nicht mehr Teil dieser Site: nur als Kopie.",
+    "copyParts": "Schreibt die Dateien in ein neues Verzeichnis <code>restore-&lt;Zeit&gt;</code> im Home und die Dumps daneben. Danach lädst du jeden Dump in eine neue Datenbank. Die Live-Site bleibt, wie sie ist.",
+    "replaceParts": "Ersetzt das oben Gewählte durch das Backup. Änderungen seit dem Backup sind weg.",
+    "replacesTitle": "Ersetzt wird:",
+    "nothingChosen": "Wähle mindestens einen Teil.",
+    "replacedParts": "{{site}} ist durch das Backup vom {{time}} ersetzt.",
+    "partlyDone": "Die übrigen Teile wurden ersetzt. Die Sicherheits-Backups von direkt davor enthalten den vorherigen Stand aller Teile; stelle sie zusammen wieder her, um zurückzugehen.",
+    "safetyNoteParts": "Die Sicherheits-Backups <code>{{id}}</code> enthalten den Stand von vorher."
   }
 }
