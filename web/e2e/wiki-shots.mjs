@@ -229,6 +229,17 @@ const shots = [
       });
     },
   },
+  { name: "audit-log", hash: "#/audit", ready: "table", full: true },
+  {
+    name: "audit-log-run",
+    hash: "#/audit?actor=kim",
+    ready: "table",
+    full: true,
+    act: async (page) => {
+      await page.getByRole("button", { name: /^9( times|-mal)/ }).click();
+      await page.evaluate(() => window.scrollTo(0, 0));
+    },
+  },
   { name: "sites", hash: "#/sites", ready: "table" },
   {
     name: "dashboard-io",

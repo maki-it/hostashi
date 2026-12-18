@@ -1,10 +1,31 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Check, DownloadSimple } from "@phosphor-icons/react";
+import { CaretDown, CaretUp, Check, Copy, DownloadSimple, Key, Sparkle, Stack, X } from "@phosphor-icons/react";
+import type { TFunction } from "i18next";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { actionGroups, actionGroupLabel, auditActions, auditMessage, detailPairs, diffRows, exportUrl, listAudit, shortIp, type AuditEntry, type AuditFilter } from "./audit";
-import { Button, Card, Notice, PageHead, RelTime, Table, copyText, type Column } from "./ui";
+import {
+  actionGroups,
+  actionGroupLabel,
+  actionLabel,
+  auditActions,
+  auditDays,
+  auditMessage,
+  dayOf,
+  detailRows,
+  diffRows,
+  exportUrl,
+  failed,
+  listAudit,
+  localDay,
+  machine,
+  origin,
+  shortIp,
+  type AuditEntry,
+  type AuditFilter,
+} from "./audit";
+import { formatDate } from "./format";
+import { Badge, Button, Card, Notice, PageHead, copyText, exactTime, relativeTime } from "./ui";
 
 type QueryProps = {
   /** The address query: action, actor, target, from, to. */
@@ -18,11 +39,8 @@ const pageSize = 50;
 const typingDelay = 300;
 
 
-/**
- * IpCell keeps the address column narrow: a long IPv6 address is shortened
- * in the middle, the tooltip shows it in full, and a click copies it.
- */
-function IpCell({ ip }: { ip: string }) {
+/** CopyIp copies a full address; the address itself filters the log. */
+function CopyIp({ ip }: { ip: string }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -31,19 +49,37 @@ function IpCell({ ip }: { ip: string }) {
     return () => clearTimeout(timer);
   }, [copied]);
   return (
-    <button
-      type="button"
-      className="ui-audit-ip-copy ui-mono"
-      title={t("audit.ip.title", { ip })}
-      aria-label={t("audit.ip.copy", { ip })}
-      onClick={() => void copyText(ip).then(setCopied)}
-    >
-      {shortIp(ip)}
-      {copied && <Check size={12} aria-hidden="true" />}
+    <button type="button" className="ui-audit-copy" data-tip={copied ? t("audit.ip.copied") : t("audit.ip.copyShort")} aria-label={t("audit.ip.copy", { ip })} onClick={() => void copyText(ip).then(setCopied)}>
+      {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
       {copied && <span className="ui-sr-only" role="status">{t("audit.ip.copied")}</span>}
     </button>
   );
 }
+
+/**
+ * FilterBy shows a value of a row; a click narrows the log to it, as if it
+ * had been typed into the filter above.
+ */
+function FilterBy({ label, title, onPick, mono = false }: { label: string; title: string; onPick: () => void; mono?: boolean }) {
+  return (
+    <button type="button" className={mono ? "ui-audit-filter ui-mono" : "ui-audit-filter"} data-tip={title} aria-label={title} onClick={onPick}>
+      {label}
+    </button>
+  );
+}
+
+// dayTitle names a day of the log: today, yesterday or the date with its weekday.
+function dayTitle(day: string, t: TFunction, now = new Date()): string {
+  const d = localDay(day);
+  if (!d) return day;
+  if (day === dayOf(now.toISOString())) return t("audit.days.today");
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (day === dayOf(yesterday.toISOString())) return t("audit.days.yesterday");
+  return formatDate(d, { weekday: "long", day: "numeric", month: "long", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+}
+
+const clock = (iso: string, seconds = false) =>
+  formatDate(new Date(iso), { hour: "2-digit", minute: "2-digit", ...(seconds && { second: "2-digit" }) });
 
 // Audit shows the append-only audit log, newest first, with filters in the
 // address and a download of the filtered log. Nothing here changes the
@@ -61,65 +97,8 @@ export function Audit({ query = new URLSearchParams(), onQuery = () => undefined
   };
   const key = JSON.stringify(filter);
   const { t } = useTranslation();
-
-  const columns: Column<AuditEntry>[] = [
-    { key: "at", header: t("audit.columns.time"), cell: (e) => <RelTime iso={e.at} /> },
-    {
-      key: "actor",
-      header: t("audit.columns.account"),
-      cell: (e) =>
-        e.actor ? (
-          <span>
-            {e.actor}
-            {e.userId === null && <span className="ui-hint"> {t("audit.deleted")}</span>}
-          </span>
-        ) : (
-          <span className="ui-hint">{t("audit.none")}</span>
-        ),
-    },
-    { key: "ip", header: t("audit.columns.ip"), cell: (e) => (e.ip ? <IpCell ip={e.ip} /> : <span className="ui-hint">—</span>) },
-    { key: "action", header: t("audit.columns.action"), cell: (e) => <span className="ui-mono">{e.action}</span> },
-    { key: "target", header: t("audit.columns.target"), cell: (e) => <span className="ui-break">{e.target || "—"}</span> },
-    {
-      key: "detail",
-      header: t("audit.columns.details"),
-      cell: (e) => {
-        // The address has its own column; older entries also kept it here.
-        const pairs = detailPairs(e.detail).filter(([k]) => k !== "ip");
-        const changes = diffRows(e.diff);
-        if (pairs.length === 0 && changes.length === 0) return <span className="ui-hint">—</span>;
-        return (
-          <div className="ui-stack-tight">
-            {changes.length > 0 && (
-              <dl className="ui-audit-detail ui-audit-diff" aria-label={t("audit.changes")}>
-                {changes.map((c) => (
-                  <div key={c.field}>
-                    <dt>{c.field}</dt>
-                    <dd className="ui-mono ui-break">
-                      <del>{c.old || t("audit.noValue")}</del>
-                      <span aria-hidden="true"> → </span>
-                      <span className="ui-sr-only"> {t("audit.changedTo")} </span>
-                      <ins>{c.new || t("audit.noValue")}</ins>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            {pairs.length > 0 && (
-              <dl className="ui-audit-detail">
-                {pairs.map(([k, v]) => (
-                  <div key={k}>
-                    <dt>{k}</dt>
-                    <dd className="ui-mono ui-break">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-          </div>
-        );
-      },
-    },
-  ];
+  // Runs of equal entries the admin opened, by the id of their newest entry.
+  const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
 
   const [entries, setEntries] = useState<AuditEntry[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
@@ -183,6 +162,128 @@ export function Audit({ query = new URLSearchParams(), onQuery = () => undefined
 
   const filtered = Object.values(filter).some((v) => v);
   const badRange = filter.from && filter.to && filter.from > filter.to;
+  const pick = (changes: Partial<Record<keyof AuditFilter, string>>) => () => set(changes);
+  const toggle = (id: number) =>
+    setOpen((old) => {
+      const next = new Set(old);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
+  const headers = [t("audit.columns.time"), t("audit.columns.event"), t("audit.columns.who"), t("audit.columns.details")];
+
+  // row draws one entry, or the newest of a run of equal ones with their count.
+  // An opened run shows each entry to the second, indented under the first.
+  const row = (e: AuditEntry, run: AuditEntry[] | null, member: "" | "first" | "rest" = "") => {
+    const oldest = run?.at(-1);
+    const at = new Date(e.at);
+    const via = origin(e.detail);
+    const changes = diffRows(e.diff);
+    const pairs = detailRows(e);
+    const bad = failed(e);
+    return (
+      <tr key={e.id} data-failed={bad ? "" : undefined} data-run={member || undefined}>
+        <td className="ui-audit-time">
+          <time dateTime={e.at} className="ui-time" tabIndex={0} data-tip={`${exactTime(at)} · ${relativeTime(at)}`} aria-label={exactTime(at)}>
+            {member ? clock(e.at, true) : oldest && run && run.length > 1 && clock(oldest.at) !== clock(e.at) ? `${clock(oldest.at)}–${clock(e.at)}` : clock(e.at)}
+          </time>
+        </td>
+        <td data-label={headers[1]}>
+          <div className="ui-audit-event">
+            <span className="ui-audit-name">{actionLabel(e.action)}</span>
+            {bad && <Badge tone="err">{t("audit.failed")}</Badge>}
+            {run && run.length > 1 && (
+              <button type="button" className="ui-audit-count" aria-expanded={false} onClick={() => toggle(e.id)}>
+                {t("audit.run.count", { count: run.length })}
+                <CaretDown size={12} aria-hidden="true" />
+              </button>
+            )}
+            {typeof e.detail.bulk === "string" && e.detail.bulk && (
+              <button type="button" className="ui-audit-via ui-audit-bulk" aria-label={t("audit.filterBy.bulk")} data-tip={t("audit.filterBy.bulk")} onClick={() => set({ bulk: String(e.detail.bulk) })}>
+                <Stack size={12} aria-hidden="true" />
+                {t("audit.bulk.chip")}
+              </button>
+            )}
+            {open.has(e.id) && (
+              <button type="button" className="ui-audit-count" aria-expanded={true} onClick={() => toggle(e.id)}>
+                {t("audit.run.fold")}
+                <CaretUp size={12} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <div className="ui-audit-sub">
+            {e.target && <FilterBy label={e.target} title={t("audit.filterBy.target", { value: e.target })} onPick={pick({ target: e.target })} />}
+            <FilterBy label={e.action} mono title={t("audit.filterBy.action", { value: e.action })} onPick={pick({ action: e.action })} />
+          </div>
+        </td>
+        <td data-label={headers[2]}>
+          <div className="ui-audit-who">
+            {e.actor ? (
+              <span>
+                <FilterBy label={e.actor} title={t("audit.filterBy.actor", { value: e.actor })} onPick={pick({ actor: e.actor })} />
+                {e.userId === null && <span className="ui-hint"> {t("audit.deleted")}</span>}
+              </span>
+            ) : (
+              <span className="ui-hint">{t(`audit.machine.${machine(e)}`)}</span>
+            )}
+            {via && (
+              <span className="ui-audit-via" data-kind={via.kind}>
+                {via.kind === "mcp" ? <Sparkle size={12} aria-hidden="true" /> : <Key size={12} aria-hidden="true" />}
+                {via.kind === "mcp" ? t("audit.via.mcp", { token: via.token || "—" }) : t("audit.via.token", { token: via.token || "—" })}
+              </span>
+            )}
+            {e.ip && (
+              <span className="ui-audit-ip">
+                <FilterBy label={shortIp(e.ip)} mono title={t("audit.filterBy.ip", { value: e.ip })} onPick={pick({ ip: e.ip })} />
+                <CopyIp ip={e.ip} />
+              </span>
+            )}
+          </div>
+        </td>
+        <td data-label={headers[3]} className="ui-audit-details">
+          {changes.length === 0 && pairs.length === 0 && !(via?.kind === "mcp" && via.tool) ? (
+            <span className="ui-hint">—</span>
+          ) : (
+            <div className="ui-stack-tight">
+              {changes.length > 0 && (
+                <dl className="ui-audit-detail ui-audit-diff" aria-label={t("audit.changes")}>
+                  {changes.map((c) => (
+                    <div key={c.field}>
+                      <dt>{c.field}</dt>
+                      <dd className="ui-mono ui-break">
+                        <del>{c.old || t("audit.noValue")}</del>
+                        <span aria-hidden="true"> → </span>
+                        <span className="ui-sr-only"> {t("audit.changedTo")} </span>
+                        <ins>{c.new || t("audit.noValue")}</ins>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {(pairs.length > 0 || (via?.kind === "mcp" && via.tool)) && (
+                <dl className="ui-audit-detail">
+                  {via?.kind === "mcp" && via.tool && (
+                    <div>
+                      <dt>{t("audit.tool")}</dt>
+                      <dd className="ui-mono ui-break">{via.tool}</dd>
+                    </div>
+                  )}
+                  {pairs.map(([k, v]) => (
+                    <div key={k}>
+                      <dt>{k}</dt>
+                      <dd className="ui-mono ui-break">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </div>
+          )}
+        </td>
+      </tr>
+    );
+  };
+
+  const days = entries ? auditDays(entries) : [];
 
   return (
     <>
@@ -218,10 +319,10 @@ export function Audit({ query = new URLSearchParams(), onQuery = () => undefined
             <option value="">{t("audit.filters.allActions")}</option>
             {actionGroups(actions).map((g) => (
               <optgroup key={g.prefix} label={actionGroupLabel(g.prefix)}>
-                {g.actions.length > 1 && <option value={g.prefix}>{t("audit.filters.allOfGroup", { prefix: g.prefix })}</option>}
+                {g.actions.length > 1 && <option value={g.prefix}>{t("audit.filters.allOfGroup", { group: actionGroupLabel(g.prefix) })}</option>}
                 {g.actions.map((a) => (
                   <option key={a} value={a}>
-                    {a}
+                    {actionLabel(a)}
                   </option>
                 ))}
               </optgroup>
@@ -246,7 +347,7 @@ export function Audit({ query = new URLSearchParams(), onQuery = () => undefined
             onChange={(e) => set({ target: e.target.value })}
           />
           <input
-            className="ui-input ui-audit-ip"
+            className="ui-input ui-audit-ip-filter"
             type="search"
             aria-label={t("audit.filters.ip")}
             placeholder={t("audit.filters.ip")}
@@ -269,17 +370,53 @@ export function Audit({ query = new URLSearchParams(), onQuery = () => undefined
               <input className="ui-input" type="date" value={filter.to} onChange={(e) => set({ to: e.target.value })} />
             </label>
           </div>
+          {filtered && (
+            <Button small icon={<X size={14} aria-hidden="true" />} onClick={() => onQuery(new URLSearchParams())}>
+              {t("audit.filters.reset")}
+            </Button>
+          )}
         </div>
         {entries === null ? (
           !error && <p className="ui-empty" aria-busy="true">{t("audit.loading")}</p>
         ) : (
-          <Table
-            label={t("audit.title")}
-            columns={columns}
-            rows={entries}
-            rowKey={(e) => String(e.id)}
-            empty={filtered ? t("audit.emptyFiltered") : t("audit.empty")}
-          />
+          <div className="ui-table-box">
+            <table className="ui-table ui-audit-table" aria-label={t("audit.title")}>
+              <thead>
+                <tr>
+                  {headers.map((h) => (
+                    <th key={h} scope="col">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              {days.length === 0 ? (
+                <tbody>
+                  <tr>
+                    <td className="ui-empty" colSpan={headers.length}>
+                      {filtered ? t("audit.emptyFiltered") : t("audit.empty")}
+                    </td>
+                  </tr>
+                </tbody>
+              ) : (
+                days.map((d) => (
+                  <tbody key={d.day}>
+                    <tr className="ui-audit-day">
+                      <th scope="colgroup" colSpan={headers.length}>
+                        {dayTitle(d.day, t)}
+                      </th>
+                    </tr>
+                    {d.runs.flatMap(({ entries: run }) => {
+                      const first = run[0] as AuditEntry;
+                      if (run.length === 1) return [row(first, null)];
+                      if (!open.has(first.id)) return [row(first, run)];
+                      return run.map((e, i) => row(e, i === 0 ? [e] : null, i === 0 ? "first" : "rest"));
+                    })}
+                  </tbody>
+                ))
+              )}
+            </table>
+          </div>
         )}
       </Card>
       {next && (
