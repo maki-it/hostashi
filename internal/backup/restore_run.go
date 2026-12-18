@@ -199,7 +199,20 @@ func restore(ctx context.Context, cfg RunConfig, r Restore, progress func([]agen
 		}
 	}()
 
-	for i, p := range parts {
+	// The dumps first: they are small, and the files, which take longest,
+	// then go straight into their swap (the order the panel shows).
+	order := make([]int, 0, len(parts))
+	for _, kind := range []string{KindDB, KindFiles} {
+		for i, p := range parts {
+			if p.Kind == kind {
+				order = append(order, i)
+			}
+		}
+	}
+
+	for _, i := range order {
+		p := parts[i]
+
 		fd, ok := dirs[p.Dir]
 		if !ok {
 			if fd, err = createRestoreDir(site.Home, p.Dir, site.UID); err != nil {

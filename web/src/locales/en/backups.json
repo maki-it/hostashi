@@ -5,7 +5,7 @@
   },
   "title": "Backups",
   "description": "Scheduled restic backups of all sites and databases to an SFTP server, for example a Hetzner Storage Box, a NAS or another Linux server, or to S3-compatible object storage.",
-  "siteDescription": "The snapshots of your sites. Restore files or a database dump into the site; the server's backup target and schedule are set by an admin.",
+  "siteDescription": "The backups of your sites. Restore files and databases into the site, together or each on its own; the server's backup target and schedule are set by an admin.",
   "backUpNow": "Back up now",
   "started": "Backup started. It runs in the background; reload this page to see the result.",
   "every_one": "every hour",
@@ -161,7 +161,7 @@
     }
   },
   "snapshots": {
-    "title": "Snapshots",
+    "title": "Backups",
     "files": "Files",
     "database": "Database {{name}}",
     "time": "Time",
@@ -184,7 +184,7 @@
     "restoreInto": "Restore into",
     "earlierNote": "These snapshots are from an earlier site named <code>{{site}}</code>, from before the current site was created. Only administrators see them. A restore writes into a new directory <code>restore-&lt;time&gt;</code> in the home of the current site.",
     "deletedNote": "The site <code>{{site}}</code> was deleted; its snapshots stay until you delete them. A restore writes into a new directory <code>restore-&lt;time&gt;</code> in the home of the site you pick and never changes live files.",
-    "note": "A restore goes into a new directory <code>restore-&lt;time&gt;</code> in the site's home. If you choose, it replaces the live site instead, after a safety backup.",
+    "note": "A restore writes into a new directory <code>restore-&lt;time&gt;</code> in the site's home, or replaces the live site after a safety backup. The files and databases of one backup are restored together.",
     "restoring": "Restoring {{what}}…",
     "restoreFailed": "Restore failed: {{error}}",
     "unknownError": "unknown error",
@@ -195,7 +195,7 @@
     "restoredFilesOf_other": "Restored {{count}} files into <code>{{dir}}</code> of the site <code>{{site}}</code>.",
     "createSiteFirst": "Create a site first to restore these snapshots into.",
     "noSites": "No sites yet.",
-    "tableLabel": "Snapshots of {{site}}",
+    "tableLabel": "Backups of {{site}}",
     "empty": "No snapshots of this site yet.",
     "restoreBackup": "the backup",
     "restoredDumps": "The database dumps are in <code>{{dir}}</code>. Load each into a new database below.",
@@ -290,6 +290,21 @@
     "nothingChosen": "Pick at least one part.",
     "replacedParts": "{{site}} is replaced by the backup of {{time}}.",
     "partlyDone": "The other parts were replaced. The safety backups from just before hold the earlier state of every part; restore them together to go back.",
-    "safetyNoteParts": "The safety backups <code>{{id}}</code> hold the state from before."
+    "safetyNoteParts": "The safety backups <code>{{id}}</code> hold the state from before.",
+    "undo": "Undo restore",
+    "safetyParts": "Before anything is replaced, Hostashi backs up the current state of each part. These safety backups show in this list, so you can go back."
+  },
+  "steps": {
+    "label": "Progress of the restore",
+    "safety": "Back up the current state",
+    "files": "Restore the files",
+    "replaceFiles": "Replace the files",
+    "dump": "Unpack the dump of {{database}}",
+    "load": "Load {{database}}",
+    "done": "done",
+    "running": "running",
+    "waiting": "waiting",
+    "failed": "failed",
+    "title": "Restoring the backup of {{time}}"
   }
 }

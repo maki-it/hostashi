@@ -435,6 +435,10 @@ export function SiteActions({
   const items: MenuItem[] = [];
   if (site.state !== "deleting") items.push({ label: t("sites.actions.rename"), icon: <PencilSimple size={16} aria-hidden="true" />, onSelect: open("rename") });
   if (account && canBackUp(backups)) items.push({ label: t("sites.actions.backup"), icon: <CloudArrowUp size={16} aria-hidden="true" />, onSelect: open("backup") });
+  // Restoring happens on the backups page, with this site's backups listed (ADR-0008 addendum 2).
+  if (account && backups?.state?.ready && backups.snapshots.length > 0) {
+    items.push({ label: t("sites.actions.restore"), icon: <ClockCounterClockwise size={16} aria-hidden="true" />, href: formatHash({ page: "backups", query: new URLSearchParams({ site: site.name }) }) });
+  }
   if (staff && canClone(site)) items.push({ label: t("sites.actions.copy"), icon: <CopySimple size={16} aria-hidden="true" />, onSelect: open("clone") });
   if (admin && canMove(site) && !moving) items.push({ label: t("sites.actions.move"), icon: <HardDrives size={16} aria-hidden="true" />, onSelect: open("move") });
   if (staff && hasTab(groups, "domains")) items.push({ label: t("sites.actions.domains"), icon: <Globe size={16} aria-hidden="true" />, onSelect: () => onTab("domains") });

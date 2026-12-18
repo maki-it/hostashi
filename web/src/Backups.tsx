@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ClockCounterClockwise, CloudArrowUp } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, CheckCircle, Circle, ClockCounterClockwise, CloudArrowUp, XCircle } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import {
@@ -606,9 +606,11 @@ function SnapshotsCard({
   const [error, setError] = useState("");
   // The restore under way: the backup, the parts asked for and, after a
   // restore in place, how loading each dump over its database went.
-  const [active, setActive] = useState<{ backup: Backup; parts: Snapshot[]; restore: Restore | null; loads?: Record<string, Load> } | null>(null);
+  const [active, setActive] = useState<{ backup: Backup; parts: Snapshot[]; replace: boolean; restore: Restore | null; loads?: Record<string, Load> } | null>(null);
   // The backup whose restore the user is choosing how to do.
   const [pick, setPick] = useState<Backup | null>(null);
+  // An undo opens the choice for the safety backup with "replace" set.
+  const [pickReplace, setPickReplace] = useState(false);
   const [restoreError, setRestoreError] = useState("");
   const [into, setInto] = useState("");
 
@@ -673,16 +675,24 @@ function SnapshotsCard({
   // its live database, one after another.
   async function doRestore(backup: Backup, parts: Snapshot[], replace = false) {
     setPick(null);
-    setActive({ backup, parts, restore: null });
+    setActive({ backup, parts, replace, restore: null });
     setRestoreError("");
     const [main, ...rest] = parts;
     if (!main) return;
     const include = rest.map((p) => p.id);
     try {
       const r = gone ? await startDeletedRestore(gone, main.id, into, include) : await startRestore(site, main.id, replace, include);
-      setActive({ backup, parts, restore: r });
-      const end = await poll(() => getRestore(r.id), (x) => x.state === "done" || x.state === "failed");
-      setActive({ backup, parts, restore: end });
+      setActive({ backup, parts, replace, restore: r });
+      // Each poll shows the steps the restore unit finished.
+      const end = await poll(
+        async () => {
+          const x = await getRestore(r.id);
+          setActive({ backup, parts, replace, restore: x });
+          return x;
+        },
+        (x) => x.state === "done" || x.state === "failed",
+      );
+      setActive({ backup, parts, replace, restore: end });
       if (!replace) return;
       reloadSnaps();
       if (end.state !== "done") return;
@@ -691,7 +701,7 @@ function SnapshotsCard({
       for (const p of dbs) loads[p.database ?? ""] = { state: "running" };
       for (const p of dbs) {
         const database = p.database ?? "";
-        setActive({ backup, parts, restore: end, loads: { ...loads } });
+        setActive({ backup, parts, replace, restore: end, loads: { ...loads } });
         try {
           const job = await importDump(end.id, database, true, end.parts?.length ? database : "");
           const done = await poll(() => getImport(job.id), (j) => j.state !== "running");
@@ -700,7 +710,7 @@ function SnapshotsCard({
           loads[database] = { state: "failed", error: backupMessage(err) };
         }
       }
-      setActive({ backup, parts, restore: end, loads: { ...loads } });
+      setActive({ backup, parts, replace, restore: end, loads: { ...loads } });
     } catch (err) {
       setActive(null);
       setRestoreError(backupMessage(err));
@@ -708,6 +718,17 @@ function SnapshotsCard({
   }
 
   const loading = Object.values(active?.loads ?? {}).some((l) => l.state === "running");
+  // The safety backup of the restore in place just done: the group that
+  // undoes it as a whole.
+  const safetyIds = active?.restore?.replace ? restoreParts(active.restore).map((p) => p.safetySnapshot).filter(Boolean) : [];
+  const undo = safetyIds.length > 0 && snaps ? groupBackups(snaps).find((b) => b.parts.some((p) => p.id === safetyIds[0])) : undefined;
+  const startUndo = undo
+    ? () => {
+        setActive(null);
+        setPickReplace(true);
+        setPick(undo);
+      }
+    : undefined;
   const restoring = (active !== null && active.restore?.state !== "done" && active.restore?.state !== "failed") || loading;
   const exclusion = (name: string) => (admin ? exclusionOf(info, name) : name === site ? ownExclusion : undefined);
   const siteOption = (name: string) => (exclusion(name) ? t("backups.snapshots.excludedSite", { name }) : name);
@@ -770,7 +791,14 @@ function SnapshotsCard({
             text={t("backups.snapshots.restore")}
             icon={<ClockCounterClockwise size={16} />}
             disabled={restoring || (gone !== "" && !into)}
-            onClick={() => (gone && b.parts.length === 1 ? void doRestore(b, b.parts) : setPick(b))}
+            onClick={() => {
+              if (gone && b.parts.length === 1) {
+                void doRestore(b, b.parts);
+                return;
+              }
+              setPickReplace(false);
+              setPick(b);
+            }}
           />
         </RowActions>
       ),
@@ -857,10 +885,11 @@ function SnapshotsCard({
       {pick && (site || gone) && (
         <div className="ui-card-body">
           <RestoreChoice
-            key={pick.id}
+            key={pick.id + String(pickReplace)}
             site={site || into}
             backup={pick}
             copyOnly={gone !== ""}
+            initialReplace={pickReplace}
             onCancel={() => setPick(null)}
             onStart={(parts, replace) => void doRestore(pick, parts, replace)}
           />
@@ -870,15 +899,21 @@ function SnapshotsCard({
         <div className="ui-card-body ui-stack">
           {error && <Notice tone="err" title={error} />}
           {restoreError && <Notice tone="err" title={restoreError} />}
-          {active && restoring && !active.loads && (
+          {active && restoring && !hasSteps(active.parts, active.replace) && (
             <p aria-busy="true">
-              {r?.replace
+              {active.replace
                 ? t("backups.inPlace.replacing", { what: backupWhat(active.parts) })
                 : t("backups.snapshots.restoring", { what: backupWhat(active.parts) })}
             </p>
           )}
+          {active && restoring && hasSteps(active.parts, active.replace) && (
+            <h3 className="ui-flush">{t("backups.steps.title", { time: exactTime(new Date(active.backup.time)) })}</h3>
+          )}
+          {active && (restoring || r?.state === "failed") && <RestoreSteps parts={active.parts} restore={r ?? null} replace={active.replace} loads={active.loads} />}
           {r?.state === "failed" && <Notice tone="err" title={t("backups.snapshots.restoreFailed", { error: r.error ?? t("backups.snapshots.unknownError") })} />}
-          {active && r?.state === "done" && r.replace && <ReplacedNotice restore={r} time={active.backup.time} loads={active.loads} />}
+          {active && r?.state === "done" && r.replace && !loading && (
+            <ReplacedNotice restore={r} time={active.backup.time} loads={active.loads} {...(startUndo ? { onUndo: startUndo } : {})} />
+          )}
           {r?.state === "done" && !r.replace && <RestoredNotice restore={r} />}
           {r?.state === "done" &&
             !r.replace &&
@@ -1124,6 +1159,7 @@ function RestoreChoice({
   site,
   backup,
   copyOnly,
+  initialReplace = false,
   onCancel,
   onStart,
 }: {
@@ -1131,11 +1167,13 @@ function RestoreChoice({
   backup: Backup;
   /** Only a copy, as for a deleted site's backup (ADR-0074). */
   copyOnly: boolean;
+  /** Starts with "replace the live site" chosen, as for an undo. */
+  initialReplace?: boolean;
   onCancel: () => void;
   onStart: (parts: Snapshot[], replace: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const [replace, setReplace] = useState(false);
+  const [replace, setReplace] = useState(initialReplace && !copyOnly);
   const [typed, setTyped] = useState("");
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(backup.parts.map((p) => p.id)));
   const several = backup.parts.length > 1;
@@ -1178,8 +1216,10 @@ function RestoreChoice({
             <label key={p.id} className="ui-check ui-check-hint">
               <input type="checkbox" checked={chosen.has(p.id) && usable(p)} disabled={!usable(p)} onChange={(e) => toggle(p.id, e.target.checked)} />
               <span>
-                <strong>{snapLabel(p)}</strong>
-                {p.bytes ? <span className="ui-hint ui-flush">{formatBytes(p.bytes)}</span> : null}
+                <span>
+                  <strong>{snapLabel(p)}</strong>
+                  {p.bytes ? <span className="ui-hint"> · {formatBytes(p.bytes)}</span> : null}
+                </span>
                 {replace && p.copyOnly && <span className="ui-hint ui-flush">{t("backups.inPlace.copyOnlyPart")}</span>}
               </span>
             </label>
@@ -1214,16 +1254,18 @@ function RestoreChoice({
       )}
       {replace && (
         <>
-          {several && parts.length > 0 && (
+          {several && parts.length > 0 ? (
             <Notice tone="warn" title={t("backups.inPlace.replacesTitle")}>
               <ul className="ui-flush">
                 {parts.map((p) => (
                   <li key={p.id}>{replaceText(p)}</li>
                 ))}
               </ul>
+              <p>{t("backups.inPlace.safetyParts")}</p>
             </Notice>
+          ) : (
+            <Notice tone="warn" title={t("backups.inPlace.safety")} />
           )}
-          <Notice tone="warn" title={t("backups.inPlace.safety")} />
           <div className="ui-narrow">
             <Field
               label={<Trans i18nKey="sites.confirm.type" values={{ name: site }} components={{ code: <code className="ui-confirm-phrase" /> }} />}
@@ -1247,7 +1289,7 @@ function RestoreChoice({
 
 // ReplacedNotice tells how a restore in place ended: the files and each
 // database, with the safety snapshots that hold the state from before.
-function ReplacedNotice({ restore, time: at, loads }: { restore: Restore; time: string; loads: Record<string, Load> | undefined }) {
+function ReplacedNotice({ restore, time: at, loads, onUndo }: { restore: Restore; time: string; loads: Record<string, Load> | undefined; onUndo?: () => void }) {
   const { t } = useTranslation();
   const time = exactTime(new Date(at));
   const parts = restoreParts(restore);
@@ -1262,6 +1304,14 @@ function ReplacedNotice({ restore, time: at, loads }: { restore: Restore; time: 
   const files = parts.some((p) => p.kind === "files");
   const running = dbs.find((p) => !loads || loads[p.database ?? ""]?.state === "running");
   if (running) return <p aria-busy="true">{t("backups.inPlace.loadingDb", { database: running.database ?? "" })}</p>;
+  const undo = onUndo && (
+    <div className="ui-row">
+      <Button onClick={onUndo}>
+        <ArrowCounterClockwise size={16} aria-hidden="true" />
+        {t("backups.inPlace.undo")}
+      </Button>
+    </div>
+  );
   const failed = dbs.filter((p) => loads?.[p.database ?? ""]?.state === "failed");
 
   if (failed.length > 0) {
@@ -1269,6 +1319,7 @@ function ReplacedNotice({ restore, time: at, loads }: { restore: Restore; time: 
       <Notice tone="err" title={failed.map((p) => t("backups.inPlace.loadDbFailed", { database: p.database ?? "", error: loads?.[p.database ?? ""]?.error ?? "" })).join(" ")}>
         {parts.length > 1 && <p>{t("backups.inPlace.partlyDone")}</p>}
         {safety}
+        {undo}
       </Notice>
     );
   }
@@ -1284,7 +1335,74 @@ function ReplacedNotice({ restore, time: at, loads }: { restore: Restore; time: 
     <Notice tone="ok" title={title}>
       {safety}
       {files && <p>{t("backups.inPlace.permissionsHint")}</p>}
+      {undo}
     </Notice>
+  );
+}
+
+type StepState = "done" | "running" | "waiting" | "failed";
+
+// hasSteps tells whether a restore shows its steps: more than one part,
+// or a restore in place, which also takes a safety backup.
+const hasSteps = (parts: Snapshot[], replace: boolean) => parts.length > 1 || replace;
+
+// RestoreSteps shows how far a restore is (ADR-0008 addendum 2): the
+// safety backup, each part, and after a restore in place each database
+// loaded. The restore unit records each finished step; the first open one
+// runs, or failed when the restore failed.
+function RestoreSteps({ parts: asked, restore, replace, loads }: { parts: Snapshot[]; restore: Restore | null; replace: boolean; loads: Record<string, Load> | undefined }) {
+  const { t } = useTranslation();
+  const parts: RestorePart[] = restore ? restoreParts(restore) : asked.map((p) => ({ snapshot: p.id, kind: p.kind, database: p.database, dir: "", files: 0, bytes: 0 }));
+  const steps: { label: string; done: boolean; failed?: boolean }[] = [];
+  if (replace) steps.push({ label: t("backups.steps.safety"), done: parts.every((p) => p.safetySnapshot) });
+  // The restore unit writes the dumps first, then the files.
+  for (const p of [...parts.filter((x) => x.kind === "db"), ...parts.filter((x) => x.kind !== "db")]) {
+    const label =
+      p.kind === "files"
+        ? replace
+          ? t("backups.steps.replaceFiles")
+          : t("backups.steps.files")
+        : t("backups.steps.dump", { database: p.database ?? "" });
+    steps.push({ label, done: restore?.state === "done" || p.restored === true });
+  }
+  if (replace) {
+    for (const p of parts.filter((x) => x.kind === "db")) {
+      const l = loads?.[p.database ?? ""];
+      steps.push({ label: t("backups.steps.load", { database: p.database ?? "" }), done: l?.state === "done", failed: l?.state === "failed" });
+    }
+  }
+  if (!hasSteps(asked, replace)) return null;
+  const failed = restore?.state === "failed";
+  const stepWords: Record<StepState, string> = {
+    done: t("backups.steps.done"),
+    running: t("backups.steps.running"),
+    waiting: t("backups.steps.waiting"),
+    failed: t("backups.steps.failed"),
+  };
+  const current = steps.findIndex((s) => !s.done);
+  const stateOf = (i: number): StepState => {
+    const s = steps[i]!;
+    if (s.failed) return "failed";
+    if (s.done) return "done";
+    if (i === current) return failed ? "failed" : "running";
+    return "waiting";
+  };
+
+  return (
+    <ol className="ui-steps" aria-label={t("backups.steps.label")}>
+      {steps.map((s, i) => {
+        const st = stateOf(i);
+        return (
+          <li key={i} className={"ui-step ui-step-" + st}>
+            {st === "done" && <CheckCircle size={18} weight="fill" aria-hidden="true" />}
+            {st === "failed" && <XCircle size={18} weight="fill" aria-hidden="true" />}
+            {st === "waiting" && <Circle size={18} aria-hidden="true" />}
+            {st === "running" ? <span aria-busy="true">{s.label}</span> : <span>{s.label}</span>}
+            <span className="ui-sr-only">{stepWords[st]}</span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

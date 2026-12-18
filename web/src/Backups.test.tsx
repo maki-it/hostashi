@@ -232,7 +232,7 @@ describe("Backups", () => {
       "GET /api/v1/backups/imports/3333333333333333": { body: { id: "3333333333333333", state: "done" } },
     });
     render(<Harness />);
-    const table = await screen.findByRole("table", { name: "Snapshots of blog" });
+    const table = await screen.findByRole("table", { name: "Backups of blog" });
     // Newest first: the database dump of 01:13, then the files of 01:12.
     const rows = within(table).getAllByRole("row").slice(1);
     expect(within(rows[0]!).getByRole("cell", { name: "Database blog_wp" })).toBeInTheDocument();
@@ -279,7 +279,7 @@ describe("Backups", () => {
       const user = userEvent.setup();
       const calls = mockFetch(routes);
       render(<Harness />);
-      const table = await screen.findByRole("table", { name: "Snapshots of blog" });
+      const table = await screen.findByRole("table", { name: "Backups of blog" });
       expect(within(table).getAllByRole("row")).toHaveLength(2);
       expect(within(table).getByText("Files + databases blog_ext, blog_log, blog_wp")).toBeInTheDocument();
       expect(within(table).getByText(/^4(\.0)? (KiB|kB)$/)).toBeInTheDocument();
@@ -301,6 +301,51 @@ describe("Backups", () => {
         { database: "blog_log", dump: "blog_log", replace: true },
       ]);
     });
+
+    it("shows the steps and offers to undo the restore with its safety backups", async () => {
+      const user = userEvent.setup();
+      const safe = [parts[0]!.safetySnapshot, parts[1]!.safetySnapshot, parts[2]!.safetySnapshot];
+      const list = routes["GET /api/v1/sites/blog/backups"].body.snapshots;
+      let polls = 0;
+      mockFetch({
+        ...routes,
+        "GET /api/v1/sites/blog/backups": {
+          body: {
+            snapshots: [
+              { id: safe[2], time: "2026-11-20T10:02:00Z", kind: "db", database: "blog_log", reason: "pre-restore", backup: safe[0] },
+              { id: safe[1], time: "2026-11-20T10:01:00Z", kind: "db", database: "blog_wp", reason: "pre-restore", backup: safe[0] },
+              { id: safe[0], time: "2026-11-20T10:00:00Z", kind: "files", reason: "pre-restore", backup: safe[0] },
+              ...list,
+            ],
+          },
+        },
+        // The first poll finds the safety backups taken, the files not yet in place.
+        "GET /api/v1/backups/restores/1111111111111111": () => {
+          polls++;
+          if (polls === 1) {
+            return { body: { ...restore, replace: true, state: "running", parts: parts.map((p) => ({ ...p, restored: p.kind === "db" })) } };
+          }
+          return { body: { ...restore, replace: true, parts: parts.map((p) => ({ ...p, restored: true })) } };
+        },
+      });
+      render(<Harness />);
+      const table = await screen.findByRole("table", { name: "Backups of blog" });
+      await user.click(within(table).getAllByRole("button", { name: /^Restore the backup of / })[1]!);
+      await user.click(screen.getByRole("radio", { name: /Replace the live site/ }));
+      // One warning: what is replaced, and the safety backups before it.
+      expect(screen.getByText("This replaces:").closest(".ui-notice")).toHaveTextContent(/backs up the current state of each part/);
+      await user.type(screen.getByRole("textbox", { name: /to confirm/ }), "blog");
+      await user.click(screen.getByRole("button", { name: "Replace now" }));
+      const steps = await screen.findByRole("list", { name: "Progress of the restore" });
+      expect(within(steps).getByText("Back up the current state").closest("li")).toHaveClass("ui-step-done");
+      expect(within(steps).getByText("Replace the files").closest("li")).toHaveClass("ui-step-running");
+      expect(await screen.findByText(/blog is replaced by the backup of/, {}, { timeout: 5000 })).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Undo restore" }));
+      // The safety backup's dialog, set to replace the live site.
+      expect(screen.getByRole("radio", { name: /Replace the live site/ })).toBeChecked();
+      expect(screen.getByRole("heading", { name: /^Restore the backup of / })).toBeInTheDocument();
+      expect(screen.getByRole("checkbox", { name: /^Database blog_log/ })).toBeChecked();
+    }, 15000);
 
     it("restores only the picked parts as a copy", async () => {
       const user = userEvent.setup();
@@ -352,7 +397,7 @@ describe("Backups", () => {
       const user = userEvent.setup();
       const calls = mockFetch(routes);
       render(<Harness />);
-      const table = await screen.findByRole("table", { name: "Snapshots of blog" });
+      const table = await screen.findByRole("table", { name: "Backups of blog" });
       // The safety snapshot of an earlier restore is marked.
       expect(within(table).getByText("Safety backup")).toBeInTheDocument();
       await user.click(within(table).getAllByRole("button", { name: /^Restore files of / })[1]!);
@@ -480,7 +525,7 @@ describe("Backups", () => {
     }
     render(<Spy />);
     expect(await screen.findByRole("tab", { name: "Status and snapshots", selected: true })).toBeInTheDocument();
-    expect(await screen.findByRole("table", { name: "Snapshots of blog" })).toBeInTheDocument();
+    expect(await screen.findByRole("table", { name: "Backups of blog" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Target and schedule" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Configuration" }));
     expect(screen.getByRole("heading", { name: "Target and schedule" })).toBeVisible();
@@ -505,7 +550,7 @@ describe("Backups", () => {
       },
     });
     render(<Harness />);
-    const table = await screen.findByRole("table", { name: "Snapshots of blog" });
+    const table = await screen.findByRole("table", { name: "Backups of blog" });
     expect(within(table).getByRole("columnheader", { name: /Size/ })).toBeInTheDocument();
     const rows = within(table).getAllByRole("row").slice(1);
     expect(within(rows[0]!).getByRole("cell", { name: "5 MiB" })).toBeInTheDocument();
@@ -673,7 +718,7 @@ describe("Backups", () => {
 
     // An earlier site of a reused name goes back only into the current one.
     await user.selectOptions(select, "blog (earlier site)");
-    expect(await screen.findByRole("table", { name: "Snapshots of blog" })).toBeInTheDocument();
+    expect(await screen.findByRole("table", { name: "Backups of blog" })).toBeInTheDocument();
     expect(screen.getByText(/from an earlier site named/)).toBeInTheDocument();
     expect(screen.getByLabelText("Restore into")).toBeDisabled();
     expect(screen.getByLabelText("Restore into")).toHaveValue("blog");

@@ -3650,3 +3650,41 @@ html:has(.ui-files) {
 .ui-bulk-slot:empty {
   display: none;
 }
+
+/* The steps of a long job, such as a restore of several parts: done,
+   running (with the busy ring), waiting or failed. */
+.ui-steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ui-step > svg {
+  flex: none;
+}
+.ui-step-done > svg {
+  color: var(--accent);
+}
+.ui-step-failed > svg {
+  color: var(--err);
+}
+.ui-step-waiting {
+  color: var(--muted);
+}
+/* The busy ring stands in for the icon of the running step. */
+.ui-step-running > span[aria-busy="true"] {
+  display: inline-flex;
+  align-items: center;
+}
+.ui-step-running > span[aria-busy="true"]::before {
+  width: 18px;
+  height: 18px;
+  margin-inline-end: var(--space-2);
+  vertical-align: 0;
+}

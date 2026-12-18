@@ -486,6 +486,7 @@
     "button": "Actions",
     "rename": "Rename…",
     "backup": "Create backup",
+    "restore": "Restore backup…",
     "copy": "Copy site…",
     "domains": "Change domains…",
     "databases": "Databases…",

@@ -5,7 +5,7 @@
   },
   "title": "Backups",
   "description": "Geplante restic-Backups aller Sites und Datenbanken auf einen SFTP-Server, zum Beispiel eine Hetzner Storage Box, ein NAS oder einen anderen Linux-Server, oder in S3-kompatiblen Objektspeicher.",
-  "siteDescription": "Die Snapshots deiner Sites. Stell Dateien oder einen Datenbank-Dump in der Site wieder her; Backup-Ziel und Zeitplan legt ein Admin fest.",
+  "siteDescription": "Die Backups deiner Sites. Stell Dateien und Datenbanken in der Site wieder her, zusammen oder einzeln; Backup-Ziel und Zeitplan legt ein Admin fest.",
   "backUpNow": "Jetzt sichern",
   "started": "Backup gestartet. Es läuft im Hintergrund; lade die Seite neu, um das Ergebnis zu sehen.",
   "every_one": "jede Stunde",
@@ -161,7 +161,7 @@
     }
   },
   "snapshots": {
-    "title": "Snapshots",
+    "title": "Backups",
     "files": "Dateien",
     "database": "Datenbank {{name}}",
     "time": "Zeit",
@@ -184,7 +184,7 @@
     "restoreInto": "Wiederherstellen in",
     "earlierNote": "Diese Snapshots stammen von einer früheren Site namens <code>{{site}}</code>, von vor dem Anlegen der aktuellen Site. Nur Admins sehen sie. Eine Wiederherstellung schreibt in ein neues Verzeichnis <code>restore-&lt;Zeit&gt;</code> im Home der aktuellen Site.",
     "deletedNote": "Die Site <code>{{site}}</code> wurde gelöscht; ihre Snapshots bleiben, bis du sie löschst. Eine Wiederherstellung schreibt in ein neues Verzeichnis <code>restore-&lt;Zeit&gt;</code> im Home der gewählten Site und ändert nie Live-Dateien.",
-    "note": "Eine Wiederherstellung schreibt in ein neues Verzeichnis <code>restore-&lt;Zeit&gt;</code> im Home der Site. Wenn du willst, ersetzt sie stattdessen die Live-Site, nach einem Sicherheits-Backup.",
+    "note": "Eine Wiederherstellung schreibt in ein neues Verzeichnis <code>restore-&lt;Zeit&gt;</code> im Home der Site oder ersetzt die Live-Site nach einem Sicherheits-Backup. Dateien und Datenbanken eines Backups lassen sich zusammen wiederherstellen.",
     "restoring": "{{what}}: Wiederherstellung läuft…",
     "restoreFailed": "Wiederherstellung fehlgeschlagen: {{error}}",
     "unknownError": "unbekannter Fehler",
@@ -195,7 +195,7 @@
     "restoredFilesOf_other": "{{count}} Dateien nach <code>{{dir}}</code> der Site <code>{{site}}</code> wiederhergestellt.",
     "createSiteFirst": "Lege zuerst eine Site an, in die diese Snapshots wiederhergestellt werden können.",
     "noSites": "Noch keine Sites.",
-    "tableLabel": "Snapshots von {{site}}",
+    "tableLabel": "Backups von {{site}}",
     "empty": "Noch keine Snapshots dieser Site.",
     "restoreBackup": "Backup",
     "restoredDumps": "Die Datenbank-Dumps liegen in <code>{{dir}}</code>. Lade jeden unten in eine neue Datenbank.",
@@ -290,6 +290,21 @@
     "nothingChosen": "Wähle mindestens einen Teil.",
     "replacedParts": "{{site}} ist durch das Backup vom {{time}} ersetzt.",
     "partlyDone": "Die übrigen Teile wurden ersetzt. Die Sicherheits-Backups von direkt davor enthalten den vorherigen Stand aller Teile; stelle sie zusammen wieder her, um zurückzugehen.",
-    "safetyNoteParts": "Die Sicherheits-Backups <code>{{id}}</code> enthalten den Stand von vorher."
+    "safetyNoteParts": "Die Sicherheits-Backups <code>{{id}}</code> enthalten den Stand von vorher.",
+    "undo": "Wiederherstellung rückgängig machen",
+    "safetyParts": "Bevor etwas ersetzt wird, sichert Hostashi den aktuellen Stand jedes Teils. Diese Sicherheits-Backups erscheinen in dieser Liste, du kannst also dorthin zurück."
+  },
+  "steps": {
+    "label": "Fortschritt der Wiederherstellung",
+    "safety": "Aktuellen Stand sichern",
+    "files": "Dateien wiederherstellen",
+    "replaceFiles": "Dateien ersetzen",
+    "dump": "Dump von {{database}} entpacken",
+    "load": "{{database}} laden",
+    "done": "erledigt",
+    "running": "läuft",
+    "waiting": "wartet",
+    "failed": "fehlgeschlagen",
+    "title": "Backup vom {{time}} wird wiederhergestellt"
   }
 }

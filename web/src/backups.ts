@@ -193,6 +193,8 @@ export type RestorePart = {
   safetySnapshot?: string | undefined;
   files: number;
   bytes: number;
+  /** The part is written (files in place: also swapped in). */
+  restored?: boolean;
 };
 
 /** restoreParts are the parts of a restore; a restore of one snapshot is its only part. */

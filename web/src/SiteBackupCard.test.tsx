@@ -74,6 +74,27 @@ describe("Create backup in the Actions menu", () => {
   });
 });
 
+describe("Restore backup in the Actions menu", () => {
+  it("links to the site's backups once there are any", async () => {
+    const user = userEvent.setup();
+    const snapshots = [{ id: "a".repeat(64), time: "2026-12-06T03:00:00Z", kind: "files" }];
+    const calls = mockFetch({ "GET /api/v1/sites/blog/backups": { body: { snapshots, state } } });
+    render(<SiteActions site={blog} groups={groupsForSite(blog)} staff={false} admin={false} onTab={() => undefined} onCard={() => undefined} />);
+    await waitFor(() => expect(calls).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: "Actions" }));
+    expect(screen.getByRole("menuitem", { name: "Restore backup…" })).toHaveAttribute("href", "#/backups?site=blog");
+  });
+
+  it("leaves it out without backups", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch({ "GET /api/v1/sites/blog/backups": { body: { snapshots: [], state } } });
+    render(<SiteActions site={blog} groups={groupsForSite(blog)} staff={false} admin={false} onTab={() => undefined} onCard={() => undefined} />);
+    await waitFor(() => expect(calls).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: "Actions" }));
+    expect(screen.queryByRole("menuitem", { name: "Restore backup…" })).toBeNull();
+  });
+});
+
 describe("SiteBackupCard", () => {
   it("starts one backup at once and says when it is done", async () => {
     const calls = mockFetch({
