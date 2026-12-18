@@ -436,3 +436,33 @@ describe("CronSettings", () => {
     expect(screen.getByRole("button", { name: "Cron-Job hinzufügen" })).toBeInTheDocument();
   });
 });
+
+describe("CronSettings bulk actions (ADR-0100)", () => {
+  it("pauses the selected jobs and deletes only those the panel does not keep", async () => {
+    const user = userEvent.setup();
+    const own: CronJob = { ...wpCron, id: 2, command: "php artisan schedule:run", paused: true };
+    const managed: CronJob = { ...wpCron, managed: "wordpress" };
+    const calls = mockFetch({
+      ["GET " + base]: { body: { jobs: [managed, own], statusKnown: true } satisfies CronList },
+      ["PUT " + base + "/1"]: { body: managed },
+      ["DELETE " + base + "/2"]: { status: 204 },
+    });
+    render(<CronSettings site={site} />);
+    await user.click(await screen.findByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select all cron jobs" }));
+    const bar = within(screen.getByRole("region", { name: "Selected cron jobs" }));
+    await user.click(bar.getByRole("button", { name: "Pause (1/2)" }));
+    expect(await within(screen.getByRole("region", { name: "Pause" })).findByText(/1 done, 1 skipped/)).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ paused: true, command: "php htdocs/wp-cron.php" });
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select all cron jobs" }));
+    await user.click(within(screen.getByRole("region", { name: "Selected cron jobs" })).getByRole("button", { name: "Delete (1/2)" }));
+    const panel = screen.getByRole("region", { name: "Delete" });
+    expect(panel).toHaveTextContent("kept by the panel");
+    await user.type(within(panel).getByRole("textbox"), "1 cron job");
+    await user.click(within(panel).getByRole("button", { name: "Delete 1 cron job" }));
+    expect(await within(panel).findByText(/1 done, 1 skipped/)).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "DELETE").map((c) => c.path)).toEqual([base + "/2"]);
+  });
+});

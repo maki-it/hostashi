@@ -73,5 +73,16 @@
     "site_busy": "The site is not active right now. Reload the page in a moment.",
     "forbidden": "Only administrators can manage SSH keys.",
     "keyGone": "This key does not exist any more. Reload the page."
+  },
+  "bulk": {
+    "bar": "Selected keys",
+    "selectAll": "Select all keys",
+    "selectOne": "Select {{label}}",
+    "delete": "Delete",
+    "deleteNote": "Logins with these keys stop working. Sessions that are open now keep running.",
+    "phrase_one": "{{count}} key",
+    "phrase_other": "{{count}} keys",
+    "deleteButton_one": "Delete {{count}} key",
+    "deleteButton_other": "Delete {{count}} keys"
   }
 }

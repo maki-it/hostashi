@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { DotsThree, Pause, PencilSimple, Play, Plus, Terminal, Trash, X } from "@phosphor-icons/react";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import i18n from "./i18n";
 import {
@@ -36,7 +36,7 @@ import {
   type CronRun,
 } from "./cron";
 import type { Site } from "./sites";
-import { Badge, Button, Card, CopyButton, Field, Menu, Notice, RowActions, type MenuItem } from "./ui";
+import { Badge, Button, Card, CopyButton, Field, ListBulk, Menu, Notice, RowActions, selectColumn, SelectToggle, useSelectMode, type ListBulkAction, type MenuItem } from "./ui";
 
 // CronSettings lists the cron jobs of a site and adds, changes, pauses,
 // runs and deletes them. Jobs run as the site user in its home.
@@ -60,6 +60,12 @@ export function CronSettings({ site }: { site: Site }) {
     void load();
   }, [load]);
 
+  // Bulk actions (ADR-0100): the select boxes show after "Select".
+  const mode = useSelectMode((list?.jobs ?? []).map((j) => String(j.id)));
+  const picked = (list?.jobs ?? []).filter((j) => mode.sel.has(String(j.id)));
+  const select = mode.active && list ? selectColumn(mode.sel, list.jobs, (j) => String(j.id), { all: t("cron.bulk.selectAll"), one: (j) => t("cron.bulk.selectOne", { command: j.command }) }) : null;
+  const cols = select ? 6 : 5;
+
   // A started run shows up in the status a moment later: look again while
   // a job runs.
   const running = list?.jobs.some((j) => j.status?.running) ?? false;
@@ -78,17 +84,22 @@ export function CronSettings({ site }: { site: Site }) {
     <Card
       title={t("cron.title")}
       actions={
-        list && !adding && list.jobs.length < maxCronJobs ? (
-          <Button
-            variant="primary"
-            icon={<Plus size={16} aria-hidden="true" />}
-            onClick={() => {
-              setDone("");
-              setAdding(true);
-            }}
-          >
-            {t("cron.add")}
-          </Button>
+        list && !adding ? (
+          <>
+            {list.jobs.length > 1 && <SelectToggle mode={mode} />}
+            {list.jobs.length < maxCronJobs && (
+              <Button
+                variant="primary"
+                icon={<Plus size={16} aria-hidden="true" />}
+                onClick={() => {
+                  setDone("");
+                  setAdding(true);
+                }}
+              >
+                {t("cron.add")}
+              </Button>
+            )}
+          </>
         ) : undefined
       }
     >
@@ -121,11 +132,23 @@ export function CronSettings({ site }: { site: Site }) {
             ) : (
               <>
                 {!list.statusKnown && <p className="ui-hint ui-flush">{t("cron.statusUnknown")}</p>}
+                <ListBulk
+                  label={t("cron.bulk.bar")}
+                  picked={picked}
+                  rowKey={(j) => String(j.id)}
+                  rowLabel={(j) => j.command}
+                  actions={cronActions(site.name)}
+                  errorText={cronMessage}
+                  onClear={mode.sel.clear}
+                  onClose={mode.end}
+                  onFinished={() => void load()}
+                />
                 {/* No scroll box around the table: it would cut off the More menu. */}
                 <div>
                   <table className="ui-table ui-table-actions-below" aria-label={t("cron.tableAria", { site: site.name })}>
                     <thead>
                       <tr>
+                        {select && <th scope="col">{select.headerCell}</th>}
                         <th scope="col">{t("cron.columns.schedule")}</th>
                         <th scope="col">{t("cron.columns.command")}</th>
                         <th scope="col">{t("cron.columns.lastRun")}</th>
@@ -137,7 +160,7 @@ export function CronSettings({ site }: { site: Site }) {
                     </thead>
                     <tbody>
                       {list.jobs.map((j) => (
-                        <JobRow key={j.id} site={site} job={j} onChange={changed} />
+                        <JobRow key={j.id} site={site} job={j} onChange={changed} select={select?.cell(j)} cols={cols} />
                       ))}
                     </tbody>
                   </table>
@@ -153,7 +176,28 @@ export function CronSettings({ site }: { site: Site }) {
   );
 }
 
-function JobRow({ site, job, onChange }: { site: Site; job: CronJob; onChange: (msg: string) => Promise<void> }) {
+/**
+ * cronActions are the bulk actions of a site's cron jobs (ADR-0100). The
+ * jobs the panel keeps itself, such as WordPress's real cron, can only be
+ * paused, as on their own row.
+ */
+export function cronActions(site: string): ListBulkAction<CronJob>[] {
+  const t = i18n.t.bind(i18n);
+  return [
+    { id: "pause", label: t("cron.bulk.pause"), skip: (j) => (j.paused ? t("cron.bulk.skip.paused") : undefined), run: (j) => updateCron(site, j.id, { ...inputOf(j), paused: true }) },
+    { id: "resume", label: t("cron.bulk.resume"), skip: (j) => (j.paused ? undefined : t("cron.bulk.skip.running")), run: (j) => updateCron(site, j.id, { ...inputOf(j), paused: false }) },
+    {
+      id: "delete",
+      label: t("cron.bulk.delete"),
+      danger: true,
+      skip: (j) => (j.managed ? t("cron.bulk.skip.managed") : undefined),
+      run: (j) => deleteCron(site, j.id),
+      confirm: (count) => ({ phrase: t("cron.bulk.phrase", { count }), button: t("cron.bulk.deleteButton", { count }) }),
+    },
+  ];
+}
+
+function JobRow({ site, job, onChange, select, cols }: { site: Site; job: CronJob; onChange: (msg: string) => Promise<void>; select?: ReactNode; cols: number }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -180,7 +224,7 @@ function JobRow({ site, job, onChange }: { site: Site; job: CronJob; onChange: (
   if (editing) {
     return (
       <tr>
-        <td colSpan={5}>
+        <td colSpan={cols}>
           <JobForm
             title={t("cron.changeTitle", { id: job.id })}
             submitLabel={t("cron.save")}
@@ -220,6 +264,7 @@ function JobRow({ site, job, onChange }: { site: Site; job: CronJob; onChange: (
   return (
     <>
       <tr aria-label={t("cron.detailsAria", { id: job.id })}>
+        {select !== undefined && <td>{select}</td>}
         <td>
           <div className="ui-stack-tight">
             <span className="ui-row ui-row-tight">
@@ -279,14 +324,14 @@ function JobRow({ site, job, onChange }: { site: Site; job: CronJob; onChange: (
       </tr>
       {showOutput && (
         <tr>
-          <td colSpan={5}>
+          <td colSpan={cols}>
             <JobOutput site={site} job={job} onClose={() => setShowOutput(false)} />
           </td>
         </tr>
       )}
       {(confirming || error) && (
         <tr>
-          <td colSpan={5}>
+          <td colSpan={cols}>
             {confirming && (
               <div className="ui-row" role="alertdialog" aria-label={t("cron.deleteAria", { id: job.id })}>
                 <span>

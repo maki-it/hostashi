@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Fragment, useCallback, useEffect, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formatDate as formatDay } from "./format";
 import type { Site } from "./sites";
-import { Badge, Button, Card, CopyValue, Field, Notice } from "./ui";
+import { Badge, Button, Card, CopyValue, Field, ListBulk, Notice, selectColumn, SelectToggle, useSelectMode } from "./ui";
 import {
   accessName,
   addSSHKey,
@@ -52,9 +52,13 @@ export function SSHSettings({ site, host = window.location.hostname }: { site: S
   };
 
   const shell = keys?.some((k) => k.access === "shell") ?? false;
+  // Bulk delete (ADR-0100): the select boxes show after "Select".
+  const mode = useSelectMode((keys ?? []).map((k) => String(k.id)));
+  const picked = (keys ?? []).filter((k) => mode.sel.has(String(k.id)));
+  const select = mode.active && keys ? selectColumn(mode.sel, keys, (k) => String(k.id), { all: t("ssh.bulk.selectAll"), one: (k) => t("ssh.bulk.selectOne", { label: k.label }) }) : null;
 
   return (
-    <Card title={t("ssh.title")}>
+    <Card title={t("ssh.title")} actions={keys && keys.length > 1 ? <SelectToggle mode={mode} /> : undefined}>
       <div className="ui-stack">
         <p className="ui-flush">{t("ssh.intro", { user: site.name })}</p>
         {site.disabled && <Notice tone="warn" title={t("ssh.disabled")} />}
@@ -72,9 +76,30 @@ export function SSHSettings({ site, host = window.location.hostname }: { site: S
             ) : (
               <>
                 <LoginInfo site={site} host={host} shell={shell} />
+                <ListBulk
+                  label={t("ssh.bulk.bar")}
+                  picked={picked}
+                  rowKey={(k) => String(k.id)}
+                  rowLabel={(k) => `${k.label} (${k.fingerprint})`}
+                  actions={[
+                    {
+                      id: "delete",
+                      label: t("ssh.bulk.delete"),
+                      danger: true,
+                      run: (k) => deleteSSHKey(site.name, k.id),
+                      note: <p className="ui-hint ui-flush">{t("ssh.bulk.deleteNote")}</p>,
+                      confirm: (count) => ({ phrase: t("ssh.bulk.phrase", { count }), button: t("ssh.bulk.deleteButton", { count }) }),
+                    },
+                  ]}
+                  errorText={sshMessage}
+                  onClear={mode.sel.clear}
+                  onClose={mode.end}
+                  onFinished={() => void load()}
+                />
+                {select && <div className="ui-row">{select.headerCell}<span>{t("ssh.bulk.selectAll")}</span></div>}
                 <ul className="ui-plain-list ui-stack" aria-label={t("ssh.list", { site: site.name })}>
                   {keys.map((k) => (
-                    <KeyRow key={k.id} site={site} sshKey={k} onChange={changed} />
+                    <KeyRow key={k.id} site={site} sshKey={k} onChange={changed} select={select?.cell(k)} />
                   ))}
                 </ul>
               </>
@@ -157,7 +182,7 @@ function LoginInfo({ site, host, shell }: { site: Site; host: string; shell: boo
   );
 }
 
-function KeyRow({ site, sshKey, onChange }: { site: Site; sshKey: SSHKey; onChange: (msg: string) => Promise<void> }) {
+function KeyRow({ site, sshKey, onChange, select }: { site: Site; sshKey: SSHKey; onChange: (msg: string) => Promise<void>; select?: ReactNode }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -217,6 +242,7 @@ function KeyRow({ site, sshKey, onChange }: { site: Site; sshKey: SSHKey; onChan
   return (
     <li className="ui-subsection ui-stack-tight">
       <div className="ui-row">
+        {select}
         <strong>{sshKey.label}</strong> {sshKey.access === "shell" ? <Badge tone="warn">{t("ssh.key.shell")}</Badge> : <Badge tone="off">{t("ssh.key.sftpOnly")}</Badge>}
       </div>
       <dl className="ui-facts" aria-label={t("ssh.key.details", { label: sshKey.label })}>

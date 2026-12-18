@@ -77,5 +77,16 @@
     "userNotFound": "This user does not exist anymore.",
     "siteGone": "The site does not exist anymore.",
     "generic": "The setting could not be loaded or saved. Try again."
+  },
+  "bulk": {
+    "bar": "Selected users",
+    "selectAll": "Select all users",
+    "selectOne": "Select {{name}}",
+    "delete": "Remove",
+    "skipLast": "one user stays while the password protection is on",
+    "phrase_one": "{{count}} user",
+    "phrase_other": "{{count}} users",
+    "deleteButton_one": "Remove {{count}} user",
+    "deleteButton_other": "Remove {{count}} users"
   }
 }

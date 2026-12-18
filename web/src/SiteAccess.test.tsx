@@ -168,3 +168,24 @@ describe("SiteAccess", () => {
     expect(calls.length).toBeGreaterThan(0);
   });
 });
+
+describe("SiteAccess bulk delete (ADR-0100)", () => {
+  it("keeps one user while the password is on", async () => {
+    const ann = { ...kim, name: "ann" };
+    const calls = mockFetch({
+      ["GET " + path]: { body: view({ password: true }, [ann, kim]) },
+      ["DELETE " + path + "/users/ann"]: { status: 204 },
+    });
+    const user = userEvent.setup();
+    render(<SiteAccess site={site} />);
+    await user.click(await screen.findByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select all users" }));
+    await user.click(screen.getByRole("button", { name: "Remove (1/2)" }));
+    const panel = screen.getByRole("region", { name: "Remove" });
+    expect(panel).toHaveTextContent("one user stays while the password protection is on");
+    await user.type(screen.getByRole("textbox", { name: /to confirm/ }), "1 user");
+    await user.click(screen.getByRole("button", { name: "Remove 1 user" }));
+    expect(await screen.findByText(/1 done, 1 skipped/)).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "DELETE").map((c) => c.path)).toEqual([path + "/users/ann"]);
+  });
+});

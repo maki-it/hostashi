@@ -158,5 +158,22 @@
   "managed": {
     "badge": "WordPress",
     "hint": "Vom Panel für WordPress angelegt. Ausschalten im Tab WordPress."
+  },
+  "bulk": {
+    "bar": "Ausgewählte Cron-Jobs",
+    "selectAll": "Alle Cron-Jobs auswählen",
+    "selectOne": "{{command}} auswählen",
+    "pause": "Pausieren",
+    "resume": "Fortsetzen",
+    "delete": "Löschen",
+    "phrase_one": "{{count}} Cron-Job",
+    "phrase_other": "{{count}} Cron-Jobs",
+    "deleteButton_one": "{{count}} Cron-Job löschen",
+    "deleteButton_other": "{{count}} Cron-Jobs löschen",
+    "skip": {
+      "paused": "schon pausiert",
+      "running": "nicht pausiert",
+      "managed": "vom Panel verwaltet, nur pausierbar"
+    }
   }
 }

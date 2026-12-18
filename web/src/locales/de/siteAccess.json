@@ -77,5 +77,16 @@
     "userNotFound": "Diesen Benutzer gibt es nicht mehr.",
     "siteGone": "Diese Site gibt es nicht mehr.",
     "generic": "Die Einstellung ließ sich nicht laden oder speichern. Versuch es noch einmal."
+  },
+  "bulk": {
+    "bar": "Ausgewählte Benutzer",
+    "selectAll": "Alle Benutzer auswählen",
+    "selectOne": "{{name}} auswählen",
+    "delete": "Entfernen",
+    "skipLast": "ein Benutzer bleibt, solange der Passwortschutz an ist",
+    "phrase_one": "{{count}} Benutzer",
+    "phrase_other": "{{count}} Benutzer",
+    "deleteButton_one": "{{count}} Benutzer entfernen",
+    "deleteButton_other": "{{count}} Benutzer entfernen"
   }
 }

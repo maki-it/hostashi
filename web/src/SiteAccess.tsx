@@ -20,7 +20,7 @@ import {
 import type { Site } from "./sites";
 import { formatHash } from "./routes";
 import { Key, Trash } from "@phosphor-icons/react";
-import { Button, Card, CopyButton, Field, IconButton, Notice, RelTime, RowActions, Table, UnsavedNote, type Column } from "./ui";
+import { Button, Card, CopyButton, Field, IconButton, ListBulk, Notice, RelTime, RowActions, selectColumn, SelectToggle, Table, UnsavedNote, useSelectMode, type Column } from "./ui";
 
 // Examples in the fields, the same in every language.
 const ipExample = "203.0.113.7\n2001:db8::/48";
@@ -219,6 +219,12 @@ function UsersCard({
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
   const [confirm, setConfirm] = useState("");
+  // Bulk delete (ADR-0100): the select boxes show after "Select".
+  const mode = useSelectMode(view.users.map((u) => u.name));
+  const picked = view.users.filter((u) => mode.sel.has(u.name));
+  // While the password is on, one user stays: deleting all of them leaves
+  // out the last one selected, as the single delete does.
+  const keep = view.password && picked.length === view.users.length ? picked[picked.length - 1]?.name : undefined;
 
   async function run(fn: () => Promise<string>) {
     setBusy(true);
@@ -300,9 +306,33 @@ function UsersCard({
   ];
 
   return (
-    <Card title={t("siteAccess.users.title")}>
+    <Card title={t("siteAccess.users.title")} actions={view.users.length > 1 ? <SelectToggle mode={mode} /> : undefined}>
       <div className="ui-stack">
-        <Table label={t("siteAccess.users.title")} actionsBelow columns={columns} rows={view.users} rowKey={(u) => u.name} empty={t("siteAccess.users.none")} />
+        <ListBulk
+          label={t("siteAccess.bulk.bar")}
+          picked={picked}
+          rowKey={(u) => u.name}
+          rowLabel={(u) => u.name}
+          actions={[
+            {
+              id: "delete",
+              label: t("siteAccess.bulk.delete"),
+              danger: true,
+              skip: (u) => (u.name === keep ? t("siteAccess.bulk.skipLast") : undefined),
+              run: (u) => deleteAccessUser(site, u.name),
+              confirm: (count) => ({ phrase: t("siteAccess.bulk.phrase", { count }), button: t("siteAccess.bulk.deleteButton", { count }) }),
+            },
+          ]}
+          errorText={accessMessage}
+          onClear={mode.sel.clear}
+          onClose={mode.end}
+          onFinished={() => void onChange()}
+        />
+        <Table
+          label={t("siteAccess.users.title")}
+          actionsBelow
+          columns={mode.active ? [selectColumn(mode.sel, view.users, (u) => u.name, { all: t("siteAccess.bulk.selectAll"), one: (u) => t("siteAccess.bulk.selectOne", { name: u.name }) }), ...columns] : columns}
+          rows={view.users} rowKey={(u) => u.name} empty={t("siteAccess.users.none")} />
         <form className="ui-stack" onSubmit={add} noValidate>
           <fieldset className="ui-fieldset ui-stack" disabled={busy || view.users.length >= view.limits.users}>
             <legend>{t("siteAccess.users.addLegend")}</legend>

@@ -154,3 +154,27 @@ describe("SSHSettings in German", () => {
     expect(screen.getByText("Füg einen öffentlichen Key ein, den Inhalt einer Datei wie id_ed25519.pub.")).toBeInTheDocument();
   });
 });
+
+describe("SSHSettings bulk delete (ADR-0100)", () => {
+  it("deletes the selected keys after the typed count", async () => {
+    const user = userEvent.setup();
+    const ci: SSHKey = { ...laptop, id: 2, label: "ci", fingerprint: "SHA256:def" };
+    const calls = mockFetch({
+      ...hostRoute,
+      ["GET " + base]: { body: { keys: [laptop, ci] } },
+      ["DELETE " + base + "/1"]: { status: 204 },
+      ["DELETE " + base + "/2"]: { status: 204 },
+    });
+    render(<SSHSettings site={site} host="web.example.com" />);
+    await user.click(await screen.findByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select kim laptop" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select ci" }));
+    await user.click(within(screen.getByRole("region", { name: "Selected keys" })).getByRole("button", { name: "Delete" }));
+    const panel = screen.getByRole("region", { name: "Delete" });
+    expect(panel).toHaveTextContent("ci (SHA256:def)");
+    await user.type(within(panel).getByRole("textbox"), "2 keys");
+    await user.click(within(panel).getByRole("button", { name: "Delete 2 keys" }));
+    expect(await within(panel).findByText(/2 done/)).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "DELETE").map((c) => c.path)).toEqual([base + "/1", base + "/2"]);
+  });
+});

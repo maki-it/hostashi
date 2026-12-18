@@ -354,6 +354,49 @@ const shots = [
       });
     },
   },
+  // Bulk actions in the lists of one site (ADR-0100).
+  {
+    name: "site-cron-bulk",
+    hash: "#/sites/blog/cron",
+    ready: "text=/Add cron job|Cron-Job hinzufügen/",
+    act: async (page) => selectAll(page, /^(Select all cron jobs|Alle Cron-Jobs auswählen)$/),
+  },
+  {
+    name: "site-malware-bulk",
+    hash: "#/sites/blog/malware",
+    ready: "text=/Flagged files|Auffällige Dateien/",
+    act: async (page) => {
+      await selectAll(page, /^(Select all files shown|Alle gezeigten Dateien auswählen)$/);
+      await page.getByRole("region", { name: /^(Selected files|Ausgewählte Dateien)$/ }).getByRole("button", { name: /^(Quarantine|Quarantäne)/ }).click();
+      await page.getByRole("region", { name: /^(Selected files|Ausgewählte Dateien)$/ }).evaluate((h) => {
+        h.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -160);
+      });
+    },
+  },
+  {
+    name: "site-ssh-bulk",
+    hash: "#/sites/blog/ssh",
+    ready: "text=/kim laptop/",
+    act: async (page) => {
+      await page.getByRole("button", { name: /^(Select|Auswählen)$/ }).click();
+      await page.getByRole("checkbox", { name: /^(Select old agency key|old agency key auswählen)$/ }).check();
+      await page.getByRole("checkbox", { name: /^(Select deploy \(GitHub Actions\)|deploy \(GitHub Actions\) auswählen)$/ }).check();
+    },
+  },
+  {
+    name: "site-access-bulk",
+    hash: "#/sites/blog/access",
+    ready: "text=/Access protection|Zugriffsschutz/",
+    act: async (page) => {
+      await selectAll(page, /^(Select all users|Alle Benutzer auswählen)$/);
+      await page.getByRole("region", { name: /^(Selected users|Ausgewählte Benutzer)$/ }).getByRole("button", { name: /^(Remove|Entfernen)/ }).click();
+      await page.getByRole("region", { name: /^(Selected users|Ausgewählte Benutzer)$/ }).evaluate((h) => {
+        h.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -160);
+      });
+    },
+  },
   {
     name: "dashboard-io",
     hash: "#/",

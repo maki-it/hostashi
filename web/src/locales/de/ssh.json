@@ -73,5 +73,16 @@
     "site_busy": "Die Site ist gerade nicht aktiv. Lade die Seite gleich neu.",
     "forbidden": "Nur Admins können SSH-Keys verwalten.",
     "keyGone": "Diesen Key gibt es nicht mehr. Lade die Seite neu."
+  },
+  "bulk": {
+    "bar": "Ausgewählte Keys",
+    "selectAll": "Alle Keys auswählen",
+    "selectOne": "{{label}} auswählen",
+    "delete": "Löschen",
+    "deleteNote": "Anmeldungen mit diesen Keys funktionieren nicht mehr. Gerade offene Sitzungen laufen weiter.",
+    "phrase_one": "{{count}} Key",
+    "phrase_other": "{{count}} Keys",
+    "deleteButton_one": "{{count}} Key löschen",
+    "deleteButton_other": "{{count}} Keys löschen"
   }
 }

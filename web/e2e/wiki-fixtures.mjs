@@ -801,6 +801,14 @@ const routes = [
     updatedAt: "2026-12-01T15:40:00Z",
   })],
   ["GET", /^\/sites\/blog\/snippets$/, () => ({ server: "", root: "", updatedAt: "2026-11-19T08:00:00Z" })],
+  ["GET", /^\/sites\/blog\/ssh-keys$/, () => ({
+    keys: [
+      { id: 1, label: "kim laptop", access: "shell", public: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl kim@laptop", fingerprint: "SHA256:q3mJt0vYz3cN5wR7uE1hB4dF6gL9pS2aQ8xV0nMcK1o", createdAt: unix(40), updatedAt: unix(40) },
+      { id: 2, label: "deploy (GitHub Actions)", access: "sftp", public: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK8qX2mJt0vYz3cN5wR7uE1hB4dF6gL9pS2aQ8xV0nMc deploy", fingerprint: "SHA256:Zx8kQ2mN5pL7aB3cD9eF1gH4iJ6kL0mN2oP5qR8sT1u", createdAt: unix(12), updatedAt: unix(12) },
+      { id: 3, label: "old agency key", access: "sftp", public: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExample agency", fingerprint: "SHA256:Hc6JVq7mR2xK9pLt4Wz8Bn3sYt5uV7wX9yZ1aB3cD5e", createdAt: unix(200), updatedAt: unix(200) },
+    ],
+  })],
+  ["GET", /^\/ssh\/host-keys$/, () => ({ keys: [{ type: "ssh-ed25519", fingerprint: "SHA256:hostKeyExampleExampleExampleExample00000" }] })],
   ["GET", /^\/sites\/blog\/cron$/, () => ({ jobs: cronJobs, statusKnown: true })],
   ["GET", /^\/sites\/shop\/cron$/, () => ({ jobs: shopCron, statusKnown: true })],
   ["GET", /^\/sites\/[^/]+\/cron$/, () => ({ jobs: [], statusKnown: true })],

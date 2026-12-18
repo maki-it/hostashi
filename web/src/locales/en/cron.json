@@ -158,5 +158,22 @@
   "managed": {
     "badge": "WordPress",
     "hint": "Kept by the panel for WordPress. Switch it off in the WordPress tab."
+  },
+  "bulk": {
+    "bar": "Selected cron jobs",
+    "selectAll": "Select all cron jobs",
+    "selectOne": "Select {{command}}",
+    "pause": "Pause",
+    "resume": "Resume",
+    "delete": "Delete",
+    "phrase_one": "{{count}} cron job",
+    "phrase_other": "{{count}} cron jobs",
+    "deleteButton_one": "Delete {{count}} cron job",
+    "deleteButton_other": "Delete {{count}} cron jobs",
+    "skip": {
+      "paused": "paused already",
+      "running": "not paused",
+      "managed": "kept by the panel; it can only be paused"
+    }
   }
 }
