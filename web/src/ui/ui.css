@@ -3397,6 +3397,7 @@ html:has(.ui-files) {
 .ui-note-mark {
   display: inline-flex;
   color: var(--muted);
+}
 
 /* Bulk actions in lists (ADR-0100): the bar above a table and the panel
    that confirms and reports a run. */
