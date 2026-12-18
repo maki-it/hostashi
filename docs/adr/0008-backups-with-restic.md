@@ -177,4 +177,4 @@ Options **A, A, A** (restic source decided by Kim, 2026-11-19: the distribution'
 
 **Open questions for Kim**
 
-1. Grouped list (option A) or only a checkbox in today's dialog (option B)?
+1. ~~Grouped list (option A) or only a checkbox in today's dialog (option B)?~~ Decided by Kim (2026-12-18, decision card): A, the grouped list.
