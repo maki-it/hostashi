@@ -277,3 +277,28 @@ describe("tokenDays", () => {
     expect(tokenDays(token({ expiresAt: null, neverExpires: true }))).toBe(90);
   });
 });
+
+describe("TokensCard bulk revoke (ADR-0100)", () => {
+  it("revokes the selected tokens after the typed count", async () => {
+    const user = userEvent.setup();
+    let listed = [token({}), token({ id: 2, name: "Deploy", prefix: "hst_Zz9yXw" })];
+    const calls = mockFetch({
+      "GET /api/v1/tokens": () => ({ body: { tokens: listed } }),
+      "DELETE /api/v1/tokens/1": { status: 204 },
+      "DELETE /api/v1/tokens/2": () => {
+        listed = [];
+        return { status: 204 };
+      },
+    });
+    render(<TokensCard />);
+    await user.click(await screen.findByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select all tokens shown" }));
+    await user.click(within(screen.getByRole("region", { name: "Selected tokens" })).getByRole("button", { name: "Revoke" }));
+    const panel = screen.getByRole("region", { name: "Revoke" });
+    expect(panel).toHaveTextContent("Deploy (hst_Zz9yXw…)");
+    await user.type(within(panel).getByRole("textbox"), "2 tokens");
+    await user.click(within(panel).getByRole("button", { name: "Revoke 2 tokens" }));
+    expect(await within(panel).findByText(/2 done/)).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "DELETE").map((c) => c.path)).toEqual(["/api/v1/tokens/1", "/api/v1/tokens/2"]);
+  });
+});

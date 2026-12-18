@@ -3,11 +3,13 @@
 import { ArrowLeft, GearSix, PaperPlaneTilt, Plus } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { ApiError } from "./api";
+import i18n from "./i18n";
 import { formatHash } from "./routes";
 import { SitePicker } from "./SitePicker";
 import { listParked, type ParkedDomain } from "./parked";
 import { listSites } from "./sites";
-import { Badge, Button, Card, Field, IconLink, Notice, PageHead, RelTime, RowActions, Table, type Column, type Sort } from "./ui";
+import { Badge, Button, Card, Field, IconLink, ListBulk, Notice, PageHead, RelTime, RowActions, selectColumn, SelectToggle, Table, useSelectMode, type Column, type ListBulkAction, type Sort } from "./ui";
 import {
   createUser,
   deleteUser,
@@ -141,6 +143,9 @@ export function Users({ me, query = new URLSearchParams(), onQuery = () => undef
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Bulk actions (ADR-0100): the select boxes show after "Select".
+  const mode = useSelectMode((users ?? []).map((u) => String(u.id)));
 
   const set = (changes: Record<string, string>) => {
     const next = new URLSearchParams(query);
@@ -310,6 +315,8 @@ export function Users({ me, query = new URLSearchParams(), onQuery = () => undef
   const shown = users.filter((u) => (!q || u.username.includes(q)) && (!role || u.role === role) && reaches(u));
   const sortKey = query.get("sort");
   const sort: Sort | undefined = sortKey ? { key: sortKey, dir: query.get("dir") === "desc" ? "desc" : "asc" } : undefined;
+  const picked = users.filter((u) => mode.sel.has(String(u.id)));
+  const withSelect = mode.active ? [selectColumn(mode.sel, shown, (a) => String(a.id), { all: t("users.bulk.selectAll"), one: (a) => t("users.bulk.selectOne", { name: a.username }) }), ...columns] : columns;
 
   return (
     <>
@@ -326,6 +333,18 @@ export function Users({ me, query = new URLSearchParams(), onQuery = () => undef
       {error && <Notice tone="err" title={error} />}
       {done && <Notice tone="ok" title={done} />}
       {link && <LinkCard username={link.username} invitation={link.invitation} onClose={() => setLink(null)} />}
+      <ListBulk
+        label={t("users.bulk.bar")}
+        picked={picked}
+        rowKey={(a) => String(a.id)}
+        rowLabel={(a) => a.username}
+        actions={userActions(me)}
+        errorText={bulkUsersError}
+        auditLink
+        onClear={mode.sel.clear}
+        onClose={mode.end}
+        onFinished={() => void load()}
+      />
       <Card padded={false}>
         <div className="ui-filters">
           <input
@@ -354,10 +373,11 @@ export function Users({ me, query = new URLSearchParams(), onQuery = () => undef
               ))}
             </select>
           )}
+          {users.length > 1 && <SelectToggle mode={mode} />}
         </div>
         <Table
           label={t("users.title")}
-          columns={columns}
+          columns={withSelect}
           rows={shown}
           rowKey={(a) => String(a.id)}
           {...(sort ? { sort } : {})}
@@ -368,6 +388,46 @@ export function Users({ me, query = new URLSearchParams(), onQuery = () => undef
       <PolicyCard users={users} policy={policy} onChange={setPolicy} />
     </>
   );
+}
+
+/** bulkUsersError is the text of a failed account: the API's error, or a plain error of the bulk action. */
+const bulkUsersError = (err: unknown) => (err instanceof Error && !(err instanceof ApiError) && !(err instanceof TypeError) ? err.message : usersMessage(err));
+
+/** inviteAddress is the address an open invitation went to: a new link goes there again. */
+const inviteAddress = (a: Account) => a.unconfirmedEmail || a.email;
+
+/**
+ * userActions are the bulk actions of the list of accounts (ADR-0100). The
+ * own account is always left out, as on its own page. "Invite again" only
+ * mails a new link to the address of the invitation: a link that is only
+ * shown would be lost in a bulk run.
+ */
+export function userActions(me: string): ListBulkAction<Account>[] {
+  const t = i18n.t.bind(i18n);
+  const self = (a: Account) => (a.username === me ? t("users.bulk.skip.self") : undefined);
+  return [
+    {
+      id: "invite",
+      label: t("users.bulk.invite"),
+      skip: (a) => self(a) ?? (!a.invited ? t("users.bulk.skip.notInvited") : inviteAddress(a) === "" ? t("users.bulk.skip.noAddress") : undefined),
+      run: async (a) => {
+        const inv = await renewInvitation(a.id, inviteAddress(a));
+        if (!inv.emailedTo) throw new Error(t("users.bulk.notEmailed"));
+      },
+      note: <p className="ui-hint ui-flush">{t("users.bulk.inviteNote")}</p>,
+    },
+    { id: "disable", label: t("users.bulk.disable"), skip: (a) => self(a) ?? (a.disabled ? t("users.bulk.skip.disabled") : undefined), run: (a) => updateUser(a.id, { disabled: true }) },
+    { id: "enable", label: t("users.bulk.enable"), skip: (a) => self(a) ?? (!a.disabled ? t("users.bulk.skip.enabled") : undefined), run: (a) => updateUser(a.id, { disabled: false }) },
+    {
+      id: "delete",
+      label: t("users.bulk.delete"),
+      danger: true,
+      skip: self,
+      run: (a) => deleteUser(a.id),
+      note: <p className="ui-hint ui-flush">{t("users.bulk.deleteNote")}</p>,
+      confirm: (count) => ({ phrase: t("users.bulk.phrase", { count }), button: t("users.bulk.deleteButton", { count }) }),
+    },
+  ];
 }
 
 // PolicyCard requires a second factor of every account (ADR-0035,

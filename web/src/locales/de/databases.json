@@ -256,5 +256,16 @@
       "extendSubmit": "Um 30 Minuten verlängern",
       "endSubmit": "Sitzung beenden"
     }
+  },
+  "bulk": {
+    "bar": "Ausgewählte Datenbanken",
+    "selectAll": "Alle gezeigten Datenbanken auswählen",
+    "selectOne": "{{name}} auswählen",
+    "delete": "Löschen",
+    "deleteNote": "Jede Datenbank wird mit ihren Benutzern gelöscht. Das lässt sich nicht rückgängig machen.",
+    "phrase_one": "{{count}} Datenbank",
+    "phrase_other": "{{count}} Datenbanken",
+    "deleteButton_one": "{{count}} Datenbank löschen",
+    "deleteButton_other": "{{count}} Datenbanken löschen"
   }
 }

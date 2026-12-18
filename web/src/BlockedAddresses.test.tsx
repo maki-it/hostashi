@@ -191,3 +191,25 @@ describe("Firewall tabs", () => {
     expect(screen.getByText(/firewall is off/)).toBeVisible();
   });
 });
+
+describe("BlockedAddressesCard bulk unblock (ADR-0100)", () => {
+  it("unblocks the selected addresses with one click", async () => {
+    const user = userEvent.setup();
+    let current = page(two());
+    const calls = mockFetch({
+      "GET /api/v1/firewall/bans": () => ({ body: current }),
+      "DELETE /api/v1/firewall/bans/203.0.113.7": { body: { address: "203.0.113.7", jails: ["recidive"] } },
+      "DELETE /api/v1/firewall/bans/2001%3Adb8%3A%3A1": () => {
+        current = page([]);
+        return { body: { address: "2001:db8::1", jails: ["recidive"] } };
+      },
+    });
+    render(<Routed />);
+    await user.click(await screen.findByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select all addresses on this page" }));
+    await user.click(within(screen.getByRole("region", { name: "Selected addresses" })).getByRole("button", { name: "Unblock" }));
+    const panel = screen.getByRole("region", { name: "Unblock" });
+    expect(await within(panel).findByText(/2 done/)).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "DELETE").map((c) => c.path)).toEqual(["/api/v1/firewall/bans/203.0.113.7", "/api/v1/firewall/bans/2001%3Adb8%3A%3A1"]);
+  });
+});

@@ -172,5 +172,28 @@
     "parked": "Geparkt",
     "searchAll": "Site oder Domain suchen",
     "searchAllPlaceholder": "Site oder Domain"
+  },
+  "bulk": {
+    "bar": "Ausgewählte Konten",
+    "selectAll": "Alle gezeigten Konten auswählen",
+    "selectOne": "{{name}} auswählen",
+    "invite": "Erneut einladen",
+    "inviteNote": "Jedes Konto bekommt einen neuen Link an die Adresse seiner Einladung; der alte Link gilt nicht mehr.",
+    "notEmailed": "Der neue Link wurde nicht per E-Mail verschickt. Öffne das Konto und lade erneut ein, um den Link zu kopieren.",
+    "disable": "Deaktivieren",
+    "enable": "Aktivieren",
+    "delete": "Löschen",
+    "deleteNote": "Die Konten und ihre API-Tokens sind endgültig weg.",
+    "phrase_one": "{{count}} Konto",
+    "phrase_other": "{{count}} Konten",
+    "deleteButton_one": "{{count}} Konto löschen",
+    "deleteButton_other": "{{count}} Konten löschen",
+    "skip": {
+      "self": "das ist dein eigenes Konto",
+      "notInvited": "hat die Einladung schon angenommen",
+      "noAddress": "die Einladung hat keine E-Mail-Adresse",
+      "disabled": "schon deaktiviert",
+      "enabled": "schon aktiv"
+    }
   }
 }

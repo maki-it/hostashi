@@ -43,6 +43,12 @@ const pickSites = async (page) => {
   }
 };
 
+// selectAll turns on the select mode of a list and selects the rows shown.
+const selectAll = async (page, name) => {
+  await page.getByRole("button", { name: /^(Select|Auswählen)$/ }).first().click();
+  await page.getByRole("checkbox", { name }).check({ timeout: 5000 });
+};
+
 // An agency with its own parked domains (ADR-0088 addendum 1).
 const agencyMe = { username: "studio", role: "agency", secondFactor: true, secondFactorRequired: true, clientIp: "203.0.113.24", siteQuota: { held: 2, max: 5 } };
 const agencyParked = [
@@ -295,6 +301,57 @@ const shots = [
       await pickSites(page);
       await page.getByRole("button", { name: /^(More|Mehr)$/ }).click();
       await page.getByRole("menuitem", { name: /^(Disable sites|Sites deaktivieren)/ }).click();
+    },
+  },
+  // Bulk actions in the other lists (ADR-0100).
+  {
+    name: "databases-bulk-delete",
+    hash: "#/databases",
+    ready: "table",
+    full: true,
+    act: async (page) => {
+      await selectAll(page, /^(Select all databases shown|Alle gezeigten Datenbanken auswählen)$/);
+      await page.getByRole("region", { name: /^(Selected databases|Ausgewählte Datenbanken)$/ }).getByRole("button", { name: /^(Delete|Löschen)/ }).click();
+    },
+  },
+  {
+    name: "users-bulk",
+    hash: "#/users",
+    ready: "table",
+    act: async (page) => selectAll(page, /^(Select all accounts shown|Alle gezeigten Konten auswählen)$/),
+  },
+  {
+    name: "account-tokens-bulk",
+    hash: "#/account",
+    ready: "text=API tokens",
+    act: async (page) => {
+      await page.getByRole("heading", { name: "API tokens" }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+      await selectAll(page, /^(Select all tokens shown|Alle gezeigten Tokens auswählen)$/);
+      await page.getByRole("region", { name: /^(Selected tokens|Ausgewählte Tokens)$/ }).getByRole("button", { name: /^(Revoke|Widerrufen)/ }).click();
+      await page.getByRole("heading", { name: "API tokens" }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+    },
+  },
+  {
+    name: "parked-bulk",
+    hash: "#/parked",
+    ready: "table",
+    answers: adminAnswers,
+    act: async (page) => {
+      await selectAll(page, /^(Select all domains shown|Alle gezeigten Domains auswählen)$/);
+      await page.getByRole("button", { name: /^(Change owner|Inhaber ändern)$/ }).click();
+      await page.waitForSelector("text=/Owner|Inhaber/");
+    },
+  },
+  {
+    name: "firewall-bans-bulk",
+    hash: "#/firewall?tab=blocked",
+    ready: "text=/Blocked addresses|Gesperrte Adressen/",
+    act: async (page) => {
+      await selectAll(page, /^(Select all addresses on this page|Alle Adressen dieser Seite auswählen)$/);
+      await page.getByRole("region", { name: /^(Selected addresses|Ausgewählte Adressen)$/ }).evaluate((h) => {
+        h.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -96);
+      });
     },
   },
   {

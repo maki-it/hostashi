@@ -512,3 +512,61 @@ describe("Users", () => {
     expect(within(dialog).getByRole("button", { name: "Für jedes Konto verlangen" })).toBeInTheDocument();
   });
 });
+
+describe("Users bulk actions (ADR-0100)", () => {
+  const mailed = { ...trial, id: 4, username: "mona", unconfirmedEmail: "mona@example.com" };
+  const routes = (users: unknown[]) => ({
+    "GET /api/v1/users": { body: { users } },
+    "GET /api/v1/sites": { body: { sites: [] } },
+    "GET /api/v1/users/policy": { body: { requireSecondFactor: false } },
+    "GET /api/v1/parked-domains": { body: { parkedDomains: [] } },
+  });
+
+  it("leaves out the own account and invites again only by email", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch({
+      ...routes([kim, uma, trial, mailed]),
+      "POST /api/v1/users/4/invitation": { body: { invitation: { token: "t", expiresAt: "2026-12-25T00:00:00Z", emailedTo: "mona@example.com" } } },
+    });
+    render(<Harness />);
+    await user.click(await screen.findByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select all accounts shown" }));
+    const bar = screen.getByRole("region", { name: "Selected accounts" });
+    expect(bar).toHaveTextContent("4 selected");
+    expect(within(bar).getByRole("button", { name: "Invite again (1/4)" })).toBeEnabled();
+    expect(within(bar).getByRole("button", { name: "Disable (3/4)" })).toBeEnabled();
+    expect(within(bar).getByRole("button", { name: "Enable (0/4)" })).toBeDisabled();
+    await user.click(within(bar).getByRole("button", { name: "Invite again (1/4)" }));
+    const panel = screen.getByRole("region", { name: "Invite again" });
+    expect(await within(panel).findByText(/1 done, 3 skipped, 0 failed/)).toBeInTheDocument();
+    expect(panel).toHaveTextContent("this is your own account");
+    expect(panel).toHaveTextContent("the invitation has no email address");
+    expect(calls.find((c) => c.method === "POST")).toEqual({ method: "POST", path: "/api/v1/users/4/invitation", body: { email: "mona@example.com" } });
+  });
+
+  it("fails a new link that was not emailed, and deletes after the typed count", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch({
+      ...routes([kim, uma, mailed]),
+      "POST /api/v1/users/4/invitation": { body: { invitation: { token: "t", expiresAt: "2026-12-25T00:00:00Z" } } },
+      "DELETE /api/v1/users/2": { status: 204 },
+      "DELETE /api/v1/users/4": { status: 204 },
+    });
+    render(<Harness />);
+    await user.click(await screen.findByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select uma" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select mona" }));
+    const bar = screen.getByRole("region", { name: "Selected accounts" });
+    await user.click(within(bar).getByRole("button", { name: "Invite again (1/2)" }));
+    let panel = screen.getByRole("region", { name: "Invite again" });
+    expect(await within(panel).findByText(/The new link was not sent by email/)).toBeInTheDocument();
+    await user.click(within(panel).getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select uma" }));
+    await user.click(within(screen.getByRole("region", { name: "Selected accounts" })).getByRole("button", { name: "Delete" }));
+    panel = screen.getByRole("region", { name: "Delete" });
+    await user.type(within(panel).getByRole("textbox"), "2 accounts");
+    await user.click(within(panel).getByRole("button", { name: "Delete 2 accounts" }));
+    expect(await within(panel).findByText(/2 done/)).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "DELETE").map((c) => c.path)).toEqual(["/api/v1/users/2", "/api/v1/users/4"]);
+  });
+});

@@ -256,5 +256,16 @@
       "extendSubmit": "Extend by 30 minutes",
       "endSubmit": "End session"
     }
+  },
+  "bulk": {
+    "bar": "Selected databases",
+    "selectAll": "Select all databases shown",
+    "selectOne": "Select {{name}}",
+    "delete": "Delete",
+    "deleteNote": "Each database is deleted with its users. This cannot be undone.",
+    "phrase_one": "{{count}} database",
+    "phrase_other": "{{count}} databases",
+    "deleteButton_one": "Delete {{count}} database",
+    "deleteButton_other": "Delete {{count}} databases"
   }
 }

@@ -714,3 +714,35 @@ describe("Database servers", () => {
     expect(screen.queryByRole("table", { name: "Database servers" })).not.toBeInTheDocument();
   });
 });
+
+describe("Databases bulk delete (ADR-0100)", () => {
+  it("deletes the selected databases after the typed count, and keeps the failed one selected", async () => {
+    const user = userEvent.setup();
+    const shopDb = { ...blogWp, name: "shop_db", site: "shop", users: [] };
+    let gone = false;
+    const calls = mockFetch({
+      ...sites,
+      "GET /api/v1/databases": () => ({ body: { databases: gone ? [shopDb] : [blogWp, shopDb] } }),
+      "DELETE /api/v1/databases/blog_wp": () => {
+        gone = true;
+        return { status: 204 };
+      },
+      "DELETE /api/v1/databases/shop_db": { status: 409, body: { error: { code: "db_server_unavailable", message: "x" } } },
+    });
+    render(<Harness />);
+    expect(screen.queryByRole("checkbox", { name: "Select blog_wp" })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select all databases shown" }));
+    await user.click(within(screen.getByRole("region", { name: "Selected databases" })).getByRole("button", { name: "Delete" }));
+    const panel = screen.getByRole("region", { name: "Delete" });
+    expect(within(panel).getByText("2 databases", { selector: "code" })).toHaveClass("ui-confirm-phrase");
+    const go = within(panel).getByRole("button", { name: "Delete 2 databases" });
+    expect(go).toBeDisabled();
+    await user.type(within(panel).getByRole("textbox"), "2 databases");
+    await user.click(go);
+    expect(await within(panel).findByText(/1 done, 0 skipped, 1 failed/)).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "DELETE").map((c) => c.path)).toEqual(["/api/v1/databases/blog_wp", "/api/v1/databases/shop_db"]);
+    await user.click(within(panel).getByRole("button", { name: "Close" }));
+    expect(await screen.findByRole("checkbox", { name: "Select shop_db" })).toBeChecked();
+  });
+});

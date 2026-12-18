@@ -51,6 +51,7 @@
       "failed": "failed"
     },
     "select": "Select",
-    "done": "Done"
+    "done": "Done",
+    "apply": "Apply to {{count}} of {{all}}"
   }
 }

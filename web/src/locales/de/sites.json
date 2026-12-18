@@ -872,7 +872,6 @@
     "phpHint": "Nur Versionen, die auf diesem Server installiert sind. Jede Site behält ihre PHP-Einstellungen; ihr PHP-Pool startet neu.",
     "presetName": "Limit-Vorlage",
     "presetHint": "Die Sites bekommen die Limits dieser Vorlage statt ihrer eigenen.",
-    "apply": "Auf {{count}} von {{all}} anwenden",
     "phrase_one": "{{count}} Site",
     "phrase_other": "{{count}} Sites",
     "disableButton_one": "{{count}} Site deaktivieren",

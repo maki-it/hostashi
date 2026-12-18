@@ -516,6 +516,13 @@
       "not_banned": "Diese Adresse ist nicht mehr gesperrt.",
       "agent_timeout": "fail2ban war nicht erreichbar. Versuch es noch einmal.",
       "agent_unavailable": "fail2ban war nicht erreichbar. Versuch es noch einmal."
+    },
+    "bulk": {
+      "bar": "Ausgewählte Adressen",
+      "selectAll": "Alle Adressen dieser Seite auswählen",
+      "selectOne": "{{address}} auswählen",
+      "unblock": "Entsperren",
+      "unblockNote": "Jede Adresse wird in allen Jails auf einmal entsperrt. Nach neuen Fehlversuchen wird sie wieder gesperrt."
     }
   },
   "neverBlock": {

@@ -6,7 +6,9 @@ import { Trans, useTranslation } from "react-i18next";
 import { CertErrorNotice, certErrorSummary } from "./CertError";
 import { CertificateCard } from "./Certificate";
 import i18n from "./i18n";
-import { parkedCertBase } from "./certs";
+import { ApiError } from "./api";
+import { BulkSkip } from "./bulk";
+import { parkedCertBase, renewCert } from "./certs";
 import { deleteParked, listParked, parkedMessage, setParked, setParkedOwner, type ParkedDomain, type ParkedTLS } from "./parked";
 import { listUsers, type Account } from "./users";
 import { choiceName, defaultPageId, listPages, type StatusPage } from "./pages";
@@ -19,12 +21,17 @@ import {
   Field,
   IconButton,
   IconLink,
+  ListBulk,
   Notice,
   PageHead,
   RelTime,
   RowActions,
+  selectColumn,
+  SelectToggle,
   Table,
+  useSelectMode,
   type Column,
+  type ListBulkAction,
   type Sort,
   type Tone,
 } from "./ui";
@@ -114,6 +121,9 @@ function ParkedView({ query = new URLSearchParams(), onQuery = () => undefined, 
     const t = setInterval(() => void load(), 10000);
     return () => clearInterval(t);
   }, [pending, load]);
+
+  // Bulk actions (ADR-0100): the select boxes show after "Select".
+  const mode = useSelectMode((parked ?? []).map((p) => p.domain));
 
   const set = (changes: Record<string, string>) => {
     const next = new URLSearchParams(query);
@@ -332,6 +342,8 @@ function ParkedView({ query = new URLSearchParams(), onQuery = () => undefined, 
   const shown = parked.filter((p) => (!q || p.domain.includes(q)) && (!pageFilter || p.page === pageFilter));
   const sortKey = query.get("sort");
   const sort: Sort | undefined = sortKey ? { key: sortKey, dir: query.get("dir") === "desc" ? "desc" : "asc" } : undefined;
+  const picked = parked.filter((p) => mode.sel.has(p.domain));
+  const withSelect = mode.active ? [selectColumn(mode.sel, shown, (p) => p.domain, { all: t("parked.bulk.selectAll"), one: (p) => t("parked.bulk.selectOne", { name: p.domain }) }), ...columns] : columns;
 
   return (
     <>
@@ -348,6 +360,18 @@ function ParkedView({ query = new URLSearchParams(), onQuery = () => undefined, 
       {loadError && <Notice tone="err" title={loadError} />}
       {done && <Notice tone="ok" title={done} />}
       {unparkDialog}
+      <ListBulk
+        label={t("parked.bulk.bar")}
+        picked={picked}
+        rowKey={(p) => p.domain}
+        rowLabel={(p) => p.domain}
+        actions={parkedActions(pages, admin)}
+        errorText={parkedMessage}
+        auditLink={admin}
+        onClear={mode.sel.clear}
+        onClose={mode.end}
+        onFinished={() => void load()}
+      />
       <Card padded={false}>
         <div className="ui-filters">
           <input
@@ -366,11 +390,12 @@ function ParkedView({ query = new URLSearchParams(), onQuery = () => undefined, 
               </option>
             ))}
           </select>
+          {parked.length > 1 && <SelectToggle mode={mode} />}
         </div>
         <Table
           label={t("parked.table.label")}
           actionsBelow
-          columns={columns}
+          columns={withSelect}
           rows={shown}
           rowKey={(p) => p.domain}
           {...(sort ? { sort } : {})}
@@ -380,6 +405,69 @@ function ParkedView({ query = new URLSearchParams(), onQuery = () => undefined, 
       </Card>
     </>
   );
+}
+
+/**
+ * parkedActions are the bulk actions of the list of parked domains
+ * (ADR-0100): status page, owner (admins), renew certificate and delete.
+ * The owner is chosen by account id; the list names the owner by account
+ * name, so the chooser keeps the names of the agencies it loaded.
+ */
+export function parkedActions(pages: readonly StatusPage[], admin: boolean): ListBulkAction<ParkedDomain>[] {
+  const t = i18n.t.bind(i18n);
+  const agencies = new Map<string, string>();
+  const actions: ListBulkAction<ParkedDomain>[] = [
+    {
+      id: "page",
+      label: t("parked.bulk.page"),
+      title: (v) => t("parked.bulk.pageTitle", { page: pages.find((p) => p.id === v)?.name ?? v }),
+      skip: (p, v) => (p.page === v ? t("parked.bulk.skip.samePage") : undefined),
+      run: (p, v) => setParked(p.domain, v, p.tls.enabled),
+      choose: { label: t("parked.form.page"), load: () => Promise.resolve(pages.map((p) => ({ value: p.id, label: choiceName(p) }))) },
+    },
+  ];
+  if (admin) {
+    actions.push({
+      id: "owner",
+      label: t("parked.bulk.owner"),
+      title: (v) => (v === "0" ? t("parked.bulk.ownerServer") : t("parked.bulk.ownerTitle", { agency: agencies.get(v) ?? v })),
+      skip: (p, v) => ((p.owner ?? "") === (v === "0" ? "" : agencies.get(v)) ? t("parked.bulk.skip.sameOwner") : undefined),
+      run: (p, v) => setParkedOwner(p.domain, Number(v)),
+      choose: {
+        label: t("parked.owner.label"),
+        hint: t("parked.owner.hint"),
+        load: async () => {
+          const list = (await listUsers()).filter((u: Account) => u.role === "agency");
+          for (const u of list) agencies.set(String(u.id), u.username);
+          return [{ value: "0", label: t("parked.owner.server") }, ...list.map((u) => ({ value: String(u.id), label: u.username }))];
+        },
+      },
+    });
+  }
+  actions.push(
+    {
+      id: "renew",
+      label: t("parked.bulk.renew"),
+      skip: (p) => (p.tls.enabled ? undefined : t("parked.bulk.skip.noHTTPS")),
+      run: async (p) => {
+        try {
+          await renewCert(parkedCertBase(p.domain));
+        } catch (err) {
+          if (err instanceof ApiError && err.code === "renew_too_soon") throw new BulkSkip(parkedMessage(err));
+          throw err;
+        }
+      },
+    },
+    {
+      id: "unpark",
+      label: t("parked.bulk.unpark"),
+      danger: true,
+      run: (p) => deleteParked(p.domain),
+      note: <p className="ui-hint ui-flush">{t("parked.unpark.text")}</p>,
+      confirm: (count) => ({ phrase: t("parked.bulk.phrase", { count }), button: t("parked.bulk.unparkButton", { count }) }),
+    },
+  );
+  return actions;
 }
 
 function TLSNotice({ tls, domain }: { tls: ParkedTLS; domain: string }) {

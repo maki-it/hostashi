@@ -44,7 +44,7 @@ import { getDBTool, type DBToolStatus } from "./dbtool";
 import { formatBytes } from "./limits";
 import { remove as removeFiles, uploadFile } from "./files";
 import { formatHash } from "./routes";
-import { Button, Card, CopyButton, Field, IconButton, IconLink, Notice, PageHead, RelTime, RowActions, Table, type Column, type Sort } from "./ui";
+import { Button, Card, CopyButton, Field, IconButton, IconLink, ListBulk, Notice, PageHead, RelTime, RowActions, selectColumn, SelectToggle, Table, useSelectMode, type Column, type Sort } from "./ui";
 
 type QueryProps = {
   /** The role of the logged-in user: admins manage the database servers. */
@@ -156,6 +156,9 @@ export function Databases({ role = "user", query, onQuery }: QueryProps) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Bulk delete (ADR-0100): the select boxes show after "Select".
+  const mode = useSelectMode((dbs ?? []).map((d) => d.name));
 
   const set = (changes: Record<string, string>) => {
     const next = new URLSearchParams(query);
@@ -278,6 +281,8 @@ export function Databases({ role = "user", query, onQuery }: QueryProps) {
   const base = columns(tr, onOpen);
   const tableColumns = servers.length > 1 ? [...base.slice(0, 2), serverColumn(tr, servers), ...base.slice(2)] : base;
   const shown = dbs.filter((d) => (!site || d.site === site) && (!q || d.name.includes(q) || d.users.some((u) => u.includes(q))));
+  const picked = dbs.filter((d) => mode.sel.has(d.name));
+  const withSelect = mode.active ? [selectColumn(mode.sel, shown, (d) => d.name, { all: tr("databases.bulk.selectAll"), one: (d) => tr("databases.bulk.selectOne", { name: d.name }) }), ...tableColumns] : tableColumns;
 
   return (
     <>
@@ -304,6 +309,27 @@ export function Databases({ role = "user", query, onQuery }: QueryProps) {
       {notice}
       {toolDialog}
       {error && <Notice tone="err" title={error} />}
+      <ListBulk
+        label={tr("databases.bulk.bar")}
+        picked={picked}
+        rowKey={(d) => d.name}
+        rowLabel={(d) => d.name}
+        actions={[
+          {
+            id: "delete",
+            label: tr("databases.bulk.delete"),
+            danger: true,
+            run: (d) => deleteDatabase(d.name),
+            note: <p className="ui-hint ui-flush">{tr("databases.bulk.deleteNote")}</p>,
+            confirm: (count) => ({ phrase: tr("databases.bulk.phrase", { count }), button: tr("databases.bulk.deleteButton", { count }) }),
+          },
+        ]}
+        errorText={databaseMessage}
+        auditLink={admin || role === "manager"}
+        onClear={mode.sel.clear}
+        onClose={mode.end}
+        onFinished={() => void load()}
+      />
       {sites.length === 0 && dbs.length === 0 ? (
         <Notice tone="info" title={tr("databases.needSite")} />
       ) : (
@@ -325,10 +351,11 @@ export function Databases({ role = "user", query, onQuery }: QueryProps) {
                 </option>
               ))}
             </select>
+            {dbs.length > 0 && <SelectToggle mode={mode} />}
           </div>
           <Table
             label={tr("databases.title")}
-            columns={tableColumns}
+            columns={withSelect}
             rows={shown}
             rowKey={(d) => d.name}
             sort={sort}

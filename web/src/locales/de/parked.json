@@ -83,7 +83,8 @@
     "tls_unavailable": "Zertifikate sind auf diesem Panel nicht verfügbar. Parke die Domain ohne HTTPS.",
     "parked_not_found": "Diese Domain ist nicht mehr geparkt. Lade die Seite neu.",
     "page_not_found": "Diese Seite gibt es nicht mehr. Lade die Seite neu.",
-    "forbidden": "Nur Admins können Domains parken."
+    "forbidden": "Nur Admins können Domains parken.",
+    "renew_too_soon": "Das Zertifikat wurde vor weniger als 10 Minuten erneuert. Versuch es später noch einmal."
   },
   "owner": {
     "card": "Agentur",
@@ -94,5 +95,26 @@
     "noAgencies": "Es gibt noch kein Agentur-Konto; lege eins unter Benutzer an.",
     "savedAgency": "{{domain}} gehört jetzt {{agency}}.",
     "savedServer": "{{domain}} gehört jetzt dem Server."
+  },
+  "bulk": {
+    "bar": "Ausgewählte Domains",
+    "selectAll": "Alle gezeigten Domains auswählen",
+    "selectOne": "{{name}} auswählen",
+    "page": "Seite ändern",
+    "pageTitle": "Seite {{page}} zeigen",
+    "owner": "Inhaber ändern",
+    "ownerTitle": "An {{agency}} übergeben",
+    "ownerServer": "An den Server zurückgeben",
+    "renew": "Zertifikat erneuern",
+    "unpark": "Parken beenden",
+    "phrase_one": "{{count}} Domain",
+    "phrase_other": "{{count}} Domains",
+    "unparkButton_one": "Parken von {{count}} Domain beenden",
+    "unparkButton_other": "Parken von {{count}} Domains beenden",
+    "skip": {
+      "samePage": "zeigt diese Seite schon",
+      "sameOwner": "hat diesen Inhaber schon",
+      "noHTTPS": "HTTPS ist aus"
+    }
   }
 }

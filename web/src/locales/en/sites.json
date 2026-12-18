@@ -872,7 +872,6 @@
     "phpHint": "Only versions installed on this server. Each site keeps its PHP settings; its PHP pool restarts.",
     "presetName": "Limit preset",
     "presetHint": "The sites get the limits of this preset in place of their own.",
-    "apply": "Apply to {{count}} of {{all}}",
     "phrase_one": "{{count}} site",
     "phrase_other": "{{count}} sites",
     "disableButton_one": "Disable {{count}} site",

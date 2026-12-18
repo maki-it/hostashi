@@ -172,5 +172,28 @@
     "parked": "Parked",
     "searchAll": "Find a site or domain",
     "searchAllPlaceholder": "Site or domain"
+  },
+  "bulk": {
+    "bar": "Selected accounts",
+    "selectAll": "Select all accounts shown",
+    "selectOne": "Select {{name}}",
+    "invite": "Invite again",
+    "inviteNote": "Each account gets a new link at the address of its invitation; the old link stops working.",
+    "notEmailed": "The new link was not sent by email. Open the account and invite it again to copy the link.",
+    "disable": "Disable",
+    "enable": "Enable",
+    "delete": "Delete",
+    "deleteNote": "The accounts and their API tokens are gone for good.",
+    "phrase_one": "{{count}} account",
+    "phrase_other": "{{count}} accounts",
+    "deleteButton_one": "Delete {{count}} account",
+    "deleteButton_other": "Delete {{count}} accounts",
+    "skip": {
+      "self": "this is your own account",
+      "notInvited": "has accepted the invitation already",
+      "noAddress": "the invitation has no email address",
+      "disabled": "disabled already",
+      "enabled": "enabled already"
+    }
   }
 }

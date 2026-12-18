@@ -17,7 +17,7 @@ import {
   type CreatedToken,
   type TokenState,
 } from "./tokens";
-import { Badge, Button, Card, CopyButton, Field, IconButton, Notice, RelTime, RowActions, Table, type Column, type Tone } from "./ui";
+import { Badge, Button, Card, CopyButton, Field, IconButton, ListBulk, Notice, RelTime, RowActions, selectColumn, SelectToggle, Table, useSelectMode, type Column, type Tone } from "./ui";
 
 // The label of a state is tokens.states.<state>.
 const tones: Record<TokenState, Tone> = { active: "ok", expires_soon: "warn", expired: "off", revoked: "off" };
@@ -49,6 +49,9 @@ export function TokensCard({ admin = false }: { admin?: boolean }) {
     void load();
   }, []);
 
+  // Bulk revoke (ADR-0100): the select boxes show after "Select".
+  const mode = useSelectMode((tokens ?? []).map((t) => String(t.id)));
+
   async function revoke(t: APIToken) {
     setBusy(true);
     setError("");
@@ -67,6 +70,7 @@ export function TokensCard({ admin = false }: { admin?: boolean }) {
   const all = tokens ?? [];
   const old = all.filter((t) => tokenState(t, now) === "revoked" || tokenState(t, now) === "expired");
   const shown = showOld ? all : all.filter((t) => !old.includes(t));
+  const picked = all.filter((t) => mode.sel.has(String(t.id)));
 
   const columns: Column<APIToken>[] = [
     {
@@ -166,18 +170,21 @@ export function TokensCard({ admin = false }: { admin?: boolean }) {
         padded={false}
         actions={
           !creating && (
-            <Button
-              variant="primary"
-              icon={<Plus size={16} />}
-              onClick={() => {
-                setCreated(null);
-                setRevoking(null);
-                setRotating(null);
-                setCreating(true);
-              }}
-            >
-              {tr("tokens.new")}
-            </Button>
+            <>
+              {all.length > 1 && <SelectToggle mode={mode} />}
+              <Button
+                variant="primary"
+                icon={<Plus size={16} />}
+                onClick={() => {
+                  setCreated(null);
+                  setRevoking(null);
+                  setRotating(null);
+                  setCreating(true);
+                }}
+              >
+                {tr("tokens.new")}
+              </Button>
+            </>
           )
         }
       >
@@ -206,6 +213,27 @@ export function TokensCard({ admin = false }: { admin?: boolean }) {
               </div>
             </Notice>
           )}
+          <ListBulk
+            label={tr("tokens.bulk.bar")}
+            picked={picked}
+            rowKey={(t) => String(t.id)}
+            rowLabel={(t) => `${t.name} (${t.prefix}…)`}
+            actions={[
+              {
+                id: "revoke",
+                label: tr("tokens.bulk.revoke"),
+                danger: true,
+                skip: (t) => (tokenState(t, Date.now()) === "revoked" ? tr("tokens.bulk.skipRevoked") : undefined),
+                run: (t) => revokeToken(t.id),
+                note: <p className="ui-hint ui-flush">{tr("tokens.bulk.revokeNote")}</p>,
+                confirm: (count) => ({ phrase: tr("tokens.bulk.phrase", { count }), button: tr("tokens.bulk.revokeButton", { count }) }),
+              },
+            ]}
+            errorText={tokenMessage}
+            onClear={mode.sel.clear}
+            onClose={mode.end}
+            onFinished={() => void load()}
+          />
           {error && <Notice tone="err" title={error} />}
           {tokens === null && !error && <p aria-busy="true">{tr("common.status.loading")}</p>}
           {old.length > 0 && (
@@ -218,7 +246,7 @@ export function TokensCard({ admin = false }: { admin?: boolean }) {
         {tokens !== null && (
           <Table
             label={tr("tokens.title")}
-            columns={columns}
+            columns={mode.active ? [selectColumn(mode.sel, shown, (t) => String(t.id), { all: tr("tokens.bulk.selectAll"), one: (t) => tr("tokens.bulk.selectOne", { name: t.name }) }), ...columns] : columns}
             rows={shown}
             rowKey={(t) => String(t.id)}
             empty={old.length > 0 ? tr("tokens.noWorking") : tr("tokens.none")}

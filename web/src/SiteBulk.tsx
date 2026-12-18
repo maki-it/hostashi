@@ -18,7 +18,7 @@ import { purgePageCache } from "./pagecache";
 import { setMaintenance } from "./pages";
 import { startScan } from "./scan";
 import { hasAccount, phpChoices, setDisabled, setPHP, siteLabel, siteMessage, type PHPVersions, type Site } from "./sites";
-import { applyLabel, BulkPanel, Button, Field, Menu, SelectionBar, type MenuItem } from "./ui";
+import { applyLabel, BulkChooser, BulkPanel, Button, Menu, SelectionBar, type MenuItem } from "./ui";
 
 /** How often a running backup of one site is asked for its state. */
 const backupPoll = 3000;
@@ -191,15 +191,14 @@ export function SiteBulk({ picked, role, php, onClose, onClear, onFinished, back
 
   let panel: ReactNode = null;
   if (choosing !== null && action === null) {
-    const choices = choosing === "php" ? phpChoices(php) : (presets ?? []).map((p) => p.name);
+    const choices = choosing === "php" ? phpChoices(php).map((v) => ({ value: v, label: v })) : presets === null ? null : presets.map((p) => ({ value: p.name, label: p.name }));
     panel = (
-      <Chooser
+      <BulkChooser
         key={choosing}
         title={tr(choosing === "php" ? "sites.bulk.php" : "sites.bulk.preset")}
         label={tr(choosing === "php" ? "sites.bulk.phpVersion" : "sites.bulk.presetName")}
         hint={choosing === "php" ? tr("sites.bulk.phpHint") : tr("sites.bulk.presetHint")}
         choices={choices}
-        loading={choosing === "preset" && presets === null}
         fits={(v) => fits(choosing, v)}
         count={picked.length}
         onStart={(v) => start(choosing, v)}
@@ -240,67 +239,5 @@ export function SiteBulk({ picked, role, php, onClose, onClear, onFinished, back
       </SelectionBar>
       {panel}
     </>
-  );
-}
-
-/** Chooser asks for the PHP version or the limit preset of a bulk change. */
-function Chooser({
-  title,
-  label,
-  hint,
-  choices,
-  loading,
-  fits,
-  count,
-  onStart,
-  onCancel,
-}: {
-  title: string;
-  label: string;
-  hint: string;
-  choices: string[];
-  loading: boolean;
-  fits: (v: string) => number;
-  count: number;
-  onStart: (v: string) => void;
-  onCancel: () => void;
-}) {
-  const { t: tr } = useTranslation();
-  const [v, setV] = useState("");
-  const chosen = v || choices[0] || "";
-  const n = chosen ? fits(chosen) : 0;
-  return (
-    <section className="ui-bulk ui-stack" aria-label={title}>
-      <h3 className="ui-flush">{title}</h3>
-      {loading ? (
-        <p aria-busy="true">{tr("common.status.loading")}</p>
-      ) : (
-        <form
-          className="ui-stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (n > 0) onStart(chosen);
-          }}
-        >
-          <div className="ui-narrow">
-            <Field label={label} hint={hint}>
-              <select className="ui-select" value={chosen} onChange={(e) => setV(e.target.value)}>
-                {choices.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </div>
-          <div className="ui-row">
-            <Button variant="primary" type="submit" disabled={n === 0}>
-              {tr("sites.bulk.apply", { count: n, all: count })}
-            </Button>
-            <Button onClick={onCancel}>{tr("ui.bulk.cancel")}</Button>
-          </div>
-        </form>
-      )}
-    </section>
   );
 }

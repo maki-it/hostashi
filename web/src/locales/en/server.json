@@ -516,6 +516,13 @@
       "not_banned": "This address is no longer blocked.",
       "agent_timeout": "fail2ban could not be reached. Try again.",
       "agent_unavailable": "fail2ban could not be reached. Try again."
+    },
+    "bulk": {
+      "bar": "Selected addresses",
+      "selectAll": "Select all addresses on this page",
+      "selectOne": "Select {{address}}",
+      "unblock": "Unblock",
+      "unblockNote": "Each address is unblocked in every jail at once. After new failed attempts it is blocked again."
     }
   },
   "neverBlock": {

@@ -243,3 +243,61 @@ describe("Parked in German", () => {
     expect(screen.getByRole("button", { name: "Parken von old.example beenden" })).toBeInTheDocument();
   });
 });
+
+describe("Parked bulk actions (ADR-0100)", () => {
+  const off = { enabled: false, active: false, notAfter: null };
+  const on = { enabled: true, active: true, notAfter: "2027-02-01T00:00:00Z" };
+
+  it("changes the page of the selected domains and skips those that show it", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch({
+      "GET /api/v1/parked-domains": { body: { parkedDomains: [parkedDomain("a.example", off), { ...parkedDomain("b.example", on), page: "p2" }] } },
+      "GET /api/v1/status-pages": { body: { pages } },
+      "PUT /api/v1/parked-domains/a.example": { body: parkedDomain("a.example", off) },
+    });
+    render(<Harness />);
+    await user.click(await screen.findByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select all domains shown" }));
+    const bar = within(screen.getByRole("region", { name: "Selected domains" }));
+    expect(bar.queryByRole("button", { name: "Change owner" })).not.toBeInTheDocument();
+    expect(bar.getByRole("button", { name: "Renew certificate (1/2)" })).toBeEnabled();
+    await user.click(bar.getByRole("button", { name: "Change page" }));
+    const chooser = screen.getByRole("region", { name: "Change page" });
+    await user.selectOptions(within(chooser).getByRole("combobox"), "p2");
+    await user.click(within(chooser).getByRole("button", { name: "Apply to 1 of 2" }));
+    const panel = screen.getByRole("region", { name: "Show page For sale" });
+    expect(await within(panel).findByText(/1 done, 1 skipped/)).toBeInTheDocument();
+    expect(panel).toHaveTextContent("shows this page already");
+    expect(calls.find((c) => c.method === "PUT")).toEqual({ method: "PUT", path: "/api/v1/parked-domains/a.example", body: { page: "p2", tls: false } });
+  });
+
+  it("lets an admin hand domains to an agency and unparks after the typed count", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch({
+      "GET /api/v1/parked-domains": { body: { parkedDomains: [parkedDomain("a.example", off), { ...parkedDomain("b.example", off), owner: "studio" }] } },
+      "GET /api/v1/status-pages": { body: { pages } },
+      "GET /api/v1/users": { body: { users: [account(1, "kim", "admin"), account(4, "studio", "agency")] } },
+      "PUT /api/v1/parked-domains/a.example/owner": { body: { ...parkedDomain("a.example", off), owner: "studio" } },
+      "DELETE /api/v1/parked-domains/a.example": { status: 204 },
+      "DELETE /api/v1/parked-domains/b.example": { status: 204 },
+    });
+    render(<Harness admin />);
+    await user.click(await screen.findByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select all domains shown" }));
+    await user.click(within(screen.getByRole("region", { name: "Selected domains" })).getByRole("button", { name: "Change owner" }));
+    const chooser = screen.getByRole("region", { name: "Change owner" });
+    await user.selectOptions(await within(chooser).findByRole("combobox", { name: "Owner" }), "4");
+    await user.click(within(chooser).getByRole("button", { name: "Apply to 1 of 2" }));
+    const panel = screen.getByRole("region", { name: "Hand to studio" });
+    expect(await within(panel).findByText(/1 done, 1 skipped/)).toBeInTheDocument();
+    expect(calls.find((c) => c.path.endsWith("/owner"))?.body).toEqual({ owner: 4 });
+    await user.click(within(panel).getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "Select" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select all domains shown" }));
+    await user.click(within(screen.getByRole("region", { name: "Selected domains" })).getByRole("button", { name: "Unpark" }));
+    const unpark = screen.getByRole("region", { name: "Unpark" });
+    await user.type(within(unpark).getByRole("textbox"), "2 domains");
+    await user.click(within(unpark).getByRole("button", { name: "Unpark 2 domains" }));
+    expect(await within(unpark).findByText(/2 done/)).toBeInTheDocument();
+  });
+});

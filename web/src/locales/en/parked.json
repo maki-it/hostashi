@@ -83,7 +83,8 @@
     "tls_unavailable": "Certificates are not available on this panel. Park the domain without HTTPS.",
     "parked_not_found": "This domain is not parked any more. Reload the page.",
     "page_not_found": "This page does not exist any more. Reload the page.",
-    "forbidden": "Only administrators can park domains."
+    "forbidden": "Only administrators can park domains.",
+    "renew_too_soon": "The certificate was renewed less than 10 minutes ago. Try again later."
   },
   "owner": {
     "card": "Agency",
@@ -94,5 +95,26 @@
     "noAgencies": "There is no agency account yet; create one under Users.",
     "savedAgency": "{{domain}} now belongs to {{agency}}.",
     "savedServer": "{{domain}} now belongs to the server."
+  },
+  "bulk": {
+    "bar": "Selected domains",
+    "selectAll": "Select all domains shown",
+    "selectOne": "Select {{name}}",
+    "page": "Change page",
+    "pageTitle": "Show page {{page}}",
+    "owner": "Change owner",
+    "ownerTitle": "Hand to {{agency}}",
+    "ownerServer": "Hand back to the server",
+    "renew": "Renew certificate",
+    "unpark": "Unpark",
+    "phrase_one": "{{count}} domain",
+    "phrase_other": "{{count}} domains",
+    "unparkButton_one": "Unpark {{count}} domain",
+    "unparkButton_other": "Unpark {{count}} domains",
+    "skip": {
+      "samePage": "shows this page already",
+      "sameOwner": "has this owner already",
+      "noHTTPS": "HTTPS is off"
+    }
   }
 }
