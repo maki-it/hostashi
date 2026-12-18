@@ -44,7 +44,8 @@ The role `agency` is for someone who builds and looks after sites for their own 
 - add and remove domains, set up `www` and request certificates (HTTP-01),
 - change the web type, set up Git deploys, manage the malware scanner and set cache sizes,
 - disable, clone or delete the site, and remove its SFTP/SSH account,
-- turn backups of the site off and on again.
+- turn backups of the site off and on again,
+- read and write the site's agency note, but not its internal note ([Notes](Sites.md#notes)).
 
 It may not change limits, let PHP start programs, choose the PHP mode, proxy to private addresses, use DNS-01, add own nginx directives or move a site to another storage pool. It sees no server settings and no users. It parks the domains of its sites and sees only its own parked domains ([Parked domains](Parked-domains.md)).
 

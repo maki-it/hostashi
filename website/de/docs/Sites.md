@@ -50,7 +50,7 @@ Die Tabs sind in der Leiste oben auf der Site gruppiert.
 
 | Gruppe › Tab | Was du dort machst |
 |--------------|--------------------|
-| **Übersicht** | Zustand, Anzeigename, letztes [Backup](Backups.md), [Kopie und Staging](Staging-and-copies.md), [Umzug in einen anderen Pool](Moving-a-site.md), Erreichbarkeit (aktivieren, deaktivieren), löschen |
+| **Übersicht** | Zustand, Anzeigename, [Notizen](#notes), letztes [Backup](Backups.md), [Kopie und Staging](Staging-and-copies.md), [Umzug in einen anderen Pool](Moving-a-site.md), Erreichbarkeit (aktivieren, deaktivieren), löschen |
 | **Domains & HTTPS** › Domains, HTTPS | [Domains, Zertifikat und HSTS](Domains-and-HTTPS.md) |
 | **App** › Web | Web-Root-Ordner, Fallback für Single-Page-Apps, Caching von Assets; die Einstellungen für App, Proxy oder Weiterleitung; Suchmaschinen (noindex); [Typ ändern](Site-types.md#change-the-type) |
 | **App** › PHP | PHP-Version, [Einstellungen](PHP-settings.md) und [PHP bei Bedarf](PHP-on-demand.md) |
@@ -72,6 +72,21 @@ Der Name, den du beim Anlegen gewählt hast, bleibt der Systemname der Site: der
 Der Anzeigename ist reiner Text: bis zu 64 Zeichen, keine Zeilenumbrüche und keine Steuerzeichen.
 
 ![Die Karte Umbenennen einer Site mit Anzeigename](images/site-rename.png)
+
+## Notizen {#notes}
+
+Die **Übersicht** einer Site enthält Notizen für Ansprechpartner und Besonderheiten, etwa wen man vor einem großen Update fragt. Es gibt zwei:
+
+- **Interne Notiz:** Admins und Manager lesen und schreiben sie. Agenturen und Benutzer sehen sie nicht.
+- **Agentur-Notiz:** Admins, Manager und die [Agentur](Users-and-roles.md#what-an-agency-may-do) der Site lesen und schreiben sie. Benutzer sehen sie nicht.
+
+Wähle **Notiz hinzufügen** oder **Notiz bearbeiten**, schreibe und wähle **Notiz speichern**; eine leere Notiz wird entfernt. Eine Notiz ist Klartext mit bis zu 10.000 Zeichen. Webadressen (`https://…`) und E-Mail-Adressen werden zu Links, sonst wird nichts formatiert. Unter der Notiz steht, wer sie zuletzt geändert hat und wann. Das [Audit-Log](Audit-log.md) vermerkt jede Änderung mit der Länge der Notiz, nicht mit ihrem Text.
+
+Schreib keine Passwörter in Notizen: Sie liegen unverschlüsselt in der Datenbank des Panels und ziehen beim [Umzug auf einen neuen Server](Moving-to-a-new-server.md) mit. Wird eine Site gelöscht, sind ihre Notizen weg; eine Kopie oder Staging-Site beginnt ohne sie.
+
+In der Site-Liste zeigt ein Notiz-Symbol neben dem Namen, dass eine Site Notizen hat, die du lesen darfst. Fährst du mit der Maus darüber, siehst du die erste Zeile jeder Notiz.
+
+![Die interne Notiz und die Agentur-Notiz einer Site](images/site-notes.png)
 
 ## Site deaktivieren {#disable-a-site}
 

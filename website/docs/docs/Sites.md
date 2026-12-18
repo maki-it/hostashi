@@ -49,7 +49,7 @@ The tabs are grouped in the bar at the top of the site.
 
 | Group › tab | What you do there |
 |-------------|-------------------|
-| **Overview** | state, display name, last [backup](Backups.md), [copy and staging](Staging-and-copies.md), [move to another pool](Moving-a-site.md), availability (enable, disable), delete |
+| **Overview** | state, display name, [notes](#notes), last [backup](Backups.md), [copy and staging](Staging-and-copies.md), [move to another pool](Moving-a-site.md), availability (enable, disable), delete |
 | **Domains & HTTPS** › Domains, HTTPS | [domains, certificate and HSTS](Domains-and-HTTPS.md) |
 | **App** › Web | web root folder, single-page app fallback, asset caching; the app, proxy or redirect settings; search engines (noindex); [changing the type](Site-types.md#change-the-type) |
 | **App** › PHP | PHP version, [settings](PHP-settings.md) and [PHP on demand](PHP-on-demand.md) |
@@ -71,6 +71,21 @@ The name you chose when creating the site stays the site's system name: the Linu
 The display name is plain text: up to 64 characters, no line breaks and no control characters.
 
 ![The Rename card of a site with a display name](images/site-rename.png)
+
+## Notes
+
+The **Overview** of a site holds notes for contacts and special cases, such as who to ask before a big update. There are two:
+
+- **Internal note:** admins and managers read and write it. Agencies and users do not see it.
+- **Agency note:** admins, managers and the [agency](Users-and-roles.md#what-an-agency-may-do) of the site read and write it. Users do not see it.
+
+Choose **Add note** or **Edit note**, write and choose **Save note**; an empty note is removed. A note is plain text of up to 10,000 characters. Web addresses (`https://…`) and email addresses become links, nothing else is formatted. Below the note the panel shows who changed it last and when. The [audit log](Audit-log.md) records each change with the length of the note, not its text.
+
+Do not put passwords into notes: they are stored unencrypted in the panel's database and go along when you [move to a new server](Moving-to-a-new-server.md). Deleting a site deletes its notes; a copy or staging site starts without them.
+
+In the site list, a note icon beside the name shows that a site has notes you may read. Hovering it shows the first line of each.
+
+![The internal and the agency note of a site](images/site-notes.png)
 
 ## Disable a site
 
