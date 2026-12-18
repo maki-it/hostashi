@@ -134,7 +134,7 @@ Options **A, A, A** (restic source decided by Kim, 2026-11-19: the distribution'
 
 ## Addendum 2: restore files and databases of one backup together (2026-12-18)
 
-**Status:** Proposed. Kim wants to restore the database and the files of one backup at the same time (Kim, 2026-12-18).
+**Status:** Accepted (Kim, 2026-12-18, after the screenshots). Kim wants to restore the database and the files of one backup at the same time (Kim, 2026-12-18).
 
 **Context**
 
