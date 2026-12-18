@@ -145,7 +145,7 @@ describe("Sites", () => {
     screen
       .getAllByRole("row")
       .slice(1)
-      .map((r) => within(r).getAllByRole("cell")[0]!.querySelector("a")?.textContent);
+      .map((r) => r.querySelector("a")?.textContent);
 
   it("shows users the backup state of their sites from the summary", async () => {
     const at = new Date(Date.now() - 2 * 3600_000).toISOString();
@@ -1570,5 +1570,95 @@ describe("SitePage", () => {
     expect(await box.findByText(/Page: Summer break \(default\) · Allowed: none/)).toBeInTheDocument();
     await user.click(box.getByRole("switch", { name: "Maintenance mode" }));
     await waitFor(() => expect(calls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([{ enabled: true, page: "p1", allowIps: [] }]));
+  });
+});
+
+describe("Sites bulk actions (ADR-0100)", () => {
+  const select = async (user: ReturnType<typeof userEvent.setup>, ...names: string[]) => {
+    for (const n of names) await user.click(await screen.findByRole("checkbox", { name: "Select " + n }));
+  };
+
+  it("purges the page cache of the PHP sites and skips the others", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [blog, shop] } }, "POST /api/v1/sites/blog/page-cache/purge": { status: 204 } });
+    render(<ListHarness />);
+    await select(user, "blog", "shop");
+    const bar = screen.getByRole("region", { name: "Selected sites" });
+    expect(bar).toHaveTextContent("2 selected");
+    await user.click(within(bar).getByRole("button", { name: "Purge page cache (1/2)" }));
+    const panel = screen.getByRole("region", { name: "Purge page cache" });
+    expect(await within(panel).findByText("1 done, 1 skipped, 0 failed, 0 not started")).toBeInTheDocument();
+    expect(within(panel).getByText("the site has no PHP")).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "POST").map((c) => c.path)).toEqual(["/api/v1/sites/blog/page-cache/purge"]);
+    await user.click(within(panel).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("region", { name: "Selected sites" })).not.toBeInTheDocument();
+  });
+
+  it("backs up sites one after another and keeps a failed one selected", async () => {
+    const user = userEvent.setup();
+    const wiki = { ...blog, name: "wiki", domains: ["wiki.example.org"] };
+    const calls = mockFetch({
+      ...php,
+      "GET /api/v1/sites": { body: { sites: [blog, wiki] } },
+      "POST /api/v1/sites/blog/backups/run": { status: 202, body: { id: "r1", site: "blog", state: "done", created: "", items: [] } },
+      "POST /api/v1/sites/wiki/backups/run": { status: 202, body: { id: "r2", site: "wiki", state: "failed", created: "", items: [], error: "repository locked" } },
+    });
+    render(<ListHarness />);
+    await user.click(await screen.findByRole("checkbox", { name: "Select all sites shown" }));
+    await user.click(within(screen.getByRole("region", { name: "Selected sites" })).getByRole("button", { name: "Back up now" }));
+    const panel = screen.getByRole("region", { name: "Back up now" });
+    expect(within(panel).getByText(/one after another/)).toBeInTheDocument();
+    expect(await within(panel).findByText("1 done, 0 skipped, 1 failed, 0 not started")).toBeInTheDocument();
+    expect(within(panel).getByText("repository locked")).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "POST").map((c) => c.path)).toEqual(["/api/v1/sites/blog/backups/run", "/api/v1/sites/wiki/backups/run"]);
+    await user.click(within(panel).getByRole("button", { name: "Close" }));
+    expect(screen.getByRole("checkbox", { name: "Select wiki" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Select blog" })).not.toBeChecked();
+  });
+
+  it("changes the PHP version of the PHP sites to the chosen one", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [blog, shop] } }, "PUT /api/v1/sites/blog/php": { body: blog } });
+    render(<ListHarness />);
+    await select(user, "blog", "shop");
+    await user.click(screen.getByRole("button", { name: "Change PHP version (1/2)" }));
+    const chooser = screen.getByRole("region", { name: "Change PHP version" });
+    await user.selectOptions(within(chooser).getByRole("combobox", { name: "PHP version" }), "8.2");
+    await user.click(within(chooser).getByRole("button", { name: "Apply to 1 of 2" }));
+    const panel = screen.getByRole("region", { name: "Change PHP version to 8.2" });
+    expect(await within(panel).findByText("1 done, 1 skipped, 0 failed, 0 not started")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "PUT")).toEqual({ method: "PUT", path: "/api/v1/sites/blog/php", body: { php: "8.2" } });
+  });
+
+  it("disables sites only after the count is typed", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch({
+      ...php,
+      "GET /api/v1/sites": { body: { sites: [blog, shop] } },
+      "PUT /api/v1/sites/blog/disabled": { body: blog },
+      "PUT /api/v1/sites/shop/disabled": { body: shop },
+    });
+    render(<ListHarness />);
+    await select(user, "blog", "shop");
+    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("menuitem", { name: "Disable sites" }));
+    const panel = screen.getByRole("region", { name: "Disable sites" });
+    expect(within(panel).getByText("2 sites", { selector: "code.ui-confirm-phrase" })).toBeInTheDocument();
+    const go = within(panel).getByRole("button", { name: "Disable 2 sites" });
+    expect(go).toBeDisabled();
+    await user.type(within(panel).getByRole("textbox"), "2 sites");
+    await user.click(go);
+    expect(await within(panel).findByText("2 done, 0 skipped, 0 failed, 0 not started")).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([{ disabled: true }, { disabled: true }]);
+  });
+
+  it("offers a user only what a user may do", async () => {
+    const user = userEvent.setup();
+    mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [blog] } }, "GET /api/v1/overview/sites": { body: { sites: [] } } });
+    render(<ListHarness role="user" />);
+    await select(user, "blog");
+    await user.click(screen.getByRole("button", { name: "More" }));
+    const names = screen.getAllByRole("menuitem").map((m) => m.textContent);
+    expect(names).toEqual(["Flush object cache", "Turn maintenance on", "Start virus scan"]);
   });
 });

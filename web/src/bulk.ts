@@ -17,6 +17,14 @@ export type BulkResult = { key: string; label: string; state: BulkState; message
 /** An item to run: skip is the reason it is left out, if it is. */
 export type BulkItem<T> = { key: string; label: string; row: T; skip?: string };
 
+/** BulkSkip, thrown by the run of an item, marks the item skipped with its message instead of failed: for example a site whose page cache is off. */
+export class BulkSkip extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BulkSkip";
+  }
+}
+
 /** Requests at the same time, unless the action says otherwise (ADR-0100 point 3). */
 export const bulkConcurrency = 4;
 
@@ -39,7 +47,7 @@ export function bulkCounts(results: readonly BulkResult[]): Record<BulkState, nu
  * runBulk runs run for every item that is not skipped, at most concurrency
  * at a time, in the order given. onChange gets the whole list after every
  * change. A run that throws marks its item failed with errorText of the
- * error; the others go on. stopped is asked before each item starts: once
+ * error, or skipped for a BulkSkip; the others go on. stopped is asked before each item starts: once
  * it says yes, the items still waiting stay waiting.
  */
 export async function runBulk<T>(
@@ -73,7 +81,8 @@ export async function runBulk<T>(
         await withBulk(opts.id, () => run(items[i]!.row));
         set(i, { state: "done" });
       } catch (err) {
-        set(i, { state: "failed", message: opts.errorText(err) });
+        if (err instanceof BulkSkip) set(i, { state: "skipped", message: err.message });
+        else set(i, { state: "failed", message: opts.errorText(err) });
       }
     }
   };

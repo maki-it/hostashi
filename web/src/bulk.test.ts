@@ -2,7 +2,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { request, withBulk } from "./api";
-import { bulkCounts, newBulkId, runBulk, type BulkItem, type BulkResult } from "./bulk";
+import { BulkSkip, bulkCounts, newBulkId, runBulk, type BulkItem, type BulkResult } from "./bulk";
 
 const items = (n: number, skip: Record<number, string> = {}): BulkItem<number>[] =>
   Array.from({ length: n }, (_, i) => ({ key: "k" + i, label: "item " + i, row: i, ...(skip[i] !== undefined && { skip: skip[i] }) }));
@@ -75,6 +75,17 @@ describe("runBulk", () => {
       ["k2", "failed", "page cache is off"],
       ["k3", "done", undefined],
     ]);
+  });
+
+  it("marks an item skipped when its run says so", async () => {
+    const results = await runBulk(
+      items(1),
+      async () => {
+        throw new BulkSkip("page cache is off");
+      },
+      opts(),
+    );
+    expect(results[0]).toMatchObject({ state: "skipped", message: "page cache is off" });
   });
 
   it("leaves the waiting items once stopped", async () => {

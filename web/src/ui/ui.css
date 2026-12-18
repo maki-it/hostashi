@@ -2418,6 +2418,12 @@ html:has(.ui-files) {
   position: absolute;
   inset: 0;
 }
+/* The select box of a bulk action (ADR-0100) stays clickable above the
+   link that covers the row. */
+.ui-table tr:has(.ui-row-link) td:has(> .ui-check-cell) {
+  position: relative;
+  z-index: 1;
+}
 .ui-row-tight {
   gap: var(--space-1);
 }
@@ -3400,6 +3406,20 @@ html:has(.ui-files) {
   background: var(--sunken);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+}
+/* The select boxes of a bulk action are a little smaller. While nothing
+   is selected they show only on the row under the pointer or with keyboard
+   focus, so the list stays calm (Kim, 2026-12-18); once a row is selected
+   all of them show. Without a pointer that hovers they always show. */
+.ui-check-cell.ui-bulk-select input {
+  width: 16px;
+  height: 16px;
+  transition: opacity 0.12s;
+}
+@media (hover: hover) {
+  .ui-table:not(:has(.ui-bulk-select input:checked)) tr:not(:hover) .ui-bulk-select input:not(:focus-visible) {
+    opacity: 0;
+  }
 }
 .ui-bulk {
   padding: var(--space-4);

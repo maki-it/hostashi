@@ -34,6 +34,14 @@ const siteAction = async (page, item) => {
   await page.getByRole("menuitem", { name: item }).click();
 };
 
+// pickSites selects four sites of the list for the bulk action shots.
+const pickSites = async (page) => {
+  for (const n of ["blog", "Müller Online-Shop", "docs", "news"]) {
+    console.log("pick", n);
+    await page.getByRole("checkbox", { name: new RegExp(`^(Select ${n}|${n} auswählen)$`) }).check({ timeout: 5000 });
+  }
+};
+
 // An agency with its own parked domains (ADR-0088 addendum 1).
 const agencyMe = { username: "studio", role: "agency", secondFactor: true, secondFactorRequired: true, clientIp: "203.0.113.24", siteQuota: { held: 2, max: 5 } };
 const agencyParked = [
@@ -204,6 +212,53 @@ const shots = [
     },
   },
   { name: "sites", hash: "#/sites", ready: "table" },
+  // Bulk actions in the list of sites (ADR-0100).
+  { name: "sites-bulk-hover", hash: "#/sites", ready: "table", act: async (page) => page.getByRole("link", { name: "docs", exact: true }).hover() },
+  {
+    name: "sites-bulk-bar",
+    hash: "#/sites",
+    ready: "table",
+    act: async (page) => {
+      await pickSites(page);
+      await page.getByRole("button", { name: /^(More|Mehr)$/ }).click();
+    },
+  },
+  {
+    name: "sites-bulk-result",
+    hash: "#/sites",
+    ready: "table",
+    full: true,
+    act: async (page) => {
+      await page.route("**/api/v1/sites/*/page-cache/purge", (route) =>
+        route.request().url().includes("/news/")
+          ? route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ error: { code: "invalid_argument", message: "the page cache of this site is off" } }) })
+          : route.fulfill({ status: 204 }),
+      );
+      await pickSites(page);
+      await page.getByRole("button", { name: /^(Purge page cache|Seiten-Cache leeren)/ }).click();
+      await page.waitForSelector("text=/not started|nicht gestartet/");
+    },
+  },
+  {
+    name: "sites-bulk-php",
+    hash: "#/sites",
+    ready: "table",
+    act: async (page) => {
+      await pickSites(page);
+      await page.getByRole("button", { name: /^(Change PHP version|PHP-Version ändern)/ }).click();
+    },
+  },
+  {
+    name: "sites-bulk-disable",
+    hash: "#/sites",
+    ready: "table",
+    full: true,
+    act: async (page) => {
+      await pickSites(page);
+      await page.getByRole("button", { name: /^(More|Mehr)$/ }).click();
+      await page.getByRole("menuitem", { name: /^(Disable sites|Sites deaktivieren)/ }).click();
+    },
+  },
   {
     name: "dashboard-io",
     hash: "#/",
@@ -1139,7 +1194,7 @@ try {
       console.log("wrote images/" + s.name + ".png");
     } catch (e) {
       failed = true;
-      console.error(s.name + ": " + String(e).split("\n")[0]);
+      console.error(s.name + ": " + String(e).split("\n").slice(0, 25).join("\n"));
     }
     if (errors.length) {
       failed = true;

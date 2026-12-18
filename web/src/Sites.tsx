@@ -52,7 +52,8 @@ import { newProgramApp, ProgramFields, programFieldsProblem, programRequest, typ
 import { newProxy, ProxyFields } from "./SiteProxy";
 import { newestLine } from "./node";
 import { newRedirect, RedirectFields } from "./SiteRedirect";
-import { Badge, Button, Card, Field, Notice, PageHead, Table, type Column, type Sort } from "./ui";
+import { Badge, Button, Card, Field, Notice, PageHead, selectColumn, Table, useSelection, type Column, type Sort } from "./ui";
+import { SiteBulk } from "./SiteBulk";
 
 type QueryProps = {
   /** The address query: q (text filter), state, sort, dir, new. */
@@ -381,6 +382,7 @@ export function Sites({ query, onQuery, role = "user", maxSites = 0 }: QueryProp
   const crons = usePerSite(activeWith(sites, "cron"), loadCronFailing);
   const backups = useBackupStatus(role === "admin");
   const columns = useMemo(() => siteColumns({ marks, disks, crons, backups }), [marks, disks, crons, backups, lang]);
+  const sel = useSelection((sites ?? []).map((s) => s.name));
   const set = (key: string, value: string) => {
     const next = new URLSearchParams(query);
     if (value) next.set(key, value);
@@ -428,6 +430,8 @@ export function Sites({ query, onQuery, role = "user", maxSites = 0 }: QueryProp
   const sortKey = query.get("sort");
   const sort: Sort | undefined = sortKey ? { key: sortKey, dir: query.get("dir") === "desc" ? "desc" : "asc" } : undefined;
   const shown = (sites ?? []).filter((s) => matches(s, q, state, marks[s.name], disks[s.name], crons[s.name] ?? 0, backups));
+  const picked = (sites ?? []).filter((s) => sel.has(s.name));
+  const withSelect = [selectColumn(sel, shown, (s) => s.name, { all: t("sites.bulk.selectAll"), one: (s) => t("sites.bulk.selectOne", { name: siteLabel(s) }) }), ...columns];
 
   return (
     <>
@@ -452,6 +456,16 @@ export function Sites({ query, onQuery, role = "user", maxSites = 0 }: QueryProp
         }
       />
       {error && <Notice tone="err" title={error} />}
+      {sites && (
+        <SiteBulk
+          picked={picked}
+          role={role}
+          php={php}
+          onClear={sel.clear}
+          onFinished={() => void load()}
+          onClose={(failed) => (failed.length > 0 ? sel.set(failed) : sel.clear())}
+        />
+      )}
       {!sites ? (
         !error && <p aria-busy="true">{t("common.status.loading")}</p>
       ) : (
@@ -475,7 +489,7 @@ export function Sites({ query, onQuery, role = "user", maxSites = 0 }: QueryProp
           </div>
           <Table
             label={t("sites.list.title")}
-            columns={columns}
+            columns={withSelect}
             rows={shown}
             rowKey={(s) => s.name}
             sort={sort}

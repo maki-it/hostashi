@@ -59,7 +59,7 @@ export function selectColumn<T>(sel: Selection, shown: readonly T[], rowKey: (ro
     header: names.all,
     srHeader: true,
     headerCell: (
-      <label className="ui-check-cell">
+      <label className="ui-check-cell ui-bulk-select">
         <input
           type="checkbox"
           className="ui-check"
@@ -74,7 +74,7 @@ export function selectColumn<T>(sel: Selection, shown: readonly T[], rowKey: (ro
       </label>
     ),
     cell: (row) => (
-      <label className="ui-check-cell">
+      <label className="ui-check-cell ui-bulk-select">
         <input type="checkbox" className="ui-check" aria-label={names.one(row)} checked={sel.has(rowKey(row))} onChange={() => sel.toggle(rowKey(row))} />
       </label>
     ),
