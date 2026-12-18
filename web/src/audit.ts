@@ -124,3 +124,107 @@ export function actionGroupLabel(prefix: string): string {
 
 /** auditMessage explains an error of the audit routes in the current language; invalid_query keeps the server's words. */
 export const auditMessage = (err: unknown): string => areaErrorText("audit.errors", err);
+
+/**
+ * actionLabel names an action in words, such as "Site created" for
+ * site.create. An action the catalog does not know yet keeps its code.
+ */
+export function actionLabel(action: string): string {
+  for (const lang of [i18n.language, "en"]) {
+    const names = i18n.getResource(lang, "translation", "audit.actions") as Record<string, string> | undefined;
+    const name = names?.[action];
+    if (name) return name;
+  }
+  return action;
+}
+
+/** failed tells whether an entry records something that was refused or went wrong. */
+export function failed(e: Pick<AuditEntry, "action" | "detail">): boolean {
+  if (e.action.endsWith(".failed") || ["token.denied", "token.rejected", "token.device.deny"].includes(e.action)) return true;
+  return e.detail.result === "error";
+}
+
+/** How an entry was made, beside its account: with an API token or by an AI assistant. */
+export type Origin = { kind: "token"; token: string } | { kind: "mcp"; token: string; tool: string } | null;
+
+const text = (v: unknown): string => (typeof v === "string" ? v : "");
+
+/** origin reads the token or assistant from the details (via, apiToken, tool). */
+export function origin(detail: Record<string, unknown>): Origin {
+  const token = text(detail.apiToken);
+  if (detail.via === "mcp") return { kind: "mcp", token, tool: text(detail.tool) };
+  if (detail.via === "token") return { kind: "token", token };
+  return null;
+}
+
+/**
+ * Who made an entry without an account: a Git webhook or a schedule
+ * (detail.source), a client that was not signed in (an address, as for a
+ * failed login), or the panel itself.
+ */
+export type Machine = "webhook" | "schedule" | "anonymous" | "system";
+
+export function machine(e: Pick<AuditEntry, "detail" | "ip">): Machine {
+  if (e.detail.source === "webhook") return "webhook";
+  if (e.detail.source === "schedule") return "schedule";
+  return e.ip ? "anonymous" : "system";
+}
+
+/**
+ * detailRows are the details the Details column still has to show: the
+ * address, the token, the bulk run and the source have places of their own, and a value
+ * that the changes already show is not repeated.
+ */
+export function detailRows(e: Pick<AuditEntry, "actor" | "detail" | "diff">): [string, string][] {
+  const shown = new Set(["ip", "via", "apiToken", "apiTokenId", "bulk", ...Object.keys(e.diff ?? {})]);
+  if (e.detail.via === "mcp") shown.add("tool");
+  if (!e.actor && (e.detail.source === "webhook" || e.detail.source === "schedule")) shown.add("source");
+  return detailPairs(e.detail).filter(([k]) => !shown.has(k));
+}
+
+/** dayOf is the local day of an instant, as YYYY-MM-DD. */
+export function dayOf(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** A row of the page: an entry, or several equal ones in a row, newest first. */
+export type AuditRun = { entries: AuditEntry[] };
+export type AuditDay = { day: string; runs: AuditRun[] };
+
+// same tells whether two entries differ only in time and number: the
+// same account did the same thing to the same target from the same
+// address, with the same details and no changes.
+const same = (a: AuditEntry, b: AuditEntry) =>
+  a.action === b.action &&
+  a.actor === b.actor &&
+  a.userId === b.userId &&
+  a.target === b.target &&
+  a.ip === b.ip &&
+  Object.keys(a.diff ?? {}).length === 0 &&
+  Object.keys(b.diff ?? {}).length === 0 &&
+  JSON.stringify(detailPairs(a.detail)) === JSON.stringify(detailPairs(b.detail));
+
+/**
+ * auditDays groups the entries by local day and folds equal entries that
+ * follow each other into one run, such as twelve downloads of one file.
+ * The order stays: newest first.
+ */
+export function auditDays(entries: readonly AuditEntry[]): AuditDay[] {
+  const days: AuditDay[] = [];
+  for (const e of entries) {
+    const day = dayOf(e.at);
+    let d = days.at(-1);
+    if (!d || d.day !== day) {
+      d = { day, runs: [] };
+      days.push(d);
+    }
+    const run = d.runs.at(-1);
+    const last = run?.entries.at(-1);
+    if (run && last && same(last, e)) run.entries.push(e);
+    else d.runs.push({ entries: [e] });
+  }
+  return days;
+}

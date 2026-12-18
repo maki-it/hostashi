@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { listProfiles, type Profile } from "./profiles";
-import { ArrowLeft, CheckSquare, LockSimple, LockSimpleOpen, Plus, X } from "@phosphor-icons/react";
+import { ArrowLeft, CheckSquare, LockSimple, LockSimpleOpen, Note, Plus, X } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import i18n from "./i18n";
@@ -253,6 +253,19 @@ type ListData = { marks: Record<string, SiteMarks>; disks: Record<string, Disk>;
 
 // siteColumns are the columns of the list. Disk and backup come in after
 // the list; the backup column waits for the backup state.
+// NoteMark shows that a site has notes (ADR-0099), with the start of each
+// in the tooltip; the Overview tab of the site shows them in full.
+function NoteMark({ notes }: { notes: NonNullable<SiteMarks["notes"]> }) {
+  const t = i18n.t;
+  const lines = (["internal", "agency"] as const).filter((k) => notes[k]).map((k) => `${t(k === "internal" ? "sites.notes.internal" : "sites.notes.agency")}: ${notes[k]}`);
+  const tip = lines.join("\n");
+  return (
+    <span className="ui-note-mark" title={tip} aria-label={`${t("sites.notes.listTip")}: ${lines.join("; ")}`} role="img">
+      <Note size={16} aria-hidden="true" />
+    </span>
+  );
+}
+
 function siteColumns({ marks, disks, crons, backups }: ListData): Column<Site>[] {
   const t = i18n.t;
   const cols: Column<Site>[] = [
@@ -270,6 +283,7 @@ function siteColumns({ marks, disks, crons, backups }: ListData): Column<Site>[]
               </a>
               {stateBadge(s)}
               {m?.cloneOf && <Badge tone={m.staging ? "warn" : "off"}>{t(m.staging ? "sites.list.stagingOf" : "sites.list.copyOf", { source: m.cloneOf })}</Badge>}
+              {m?.notes && <NoteMark notes={m.notes} />}
             </span>
             <span>
               {s.title && (

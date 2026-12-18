@@ -49,6 +49,7 @@ var InstanceTables = map[string]InstanceTable{
 	"site_app_env":            {Move: true, Why: "app environment, sealed values are sealed again"},
 	"site_git":                {Move: true, Why: "Git deploy settings, sealed values are sealed again"},
 	"site_headers":            {Move: true, Why: "security headers"},
+	"site_notes":              {Move: true, Why: "internal and agency notes (ADR-0099)"},
 	"site_limits":             {Move: true, Why: "resource limits"},
 	"site_mail":               {Move: true, Why: "email switch, sender and limits"},
 	"site_mail_dkim":          {Move: true, Why: "DKIM keys stay those of the DNS records, sealed again"},

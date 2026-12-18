@@ -14,6 +14,8 @@ import type { Clone } from "./clones";
 import { siteCertBase } from "./certs";
 import { CronSettings } from "./Cron";
 import { SiteBackupCard } from "./SiteBackupCard";
+import { SiteNotes } from "./SiteNotes";
+import { noteKinds, type NoteKind } from "./notes";
 import { cardId, CloseButton, QuickActions, SiteActions, siteUrl, StatusTiles, type OverviewCard } from "./SiteStatus";
 import { cronFailing, listCron } from "./cron";
 import { getSiteScan } from "./scan";
@@ -209,6 +211,7 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
           staff={siteStaff}
           canPark={siteStaff}
           admin={role === "admin"}
+          notes={noteKinds(role)}
           clone={clone ?? null}
           onCloneChange={reloadClone}
           move={move ?? null}
@@ -368,6 +371,7 @@ function Overview({
   staff,
   canPark,
   admin,
+  notes,
   clone,
   onCloneChange,
   move,
@@ -380,6 +384,8 @@ function Overview({
   /** Parking domains on delete: admins, managers and agencies, whose parked domains are their own (ADR-0088 addendum 1). */
   canPark: boolean;
   admin: boolean;
+  /** The notes the role reads and writes (ADR-0099). */
+  notes: NoteKind[];
   clone: Clone | null;
   onCloneChange: () => void;
   move: Move | null;
@@ -510,6 +516,7 @@ function Overview({
           </Card>
         )}
       </div>
+      {site.state !== "deleting" && <SiteNotes site={site} kinds={notes} />}
       {clone && <CloneStatusCard site={site} clone={clone} staff={staff} onRefresh={onCloneChange} />}
       {/* Disabling and deleting are for administrators, managers (ADR-0035) and agencies (ADR-0088). */}
       {site.state === "active" && staff && (

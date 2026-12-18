@@ -834,6 +834,24 @@
     "failed": "The move failed. The site runs on {{pool}} as before.",
     "canceled": "The move was canceled. The site runs on {{pool}} as before."
   },
+  "notes": {
+    "internal": "Internal note",
+    "agency": "Agency note",
+    "internalWho": "Admins and managers",
+    "agencyWho": "Also the site's agency",
+    "empty": "No note yet.",
+    "changedBy": "Last changed by {{user}}",
+    "changed": "Last changed",
+    "label": "Note",
+    "hint": "Plain text, links and email addresses become clickable. {{length}} of {{max}} characters. No passwords: notes are stored unencrypted.",
+    "tooLong": "The note has more than {{max}} characters.",
+    "save": "Save note",
+    "edit": "Edit note",
+    "add": "Add note",
+    "saved": "The note is saved.",
+    "removed": "The note is removed.",
+    "listTip": "Notes"
+  },
   "bulk": {
     "bar": "Selected sites",
     "more": "More",

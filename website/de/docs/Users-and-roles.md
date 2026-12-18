@@ -3,7 +3,7 @@ tags:
   - Benutzer
   - Sicherheit
   - Panel-Admin
-source_hash: 05f44fb10722
+source_hash: b19e1f366779
 ---
 
 # Benutzer und Rollen
@@ -45,7 +45,8 @@ Die Rolle `agency` ist für jemanden, der Sites für eigene Kunden baut und betr
 - Domains hinzufügen und entfernen, `www` einrichten und Zertifikate anfordern (HTTP-01),
 - den Web-Typ ändern, Git-Deploys einrichten, den Virenscanner verwalten und Cache-Größen setzen,
 - die Site deaktivieren, klonen oder löschen und ihr SFTP/SSH-Konto entfernen,
-- Backups der Site aus- und wieder einschalten.
+- Backups der Site aus- und wieder einschalten,
+- die Agentur-Notiz der Site lesen und schreiben, aber nicht die interne Notiz ([Notizen](Sites.md#notes)).
 
 Sie darf keine Limits ändern, PHP keine Programme starten lassen, nicht den PHP-Modus wählen, nicht auf private Adressen weiterleiten, kein DNS-01 nutzen, keine eigenen nginx-Direktiven hinzufügen und keine Site in einen anderen Storage-Pool verschieben. Sie sieht keine Servereinstellungen und keine Benutzer. Sie parkt die Domains ihrer Sites und sieht nur ihre eigenen geparkten Domains ([Geparkte Domains](Parked-domains.md)).
 

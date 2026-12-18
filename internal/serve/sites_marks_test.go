@@ -5,6 +5,7 @@ package serve
 import (
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"testing"
 	"time"
 
@@ -52,7 +53,7 @@ func TestSiteListMarks(t *testing.T) {
 	}
 
 	want := map[string]siteMarksJSON{"blog": {OpenFindings: 1}, "stage": {CloneOf: "blog", Staging: true}}
-	if len(got.Marks) != len(want) || got.Marks["blog"] != want["blog"] || got.Marks["stage"] != want["stage"] {
+	if !reflect.DeepEqual(got.Marks, want) {
 		t.Fatalf("marks: %+v", got.Marks)
 	}
 }

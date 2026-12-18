@@ -339,7 +339,13 @@ export function poolNote(p: Pool | undefined): string {
 const sitePath = (name: string) => "/sites/" + encodeURIComponent(name);
 
 /** SiteMarks are shown beside a site in the list. */
-export type SiteMarks = { openFindings: number; cloneOf: string; staging: boolean };
+export type SiteMarks = {
+  openFindings: number;
+  cloneOf: string;
+  staging: boolean;
+  /** The start of the first line of each note the account may read (ADR-0099). */
+  notes?: Partial<Record<"internal" | "agency", string>>;
+};
 /** listSitesMarked returns the sites with their marks, by site name; older answers lack them. */
 export const listSitesMarked = async () => {
   const r = await request<{ sites: Site[]; marks?: Record<string, SiteMarks> }>("GET", "/sites");
