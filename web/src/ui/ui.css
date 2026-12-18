@@ -3643,3 +3643,10 @@ html:has(.ui-files) {
 .ui-bulk-list li > :first-child {
   flex: 1 1 12rem;
 }
+/* The bulk bar of a list inside a card: no room while nothing is selected. */
+.ui-bulk-slot {
+  padding-bottom: 0;
+}
+.ui-bulk-slot:empty {
+  display: none;
+}

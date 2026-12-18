@@ -192,18 +192,6 @@ export function BlockedAddressesCard({ query, onQuery, refresh = 0 }: Props) {
             </div>
           </Notice>
         )}
-        <ListBulk
-          label={t("server.blocked.bulk.bar")}
-          picked={(st?.addresses ?? []).filter((b) => mode.sel.has(b.address))}
-          rowKey={(b) => b.address}
-          rowLabel={(b) => b.address}
-          actions={[{ id: "unblock", label: t("server.blocked.bulk.unblock"), primary: true, run: (b) => unban(b.address), note: <p className="ui-hint ui-flush">{t("server.blocked.bulk.unblockNote")}</p> }]}
-          errorText={fail2banMessage}
-          auditLink
-          onClear={mode.sel.clear}
-          onClose={mode.end}
-          onFinished={() => setReload((n) => n + 1)}
-        />
         {done && <Notice tone="ok" title={done} />}
         {error && <Notice tone="err" title={error} />}
         {st === null && !error && <p aria-busy="true">{t("common.status.loading")}</p>}
@@ -216,6 +204,21 @@ export function BlockedAddressesCard({ query, onQuery, refresh = 0 }: Props) {
       </div>
       {st && (
         <>
+          {/* Right above the table, as in the other lists. */}
+          <div className="ui-card-body ui-bulk-slot ui-stack">
+            <ListBulk
+              label={t("server.blocked.bulk.bar")}
+              picked={st.addresses.filter((b) => mode.sel.has(b.address))}
+              rowKey={(b) => b.address}
+              rowLabel={(b) => b.address}
+              actions={[{ id: "unblock", label: t("server.blocked.bulk.unblock"), primary: true, run: (b) => unban(b.address), note: <p className="ui-hint ui-flush">{t("server.blocked.bulk.unblockNote")}</p> }]}
+              errorText={fail2banMessage}
+              auditLink
+              onClear={mode.sel.clear}
+              onClose={mode.end}
+              onFinished={() => setReload((n) => n + 1)}
+            />
+          </div>
           <div className="ui-filters">
             <select
               className="ui-select"
