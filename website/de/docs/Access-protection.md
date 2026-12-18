@@ -2,7 +2,7 @@
 tags:
   - Sicherheit
   - Sites
-source_hash: 6323be6e098e
+source_hash: b36cbdb0bf93
 ---
 
 # Zugriffsschutz
@@ -49,6 +49,8 @@ Jede geschützte Anfrage kostet nginx ein paar Millisekunden für die Passwortpr
 - **Entfernen** (Mülleimer-Icon): fragt noch einmal nach und entfernt dann den Benutzer. Der letzte Benutzer bleibt, solange das Passwort an ist; schalte das Passwort vorher aus.
 
 Eine Site hat höchstens 50 Benutzer. Das Panel speichert von jedem Passwort nur einen Hash; niemand kann ein Passwort zurücklesen.
+
+Mehrere Benutzer lassen sich auf einmal entfernen: siehe [Massenaktionen](Bulk-actions.md).
 
 ## Was immer offen bleibt {#what-always-stays-open}
 

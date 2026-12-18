@@ -49,6 +49,8 @@ Each protected request costs nginx a few milliseconds to check the password. On 
 
 A site has at most 50 users. The panel stores only a hash of each password; nobody can read a password back.
 
+Several users can be removed at once: see [Bulk actions](Bulk-actions.md).
+
 ## What always stays open
 
 Let's Encrypt still reaches `/.well-known/acme-challenge/`, so certificates keep renewing. The panel's health check of the site also stays open.

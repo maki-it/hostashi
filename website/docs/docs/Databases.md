@@ -40,6 +40,8 @@ The top bar in Adminer shows when the session ends. **+30 min** opens the panel 
 
 On the database's page, **Delete database** removes it together with its users. This cannot be undone. Databases of a site are also deleted when the site is deleted.
 
+Several databases can be deleted at once from the list: see [Bulk actions](Bulk-actions.md).
+
 ## External database servers
 
 **For:** admins. Under **Hosting → Databases → Database servers**, add a MariaDB, MySQL (8.0 or newer) or PostgreSQL server that the panel creates databases on:

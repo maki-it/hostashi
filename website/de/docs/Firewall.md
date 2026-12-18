@@ -2,7 +2,7 @@
 tags:
   - Sicherheit
   - Server-Admin
-source_hash: 00a9658d6598
+source_hash: cb5e96cfaf27
 ---
 
 # Firewall
@@ -64,6 +64,8 @@ Füg unter **Nie sperren** unter der Liste die Adressen und Bereiche hinzu, die 
 Füg nur Adressen hinzu, denen du vertraust: Von dort lassen sich Passwörter unbegrenzt ausprobieren. Bereiche breiter als `/16` (IPv4) oder `/32` (IPv6) werden abgelehnt, und das Formular warnt bei allem, was breiter als `/24` oder `/48` ist. Loopback wird ohnehin nie gesperrt. Die eigenen Adressen des Servers brauchen ebenfalls keinen Eintrag.
 
 ![Die Nie-sperren-Liste auf der Seite „Firewall“](images/firewall-never-block.png)
+
+Mehrere Adressen lassen sich auf einmal entsperren: siehe [Massenaktionen](Bulk-actions.md).
 
 ## Ohne die Hostashi-Firewall {#without-the-hostashi-firewall}
 

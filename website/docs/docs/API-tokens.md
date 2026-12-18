@@ -77,6 +77,8 @@ Every new token, rotation and revocation is written to the [audit log](Audit-log
 
 There can be up to 100 working tokens per account.
 
+Several tokens can be revoked at once from the list: see [Bulk actions](Bulk-actions.md).
+
 ## Limit where tokens are accepted from
 
 Admins can allow tokens only from known addresses, for example the office, the VPN and the CI runners. Open **Firewall**, go to the card **API tokens** and enter one IP address or CIDR range per line. An empty list accepts tokens from anywhere.

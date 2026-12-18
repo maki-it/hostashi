@@ -1,7 +1,7 @@
 ---
 tags:
   - Domains
-source_hash: 26614fb1b2c8
+source_hash: b4844f7e6055
 ---
 
 # Geparkte Domains
@@ -33,6 +33,8 @@ Eine Agentur wählt aus den Parkseiten des Servers, kann aber keine eigenen hinz
 2. Gib die Domain ein, wähle eine Parkseite und ob sie HTTPS bekommt.
 
 Die eingebaute Parkseite wird verwendet, wenn du keine eigene unter **Wartungsseiten** wählst.
+
+Um Seite oder Inhaber mehrerer Domains zu ändern, ihre Zertifikate zu erneuern oder sie auf einmal nicht mehr zu parken, siehe [Massenaktionen](Bulk-actions.md).
 
 ## Aus einer geparkten Domain eine Site machen {#make-a-site-of-a-parked-domain}
 

@@ -111,3 +111,5 @@ On the account's page, **Reset password and second factor** removes both, ends t
 **Disable** ends the account's sessions and stops its API tokens until you enable it again. **Delete** removes the account and its API tokens for good. The last enabled admin cannot be disabled or deleted, and nobody can change their own role.
 
 Every change to accounts is in the [audit log](Audit-log.md).
+
+Several accounts can be invited again, disabled, enabled or deleted at once from the list: see [Bulk actions](Bulk-actions.md).

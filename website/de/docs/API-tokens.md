@@ -3,7 +3,7 @@ tags:
   - API
   - Benutzer
   - Sicherheit
-source_hash: 5a827f2daded
+source_hash: 027786f0a83a
 ---
 
 # API-Tokens
@@ -77,6 +77,8 @@ Die Liste zeigt, wann und von welcher Adresse jedes Token zuletzt benutzt wurde,
 Jedes neue Token, jedes Rotieren und jeder Widerruf wird ins [Audit-Log](Audit-log.md) geschrieben, und du bekommst bei einem neuen oder rotierten Token eine E-Mail, wenn du [eine Adresse gesetzt hast](Email-notifications.md).
 
 Pro Konto gibt es bis zu 100 gültige Tokens.
+
+Mehrere Tokens lassen sich in der Liste auf einmal widerrufen: siehe [Massenaktionen](Bulk-actions.md).
 
 ## Einschränken, woher Tokens angenommen werden {#limit-where-tokens-are-accepted-from}
 

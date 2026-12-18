@@ -72,6 +72,8 @@ When a scan flags files it had not reported before, admins get an email (see [Em
 
 The **Health** page lists each site with open findings, and warns when the signatures are older than three days: then freshclam can no longer update them.
 
+Several files can be quarantined or marked as false positive at once: see [Bulk actions](Bulk-actions.md).
+
 ## Command line and API
 
 Everything on this page is in the API and the [command line](Command-line.md):

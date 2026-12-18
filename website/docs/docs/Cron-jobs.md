@@ -43,6 +43,8 @@ On the command line: `hostashi api cron list-job-runs SITE ID` lists the runs, a
 
 While a site is disabled, its cron jobs do not run.
 
+Several jobs can be paused, resumed or deleted at once: see [Bulk actions](Bulk-actions.md).
+
 ## Tips
 
 - Use the full path below the home or a path relative to it; the job starts in the home folder.

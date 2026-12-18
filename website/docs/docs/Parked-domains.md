@@ -33,6 +33,8 @@ An agency chooses from the server's parking pages but cannot add its own; the ad
 
 The built-in parking page is used unless you choose one of your own under **Maintenance pages**.
 
+To change the page or owner of several domains, renew their certificates or unpark them at once, see [Bulk actions](Bulk-actions.md).
+
 ## Make a site of a parked domain
 
 **For:** admins, managers and agencies.

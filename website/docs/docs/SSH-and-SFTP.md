@@ -61,6 +61,8 @@ It is the WP-CLI release that Hostashi installs WordPress with. The server gets 
 
 Delete it in the list. Sessions that are open keep running until they end. While a site is disabled, nobody can log in; the keys are kept.
 
+Several keys can be deleted at once: see [Bulk actions](Bulk-actions.md).
+
 ## Too many failed logins
 
 fail2ban blocks an address for a while after repeated failed SSH logins. Wait, or ask the server admin to unblock it.

@@ -29,6 +29,7 @@ nav = [
     { "Install and set up" = [
       { "Install" = "docs/Install.md" },
       { "First steps" = "docs/First-steps.md" },
+      { "Bulk actions" = "docs/Bulk-actions.md" },
     ] },
   ] },
   { "Sites" = [

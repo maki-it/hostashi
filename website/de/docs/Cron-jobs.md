@@ -2,7 +2,7 @@
 tags:
   - Sites
   - Automatisierung
-source_hash: 002ca541e0c1
+source_hash: 4ad18142726b
 ---
 
 # Cron-Jobs
@@ -43,6 +43,8 @@ Auf der Kommandozeile: `hostashi api cron list-job-runs SITE ID` listet die Läu
 - **Mehr → Löschen** entfernt ihn.
 
 Solange eine Site deaktiviert ist, laufen ihre Cron-Jobs nicht.
+
+Mehrere Jobs lassen sich auf einmal pausieren, fortsetzen oder löschen: siehe [Massenaktionen](Bulk-actions.md).
 
 ## Tipps {#tips}
 

@@ -1,7 +1,7 @@
 ---
 tags:
   - Datenbanken
-source_hash: be5863d564d9
+source_hash: f1943d40a9ae
 ---
 
 # Datenbanken
@@ -40,6 +40,8 @@ Die obere Leiste in Adminer zeigt, wann die Sitzung endet. **+30 min** öffnet d
 ## Datenbank löschen {#delete-a-database}
 
 Auf der Seite der Datenbank entfernt **Datenbank löschen** sie samt ihren Benutzern. Das lässt sich nicht rückgängig machen. Die Datenbanken einer Site werden auch gelöscht, wenn die Site gelöscht wird.
+
+Mehrere Datenbanken lassen sich in der Liste auf einmal löschen: siehe [Massenaktionen](Bulk-actions.md).
 
 ## Externe Datenbankserver {#external-database-servers}
 

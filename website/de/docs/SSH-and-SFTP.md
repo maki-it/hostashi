@@ -3,7 +3,7 @@ tags:
   - Dateien
   - SSH
   - Sicherheit
-source_hash: b91f0c56f6f0
+source_hash: 8b1280542956
 ---
 
 # SSH und SFTP
@@ -61,6 +61,8 @@ Es ist das WP-CLI-Release, mit dem Hostashi WordPress installiert. Der Server be
 ## Schlüssel entfernen {#remove-a-key}
 
 Lösch ihn in der Liste. Offene Sitzungen laufen weiter, bis sie enden. Solange eine Site deaktiviert ist, kann sich niemand anmelden; die Schlüssel bleiben erhalten.
+
+Mehrere Keys lassen sich auf einmal löschen: siehe [Massenaktionen](Bulk-actions.md).
 
 ## Zu viele fehlgeschlagene Anmeldungen {#too-many-failed-logins}
 

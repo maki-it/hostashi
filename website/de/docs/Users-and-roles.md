@@ -3,7 +3,7 @@ tags:
   - Benutzer
   - Sicherheit
   - Panel-Admin
-source_hash: b19e1f366779
+source_hash: 485179ee3505
 ---
 
 # Benutzer und Rollen
@@ -112,3 +112,5 @@ Auf der Seite des Kontos entfernt **Passwort und zweiten Faktor zurücksetzen** 
 **Deaktivieren** beendet die Sitzungen des Kontos und stoppt seine API-Tokens, bis du es wieder aktivierst. **Konto löschen** entfernt das Konto und seine API-Tokens endgültig. Der letzte aktive Admin lässt sich weder deaktivieren noch löschen, und niemand kann seine eigene Rolle ändern.
 
 Jede Änderung an Konten steht im [Audit-Log](Audit-log.md).
+
+Mehrere Konten lassen sich in der Liste auf einmal erneut einladen, deaktivieren, aktivieren oder löschen: siehe [Massenaktionen](Bulk-actions.md).

@@ -2,7 +2,7 @@
 tags:
   - Sicherheit
   - Dateien
-source_hash: cdfd0bd909af
+source_hash: f8c8c7df72e0
 ---
 
 # Virenscan
@@ -72,6 +72,8 @@ Eine auffällige Datei, die bei einem späteren Scan fehlt, wird als nicht mehr 
 Meldet ein Scan Dateien, die er vorher nicht gemeldet hatte, bekommen Admins eine E-Mail (siehe [E-Mail-Benachrichtigungen](Email-notifications.md)).
 
 Die Seite **Zustand** listet jede Site mit offenen Funden und warnt, wenn die Signaturen älter als drei Tage sind: Dann kann freshclam sie nicht mehr aktualisieren.
+
+Mehrere Dateien lassen sich auf einmal in Quarantäne verschieben oder als Fehlalarm markieren: siehe [Massenaktionen](Bulk-actions.md).
 
 ## Kommandozeile und API {#command-line-and-api}
 

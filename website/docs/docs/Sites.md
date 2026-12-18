@@ -62,6 +62,8 @@ The tabs are grouped in the bar at the top of the site.
 
 Tabs that do not apply to a site's type are not shown: PHP, WordPress and Cache only on sites with PHP, WordPress only when the web root is empty or holds WordPress.
 
+To act on several sites at once, such as backing up or purging the page cache of a whole selection, see [Bulk actions](Bulk-actions.md).
+
 ## Rename a site
 
 Open the site, choose **Actions → Rename…** in its header, set the **Display name** and choose **Save display name**. The panel then shows it in the site list and as the page title; **Remove display name** goes back to the name.

@@ -64,6 +64,8 @@ Add only addresses you trust: from them, passwords can be tried without limit. R
 
 ![The never-block list on the Firewall page](images/firewall-never-block.png)
 
+Several addresses can be unblocked at once: see [Bulk actions](Bulk-actions.md).
+
 ## Without the Hostashi firewall
 
 A server installed with `--no-firewall` has no Hostashi firewall; the page says so. Use this only behind a provider firewall. To add more ports at install time instead, use `--firewall-allow PORT/PROTO`.

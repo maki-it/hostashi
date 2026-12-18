@@ -1,7 +1,7 @@
 ---
 tags:
   - Sites
-source_hash: 41263a2b41ea
+source_hash: d599d0b67aa8
 ---
 
 # Sites
@@ -62,6 +62,8 @@ Die Tabs sind in der Leiste oben auf der Site gruppiert.
 | **Betrieb** › Nutzung, Dienste, Limits, Logs, Echte IP, nginx | [CPU, Arbeitsspeicher, Speicherplatz und Traffic](Site-usage.md), die Dienste der Site (Admins), [Limits](Limits.md), [Logs](Site-logs.md), die [echte Adresse der Besucher](Real-visitor-address.md), eigene nginx-Direktiven (Admins) |
 
 Tabs, die für den Typ einer Site nicht gelten, werden nicht angezeigt: PHP, WordPress und Cache nur bei Sites mit PHP, WordPress nur, wenn das Web-Root leer ist oder WordPress enthält.
+
+Um mehrere Sites auf einmal zu bearbeiten, etwa eine ganze Auswahl zu sichern oder ihren Seiten-Cache zu leeren, siehe [Massenaktionen](Bulk-actions.md).
 
 ## Site umbenennen {#rename-a-site}
 
