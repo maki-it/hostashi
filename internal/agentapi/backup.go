@@ -817,10 +817,11 @@ type BackupRestore struct {
 	// files; they are left out.
 	Skipped int64  `json:"skipped,omitempty"`
 	Error   string `json:"error,omitempty"`
-	// Parts are the snapshots of a restore of several (ADR-0008
-	// addendum 2): the files first, then the databases. The fields above
-	// then describe the first part, apart from Files, Bytes and Skipped,
-	// which count all of them. Empty for a restore of one snapshot.
+	// Parts are the snapshots of the restore (ADR-0008 addendum 2): the
+	// files first, then the databases, each with its progress while the
+	// restore runs. The fields above describe the first part, apart from
+	// Files, Bytes and Skipped, which count all of them. Empty in records
+	// made before the addendum.
 	Parts []BackupRestorePart `json:"parts,omitempty"`
 }
 
@@ -836,6 +837,9 @@ type BackupRestorePart struct {
 	Files          int64  `json:"files"`
 	Bytes          int64  `json:"bytes"`
 	Skipped        int64  `json:"skipped,omitempty"`
+	// Restored: the part is written; for files in place, also swapped
+	// into the home.
+	Restored bool `json:"restored,omitempty"`
 }
 
 // RestoreParts returns the parts of r: Parts, or for a restore of one

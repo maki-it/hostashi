@@ -867,6 +867,9 @@
           "kind": {
             "type": "string"
           },
+          "restored": {
+            "type": "boolean"
+          },
           "safetySnapshot": {
             "type": "string"
           },

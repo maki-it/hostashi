@@ -351,7 +351,9 @@ func TestRestoreOverHTTP(t *testing.T) {
 		t.Errorf("import before the restore is done: %d %s", rec.Code, rec.Body)
 	}
 
-	r.State = agentapi.RestoreDone
+	// The record as restores wrote it before ADR-0008 addendum 2, without
+	// parts: the import still finds the dump.
+	r.State, r.Parts = agentapi.RestoreDone, nil
 
 	raw, _ := json.Marshal(r)
 	if err := os.WriteFile(filepath.Join(lb.a.StatusDir, "restore-"+r.ID+".json"), raw, 0o600); err != nil {
@@ -1035,6 +1037,7 @@ func TestRestoreInPlaceOverHTTP(t *testing.T) {
 		t.Helper()
 
 		r.State, r.SafetySnapshot, r.DumpFile = agentapi.RestoreDone, safety, "blog_wp.sql"
+		r.Parts[0].SafetySnapshot, r.Parts[0].DumpFile, r.Parts[0].Restored = safety, "blog_wp.sql", true
 
 		raw, _ := json.Marshal(r)
 		if err := os.WriteFile(filepath.Join(lb.a.StatusDir, "restore-"+r.ID+".json"), raw, 0o600); err != nil {

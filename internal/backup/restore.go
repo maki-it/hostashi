@@ -245,21 +245,21 @@ func (a *Agent) StartRestoreRequest(ctx context.Context, req agentapi.BackupRest
 		Dir: dir, State: agentapi.RestoreQueued, Created: now, Replace: req.Replace,
 	}
 
-	if len(parts) > 1 {
-		// The files fill Dir; dumps go next to it, so that a restore in
-		// place does not move them into the home.
-		for i := range parts {
-			// The sizes were for the space check; the run counts what it
-			// wrote.
-			parts[i].Bytes, parts[i].Files = 0, 0
-			parts[i].Dir = dir
-			if parts[i].Kind == KindDB && parts[0].Kind == KindFiles {
-				parts[i].Dir = dir + RestoreDumpDirSuffix
-			}
-		}
+	// The files fill Dir; dumps go next to it, so that a restore in place
+	// does not move them into the home. The run records each part's
+	// progress there (ADR-0008 addendum 2).
+	for i := range parts {
+		// The sizes were for the space check; the run counts what it
+		// wrote.
+		parts[i].Bytes, parts[i].Files = 0, 0
+		parts[i].Dir = dir
 
-		r.Parts = parts
+		if parts[i].Kind == KindDB && parts[0].Kind == KindFiles {
+			parts[i].Dir = dir + RestoreDumpDirSuffix
+		}
 	}
+
+	r.Parts = parts
 
 	if err := writeJSON(a.statusDir(), restoreFile(r.ID), r); err != nil {
 		return Restore{}, err

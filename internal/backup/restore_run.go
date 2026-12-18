@@ -64,7 +64,22 @@ func RestoreOnce(ctx context.Context, cfg RunConfig, id string) error {
 		return err
 	}
 
-	res, err := restore(ctx, cfg, r)
+	// Each finished step goes into the record, so the panel can show
+	// where a long restore is. A failed write only hides the progress.
+	progress := func(parts []agentapi.BackupRestorePart) {
+		if len(r.Parts) == 0 {
+			return
+		}
+
+		p := r
+		p.Parts = slices.Clone(parts)
+
+		if err := writeJSON(cfg.StatusDir, restoreFile(id), p); err != nil {
+			cfg.Log.WarnContext(ctx, "record restore progress", "id", id, "err", err)
+		}
+	}
+
+	res, err := restore(ctx, cfg, r, progress)
 
 	r.Files, r.Bytes, r.Skipped = res.files, res.bytes, res.skipped
 	if len(res.parts) > 0 {
@@ -92,7 +107,7 @@ func RestoreOnce(ctx context.Context, cfg RunConfig, id string) error {
 	return nil
 }
 
-func restore(ctx context.Context, cfg RunConfig, r Restore) (extracted, error) {
+func restore(ctx context.Context, cfg RunConfig, r Restore, progress func([]agentapi.BackupRestorePart)) (extracted, error) {
 	settings, err := ReadSettings(cfg.ConfigDir, 0)
 	if err != nil {
 		return extracted{}, fmt.Errorf("settings: %w", err)
@@ -168,6 +183,7 @@ func restore(ctx context.Context, cfg RunConfig, r Restore) (extracted, error) {
 
 			parts[i].SafetySnapshot = safety
 			listSafety(cfg, r.Site, p, safety)
+			progress(parts)
 		}
 	}
 
@@ -209,10 +225,17 @@ func restore(ctx context.Context, cfg RunConfig, r Restore) (extracted, error) {
 		if err != nil {
 			return res, err
 		}
+
+		// Files restored in place count once they are swapped in.
+		if !r.Replace || p.Kind != KindFiles {
+			parts[i].Restored = true
+		}
+
+		progress(parts)
 	}
 
 	if r.Replace {
-		for _, p := range parts {
+		for i, p := range parts {
 			if p.Kind != KindFiles {
 				continue
 			}
@@ -220,6 +243,8 @@ func restore(ctx context.Context, cfg RunConfig, r Restore) (extracted, error) {
 			if err := replaceHome(site.Home, site.UID, p.Dir, cfg.Log); err != nil {
 				return res, err
 			}
+
+			parts[i].Restored = true
 		}
 	}
 

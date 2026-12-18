@@ -2440,7 +2440,7 @@ restore() {
     sleep 1
   done
   x grep -q '"state":"done"' /tmp/api.out || fail "restore $1: $(x cat /tmp/api.out; x journalctl -u "hostashi-restore@$id.service" --no-pager | tail -20)"
-  x grep -o '"dir":"restore-[0-9-]*"' /tmp/api.out | cut -d'"' -f4
+  x grep -o '"dir":"restore-[0-9-]*"' /tmp/api.out | sed -n 1p | cut -d'"' -f4
 }
 [ "$(api GET /api/v1/sites/bk/backups)" = 200 ] || fail "snapshot list"
 files_snap=$(x grep -o '"id":"[0-9a-f]\{64\}","time":"[^"]*","kind":"files"' /tmp/api.out | sed -n 1p | cut -d'"' -f4)
