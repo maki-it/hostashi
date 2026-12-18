@@ -4,7 +4,7 @@
 // once at the entry point: "./ui/tokens.css" and "./ui/ui.css".
 
 export { Badge, type Tone } from "./Badge";
-export { applyLabel, BulkPanel, selectColumn, SelectionBar, useSelection, type Selection } from "./Bulk";
+export { applyLabel, BulkPanel, selectColumn, SelectionBar, SelectToggle, useSelection, useSelectMode, type SelectMode, type Selection } from "./Bulk";
 export { Button, IconButton, IconLink, RowActions } from "./Button";
 export { Card } from "./Card";
 export { LineChart, Meter, Progress } from "./Chart";

@@ -903,8 +903,6 @@
       "noHTTPS": "HTTPS is off",
       "disabled": "disabled already",
       "enabled": "enabled already"
-    },
-    "select": "Select",
-    "done": "Done"
+    }
   }
 }

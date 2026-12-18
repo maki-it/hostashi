@@ -4,6 +4,7 @@
 // row key, the checkbox column, the bar above the table and the panel that
 // confirms, runs and reports a bulk action item by item.
 
+import { CheckSquare, X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { bulkCounts, newBulkId, runBulk, type BulkItem, type BulkResult, type BulkState } from "../bulk";
@@ -43,6 +44,51 @@ export function useSelection(keys: readonly string[]): Selection {
     set: (ks) => setSelected(new Set(ks)),
     clear: () => setSelected(new Set()),
   };
+}
+
+/** A selection with a select mode: the select boxes show after "Select" or while a row is selected (Kim, 2026-12-18). */
+export type SelectMode = {
+  sel: Selection;
+  /** The select boxes show. */
+  active: boolean;
+  /** "Select" starts the mode; "Done" clears the selection and ends it. */
+  toggle: () => void;
+  /** After a run: the failed keys stay selected, or the mode ends. */
+  end: (failed: string[]) => void;
+};
+
+/** useSelectMode is useSelection with the select mode of a list with bulk actions. */
+export function useSelectMode(keys: readonly string[]): SelectMode {
+  const sel = useSelection(keys);
+  const [on, setOn] = useState(false);
+  const active = on || sel.picked.length > 0;
+  return {
+    sel,
+    active,
+    toggle: () => {
+      if (active) sel.clear();
+      setOn(!active);
+    },
+    end: (failed) => {
+      if (failed.length > 0) {
+        sel.set(failed);
+        return;
+      }
+      sel.clear();
+      setOn(false);
+    },
+  };
+}
+
+/** SelectToggle is the "Select" / "Done" button at the end of a list's filters. */
+export function SelectToggle({ mode }: { mode: SelectMode }) {
+  const { t } = useTranslation();
+  return (
+    <button type="button" className="ui-btn ui-select-toggle" aria-pressed={mode.active} onClick={mode.toggle}>
+      {mode.active ? <X size={16} aria-hidden="true" /> : <CheckSquare size={16} aria-hidden="true" />}
+      {mode.active ? t("ui.bulk.done") : t("ui.bulk.select")}
+    </button>
+  );
 }
 
 /**

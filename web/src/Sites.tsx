@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { listProfiles, type Profile } from "./profiles";
-import { ArrowLeft, CheckSquare, LockSimple, LockSimpleOpen, Note, Plus, X } from "@phosphor-icons/react";
+import { ArrowLeft, LockSimple, LockSimpleOpen, Note, Plus } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import i18n from "./i18n";
@@ -52,7 +52,7 @@ import { newProgramApp, ProgramFields, programFieldsProblem, programRequest, typ
 import { newProxy, ProxyFields } from "./SiteProxy";
 import { newestLine } from "./node";
 import { newRedirect, RedirectFields } from "./SiteRedirect";
-import { Badge, Button, Card, Field, Notice, PageHead, selectColumn, Table, useSelection, type Column, type Sort } from "./ui";
+import { Badge, Button, Card, Field, Notice, PageHead, selectColumn, SelectToggle, Table, useSelectMode, type Column, type Sort } from "./ui";
 import { SiteBulk } from "./SiteBulk";
 
 type QueryProps = {
@@ -396,10 +396,10 @@ export function Sites({ query, onQuery, role = "user", maxSites = 0 }: QueryProp
   const crons = usePerSite(activeWith(sites, "cron"), loadCronFailing);
   const backups = useBackupStatus(role === "admin");
   const columns = useMemo(() => siteColumns({ marks, disks, crons, backups }), [marks, disks, crons, backups, lang]);
-  const sel = useSelection((sites ?? []).map((s) => s.name));
   // The select boxes show after "Select" or while a site is selected, so
   // the list keeps its full width otherwise (Kim, 2026-12-18).
-  const [selecting, setSelecting] = useState(false);
+  const mode = useSelectMode((sites ?? []).map((s) => s.name));
+  const sel = mode.sel;
   const set = (key: string, value: string) => {
     const next = new URLSearchParams(query);
     if (value) next.set(key, value);
@@ -448,8 +448,7 @@ export function Sites({ query, onQuery, role = "user", maxSites = 0 }: QueryProp
   const sort: Sort | undefined = sortKey ? { key: sortKey, dir: query.get("dir") === "desc" ? "desc" : "asc" } : undefined;
   const shown = (sites ?? []).filter((s) => matches(s, q, state, marks[s.name], disks[s.name], crons[s.name] ?? 0, backups));
   const picked = (sites ?? []).filter((s) => sel.has(s.name));
-  const selectMode = selecting || picked.length > 0;
-  const withSelect = !selectMode ? columns : [selectColumn(sel, shown, (s) => s.name, { all: t("sites.bulk.selectAll"), one: (s) => t("sites.bulk.selectOne", { name: siteLabel(s) }) }), ...columns];
+  const withSelect = !mode.active ? columns : [selectColumn(sel, shown, (s) => s.name, { all: t("sites.bulk.selectAll"), one: (s) => t("sites.bulk.selectOne", { name: siteLabel(s) }) }), ...columns];
 
   return (
     <>
@@ -481,13 +480,7 @@ export function Sites({ query, onQuery, role = "user", maxSites = 0 }: QueryProp
           php={php}
           onClear={sel.clear}
           onFinished={() => void load()}
-          onClose={(failed) => {
-            if (failed.length > 0) sel.set(failed);
-            else {
-              sel.clear();
-              setSelecting(false);
-            }
-          }}
+          onClose={mode.end}
         />
       )}
       {!sites ? (
@@ -510,20 +503,7 @@ export function Sites({ query, onQuery, role = "user", maxSites = 0 }: QueryProp
                 </option>
               ))}
             </select>
-            {sites.length > 0 && (
-              <button
-                type="button"
-                className="ui-btn ui-select-toggle"
-                aria-pressed={selectMode}
-                onClick={() => {
-                  if (selectMode) sel.clear();
-                  setSelecting(!selectMode);
-                }}
-              >
-                {selectMode ? <X size={16} aria-hidden="true" /> : <CheckSquare size={16} aria-hidden="true" />}
-                {selectMode ? t("sites.bulk.done") : t("sites.bulk.select")}
-              </button>
-            )}
+            {sites.length > 0 && <SelectToggle mode={mode} />}
           </div>
           <Table
             label={t("sites.list.title")}

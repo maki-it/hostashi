@@ -49,6 +49,8 @@
       "done": "erledigt",
       "skipped": "übersprungen",
       "failed": "fehlgeschlagen"
-    }
+    },
+    "select": "Auswählen",
+    "done": "Fertig"
   }
 }
