@@ -154,9 +154,15 @@ const backups = {
 };
 
 // The site grew a little every day; the oldest snapshot is from before restic recorded sizes.
+// Each run saves the files and then the database; together they form one
+// backup (ADR-0008 addendum 2).
+const later = (iso) => new Date(Date.parse(iso) + 60_000).toISOString();
 const snapshots = [0, 1, 2, 3, 4, 5]
-  .map((d) => ({ id: "snap" + d + "abcd", time: day(d), kind: "files", bytes: 180_000_000 - d * 1_400_000, files: 2400 - d * 3 }))
-  .concat([{ id: "snap6abcd", time: day(6), kind: "files" }, { id: "dbsnap0abc", time: day(0), kind: "db", database: "blog_wp", bytes: 24_600_000, files: 1 }]);
+  .flatMap((d) => [
+    { id: "dbsnap" + d + "abc", time: later(day(d)), kind: "db", database: "blog_wp", bytes: 24_600_000 - d * 100_000, files: 1, backup: "snap" + d + "abcd" },
+    { id: "snap" + d + "abcd", time: day(d), kind: "files", bytes: 180_000_000 - d * 1_400_000, files: 2400 - d * 3, backup: "snap" + d + "abcd" },
+  ])
+  .concat([{ id: "snap6abcd", time: day(6), kind: "files", backup: "snap6abcd" }]);
 
 const firewall = {
   enabled: true,
@@ -946,7 +952,7 @@ const routes = [
   ["GET", /^\/sites\/[^/]+\/limits$/, () => ({ set: true, preset: "", limits: { diskBytes: 10 * 1024 ** 3 }, appliedAt: 1, applyError: "", updatedAt: 1, usage: { enforced: true, bytes: 1_400_000_000, inodes: 21_400, bytesPercent: 13, inodesPercent: 0, level: "ok" } })],
   ["DELETE", /^\/sites\/[^/]+\/backups\/exclusion$/, () => ({ excluded: [] })],
   ["GET", /^\/backups\/deleted$/, () => ({ sites: [{ name: "oldshop", earlier: false, snapshots: 4, oldest: day(20), newest: day(9) }] })],
-  ["GET", /^\/backups\/deleted\/[^/]+$/, () => ({ snapshots: [9, 10, 13].map((d) => ({ id: "old" + d + "abcd", time: day(d), kind: "files" })).concat([{ id: "olddb9abc", time: day(9), kind: "db", database: "oldshop_wp" }]) })],
+  ["GET", /^\/backups\/deleted\/[^/]+$/, () => ({ snapshots: [9, 10, 13].map((d) => ({ id: "old" + d + "abcd", time: day(d), kind: "files" })).concat([{ id: "olddb9abc", time: later(day(9)), kind: "db", database: "oldshop_wp", backup: "old9abcd", copyOnly: true }]) })],
   ["GET", /^\/sites\/([^/]+)\/headers$/, (m) => ({
     // A staging copy is not indexed (ADR-0070).
     headers: { noSniff: true, frameOptions: "SAMEORIGIN", referrerPolicy: "strict-origin-when-cross-origin", ...(m[1] === "staging" && { noIndex: true }) },

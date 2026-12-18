@@ -197,7 +197,7 @@
     "noSites": "Noch keine Sites.",
     "tableLabel": "Snapshots von {{site}}",
     "empty": "Noch keine Snapshots dieser Site.",
-    "restoreBackup": "das Backup",
+    "restoreBackup": "Backup",
     "restoredDumps": "Die Datenbank-Dumps liegen in <code>{{dir}}</code>. Lade jeden unten in eine neue Datenbank.",
     "contentWith_one": "Dateien + Datenbank {{names}}",
     "contentWith_other": "Dateien + Datenbanken {{names}}"
