@@ -3078,6 +3078,15 @@
       "DeletedRestoreRequest": {
         "additionalProperties": false,
         "properties": {
+          "include": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "target": {
             "type": "string"
           }

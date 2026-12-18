@@ -267,6 +267,9 @@ type deletedSiteListJSON struct {
 type deletedRestoreRequest struct {
 	// Target is the existing site to restore into.
 	Target string `json:"target"`
+	// Include are further snapshots of the same backup (ADR-0008
+	// addendum 2).
+	Include []string `json:"include,omitempty"`
 }
 
 func hasSnapshot(list []agentapi.BackupSnapshot, id string) bool {
@@ -978,9 +981,15 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 			return
 		}
 
-		req := agentapi.BackupRestoreRequest{Site: r.PathValue("name"), Snapshot: r.PathValue("snapshot"), Target: in.Target}
+		req := agentapi.BackupRestoreRequest{Site: r.PathValue("name"), Snapshot: r.PathValue("snapshot"), Target: in.Target, Include: in.Include}
 		if (agentapi.BackupRestoreRequest{Site: req.Site, Snapshot: req.Snapshot}).Validate() != nil {
 			writeError(w, http.StatusNotFound, "not_found", "no such snapshot or restore")
+
+			return
+		}
+
+		if (agentapi.BackupRestoreRequest{Site: req.Site, Snapshot: req.Snapshot, Include: req.Include}).Validate() != nil {
+			writeError(w, http.StatusBadRequest, "invalid_include", "include names each further snapshot once, by its full id")
 
 			return
 		}
@@ -998,10 +1007,12 @@ func registerBackups(mux *routeMux, a authn, b Backups, dbs SiteDatabases, jobs 
 			return
 		}
 
-		if !hasSnapshot(old, req.Snapshot) {
-			writeError(w, http.StatusNotFound, "not_found", "no such snapshot or restore")
+		for _, id := range append([]string{req.Snapshot}, req.Include...) {
+			if !hasSnapshot(old, id) {
+				writeError(w, http.StatusNotFound, "not_found", "no such snapshot or restore")
 
-			return
+				return
+			}
 		}
 
 		if _, ok, err := since(r.Context(), in.Target); err != nil {
