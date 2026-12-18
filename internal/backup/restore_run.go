@@ -88,6 +88,7 @@ func RestoreOnce(ctx context.Context, cfg RunConfig, id string) error {
 			r.Parts = res.parts
 		}
 	}
+
 	r.Finished = time.Now().UTC()
 	r.State = agentapi.RestoreDone
 
