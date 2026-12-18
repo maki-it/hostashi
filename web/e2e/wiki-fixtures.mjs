@@ -741,7 +741,31 @@ const shopMailLog = [
   { id: 39, at: "2026-12-09T16:05:00Z", sender: "", recipients: "", count: 0, size: 900, messageId: "", result: "refused", reason: "the message has no recipients" },
 ];
 
+// The audit log of a busy day: a deploy hook, an agency purging its
+// page cache with an API token, an admin changing settings, a burst of
+// downloads and a failed login.
+const auditTokenDetail = { apiToken: "shop deploy", apiTokenId: "5", via: "token" };
+const auditV6 = "2001:db8:8c11:e200:8003:284f:64cb:3518";
+export const auditEntries = [
+  { id: 60, at: "2026-11-22T17:51:53Z", userId: null, actor: "", action: "site.deploy", target: "docs", detail: { branch: "main", id: "197", number: "31", source: "webhook" }, ip: "192.0.2.73", diff: {} },
+  { id: 59, at: "2026-11-22T17:40:12Z", userId: 1, actor: "kim", action: "settings.site_disk_warnings", target: "", detail: { critical: "99", enabled: "true", mail: "100", warning: "95", ip: "203.0.113.24" }, ip: "203.0.113.24", diff: { critical: { old: "95", new: "99" }, mail: { old: "90", new: "100" }, warning: { old: "80", new: "95" } } },
+  { id: 58, at: "2026-11-22T17:39:41Z", userId: 1, actor: "kim", action: "login", target: "kim", detail: { method: "passkey", ip: "203.0.113.24" }, ip: "203.0.113.24", diff: {} },
+  { id: 57, at: "2026-11-22T17:12:02Z", userId: null, actor: "", action: "login.failed", target: "admin", detail: { reason: "password" }, ip: "198.51.100.200", diff: {} },
+  { id: 56, at: "2026-11-22T12:02:53Z", userId: 4, actor: "pixelwerk", action: "site.pagecache.purge", target: "shop", detail: auditTokenDetail, ip: "2001:db8:f700:b100:14dc:355f:ad70:1adb", diff: {} },
+  { id: 55, at: "2026-11-22T12:02:37Z", userId: 4, actor: "pixelwerk", action: "site.pagecache.purge", target: "shop", detail: auditTokenDetail, ip: "2001:db8:f700:b100:14dc:355f:ad70:1adb", diff: {} },
+  { id: 54, at: "2026-11-22T09:55:07Z", userId: 4, actor: "pixelwerk", action: "site.pagecache.purge", target: "shop", detail: auditTokenDetail, ip: "2001:db8:f700:b100:14dc:355f:ad70:1adb", diff: {} },
+  { id: 53, at: "2026-11-22T08:20:00Z", userId: 1, actor: "kim", action: "site.php_settings.set", target: "blog", detail: { tool: "set_site_php_settings", via: "mcp", apiToken: "Claude", apiTokenId: "2" }, ip: auditV6, diff: { memory_limit: { old: "256M", new: "512M" } } },
+  { id: 52, at: "2026-11-21T22:50:38Z", userId: 1, actor: "kim", action: "settings.mail", target: "mail.example.com", detail: { from: "noreply@example.com", password: "kept", port: "465", tls: "tls", username: "panel@example.com" }, ip: auditV6, diff: { replyTo: { old: "", new: "support@example.com" } } },
+  ...Array.from({ length: 9 }, (_, i) => ({ id: 51 - i, at: `2026-11-21T11:08:${String(56 - i * 5).padStart(2, "0")}Z`, userId: 1, actor: "kim", action: "files.download", target: "blog", detail: { path: "htdocs/wp-content/uploads/logo.svg" }, ip: auditV6, diff: {} })),
+  { id: 42, at: "2026-11-21T10:30:00Z", userId: 1, actor: "kim", action: "site.create", target: "docs", detail: { type: "static", domain: "docs.example.com" }, ip: auditV6, diff: {} },
+  { id: 41, at: "2026-11-20T16:05:00Z", userId: null, actor: "lena", action: "user.delete", target: "lena", detail: { bulk: "q3Zr8wVb2kTn5yXc7pLm1A" }, ip: "203.0.113.24", diff: {} },
+  { id: 40, at: "2026-11-20T03:00:00Z", userId: null, actor: "", action: "backup.site.run", target: "shop", detail: { source: "schedule" }, ip: "", diff: {} },
+];
+export const auditActionNames = [...new Set(auditEntries.map((e) => e.action))].sort();
+
 const routes = [
+  ["GET", /^\/audit$/, () => ({ entries: auditEntries, next: "39" })],
+  ["GET", /^\/audit\/actions$/, () => ({ actions: auditActionNames })],
   ["GET", /^\/sites\/intranet\/snippets$/, () => ({
     server: "location /ws/ {\n    proxy_pass http://10.0.0.5:8080;\n    proxy_read_timeout 1h;\n}\n",
     root: "proxy_read_timeout 120s;\n",

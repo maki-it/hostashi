@@ -116,7 +116,10 @@
   cursor: help;
 }
 .ui-icon-btn::after,
-.ui-time::after {
+.ui-time::after,
+.ui-audit-filter::after,
+.ui-audit-bulk::after,
+.ui-audit-copy::after {
   content: attr(data-tip);
   position: absolute;
   bottom: calc(100% + 6px);
@@ -143,6 +146,11 @@
 .ui-icon-btn:focus-visible::after,
 .ui-time:hover::after,
 .ui-time:focus-visible::after,
+.ui-audit-filter:hover::after,
+.ui-audit-filter:focus-visible::after,
+.ui-audit-bulk:hover::after,
+.ui-audit-copy:hover::after,
+.ui-audit-copy:focus-visible::after,
 .ui-tip:hover::after,
 .ui-tip:focus-visible::after {
   opacity: 1;
@@ -1650,24 +1658,205 @@ html:has(.ui-files) {
   text-decoration: none;
   font-weight: 600;
 }
-/* The address in a row: a long IPv6 address is shortened in the middle, so
-   the column stays narrow; a click copies the full address. */
-.ui-audit-ip-copy {
-  display: inline-flex;
+/* Audit log: rows grouped by day, the event in words over its code and
+   target, who made it with token and address, then the details. */
+.ui-audit-table td {
+  vertical-align: top;
+}
+.ui-audit-table .ui-audit-time {
+  width: 1%;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.ui-audit-table .ui-audit-details {
+  width: 40%;
+}
+.ui-audit-day th {
+  padding-top: var(--space-4);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--fg);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.ui-audit-table tbody tr.ui-audit-day:hover th {
+  background: var(--surface);
+}
+.ui-audit-table tr[data-failed] td:first-child {
+  box-shadow: inset 3px 0 0 var(--err);
+}
+.ui-audit-table tr[data-run] td {
+  background: var(--sunken);
+}
+.ui-audit-table tr[data-run="rest"] td {
+  padding-block: var(--space-2);
+}
+.ui-audit-table tr[data-run="rest"] td:first-child {
+  padding-left: calc(var(--space-5) + var(--space-3));
+}
+.ui-audit-event {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1) var(--space-2);
+}
+.ui-audit-name {
+  font-weight: 600;
+}
+.ui-audit-sub,
+.ui-audit-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-2);
+  margin-top: 2px;
+  font-size: 13px;
+}
+.ui-audit-who {
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: 0;
+  font-size: inherit;
+}
+.ui-audit-sub .ui-mono,
+.ui-audit-ip .ui-mono {
+  font-size: 12px;
+  color: var(--muted);
+}
+/* A value that narrows the log to itself on a click. */
+.ui-audit-filter {
+  position: relative;
+  max-width: 100%;
   padding: 0;
   border: 0;
   background: none;
+  font: inherit;
   color: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.ui-audit-filter.ui-mono {
+  font-family: var(--font-mono);
+}
+.ui-audit-filter:hover,
+.ui-audit-filter:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ui-audit-ip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   white-space: nowrap;
+}
+.ui-audit-copy {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
   cursor: copy;
 }
-.ui-audit-ip-copy:hover {
-  text-decoration: underline dotted;
+.ui-audit-copy:hover,
+.ui-audit-copy:focus-visible {
+  color: var(--fg);
+  background: var(--sunken);
 }
-.ui-filters .ui-input.ui-audit-ip {
+.ui-audit-via {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  font-size: 12px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.ui-audit-bulk {
+  position: relative;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ui-audit-bulk:hover {
+  color: var(--accent);
+  border-color: var(--line-strong);
+}
+.ui-audit-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+  background: var(--sunken);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  cursor: pointer;
+}
+.ui-audit-count:hover {
+  border-color: var(--line-strong);
+}
+.ui-filters .ui-input.ui-audit-ip-filter {
   flex: 0 1 180px;
+}
+/* On a phone a row is a short card without column labels: time, event,
+   who, details, each on its own line. */
+@media (max-width: 600px) {
+  .ui-table.ui-audit-table tr {
+    display: block;
+  }
+  .ui-table.ui-audit-table tr[data-failed] {
+    box-shadow: inset 3px 0 0 var(--err);
+  }
+  .ui-table.ui-audit-table tr[data-failed] td:first-child {
+    box-shadow: none;
+  }
+  .ui-table.ui-audit-table td[data-label] {
+    display: block;
+    padding: 2px 0;
+  }
+  .ui-table.ui-audit-table td[data-label]::before {
+    content: none;
+  }
+  .ui-table.ui-audit-table .ui-audit-time {
+    width: auto;
+    padding-bottom: 0;
+    font-size: 13px;
+  }
+  .ui-audit-table .ui-audit-who {
+    flex-direction: row;
+    align-items: center;
+    font-size: 13px;
+  }
+  .ui-table.ui-audit-table .ui-audit-details:has(> .ui-hint) {
+    display: none;
+  }
+  .ui-table.ui-audit-table tr[data-run="rest"] td:first-child {
+    padding-left: 0;
+  }
+  .ui-audit-day th {
+    display: block;
+    padding: var(--space-3) var(--space-4) var(--space-2);
+  }
+  .ui-table.ui-audit-table .ui-audit-details {
+    width: auto;
+  }
 }
 /* From and To stay on one line: the date range wraps as one unit. */
 .ui-audit-dates {
