@@ -64,6 +64,14 @@
       "matchStrings": ["GO_LICENSES_VERSION: \"(?<currentValue>[^\"]+)\""],
       "datasourceTemplate": "go",
       "depNameTemplate": "github.com/google/go-licenses/v2"
+    },
+    {
+      "description": "The syft version in the Release workflow",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/release\\.yml$/"],
+      "matchStrings": ["syft-version: (?<currentValue>v\\S+)"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "anchore/syft"
     }
   ]
 }
