@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# get.hostashi.com: the start page may be crawled. The apt repository and the
+# WP-CLI mirror are files for servers, not pages for people.
+User-agent: *
+Allow: /
+Disallow: /apt/
+Disallow: /wp-cli/
+
+Sitemap: https://get.hostashi.com/sitemap.xml
