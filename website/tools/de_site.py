@@ -44,7 +44,12 @@ DE = WEBSITE / "de"
 # Pages that stay English on the German site: the project's own policy
 # pages (included from the repository root) and the maintainers' notes.
 # The API reference (docs/api/) is generated and stays English as well.
-ENGLISH_ONLY = {"docs/Security.md", "docs/Contributing.md", "docs/Releases.md"}
+ENGLISH_ONLY = {
+    "docs/Security.md",
+    "docs/Contributing.md",
+    "docs/Code-of-conduct.md",
+    "docs/Releases.md",
+}
 
 # Copied from docs/ into the German build sources.
 SHARED = ["assets", "stylesheets", "javascripts", "docs/images"]

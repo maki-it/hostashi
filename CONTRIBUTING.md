@@ -98,4 +98,4 @@ Mail server, DNS server, billing, reseller features and multi-server are non-goa
 
 ## Conduct
 
-Be respectful and constructive. A formal Code of Conduct will be added before the repository is opened to contributions.
+Everyone taking part in the project follows the [Code of Conduct](https://github.com/maki-it/hostashi/blob/main/CODE_OF_CONDUCT.md) (Contributor Covenant 3.0). Report violations privately to <kontakt@maki-it.de>, as described there.
