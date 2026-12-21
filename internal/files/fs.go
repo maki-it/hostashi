@@ -642,6 +642,8 @@ type CopyOptions struct {
 	// Name is the name of the copy; empty keeps the name. Only a single
 	// entry can get a new name.
 	Name string
+	// Parents creates the target folder first when it is missing.
+	Parents bool
 }
 
 // Copy copies each entry of paths into the folder to, under its own name or
@@ -668,6 +670,12 @@ func (r *Root) Copy(paths []string, to string, o CopyOptions) (CopyResult, error
 	for _, p := range sel {
 		if within(ct, p) {
 			return res, ErrIntoItself
+		}
+	}
+
+	if o.Parents && ct != "" {
+		if err := r.mkdirAll(ct); err != nil {
+			return res, err
 		}
 	}
 

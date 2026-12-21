@@ -1,7 +1,7 @@
 ---
 tags:
   - Dateien
-source_hash: 1e7fb2fe4df1
+source_hash: c0282c2dd45d
 ---
 
 # Dateimanager
@@ -13,7 +13,7 @@ Jede Site hat einen Tab **Dateien › Dateimanager** zwischen „Domains & HTTPS
 - Ordner durchsuchen. Der Ordner ist Teil der Adresse, deshalb funktionieren der Zurück-Button des Browsers und Lesezeichen.
 - Dateien und ganze Ordner mit **Hochladen** hochladen oder sie auf die Tabelle ziehen. Große Dateien gehen in Teilen zu 8 MiB hoch; eine abgerissene Verbindung macht dort weiter.
 - Eine Datei herunterladen, oder einen Ordner oder eine Auswahl als ZIP.
-- Mit **Neu** Ordner und leere Dateien anlegen. Einen Eintrag über sein Menü **⋯** umbenennen, verschieben, kopieren, seine Rechte ändern und löschen, oder mehrere auf einmal, indem du sie anhakst; Umbenennen geht direkt in der Zeile. **Kopieren** fragt nach dem Namen der Kopie und dem Ordner, so wird aus `config.sample.php` in einem Schritt `config.php`; mehrere Einträge behalten ihre Namen. Eine vorhandene Datei wird nie ersetzt.
+- Mit **Neu** Ordner und leere Dateien anlegen. Einen Eintrag über sein Menü **⋯** umbenennen, verschieben, kopieren, seine Rechte ändern und löschen, oder mehrere auf einmal, indem du sie anhakst; Umbenennen geht direkt in der Zeile. **Kopieren** fragt nach dem Pfad der Kopie, Ordner und Name in einem, so wird aus `config.sample.php` in einem Schritt `config.php`. Fehlende Ordner werden angelegt; mehrere Einträge auf einmal kommen in einen Ordner und behalten ihre Namen. Eine vorhandene Datei wird nie ersetzt.
 - Eine Auswahl auf Viren scannen, solange der [Virenscan](Virus-scan.md#scan-some-files-or-folders) an ist.
 - Die Rechte ändern (zum Beispiel `644` oder `755`). setuid, setgid und das Sticky-Bit lassen sich nicht setzen.
 - Ein ZIP in einen Ordner entpacken. Vorhandene Dateien bleiben erhalten, es sei denn, du wählst, sie zu ersetzen.

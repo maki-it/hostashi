@@ -121,7 +121,8 @@
       "deleteMany": "{{count}} Einträge löschen"
     },
     "name": "Name",
-    "copyName": "Name der Kopie",
+    "copyTo": "Kopieren nach",
+    "copyToHint": "Ordner und Name der Kopie. ~/ ist das Home-Verzeichnis der Site; ein Name allein bleibt in diesem Ordner. Fehlende Ordner werden angelegt. Endet der Pfad mit /, behält die Kopie ihren Namen.",
     "into": "In den Ordner",
     "intoHint": "Ein Pfad im Home-Verzeichnis der Site, zum Beispiel htdocs/old. Leer ist das Home-Verzeichnis selbst.",
     "newHint": "Ein Name oder ein Pfad wie config/form.php: fehlende Ordner werden angelegt. ~/ beginnt im Home-Verzeichnis der Site.",
@@ -160,7 +161,7 @@
     "nameSlash": "Der Name darf kein „/“ enthalten.",
     "pathParts": "Leere Teile, „.“ und „..“ sind nicht erlaubt.",
     "nameLong": "Der Name ist länger als 255 Bytes.",
-    "copySame": "Gib der Kopie einen anderen Namen oder wähle einen anderen Ordner.",
+    "copySame": "Ändere den Namen oder den Ordner: Dort liegt schon das Original.",
     "modeDigits": "Gib drei oder vier Oktalziffern ein, zum Beispiel 644.",
     "modeSpecial": "setuid, setgid und das Sticky-Bit lassen sich hier nicht setzen."
   },

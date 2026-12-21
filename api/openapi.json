@@ -25496,7 +25496,7 @@
             ]
           }
         ],
-        "summary": "Copy files and folders into a folder (paths, to; name gives the copy of a single entry a new name)",
+        "summary": "Copy files and folders into a folder (paths, to; name gives the copy of a single entry a new name, parents creates a missing target folder)",
         "tags": [
           "files"
         ],

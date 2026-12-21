@@ -29,7 +29,7 @@ import (
 //	POST /v1/touch   {"path","parents"}
 //	POST /v1/rename  {"from","to"}
 //	POST /v1/move    {"paths","to"}
-//	POST /v1/copy    {"paths","to","name"}  name: for one entry, the name of the copy
+//	POST /v1/copy    {"paths","to","name","parents"}  name: for one entry, the name of the copy
 //	POST /v1/delete  {"paths"}
 //	POST /v1/chmod   {"paths","mode"}
 //	GET  /v1/zip?path=P&path=Q    the entries as one ZIP, built while streaming
@@ -180,7 +180,7 @@ func (h *Handler) post(w http.ResponseWriter, r *http.Request) {
 	case "move":
 		err = h.Root.Move(req.Paths, req.To)
 	case "copy":
-		out, err = h.Root.Copy(req.Paths, req.To, CopyOptions{Name: req.Name})
+		out, err = h.Root.Copy(req.Paths, req.To, CopyOptions{Name: req.Name, Parents: req.Parents})
 	case "delete":
 		err = h.Root.Delete(req.Paths)
 	case "chmod":

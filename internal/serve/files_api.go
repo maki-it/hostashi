@@ -469,7 +469,7 @@ var fileOps = []struct {
 	{"touch", "createFile", "Create an empty file (path; parents creates missing folders on the way)", filesOKJSON{}, ""},
 	{"rename", "renameFile", "Rename a file or folder (from, to)", filesOKJSON{}, ""},
 	{"move", "moveFiles", "Move files and folders into a folder (paths, to)", filesOKJSON{}, ""},
-	{"copy", "copyFiles", "Copy files and folders into a folder (paths, to; name gives the copy of a single entry a new name)", files.CopyResult{}, ""},
+	{"copy", "copyFiles", "Copy files and folders into a folder (paths, to; name gives the copy of a single entry a new name, parents creates a missing target folder)", files.CopyResult{}, ""},
 	{"delete", "deleteFiles", "Delete files and folders (paths)", filesOKJSON{}, ""},
 	{"chmod", "chmodFiles", "Change the mode of files and folders (paths, mode)", filesOKJSON{}, ""},
 	{"upload-start", "startUpload", "Start a chunked upload (path, size, overwrite, parents)", files.Upload{}, ""},

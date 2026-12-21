@@ -387,6 +387,27 @@ func TestCopyWithNewName(t *testing.T) {
 		t.Fatal("copied folder content differs")
 	}
 
+	// A missing target folder is created only when asked for.
+	if _, err := r.Copy([]string{"htdocs/index.php"}, "new/deep", CopyOptions{Name: "x.php"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("copy into a missing folder: %v", err)
+	}
+
+	if _, err := r.Copy([]string{"htdocs/index.php"}, "new/deep", CopyOptions{Name: "x.php", Parents: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	if read(t, filepath.Join(home, "new", "deep", "x.php")) != "<?php echo 1;" {
+		t.Fatal("content of the copy in a new folder differs")
+	}
+
+	if _, err := r.Copy([]string{"htdocs/sub"}, "htdocs/sub/new", CopyOptions{Name: "x", Parents: true}); !errors.Is(err, ErrIntoItself) {
+		t.Fatalf("copy into a new folder in itself: %v", err)
+	}
+
+	if _, err := os.Stat(filepath.Join(htdocs, "sub", "new")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("a refused copy created the folder")
+	}
+
 	for _, c := range []struct {
 		name  string
 		paths []string

@@ -12,7 +12,7 @@ Every site has a **Files › File manager** tab between "Domains & HTTPS" and "P
 - Browse folders. The folder is part of the address, so the browser's back button and bookmarks work.
 - Upload files and whole folders with **Upload**, or by dragging them onto the table. Large files go up in parts of 8 MiB; a cut connection resumes.
 - Download a file, or a folder or a selection as a ZIP.
-- Create folders and empty files with **New**. Rename, move, copy, change the mode and delete one entry from its **⋯** menu, or several at once by ticking them; renaming happens right in the row. **Copy** asks for the name of the copy and its folder, so `config.sample.php` becomes `config.php` in one step; several entries keep their names. An existing file is never replaced.
+- Create folders and empty files with **New**. Rename, move, copy, change the mode and delete one entry from its **⋯** menu, or several at once by ticking them; renaming happens right in the row. **Copy** asks for the path of the copy, folder and name in one, so `config.sample.php` becomes `config.php` in one step. Missing folders are created; several entries at once go into one folder and keep their names. An existing file is never replaced.
 - Scan a selection for viruses while the [virus scan](Virus-scan.md#scan-some-files-or-folders) is on.
 - Change the mode (for example `644` or `755`). setuid, setgid and the sticky bit cannot be set.
 - Extract a ZIP into a folder. Files that exist already are kept unless you choose to replace them.

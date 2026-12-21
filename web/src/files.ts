@@ -124,6 +124,11 @@ export function newPathProblem(value: string): string {
   return "";
 }
 
+/** copyTarget reads the path of a copy like newPath; a path that ends in
+ *  "/" names the folder, and the copy keeps its name. */
+export const copyTarget = (value: string, name: string) =>
+  value.endsWith("/") ? value + name : value;
+
 /** modeProblem checks permission bits in octal, mirroring files.ParseMode. */
 export function modeProblem(mode: string): string {
   if (!/^[0-7]{3,4}$/.test(mode)) return i18n.t("files.check.modeDigits");
@@ -143,13 +148,19 @@ export const rename = (site: string, from: string, to: string) =>
   request<unknown>("POST", base(site) + "/rename", { from, to });
 export const move = (site: string, paths: string[], to: string) =>
   request<unknown>("POST", base(site) + "/move", { paths, to });
-/** copy copies entries into a folder; name renames the copy of a single one. */
-export const copy = (site: string, paths: string[], to: string, name = "") =>
+/** copy copies entries into a folder, keeping their names. */
+export const copy = (site: string, paths: string[], to: string) =>
+  request<{ skipped: number }>("POST", base(site) + "/copy", { paths, to });
+
+/** copyAs copies one entry to the path to and creates missing folders. */
+export const copyAs = (site: string, from: string, to: string) =>
   request<{ skipped: number }>("POST", base(site) + "/copy", {
-    paths,
-    to,
-    ...(name === "" ? {} : { name }),
+    paths: [from],
+    to: parentPath(to),
+    name: to.slice(to.lastIndexOf("/") + 1),
+    parents: true,
   });
+
 export const remove = (site: string, paths: string[]) =>
   request<unknown>("POST", base(site) + "/delete", { paths });
 export const chmod = (site: string, paths: string[], mode: string) =>

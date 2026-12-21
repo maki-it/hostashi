@@ -455,20 +455,20 @@ describe("FileManager", () => {
 
     const form = within(screen.getByRole("dialog", { name: "Copy index.php" }));
     const name = form.getByRole<HTMLInputElement>("textbox", {
-      name: "Name of the copy",
+      name: "Copy to",
     });
+    expect(name).toHaveValue("~/htdocs/index.php");
     expect(name).toHaveFocus();
-    expect([name.selectionStart, name.selectionEnd]).toEqual([0, 5]);
+    expect([name.selectionStart, name.selectionEnd]).toEqual([9, 14]);
 
     // Unchanged in the same folder: explained without asking the server.
     await userEvent.keyboard("{Enter}");
     expect(
-      form.getByText("Give the copy another name or choose another folder."),
+      form.getByText("Change the name or the folder: the original is already there."),
     ).toBeInTheDocument();
     expect(calls.some((c) => c.path.endsWith("/copy"))).toBe(false);
 
-    await userEvent.clear(name);
-    await userEvent.type(name, "config.php{Enter}");
+    await userEvent.keyboard("config{Enter}");
     expect(
       await form.findByText("An entry with this name exists already."),
     ).toBeInTheDocument();
@@ -483,6 +483,37 @@ describe("FileManager", () => {
       paths: ["htdocs/index.php"],
       to: "htdocs",
       name: "config.php",
+      parents: true,
+    });
+  });
+
+  it.each([
+    ["~/backup/old.php", "backup", "old.php", "~/backup/old.php"],
+    ["/old.php", "", "old.php", "~/old.php"],
+    ["old/", "htdocs/old", "index.php", "~/htdocs/old/index.php"],
+    ["~/", "", "index.php", "~/index.php"],
+    ["config.php", "htdocs", "config.php", "config.php"],
+  ])("copies to the path %s", async (typed, to, name, shown) => {
+    const calls = mockFetch({
+      [list("htdocs")]: listing("htdocs"),
+      ["POST " + api + "/copy"]: { body: { skipped: 0 } },
+    });
+    render(<FileManager site={site} path="htdocs" onPath={() => undefined} />);
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "More actions for index.php",
+      }),
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Copy…" }));
+    const field = screen.getByRole("textbox", { name: "Copy to" });
+    await userEvent.clear(field);
+    await userEvent.type(field, typed + "{Enter}");
+    expect(await screen.findByText(`Copied as ${shown}.`)).toBeInTheDocument();
+    expect(calls.find((c) => c.path.endsWith("/copy"))?.body).toEqual({
+      paths: ["htdocs/index.php"],
+      to,
+      name,
+      parents: true,
     });
   });
 
@@ -500,9 +531,7 @@ describe("FileManager", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Copy" }));
     const form = within(screen.getByRole("dialog", { name: "Copy 2 entries" }));
-    expect(
-      form.queryByRole("textbox", { name: "Name of the copy" }),
-    ).toBeNull();
+    expect(form.queryByRole("textbox", { name: "Copy to" })).toBeNull();
     const into = form.getByRole("textbox", { name: "Into the folder" });
     await userEvent.clear(into);
     await userEvent.type(into, "backup{Enter}");
