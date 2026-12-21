@@ -4,4 +4,4 @@
 # command named in the header of requirements.txt. Keep that header as uv
 # writes it: Renovate's pip-compile manager reads the command from it, and
 # needs "--option=value" and "--output-file" there.
-zensical==0.1.4
+zensical==0.1.7
