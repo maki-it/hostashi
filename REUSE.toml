@@ -35,6 +35,7 @@ path = [
   "web/.nvmrc",
   "web/package.json",
   "web/package-lock.json",
+  "website/requirements.txt",
   "web/tsconfig.json",
   "web/public/**",
   "web/src/locales/*/*.json",
