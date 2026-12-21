@@ -1797,8 +1797,29 @@ x mariadb -e "UPDATE wpqs_wp.wp_options SET option_value='Changed' WHERE option_
 [ "$(api POST /api/v1/sites/wpqs/clone/refresh)" = 202 ] || fail "refresh clone: $(x cat /tmp/api.out)"
 wait_clone
 [ "$(x mariadb -Nse "SELECT option_value FROM wpqs_wp.wp_options WHERE option_name='blogname'")" = Quick ] || fail "refresh kept the copy's database"
+# site_php_debug SITE prints what a hanging PHP request of SITE leaves
+# behind: nginx's and PHP-FPM's logs of the site, the requests PHP-FPM
+# finished, its master and the site's processes with where they wait,
+# and a second request. A 504 here (nginx gave up after
+# fastcgi_read_timeout) happened now and then in CI without any of it.
+site_php_debug() {
+  local site=$1
+  echo "--- nginx error log of $site" >&2
+  x tail -n 20 "/var/log/nginx/sites/$site/error.log" >&2 || true
+  echo "--- PHP-FPM error log of $site" >&2
+  x tail -n 30 "/var/log/hostashi/php/$site/error.log" >&2 || true
+  echo "--- PHP-FPM requests of $site (time method status µs bytes cpu path)" >&2
+  x tail -n 10 "/var/log/hostashi/php/$site/requests.log" >&2 || true
+  echo "--- PHP-FPM units of $site" >&2
+  x systemctl list-units --all --no-pager --plain "hostashi-php-*@$site.*" >&2 || true
+  x journalctl --no-pager -o short-precise -u "hostashi-php-*@$site.service" -n 20 >&2 || true
+  echo "--- processes of $site" >&2
+  x ps -o pid,stat,etime,time,wchan:24,args -u "$site" >&2 || true
+  echo "--- a second request" >&2
+  x curl -sS -o /dev/null -w '%{http_code} after %{time_total} s\n' -m 80 -u "$stuser:$stpass" -H "Host: $site.example.com" http://127.0.0.1/ >&2 || true
+}
 code=$(x curl -sS -o /dev/null -w '%{http_code}' -u "$stuser:$stpass" -H 'Host: wpqs.example.com' http://127.0.0.1/)
-[ "$code" = 200 ] || fail "staging copy after refresh answered $code"
+[ "$code" = 200 ] || { site_php_debug wpqs; fail "staging copy after refresh answered $code"; }
 
 step "a log rotation keeps nginx's logs and fail2ban's site-auth jail working (ADR-0053, ADR-0066)"
 # A real rotation: nginx's workers must write to the new files. On USR1
