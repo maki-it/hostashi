@@ -146,6 +146,10 @@ func TestFilesOverHTTP(t *testing.T) {
 		{"touch", `{"path":"htdocs/img/a.txt"}`, http.StatusOK, ""},
 		{"rename", `{"from":"htdocs/img/a.txt","to":"htdocs/img/b.txt"}`, http.StatusOK, ""},
 		{"copy", `{"paths":["htdocs/img"],"to":""}`, http.StatusOK, ""},
+		{"copy", `{"paths":["img"],"to":"","name":"img2"}`, http.StatusOK, ""},
+		{"copy", `{"paths":["img"],"to":"","name":"img2"}`, http.StatusConflict, "files_exists"},
+		{"copy", `{"paths":["img"],"to":"","name":"../img3"}`, http.StatusUnprocessableEntity, "invalid_argument"},
+		{"copy", `{"paths":["img","img2"],"to":"","name":"img3"}`, http.StatusUnprocessableEntity, "invalid_argument"},
 		{"move", `{"paths":["img"],"to":"htdocs/img"}`, http.StatusOK, ""},
 		{"chmod", `{"paths":["htdocs/img/b.txt"],"mode":"0600"}`, http.StatusOK, ""},
 		{"chmod", `{"paths":["htdocs/img/b.txt"],"mode":"4755"}`, http.StatusUnprocessableEntity, "invalid_argument"},
@@ -180,7 +184,7 @@ func TestFilesOverHTTP(t *testing.T) {
 	// Writes and downloads are in the audit log, reads of listings are not.
 	for action, want := range map[string]int{
 		"files.download": 1, "files.save": 1, "files.mkdir": 1, "files.touch": 1, "files.rename": 1,
-		"files.copy": 1, "files.move": 1, "files.chmod": 1, "files.delete": 1,
+		"files.copy": 2, "files.move": 1, "files.chmod": 1, "files.delete": 1,
 	} {
 		var n int
 		if err := e.st.RawCount(t.Context(), `SELECT count(*) FROM audit_log WHERE action = ? AND target = 'shop'`, action, &n); err != nil || n != want {

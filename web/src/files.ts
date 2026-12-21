@@ -143,8 +143,13 @@ export const rename = (site: string, from: string, to: string) =>
   request<unknown>("POST", base(site) + "/rename", { from, to });
 export const move = (site: string, paths: string[], to: string) =>
   request<unknown>("POST", base(site) + "/move", { paths, to });
-export const copy = (site: string, paths: string[], to: string) =>
-  request<{ skipped: number }>("POST", base(site) + "/copy", { paths, to });
+/** copy copies entries into a folder; name renames the copy of a single one. */
+export const copy = (site: string, paths: string[], to: string, name = "") =>
+  request<{ skipped: number }>("POST", base(site) + "/copy", {
+    paths,
+    to,
+    ...(name === "" ? {} : { name }),
+  });
 export const remove = (site: string, paths: string[]) =>
   request<unknown>("POST", base(site) + "/delete", { paths });
 export const chmod = (site: string, paths: string[], mode: string) =>

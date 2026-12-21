@@ -43,6 +43,7 @@ import {
   type ReactNode,
 } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { ApiError } from "./api";
 import i18n from "./i18n";
 import {
   chmod,
@@ -109,10 +110,17 @@ type Dialog =
   | { kind: "rename"; entry: FileEntry }
   | { kind: "extract"; entry: FileEntry; row: string }
   | {
-      kind: "move" | "copy" | "chmod" | "delete";
+      kind: "move" | "chmod" | "delete";
       names: string[];
       row?: string;
-    };
+    }
+  // A single entry can get a new name; dir says that it is a folder.
+  | { kind: "copy"; names: string[]; dir: boolean; row?: string };
+
+/** dialogKey gives each step its own form, so that switching from one to
+ *  another in the same place starts with fresh fields. */
+const dialogKey = (d: Dialog) =>
+  JSON.stringify([d.kind, "names" in d ? d.names : ""]);
 
 type UploadRow = { name: string; size: number; sent: number; error?: string };
 
@@ -433,7 +441,13 @@ export function FileManager({ site, path, onPath }: Props) {
     items.push({
       label: t("files.actions.copy"),
       icon: <Copy size={16} aria-hidden="true" />,
-      onSelect: () => setDialog({ kind: "copy", names: [e.name], row: e.name }),
+      onSelect: () =>
+        setDialog({
+          kind: "copy",
+          names: [e.name],
+          dir: e.type === "dir",
+          row: e.name,
+        }),
     });
     items.push({
       label: t("files.actions.chmod"),
@@ -773,7 +787,15 @@ export function FileManager({ site, path, onPath }: Props) {
               </Button>
               <Button
                 icon={<Copy size={16} aria-hidden="true" />}
-                onClick={() => setDialog({ kind: "copy", names: sel })}
+                onClick={() =>
+                  setDialog({
+                    kind: "copy",
+                    names: sel,
+                    dir: entries.some(
+                      (e) => e.name === sel[0] && e.type === "dir",
+                    ),
+                  })
+                }
               >
                 {t("files.selection.copy")}
               </Button>
@@ -860,6 +882,7 @@ export function FileManager({ site, path, onPath }: Props) {
             )}
             {cardDialog && (
               <DialogCard
+                key={dialogKey(cardDialog)}
                 site={site.name}
                 path={path}
                 dialog={cardDialog}
@@ -899,6 +922,7 @@ export function FileManager({ site, path, onPath }: Props) {
               after={(e) =>
                 rowDialog?.row === e.name ? (
                   <DialogCard
+                    key={dialogKey(rowDialog)}
                     site={site.name}
                     path={path}
                     dialog={rowDialog}
@@ -1198,6 +1222,14 @@ function EntryName({
   );
 }
 
+/** selectStem focuses a name field and selects the name without its
+ *  extension, as in a desktop file manager. */
+function selectStem(el: HTMLInputElement, name: string, dir: boolean) {
+  el.focus();
+  const dot = dir ? -1 : name.lastIndexOf(".");
+  el.setSelectionRange(0, dot > 0 ? dot : name.length);
+}
+
 /** Renames an entry in its own row: the name becomes a field. */
 function RenameForm({
   site,
@@ -1218,13 +1250,9 @@ function RenameForm({
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
-  // The name is selected without its extension, as in a desktop file manager.
   useEffect(() => {
-    const el = input.current;
-    if (!el) return;
-    el.focus();
-    const dot = entry.type === "file" ? entry.name.lastIndexOf(".") : -1;
-    el.setSelectionRange(0, dot > 0 ? dot : entry.name.length);
+    if (input.current)
+      selectStem(input.current, entry.name, entry.type !== "file");
   }, [entry]);
 
   async function submit(e: FormEvent) {
@@ -1385,6 +1413,20 @@ function DialogCard({
   const [error, setError] = useState("");
   const [progress, setProgress] = useState("");
 
+  // The name of the copy of a single entry; null for every other step.
+  const copyOf =
+    dialog.kind === "copy" && dialog.names.length === 1
+      ? dialog.names[0]!
+      : null;
+  const copyDir = dialog.kind === "copy" && dialog.dir;
+  const [copyName, setCopyName] = useState(copyOf ?? "");
+  const [nameError, setNameError] = useState("");
+  const nameInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (copyOf !== null && nameInput.current)
+      selectStem(nameInput.current, copyOf, copyDir);
+  }, [copyOf, copyDir]);
+
   const problem = check(dialog, value);
   const n = "names" in dialog ? dialog.names.length : 1;
   const what =
@@ -1396,20 +1438,26 @@ function DialogCard({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (problem) {
-      setError(problem);
-      return;
-    }
+    const badName =
+      copyOf === null
+        ? ""
+        : nameProblem(copyName) ||
+          (copyName === copyOf && cleanPath(value) === path
+            ? t("files.check.copySame")
+            : "");
+    setNameError(badName);
+    setError(problem);
+    if (problem || badName) return;
     setBusy(true);
-    setError("");
     try {
       onDone(
-        await run(site, path, dialog, value, overwrite, (done, total) =>
+        await run(site, path, dialog, value, copyName, overwrite, (done, total) =>
           setProgress(t("files.dialog.progress", { done, total })),
         ),
       );
     } catch (err) {
-      setError(filesMessage(err));
+      const taken = err instanceof ApiError && err.code === "files_exists";
+      (copyOf !== null && taken ? setNameError : setError)(filesMessage(err));
       setBusy(false);
     }
   }
@@ -1470,6 +1518,19 @@ function DialogCard({
             : t("files.dialog.action.extract");
       body = (
         <>
+          {copyOf !== null && (
+            <Field
+              label={t("files.dialog.copyName")}
+              {...(nameError ? { error: nameError } : {})}
+            >
+              <input
+                ref={nameInput}
+                className="ui-input ui-mono"
+                value={copyName}
+                onChange={(e) => setCopyName(e.target.value)}
+              />
+            </Field>
+          )}
           <Field
             label={t("files.dialog.into")}
             hint={t("files.dialog.intoHint")}
@@ -1479,7 +1540,7 @@ function DialogCard({
               className="ui-input ui-mono"
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              autoFocus
+              autoFocus={copyOf === null}
             />
           </Field>
           {dialog.kind === "extract" && (
@@ -1622,6 +1683,7 @@ async function run(
   path: string,
   d: Dialog,
   value: string,
+  copyName: string,
   overwrite: boolean,
   onProgress: (done: number, total: number) => void,
 ): Promise<string> {
@@ -1644,7 +1706,14 @@ async function run(
     }
     case "copy": {
       const to = cleanPath(value) ?? "";
-      const r = await copy(site, paths, to);
+      const renamed = d.names.length === 1 && copyName !== d.names[0];
+      const r = await copy(site, paths, to, renamed ? copyName : "");
+      if (renamed) {
+        const name = to === path ? copyName : joinPath(to, copyName);
+        return r.skipped > 0
+          ? t("files.done.copiedAsSkipped", { name, count: r.skipped })
+          : t("files.done.copiedAs", { name });
+      }
       return r.skipped > 0
         ? t("files.done.copiedSkipped", { where: where(to), count: r.skipped })
         : t("files.done.copied", { where: where(to) });

@@ -366,6 +366,51 @@ func TestCreateAndRename(t *testing.T) {
 	}
 }
 
+func TestCopyWithNewName(t *testing.T) {
+	r, home, _ := newRoot(t)
+	htdocs := filepath.Join(home, "htdocs")
+
+	if _, err := r.Copy([]string{"htdocs/index.php"}, "htdocs", CopyOptions{Name: "config.php"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if read(t, filepath.Join(htdocs, "config.php")) != "<?php echo 1;" || read(t, filepath.Join(htdocs, "index.php")) != "<?php echo 1;" {
+		t.Fatal("content of the copy or the original differs")
+	}
+
+	// A folder next to itself, with its content under the old names.
+	if _, err := r.Copy([]string{"htdocs/sub"}, "htdocs", CopyOptions{Name: "sub2"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if read(t, filepath.Join(htdocs, "sub2", "a.txt")) != "a" {
+		t.Fatal("copied folder content differs")
+	}
+
+	for _, c := range []struct {
+		name  string
+		paths []string
+		to    string
+		as    string
+		want  error
+	}{
+		{"existing name", []string{"htdocs/sub/a.txt"}, "htdocs", "index.php", ErrExists},
+		{"own name", []string{"htdocs/index.php"}, "htdocs", "index.php", ErrExists},
+		{"two entries", []string{"htdocs/index.php", "htdocs/sub"}, "htdocs", "x", ErrInvalidPath},
+		{"path as name", []string{"htdocs/index.php"}, "htdocs", "sub/x.php", ErrInvalidPath},
+		{"parent as name", []string{"htdocs/index.php"}, "htdocs", "..", ErrInvalidPath},
+		{"folder into itself", []string{"htdocs/sub"}, "htdocs/sub", "x", ErrIntoItself},
+	} {
+		if _, err := r.Copy(c.paths, c.to, CopyOptions{Name: c.as}); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, err, c.want)
+		}
+	}
+
+	if read(t, filepath.Join(htdocs, "index.php")) != "<?php echo 1;" {
+		t.Fatal("a refused copy changed the original")
+	}
+}
+
 func TestMoveCopyDelete(t *testing.T) {
 	r, home, _ := newRoot(t)
 
@@ -385,7 +430,7 @@ func TestMoveCopyDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	res, err := r.Copy([]string{"htdocs/sub", "htdocs/index.php"}, "copy")
+	res, err := r.Copy([]string{"htdocs/sub", "htdocs/index.php"}, "copy", CopyOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -406,15 +451,15 @@ func TestMoveCopyDelete(t *testing.T) {
 		t.Errorf("copied symlink: %q, %v", tgt, err)
 	}
 
-	if _, err := r.Copy([]string{"htdocs/index.php"}, "copy"); !errors.Is(err, ErrExists) {
+	if _, err := r.Copy([]string{"htdocs/index.php"}, "copy", CopyOptions{}); !errors.Is(err, ErrExists) {
 		t.Fatalf("copy over existing: %v", err)
 	}
 
-	if _, err := r.Copy([]string{"htdocs"}, "htdocs/sub"); !errors.Is(err, ErrIntoItself) {
+	if _, err := r.Copy([]string{"htdocs"}, "htdocs/sub", CopyOptions{}); !errors.Is(err, ErrIntoItself) {
 		t.Fatalf("copy into itself: %v", err)
 	}
 
-	if _, err := r.Copy([]string{"htdocs"}, ""); !errors.Is(err, ErrIntoItself) && !errors.Is(err, ErrExists) {
+	if _, err := r.Copy([]string{"htdocs"}, "", CopyOptions{}); !errors.Is(err, ErrIntoItself) && !errors.Is(err, ErrExists) {
 		t.Fatalf("copy onto itself: %v", err)
 	}
 

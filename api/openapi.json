@@ -3936,6 +3936,9 @@
           "mode": {
             "type": "string"
           },
+          "name": {
+            "type": "string"
+          },
           "overwrite": {
             "type": "boolean"
           },
@@ -25493,7 +25496,7 @@
             ]
           }
         ],
-        "summary": "Copy files and folders into a folder (paths, to)",
+        "summary": "Copy files and folders into a folder (paths, to; name gives the copy of a single entry a new name)",
         "tags": [
           "files"
         ],

@@ -29,7 +29,7 @@ import (
 //	POST /v1/touch   {"path","parents"}
 //	POST /v1/rename  {"from","to"}
 //	POST /v1/move    {"paths","to"}
-//	POST /v1/copy    {"paths","to"}
+//	POST /v1/copy    {"paths","to","name"}  name: for one entry, the name of the copy
 //	POST /v1/delete  {"paths"}
 //	POST /v1/chmod   {"paths","mode"}
 //	GET  /v1/zip?path=P&path=Q    the entries as one ZIP, built while streaming
@@ -52,6 +52,8 @@ type Request struct {
 	To    string   `json:"to,omitempty"`
 	Paths []string `json:"paths,omitempty"`
 	Mode  string   `json:"mode,omitempty"`
+	// Name is the new name of the copy of a single entry.
+	Name string `json:"name,omitempty"`
 	// Uploads and extraction.
 	ID        string `json:"id,omitempty"`
 	Size      int64  `json:"size,omitempty"`
@@ -178,7 +180,7 @@ func (h *Handler) post(w http.ResponseWriter, r *http.Request) {
 	case "move":
 		err = h.Root.Move(req.Paths, req.To)
 	case "copy":
-		out, err = h.Root.Copy(req.Paths, req.To)
+		out, err = h.Root.Copy(req.Paths, req.To, CopyOptions{Name: req.Name})
 	case "delete":
 		err = h.Root.Delete(req.Paths)
 	case "chmod":

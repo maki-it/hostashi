@@ -637,10 +637,18 @@ type CopyResult struct {
 	Skipped int `json:"skipped"`
 }
 
-// Copy copies each entry of paths into the folder to, keeping its name.
+// CopyOptions are the options of Copy.
+type CopyOptions struct {
+	// Name is the name of the copy; empty keeps the name. Only a single
+	// entry can get a new name.
+	Name string
+}
+
+// Copy copies each entry of paths into the folder to, under its own name or
+// the one in o. It never replaces an entry.
 // Folders are copied with their content, symlinks as symlinks. It stops at
 // the first failure and leaves what it copied so far.
-func (r *Root) Copy(paths []string, to string) (CopyResult, error) {
+func (r *Root) Copy(paths []string, to string, o CopyOptions) (CopyResult, error) {
 	var res CopyResult
 
 	sel, err := cleanSelection(paths)
@@ -650,6 +658,10 @@ func (r *Root) Copy(paths []string, to string) (CopyResult, error) {
 
 	ct, err := CleanPath(to)
 	if err != nil {
+		return res, err
+	}
+
+	if err := CheckCopyName(o.Name, len(sel)); err != nil {
 		return res, err
 	}
 
@@ -671,7 +683,12 @@ func (r *Root) Copy(paths []string, to string) (CopyResult, error) {
 			return res, err
 		}
 
-		err = copyEntry(sd, name, dst, name, 1, &res)
+		dname := name
+		if o.Name != "" {
+			dname = o.Name
+		}
+
+		err = copyEntry(sd, name, dst, dname, 1, &res)
 
 		_ = unix.Close(sd)
 
@@ -681,6 +698,20 @@ func (r *Root) Copy(paths []string, to string) (CopyResult, error) {
 	}
 
 	return res, nil
+}
+
+// CheckCopyName checks the new name for a copy of n entries; empty keeps
+// the names.
+func CheckCopyName(name string, n int) error {
+	if name == "" {
+		return nil
+	}
+
+	if n != 1 {
+		return fmt.Errorf("%w: a new name needs exactly one entry", ErrInvalidPath)
+	}
+
+	return ValidName(name)
 }
 
 func copyEntry(sd int, name string, dd int, dname string, depth int, res *CopyResult) error {

@@ -33,7 +33,7 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
   - download a file; download a selection of files and folders as one ZIP, built while streaming (no temporary file, so no quota use);
   - upload files and folders (drag and drop) in 8 MiB chunks, so large files and nginx limits are no problem; an upload goes to a temporary name and is renamed at the end;
   - create folder, create empty file, rename;
-  - move, copy, delete, change mode: each for one entry or a selection;
+  - move, copy, delete, change mode: each for one entry or a selection; the copy of a single entry can get a new name;
   - edit text files up to 1 MiB in a code editor (see below), with a check that the file did not change since it was opened;
   - reload the folder listing with a button (no automatic polling);
   - extract a ZIP into a folder.

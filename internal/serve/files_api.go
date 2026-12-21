@@ -343,8 +343,19 @@ var filesCalls = map[string]func(files.Request) (map[string]string, error){
 
 		return map[string]string{"from": from, "to": to}, nil
 	},
-	"move":   selectionTo,
-	"copy":   selectionTo,
+	"move": selectionTo,
+	"copy": func(q files.Request) (map[string]string, error) {
+		if err := files.CheckCopyName(q.Name, len(q.Paths)); err != nil {
+			return nil, err
+		}
+
+		d, err := selectionTo(q)
+		if err == nil && q.Name != "" {
+			d["name"] = q.Name
+		}
+
+		return d, err
+	},
 	"delete": func(q files.Request) (map[string]string, error) { return selection(q.Paths) },
 	"upload-start": func(q files.Request) (map[string]string, error) {
 		d, err := onePath(q.Path)
@@ -458,7 +469,7 @@ var fileOps = []struct {
 	{"touch", "createFile", "Create an empty file (path; parents creates missing folders on the way)", filesOKJSON{}, ""},
 	{"rename", "renameFile", "Rename a file or folder (from, to)", filesOKJSON{}, ""},
 	{"move", "moveFiles", "Move files and folders into a folder (paths, to)", filesOKJSON{}, ""},
-	{"copy", "copyFiles", "Copy files and folders into a folder (paths, to)", files.CopyResult{}, ""},
+	{"copy", "copyFiles", "Copy files and folders into a folder (paths, to; name gives the copy of a single entry a new name)", files.CopyResult{}, ""},
 	{"delete", "deleteFiles", "Delete files and folders (paths)", filesOKJSON{}, ""},
 	{"chmod", "chmodFiles", "Change the mode of files and folders (paths, mode)", filesOKJSON{}, ""},
 	{"upload-start", "startUpload", "Start a chunked upload (path, size, overwrite, parents)", files.Upload{}, ""},
