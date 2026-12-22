@@ -1,0 +1,20 @@
+Package: hostashi-runtimes
+Architecture: all
+Version: 20261217210416
+Priority: optional
+Section: admin
+Maintainer: Maki IT <kontakt@maki-it.de>
+Filename: pool/main/h/hostashi-runtimes/hostashi-runtimes_20261217210416_all.deb
+Size: 12852
+MD5sum: 820514534e3213189b92b2ce60214fe6
+SHA1: 8b47b55f20b8155ee17315c1cec9c4953995049c
+SHA256: 9e6b18bd4fc3e3ecfb2655cd51acb99890a10942936117827048bab91e5479c1
+SHA512: 5039bf1e5244466aab7ba43904abd13e0b116960d11b638c8c4f9e9c8cacf6cadca361b7eef17ce5c16c9fc228ff50d5fa009b06adc8e1b2b9f03be49d0c9b0d
+Homepage: https://github.com/maki-it/hostashi
+Description: Node.js, CPython and WP-CLI pins for Hostashi
+ Newer patch releases of the Node.js and CPython lines Hostashi installs,
+ and the newest WP-CLI release, with their checksums. Hostashi takes a pin
+ from this package only when it is newer than its own (for Node.js and
+ CPython only of a line it knows); the downloads still come from their
+ publishers or Hostashi's mirror and must match the checksum.
+

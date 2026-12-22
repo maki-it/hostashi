@@ -1,0 +1,36 @@
+Architectures: amd64 arm64
+Codename: runtimes
+Components: main
+Date: Mon, 21 Dec 2026 10:44:22 +0000
+Description: Hostashi runtime pins (Node.js, CPython)
+Label: Hostashi
+Origin: Hostashi
+Suite: runtimes
+MD5Sum:
+ 42cd21e430e59565fedba42c4fd4db83              994 main/binary-amd64/Packages
+ f41335001f90d2eb1cf1067410cd8de8              633 main/binary-amd64/Packages.gz
+ 7fe2c7b1e0f31f12b5ab1f89ef9f7657              732 main/binary-amd64/Packages.xz
+ 42cd21e430e59565fedba42c4fd4db83              994 main/binary-arm64/Packages
+ f41335001f90d2eb1cf1067410cd8de8              633 main/binary-arm64/Packages.gz
+ 7fe2c7b1e0f31f12b5ab1f89ef9f7657              732 main/binary-arm64/Packages.xz
+SHA1:
+ c083f5b033ab500c4aec281e34c146559406e2d7              994 main/binary-amd64/Packages
+ a25e7099e4a02ea124dbc2ab4bc7e0fd5758dcdb              633 main/binary-amd64/Packages.gz
+ d02f5adbda34605219c9773cf6f52c9c08100d05              732 main/binary-amd64/Packages.xz
+ c083f5b033ab500c4aec281e34c146559406e2d7              994 main/binary-arm64/Packages
+ a25e7099e4a02ea124dbc2ab4bc7e0fd5758dcdb              633 main/binary-arm64/Packages.gz
+ d02f5adbda34605219c9773cf6f52c9c08100d05              732 main/binary-arm64/Packages.xz
+SHA256:
+ faaec5bfdcd3abc6dd51b5a8e2e5818d99fce1ea35ce6bb60467eda2223e7c3d              994 main/binary-amd64/Packages
+ 4b109441351d457322ae328ee5d19c6d3f971e0abdeb6c5dbcfa9057fa1cba44              633 main/binary-amd64/Packages.gz
+ f698258a58d19c2a376faac9b099e735236e41dc949e992975280291f5de4cb9              732 main/binary-amd64/Packages.xz
+ faaec5bfdcd3abc6dd51b5a8e2e5818d99fce1ea35ce6bb60467eda2223e7c3d              994 main/binary-arm64/Packages
+ 4b109441351d457322ae328ee5d19c6d3f971e0abdeb6c5dbcfa9057fa1cba44              633 main/binary-arm64/Packages.gz
+ f698258a58d19c2a376faac9b099e735236e41dc949e992975280291f5de4cb9              732 main/binary-arm64/Packages.xz
+SHA512:
+ 38a252f175cbcf1a3c7b1ae3d770222431c32e1678be78bfe180e5efed7badbde26fb8a216063b25b7a365c90083048477320bf0dda3980f5ada66b3a00fe133              994 main/binary-amd64/Packages
+ 5e8dc86a07c200aeec2320959d3881a53869a062383de8b29d0081a945f4ce30669493ba117bad8b60a0553c4c4de5c4037479abdcb56952cb403ed4f1cf59c7              633 main/binary-amd64/Packages.gz
+ 1b4679b731e1fcf85a21573088f4fbe04dfbb15e27f1997cb25b876c8d4eaf1190fcb0ebc626c9122df85259ef30d366886e5a15a34009c23b3f8783a0564021              732 main/binary-amd64/Packages.xz
+ 38a252f175cbcf1a3c7b1ae3d770222431c32e1678be78bfe180e5efed7badbde26fb8a216063b25b7a365c90083048477320bf0dda3980f5ada66b3a00fe133              994 main/binary-arm64/Packages
+ 5e8dc86a07c200aeec2320959d3881a53869a062383de8b29d0081a945f4ce30669493ba117bad8b60a0553c4c4de5c4037479abdcb56952cb403ed4f1cf59c7              633 main/binary-arm64/Packages.gz
+ 1b4679b731e1fcf85a21573088f4fbe04dfbb15e27f1997cb25b876c8d4eaf1190fcb0ebc626c9122df85259ef30d366886e5a15a34009c23b3f8783a0564021              732 main/binary-arm64/Packages.xz
