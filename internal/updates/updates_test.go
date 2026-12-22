@@ -22,6 +22,8 @@ Description: Hostashi
  a hosting panel
 `
 
+const packagesList = "get.hostashi.com_apt_dists_stable_main_binary-amd64_Packages"
+
 const sources = `# Hostashi (ADR-0050). Signed by X.
 Types: deb
 URIs: https://get.hostashi.com/apt
@@ -67,7 +69,7 @@ func setup(t *testing.T) Paths {
 	}
 	write(t, p.DpkgStatus, status)
 	write(t, p.Sources, sources)
-	write(t, filepath.Join(p.Lists, "get.hostashi.com_apt_dists_stable_main_binary-amd64_Packages"), packages)
+	write(t, filepath.Join(p.Lists, packagesList), packages)
 	write(t, p.Unattended, "Unattended-Upgrade::Origins-Pattern {\n\t\"origin=Debian,codename=${distro_codename}-security,label=Debian-Security\";\n};\n")
 
 	return p
@@ -76,15 +78,12 @@ func setup(t *testing.T) Paths {
 func TestRead(t *testing.T) {
 	p := setup(t)
 
-	when := time.Date(2026, 11, 22, 6, 0, 0, 0, time.UTC)
-	if err := os.Chtimes(filepath.Join(p.Lists, "get.hostashi.com_apt_dists_stable_main_binary-amd64_Packages"), when, when); err != nil {
-		t.Fatal(err)
-	}
-
 	st, err := Read(p)
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	when := changed(t, filepath.Join(p.Lists, packagesList))
 
 	want := Status{Installed: "0.1.0", Available: "0.10.0", Update: true, Repository: "https://get.hostashi.com/apt", ListedAt: when}
 	if st != want {
@@ -109,6 +108,73 @@ func TestRead(t *testing.T) {
 	if st.Update || !st.Auto || st.Installed != "0.10.0" {
 		t.Fatalf("newest installed: %+v", st)
 	}
+}
+
+// apt gives its lists the server's Last-Modified as modification time, so
+// weeks without a release must not look like weeks without an update.
+func TestReadListedAt(t *testing.T) {
+	p := setup(t)
+	list := filepath.Join(p.Lists, packagesList)
+	inRelease := filepath.Join(p.Lists, "get.hostashi.com_apt_dists_stable_InRelease")
+	released := time.Now().Add(-30 * 24 * time.Hour)
+
+	listedAt := func() time.Time {
+		t.Helper()
+
+		st, err := Read(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return st.ListedAt
+	}
+
+	if err := os.Chtimes(list, released, released); err != nil {
+		t.Fatal(err)
+	}
+
+	fetched := changed(t, list)
+	if got := listedAt(); !got.Equal(fetched) || time.Since(got) > time.Hour {
+		t.Fatalf("list only: %v, want %v", got, fetched)
+	}
+
+	// A later update without news touches InRelease only.
+	time.Sleep(20 * time.Millisecond)
+	write(t, inRelease, "Origin: Hostashi\n")
+
+	if err := os.Chtimes(inRelease, released, released); err != nil {
+		t.Fatal(err)
+	}
+
+	checked := changed(t, inRelease)
+	if !checked.After(fetched) {
+		t.Fatalf("InRelease changed at %v, not after the list at %v", checked, fetched)
+	}
+
+	if got := listedAt(); !got.Equal(checked) {
+		t.Fatalf("with InRelease: %v, want %v", got, checked)
+	}
+
+	// Without the list there is nothing to compare versions with.
+	if err := os.Remove(list); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := listedAt(); !got.IsZero() {
+		t.Fatalf("InRelease without a list: %v", got)
+	}
+}
+
+// changed is the change time of a file that must exist.
+func changed(t *testing.T, path string) time.Time {
+	t.Helper()
+
+	at, err := changedAt(path)
+	if err != nil || at.IsZero() {
+		t.Fatalf("change time of %s: %v %v", path, at, err)
+	}
+
+	return at
 }
 
 func TestReadWithoutPackageOrList(t *testing.T) {
@@ -161,7 +227,7 @@ func TestListName(t *testing.T) {
 		{"http://127.0.0.1:8080/a_b~c", "127.0.0.1:8080_a%5fb%7ec_dists_stable_main_binary-arm64_Packages"},
 		{"https://user:pw@mirror.example/apt", "mirror.example_apt_dists_stable_main_binary-arm64_Packages"},
 	} {
-		if got := listName(c.uri, "stable", "main", "arm64"); got != c.want {
+		if got := listName(c.uri, "stable", "main/binary-arm64/Packages"); got != c.want {
 			t.Errorf("listName(%q) = %q, want %q", c.uri, got, c.want)
 		}
 	}

@@ -148,7 +148,8 @@ type SystemUpdates struct {
 	Available string `json:"available,omitempty"`
 	Update    bool   `json:"update"`
 	Auto      bool   `json:"auto"`
-	// ListedAt is when apt last fetched the list, RFC 3339 UTC.
+	// ListedAt is when apt last checked the repository successfully, RFC
+	// 3339 UTC.
 	ListedAt string `json:"listedAt,omitempty"`
 	// Runtimes is the installed version of hostashi-runtimes, the pinned
 	// Node.js and CPython releases (ADR-0077); empty when not installed.

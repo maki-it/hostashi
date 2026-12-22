@@ -13,6 +13,9 @@
 # apt must follow both redirects and install the package, and must refuse a
 # redirect target whose content does not match the signed index.
 #
+# It also checks what internal/updates relies on to tell when apt last
+# checked the repository: the change time of InRelease in apt's lists.
+#
 #   docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD:/src:ro" IMAGE \
 #     /src/packaging/test/apt-redirect-test.sh /dist
 set -euo pipefail
@@ -92,6 +95,7 @@ wait_for() {
 }
 
 python3 "$work/redirect.py" "$work/www" >/dev/null 2>&1 &
+repo_pid=$!
 serve_objects "$work/objects"
 wait_for http://127.0.0.1:8000/apt/dists/stable/InRelease
 
@@ -128,5 +132,21 @@ wait_for "http://127.0.0.1:8001/objects/${deb##*/}"
 if out=$(cd "$work/get2" && apt-get download hostashi 2>&1); then fail "apt accepted a tampered package: $out"; fi
 [ -z "$(find "$work/get2" -name '*.deb' -print -quit)" ] || fail "a tampered package was kept"
 grep -qiE 'hash sum mismatch|hashes|unexpected size' <<<"$out" || fail "unexpected error for a tampered package: $out"
+
+# An update without news keeps the modification time but moves the change
+# time; an update that fails moves neither.
+inrelease=/var/lib/apt/lists/127.0.0.1:8000_apt_dists_stable_InRelease
+times() { stat -c '%Y %Z' "$inrelease"; }
+read -r mtime0 ctime0 <<<"$(times)"
+sleep 2
+apt-get update -qq >/dev/null || fail "second apt-get update failed"
+read -r mtime1 ctime1 <<<"$(times)"
+[ "$mtime1" = "$mtime0" ] || fail "an update without news changed the modification time of InRelease"
+[ "$ctime1" -gt "$ctime0" ] || fail "an update without news left the change time of InRelease"
+kill "$repo_pid"
+wait "$repo_pid" 2>/dev/null || true
+sleep 2
+if apt-get update -qq -o APT::Update::Error-Mode=any >/dev/null 2>&1; then fail "apt-get update succeeded without a server"; fi
+[ "$(times)" = "$mtime1 $ctime1" ] || fail "a failed update touched InRelease"
 
 echo "OK: apt followed the redirects to the release asset on $(. /etc/os-release && echo "$PRETTY_NAME") ($arch, $(apt-get --version | head -n 1)) and refused a tampered one"

@@ -46,7 +46,7 @@ export type SystemUpdates = {
   update: boolean;
   /** unattended-upgrades installs new versions by itself (--auto-update). */
   auto: boolean;
-  /** When apt last fetched the list, RFC 3339. */
+  /** When apt last checked the repository successfully, RFC 3339. */
   listedAt?: string;
   /** The installed hostashi-runtimes, YYYYMMDDHHMMSS (ADR-0077); absent when it is not installed. */
   runtimes?: string;

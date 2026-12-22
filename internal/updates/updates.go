@@ -18,6 +18,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 // Package is the name of the package.
@@ -83,8 +85,8 @@ type Status struct {
 	Auto bool `json:"auto"`
 	// Repository is the repository's address from the apt source.
 	Repository string `json:"repository"`
-	// ListedAt is when apt last fetched the repository's list; zero
-	// without a list.
+	// ListedAt is when apt last checked the repository successfully, also
+	// when the list had not changed since; zero without a list.
 	ListedAt time.Time `json:"listedAt,omitzero"`
 	// Runtimes is the installed version of RuntimesPackage (ADR-0077);
 	// empty when it is not installed.
@@ -150,13 +152,13 @@ func Read(p Paths) (Status, error) {
 			continue
 		}
 
-		list := filepath.Join(p.Lists, listName(src.uri, src.suite, src.component, a))
+		list := filepath.Join(p.Lists, listName(src.uri, src.suite, src.component+"/binary-"+a+"/Packages"))
 
-		fi, err := os.Stat(list)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		} else if err != nil {
+		at, err := changedAt(list)
+		if err != nil {
 			return st, err
+		} else if at.IsZero() {
+			continue
 		}
 
 		err = eachStanza(list, func(f map[string]string) bool {
@@ -170,14 +172,47 @@ func Read(p Paths) (Status, error) {
 			return st, err
 		}
 
-		if fi.ModTime().After(st.ListedAt) {
-			st.ListedAt = fi.ModTime().UTC()
+		if at.After(st.ListedAt) {
+			st.ListedAt = at
+		}
+	}
+
+	if !st.ListedAt.IsZero() {
+		at, err := changedAt(filepath.Join(p.Lists, listName(src.uri, src.suite, "InRelease")))
+		if err != nil {
+			return st, err
+		}
+
+		if at.After(st.ListedAt) {
+			st.ListedAt = at
 		}
 	}
 
 	st.Update = st.Available != "" && Compare(st.Available, st.Installed) > 0
 
 	return st, nil
+}
+
+// changedAt returns the change time (ctime) of a file in apt's lists; zero
+// when it does not exist.
+//
+// The modification time does not tell when apt last checked: apt sets it to
+// the server's Last-Modified, the time of the last release. The change time
+// of InRelease does: every successful apt update touches the file, also when
+// the server answers that nothing changed, and one that cannot reach the
+// repository or does not trust it leaves the file alone.
+// packaging/test/apt-redirect-test.sh checks that on each distribution.
+func changedAt(path string) (time.Time, error) {
+	var st unix.Stat_t
+
+	err := unix.Stat(path, &st)
+	if errors.Is(err, fs.ErrNotExist) {
+		return time.Time{}, nil
+	} else if err != nil {
+		return time.Time{}, &fs.PathError{Op: "stat", Path: path, Err: err}
+	}
+
+	return time.Unix(st.Ctim.Unix()).UTC(), nil
 }
 
 type aptSource struct{ uri, suite, component string }
@@ -219,9 +254,9 @@ func auto(path string) (bool, error) {
 	return strings.Contains(string(b), `"origin=Hostashi,codename=stable"`), err
 }
 
-// listName is the file name apt gives a repository's package list
+// listName is the file name apt gives an index file of a suite
 // (URItoFileName: no scheme, no login, some characters quoted, / as _).
-func listName(uri, suite, component, arch string) string {
+func listName(uri, suite, file string) string {
 	if i := strings.Index(uri, "://"); i >= 0 {
 		uri = uri[i+3:]
 	}
@@ -230,7 +265,7 @@ func listName(uri, suite, component, arch string) string {
 		uri = uri[at+1:]
 	}
 
-	u := uri + "/dists/" + suite + "/" + component + "/binary-" + arch + "/Packages"
+	u := uri + "/dists/" + suite + "/" + file
 
 	var b strings.Builder
 

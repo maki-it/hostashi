@@ -387,18 +387,23 @@ func TestSystemInfoUpdates(t *testing.T) {
 	list := filepath.Join(root, "var/lib/apt/lists/get.hostashi.com_apt_dists_stable_main_binary-amd64_Packages")
 	writeTestFile(t, list, "Package: hostashi\nVersion: 0.13.0\n")
 
-	when := time.Date(2026, 11, 26, 6, 0, 0, 0, time.UTC)
-	if err := os.Chtimes(list, when, when); err != nil {
-		t.Fatal(err)
-	}
+	before := time.Now().Add(-2 * time.Second)
 
 	info, err := o.info(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	want := agentapi.SystemUpdates{Installed: "0.12.0", Available: "0.13.0", Update: true, ListedAt: "2026-11-26T06:00:00Z"}
-	if info.Updates == nil || *info.Updates != want {
+	if info.Updates == nil {
+		t.Fatal("no updates")
+	}
+
+	if at, err := time.Parse(time.RFC3339, info.Updates.ListedAt); err != nil || at.Before(before) || at.After(time.Now()) {
+		t.Fatalf("listed at %q: %v", info.Updates.ListedAt, err)
+	}
+
+	want := agentapi.SystemUpdates{Installed: "0.12.0", Available: "0.13.0", Update: true, ListedAt: info.Updates.ListedAt}
+	if *info.Updates != want {
 		t.Fatalf("updates %+v, want %+v", info.Updates, want)
 	}
 
