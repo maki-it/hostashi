@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/store"
 	"github.com/maki-it/hostashi/internal/typo3rel"
 )
 
@@ -178,5 +179,109 @@ func TestTYPO3FlushPurgesPageCache(t *testing.T) {
 
 	if s.purgeAfterTYPO3Flush(ctx, site, time.Time{}, time.Millisecond); f.running != 0 || len(ag.purges) != 1 {
 		t.Errorf("purges %v, %d polls left", ag.purges, f.running)
+	}
+}
+
+func TestTYPO3Scheduler(t *testing.T) {
+	s, _, _ := newService(t)
+	ctx := t.Context()
+	f := &fakeTYPO3{status: agentapi.TYPO3Status{Installed: true, Mode: agentapi.TYPO3Composer, Dir: "htdocs"}}
+	s.EnableTYPO3(f, nil)
+
+	if _, err := s.Create(ctx, 1, CreateRequest{Name: "shop", PHP: "8.4", Domains: []string{"shop.example.com"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.SetTYPO3Scheduler(ctx, 1, "shop", true); !errors.Is(err, ErrNoCron) {
+		t.Fatalf("without cron: %v", err)
+	}
+
+	ag := &fakeCron{applied: map[string][]agentapi.CronJob{}}
+	s.EnableCron(ag)
+
+	if err := s.SetTYPO3Scheduler(ctx, 1, "shop", true); !errors.Is(err, ErrNoTYPO3Scheduler) {
+		t.Fatalf("without the extension: %v", err)
+	}
+
+	f.status.Scheduler = true
+
+	// A job of the person does it already; a paused one does not count.
+	in := CronInput{Schedule: "@hourly", Command: "php htdocs/vendor/bin/typo3 scheduler:run"}
+
+	own, err := s.CreateCronJob(ctx, 1, "shop", in)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.SetTYPO3Scheduler(ctx, 1, "shop", true); !errors.Is(err, ErrTYPO3SchedulerRuns) {
+		t.Fatalf("second scheduler: %v", err)
+	}
+
+	if got, err := s.TYPO3(ctx, "shop"); err != nil || got.OwnCron == nil || got.OwnCron.ID != own.ID || got.Cron != nil {
+		t.Fatalf("own job: %+v %v", got, err)
+	}
+
+	in.Paused = true
+	if _, err := s.UpdateCronJob(ctx, 1, "shop", own.ID, in); err != nil {
+		t.Fatal(err)
+	}
+
+	want := func(command string) {
+		t.Helper()
+
+		got, err := s.TYPO3(ctx, "shop")
+		if err != nil || got.Cron == nil {
+			t.Fatalf("%+v %v", got, err)
+		}
+
+		// The state is read before a changed command is stored.
+		j, err := s.CronJob(ctx, "shop", got.Cron.ID)
+		if err != nil || j.Command != command || j.Schedule != "*/5 * * * *" || j.Managed != store.CronManagedTYPO3 {
+			t.Fatalf("%+v %v, want %q", j, err, command)
+		}
+
+		if jobs := ag.applied["shop"]; len(jobs) != 2 || jobs[1].Command != command {
+			t.Fatalf("applied %+v", jobs)
+		}
+	}
+
+	for range 2 { // twice changes nothing
+		if err := s.SetTYPO3Scheduler(ctx, 1, "shop", true); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	want("/usr/bin/php8.4 htdocs/vendor/bin/typo3 scheduler:run --no-interaction")
+
+	// A new PHP version and a new layout reach the job.
+	if _, err := s.SetPHP(ctx, 1, "shop", "8.5"); err != nil {
+		t.Fatal(err)
+	}
+
+	if jobs := ag.applied["shop"]; jobs[1].Command != "/usr/bin/php8.5 htdocs/vendor/bin/typo3 scheduler:run --no-interaction" {
+		t.Fatalf("after the PHP change: %+v", jobs)
+	}
+
+	f.status.Mode, f.status.Dir = agentapi.TYPO3Classic, "htdocs/site"
+
+	want("/usr/bin/php8.5 htdocs/site/typo3/sysext/core/bin/typo3 scheduler:run --no-interaction")
+
+	if err := s.SetTYPO3Scheduler(ctx, 1, "shop", false); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := s.TYPO3(ctx, "shop"); err != nil || got.Cron != nil || len(ag.applied["shop"]) != 1 {
+		t.Fatalf("off: %+v %v", got, err)
+	}
+
+	// An agent that refuses the job leaves none behind.
+	ag.fail = errors.New("no systemd")
+
+	if err := s.SetTYPO3Scheduler(ctx, 1, "shop", true); err == nil {
+		t.Fatal("the agent's error is lost")
+	}
+
+	if jobs, err := s.CronJobs(ctx, "shop"); err != nil || len(jobs) != 1 {
+		t.Fatalf("jobs %+v %v", jobs, err)
 	}
 }

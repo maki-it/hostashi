@@ -11685,8 +11685,8 @@
               }
             ]
           },
-          "schedulerInstalled": {
-            "type": "boolean"
+          "scheduler": {
+            "$ref": "#/components/schemas/Typo3Scheduler"
           },
           "task": {
             "anyOf": [
@@ -11705,7 +11705,7 @@
         "required": [
           "backendLocked",
           "installed",
-          "schedulerInstalled"
+          "scheduler"
         ],
         "type": "object"
       },
@@ -11753,6 +11753,40 @@
           "latest",
           "security"
         ],
+        "type": "object"
+      },
+      "Typo3Scheduler": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "jobId": {
+            "type": "integer"
+          },
+          "ownJobId": {
+            "type": "integer"
+          },
+          "paused": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "installed"
+        ],
+        "type": "object"
+      },
+      "Typo3SchedulerInInput": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "Typo3Task": {
@@ -31419,6 +31453,69 @@
           }
         ],
         "summary": "Flush all caches of a site's TYPO3 and its page cache",
+        "tags": [
+          "sites"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.typo3:manage"
+      }
+    },
+    "/api/v1/sites/{name}/typo3/scheduler": {
+      "put": {
+        "operationId": "setSiteTYPO3Scheduler",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Typo3SchedulerInInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Typo3"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:write"
+            ]
+          }
+        ],
+        "summary": "Run the scheduler of a site's TYPO3 every five minutes from a cron job",
         "tags": [
           "sites"
         ],

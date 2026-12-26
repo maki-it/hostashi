@@ -22,9 +22,8 @@ type typo3JSON struct {
 	// Mode is "composer" or "classic".
 	Mode string `json:"mode,omitempty"`
 	// Version is missing when it could not be read.
-	Version string `json:"version,omitempty"`
-	// SchedulerInstalled: the scheduler extension is installed.
-	SchedulerInstalled bool `json:"schedulerInstalled"`
+	Version   string             `json:"version,omitempty"`
+	Scheduler typo3SchedulerJSON `json:"scheduler"`
 	// BackendLocked: the backend is locked for everyone.
 	BackendLocked bool `json:"backendLocked"`
 	// Release is missing when the version is unknown or TYPO3's release
@@ -32,6 +31,23 @@ type typo3JSON struct {
 	Release *typo3ReleaseJSON `json:"release,omitempty"`
 	// Task is the last task of the site, missing when none ran.
 	Task *typo3TaskJSON `json:"task,omitempty"`
+}
+
+// typo3SchedulerJSON is TYPO3's scheduler. Enabled: the panel's cron job
+// JobID runs it every five minutes; it can only be paused. OwnJobID is a
+// cron job of the person that runs the scheduler already.
+type typo3SchedulerJSON struct {
+	// Installed: the scheduler extension is installed.
+	Installed bool  `json:"installed"`
+	Enabled   bool  `json:"enabled"`
+	JobID     int64 `json:"jobId,omitempty"`
+	Paused    bool  `json:"paused,omitempty"`
+	OwnJobID  int64 `json:"ownJobId,omitempty"`
+}
+
+// typo3SchedulerIn turns the scheduler's cron job on or off.
+type typo3SchedulerIn struct {
+	Enabled bool `json:"enabled"`
 }
 
 // typo3TaskJSON is a task on a TYPO3. Kind is "cache-flush",
@@ -70,7 +86,15 @@ type typo3ReleaseJSON struct {
 }
 
 func toTYPO3JSON(t hosting.TYPO3) typo3JSON {
-	out := typo3JSON{Installed: t.Installed, Mode: t.Mode, Version: t.Version, SchedulerInstalled: t.Scheduler, BackendLocked: t.Locked}
+	out := typo3JSON{Installed: t.Installed, Mode: t.Mode, Version: t.Version, Scheduler: typo3SchedulerJSON{Installed: t.Scheduler}, BackendLocked: t.Locked}
+
+	if t.Cron != nil {
+		out.Scheduler.Enabled, out.Scheduler.JobID, out.Scheduler.Paused = true, t.Cron.ID, t.Cron.Paused
+	}
+
+	if t.OwnCron != nil {
+		out.Scheduler.OwnJobID = t.OwnCron.ID
+	}
 
 	if r := t.Release; r != nil {
 		out.Release = &typo3ReleaseJSON{
@@ -87,8 +111,21 @@ func toTYPO3JSON(t hosting.TYPO3) typo3JSON {
 }
 
 func typo3Fail(log *slog.Logger, w http.ResponseWriter, err error, what string) {
-	if errors.Is(err, hosting.ErrNoTYPO3) {
+	switch {
+	case errors.Is(err, hosting.ErrNoTYPO3):
 		writeError(w, http.StatusConflict, "typo3_unavailable", "the TYPO3 management is not available on this panel")
+
+		return
+	case errors.Is(err, hosting.ErrNoTYPO3Scheduler):
+		writeError(w, http.StatusConflict, "typo3_no_scheduler", "the scheduler extension of TYPO3 is not installed")
+
+		return
+	case errors.Is(err, hosting.ErrTYPO3SchedulerRuns):
+		writeError(w, http.StatusConflict, "typo3_scheduler_runs", "another cron job of the site runs the scheduler already")
+
+		return
+	case errors.Is(err, hosting.ErrNoCron), errors.Is(err, hosting.ErrCronLimit):
+		cronFail(log, w, err, what)
 
 		return
 	}
@@ -147,6 +184,33 @@ func registerTYPO3(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 		task(w, r, "flush TYPO3 caches", func(ctx context.Context) (agentapi.TYPO3Task, error) {
 			return svc.FlushTYPO3Caches(ctx, p.User.ID, r.PathValue("name"))
 		})
+	}))
+
+	mux.Op("PUT /api/v1/sites/{name}/typo3/scheduler", openapi.Operation{
+		ID: "setSiteTYPO3Scheduler", Tag: "sites", Summary: "Run the scheduler of a site's TYPO3 every five minutes from a cron job", In: typo3SchedulerIn{}, Out: typo3JSON{},
+	}, a.allow("sites.typo3:manage", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		var in typo3SchedulerIn
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
+		defer cancel()
+
+		if err := svc.SetTYPO3Scheduler(ctx, p.User.ID, r.PathValue("name"), in.Enabled); err != nil {
+			typo3Fail(log, w, err, "set TYPO3 scheduler")
+
+			return
+		}
+
+		t, err := svc.TYPO3(ctx, r.PathValue("name"))
+		if err != nil {
+			typo3Fail(log, w, err, "read TYPO3")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, toTYPO3JSON(t))
 	}))
 
 	mux.Op("PUT /api/v1/sites/{name}/typo3/backend-lock", openapi.Operation{

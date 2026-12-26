@@ -42,7 +42,9 @@ func (h *siteOps) registerTYPO3(s *agentrpc.Server) {
 
 		out := agentapi.TYPO3Status{Site: req.Site}
 		if p, ok := typo3.Find(acct.Home, req.WebDir); ok {
-			out.Installed, out.Mode, out.Version, out.Scheduler, out.Locked = true, p.Mode, p.Version, p.Scheduler, p.Locked
+			out = agentapi.TYPO3Status{
+				Site: req.Site, Installed: true, Mode: p.Mode, Dir: p.Dir, Version: p.Version, Scheduler: p.Scheduler, Locked: p.Locked,
+			}
 		}
 
 		if h.typo3 != nil {

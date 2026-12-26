@@ -233,3 +233,63 @@ func TestCronJobIDsMigration(t *testing.T) {
 		t.Fatalf("jobs of a deleted site %+v %v", jobs, err)
 	}
 }
+
+// Migration 0093 allows the kind typo3 and keeps the jobs and the id
+// counter, also when the job with the largest id is gone.
+func TestCronTYPO3Migration(t *testing.T) {
+	migrations = migrationsBefore(t, "cron_typo3")
+
+	t.Cleanup(func() { migrations = embedded })
+
+	p := dbPath(t)
+	ctx := context.Background()
+
+	s, err := Open(ctx, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Unix(2_000_000, 0)
+
+	site, err := s.CreateSite(ctx, "blog", "default", "", []string{"blog.example.com"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ids := []int64{}
+
+	for _, m := range []string{CronManagedWordPress, "", ""} {
+		j, err := s.InsertCronJob(ctx, CronJob{SiteID: site.ID, Schedule: "@hourly", Command: "a" + m, Managed: m, Paused: m == ""}, 5, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		ids = append(ids, j.ID)
+	}
+
+	if _, err := s.DeleteCronJob(ctx, site.ID, ids[2]); err != nil {
+		t.Fatal(err)
+	}
+
+	_ = s.Close()
+	migrations = embedded
+	s = open(t, p)
+
+	jobs, err := s.CronJobs(ctx, site.ID)
+	if err != nil || len(jobs) != 2 || jobs[0].ID != ids[0] || jobs[0].Managed != CronManagedWordPress || jobs[1].ID != ids[1] || !jobs[1].Paused || !jobs[1].CreatedAt.Equal(now) {
+		t.Fatalf("jobs after migration %+v %v", jobs, err)
+	}
+
+	j, err := s.InsertCronJob(ctx, CronJob{SiteID: site.ID, Schedule: "@hourly", Command: "t", Managed: CronManagedTYPO3}, 5, now)
+	if err != nil || j.ID != ids[2]+1 {
+		t.Fatalf("typo3 job %+v %v, want an id above %d", j, err, ids[2])
+	}
+
+	if _, err := s.InsertCronJob(ctx, CronJob{SiteID: site.ID, Schedule: "@hourly", Command: "t", Managed: CronManagedTYPO3}, 5, now); err == nil {
+		t.Error("second typo3 job accepted")
+	}
+
+	if _, err := s.InsertCronJob(ctx, CronJob{SiteID: site.ID, Schedule: "@hourly", Command: "t", Managed: "drupal"}, 5, now); err == nil {
+		t.Error("unknown kind accepted")
+	}
+}

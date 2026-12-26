@@ -2049,10 +2049,24 @@ x grep -q '"backendLocked":true' /tmp/api.out || fail "locked backend not seen: 
 [ "$(api PUT /api/v1/sites/tq/typo3/backend-lock '{"locked":false}')" = 202 ] || fail "unlock TYPO3 backend: $(x cat /tmp/api.out)"
 typo3_wait backend-unlock
 x grep -q '"backendLocked":false' /tmp/api.out || fail "unlocked backend not seen: $(x cat /tmp/api.out)"
+# The scheduler: off while the extension is not active, then a cron job.
+[ "$(api PUT /api/v1/sites/tq/typo3/scheduler '{"enabled":true}')" = 409 ] || fail "scheduler without its extension: $(x cat /tmp/api.out)"
+out=$(x runuser -u tq -- env HOME=/home/tq bash -c "cd '$tqdir' && php$ver typo3/sysext/core/bin/typo3 extension:activate scheduler && php$ver typo3/sysext/core/bin/typo3 extension:setup" 2>&1) ||
+  fail "activate TYPO3's scheduler: $out"
+[ "$(api PUT /api/v1/sites/tq/typo3/scheduler '{"enabled":true}')" = 200 ] || fail "TYPO3 scheduler on: $(x cat /tmp/api.out)"
+tqjob=$(x cat /tmp/api.out | python3 -c 'import json,sys; s=json.load(sys.stdin)["scheduler"]; assert s["enabled"], s; print(s["jobId"])') ||
+  fail "TYPO3 scheduler not on: $(x cat /tmp/api.out)"
+x systemctl is-active --quiet "hostashi-cron-tq-$tqjob.timer" || fail "TYPO3 scheduler timer not running"
+x systemctl start "hostashi-cron-tq-$tqjob.service" || {
+  x journalctl --no-pager -o cat -u "hostashi-cron-tq-$tqjob.service" -n 40 || true
+  fail "TYPO3's scheduler failed"
+}
+[ "$(api PUT /api/v1/sites/tq/typo3/scheduler '{"enabled":false}')" = 200 ] || fail "TYPO3 scheduler off: $(x cat /tmp/api.out)"
+x test ! -e "/etc/systemd/system/hostashi-cron-tq-$tqjob.timer" || fail "TYPO3 scheduler timer left"
 [ "$(api DELETE /api/v1/databases/tq_db)" = 204 ] || fail "delete TYPO3 database: $(x cat /tmp/api.out)"
 [ "$(api DELETE /api/v1/sites/tq)" = 204 ] || fail "delete site tq: $(x cat /tmp/api.out)"
 x test ! -e /etc/systemd/system/hostashi-typo3-task@tq.service.d || fail "unit drop-ins of the deleted TYPO3 site left"
-unset tqdir
+unset tqdir tqjob
 
 step "a second storage pool on its own volume (ADR-0016, spike S9)"
 # An ext4 file system on a loop device inside the container stands in for

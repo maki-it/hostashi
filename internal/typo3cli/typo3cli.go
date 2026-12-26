@@ -41,12 +41,6 @@ var commands = map[string]string{
 	agentapi.TYPO3BackendUnlock: "backend:unlock",
 }
 
-// scripts are TYPO3's command line tools by mode, below the project folder.
-var scripts = map[string]string{
-	agentapi.TYPO3Composer: "vendor/bin/typo3",
-	agentapi.TYPO3Classic:  "typo3/sysext/core/bin/typo3",
-}
-
 // Command returns the binary and the arguments of a task.
 func Command(kind, php, mode, dir string) (bin string, args []string, err error) {
 	cmd, ok := commands[kind]
@@ -58,7 +52,7 @@ func Command(kind, php, mode, dir string) (bin string, args []string, err error)
 		return "", nil, fmt.Errorf("typo3cli: %w", err)
 	}
 
-	script, ok := scripts[mode]
+	script, ok := agentapi.TYPO3Scripts[mode]
 	if !ok {
 		return "", nil, fmt.Errorf("typo3cli: unknown mode %q", mode)
 	}

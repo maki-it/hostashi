@@ -89,3 +89,4 @@ The ADR as a whole was accepted by Kim on 2026-12-26.
 - The newest release is the newest one with free updates. Paid (ELTS) releases only count for a site that already runs one.
 - Three commands instead of four: `list --raw` is not needed, because the files tell whether the scheduler extension is installed.
 - The page cache is emptied after TYPO3's own flush has ended, not before, so nginx cannot store an old page again.
+- The scheduler's cron job calls `/usr/bin/php<version>` directly, because sites have no `php` command of their own version. A PHP version change of the site rewrites the job; a new document root or mode is followed when the tab is read. Switching it on is refused while an unpaused cron job of the person contains `scheduler:run`.

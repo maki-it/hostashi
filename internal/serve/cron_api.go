@@ -26,7 +26,7 @@ type cronJobJSON struct {
 	TimeoutSec int64  `json:"timeoutSec"` // 0: the default (3600)
 	Nice       *int   `json:"nice"`       // null: the default (10)
 	Paused     bool   `json:"paused"`
-	// Managed names what manages the job ("wordpress", ADR-0080): only
+	// Managed names what manages the job ("wordpress", ADR-0080; "typo3", ADR-0102): only
 	// pausing it is up to the person.
 	Managed   string `json:"managed,omitempty"`
 	CreatedAt int64  `json:"createdAt"`

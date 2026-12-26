@@ -22,8 +22,8 @@ type CronJob struct {
 	TimeoutSec int64 // 0: the default
 	Nice       *int  // nil: the default
 	Paused     bool
-	// Managed names what manages the job (CronManagedWordPress), empty
-	// for a job of the person.
+	// Managed names what manages the job (CronManagedWordPress,
+	// CronManagedTYPO3), empty for a job of the person.
 	Managed   string
 	CreatedAt time.Time
 	UpdatedAt time.Time
@@ -31,6 +31,9 @@ type CronJob struct {
 
 // CronManagedWordPress marks the real cron of a WordPress site (ADR-0080).
 const CronManagedWordPress = "wordpress"
+
+// CronManagedTYPO3 marks the scheduler of a TYPO3 site (ADR-0102).
+const CronManagedTYPO3 = "typo3"
 
 const cronColumns = `id, site_id, schedule, command, timeout_sec, nice, paused, managed, created_at, updated_at`
 

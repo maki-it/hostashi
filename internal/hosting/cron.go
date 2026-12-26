@@ -514,9 +514,15 @@ func WordPressCronCommand(webDir string) string {
 }
 
 // setWordPressCron adds the managed real cron job of a WordPress site
-// (on) or removes it. Its command follows the document root; a paused
-// job stays paused.
+// (on) or removes it. Its command follows the document root.
 func (s *Service) setWordPressCron(ctx context.Context, actor int64, name string, on bool) error {
+	return s.setManagedCron(ctx, actor, name, store.CronManagedWordPress, on, func(st store.Site) string { return WordPressCronCommand(st.WebDir) })
+}
+
+// setManagedCron adds the job of a site that managed manages (on), gives
+// it its current command, or removes it (!on). Both kinds run every five
+// minutes. A paused job stays paused.
+func (s *Service) setManagedCron(ctx context.Context, actor int64, name, managed string, on bool, command func(store.Site) string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -525,18 +531,24 @@ func (s *Service) setWordPressCron(ctx context.Context, actor int64, name string
 		return err
 	}
 
-	cur, err := s.st.ManagedCronJob(ctx, st.ID, store.CronManagedWordPress)
+	return s.applyManagedCron(ctx, actor, st, managed, on, command(st))
+}
+
+// applyManagedCron does the work of setManagedCron. The caller holds s.mu.
+func (s *Service) applyManagedCron(ctx context.Context, actor int64, st store.Site, managed string, on bool, cmd string) error {
+	name := st.Name
+
+	cur, err := s.st.ManagedCronJob(ctx, st.ID, managed)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return err
 	}
 
 	exists := err == nil
-	cmd := WordPressCronCommand(st.WebDir)
 
 	switch {
 	case on && !exists:
 		j, err := s.st.InsertCronJob(ctx, store.CronJob{
-			SiteID: st.ID, Schedule: WordPressCronSchedule, Command: cmd, Managed: store.CronManagedWordPress,
+			SiteID: st.ID, Schedule: WordPressCronSchedule, Command: cmd, Managed: managed,
 		}, cron.MaxJobsPerSite, s.now())
 		if errors.Is(err, store.ErrTooMany) {
 			return ErrCronLimit

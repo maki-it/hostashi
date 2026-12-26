@@ -900,6 +900,10 @@ func (s *Service) SetPHP(ctx context.Context, actor int64, name, version string)
 	s.auditChange(ctx, actor, "site.php", name, map[string]string{"php": version, "previous": old},
 		map[string]string{"php": old}, map[string]string{"php": version})
 
+	if version != "" {
+		s.followTYPO3PHP(ctx, site, version)
+	}
+
 	site.PHP = version
 	if site.Type == store.SiteTypeStatic || site.Type == store.SiteTypePHP {
 		site.Type = store.SiteTypeStatic

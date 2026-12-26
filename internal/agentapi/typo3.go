@@ -79,6 +79,13 @@ const (
 	TYPO3Classic = "classic"
 )
 
+// TYPO3Scripts are TYPO3's command line tools by mode, below the project
+// folder.
+var TYPO3Scripts = map[string]string{
+	TYPO3Composer: "vendor/bin/typo3",
+	TYPO3Classic:  "typo3/sysext/core/bin/typo3",
+}
+
 // TYPO3StatusRequest names the site and its document root.
 type TYPO3StatusRequest struct {
 	Site string `json:"site"`
@@ -101,6 +108,8 @@ type TYPO3Status struct {
 	Installed bool   `json:"installed"`
 	// Mode is TYPO3Composer or TYPO3Classic.
 	Mode string `json:"mode,omitempty"`
+	// Dir is the project folder, relative to the site's home.
+	Dir string `json:"dir,omitempty"`
 	// Version is the core's version, "" when it could not be read (TYPO3
 	// 9 and older keep it elsewhere).
 	Version string `json:"version,omitempty"`

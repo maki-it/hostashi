@@ -60,7 +60,7 @@ func TestTYPO3OverHTTP(t *testing.T) {
 	e.sites.EnableTYPO3(stub, stub)
 
 	code, body := get("shop")
-	for _, want := range []string{`"mode":"composer"`, `"version":"12.4.40"`, `"schedulerInstalled":true`, `"latest":"12.4.41"`, `"security":true`, `"ended":true`} {
+	for _, want := range []string{`"mode":"composer"`, `"version":"12.4.40"`, `"scheduler":{"installed":true,"enabled":false}`, `"latest":"12.4.41"`, `"security":true`, `"ended":true`} {
 		if code != http.StatusOK || !strings.Contains(body, want) {
 			t.Errorf("%s missing: %d %s", want, code, body)
 		}
