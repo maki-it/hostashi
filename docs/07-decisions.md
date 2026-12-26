@@ -97,6 +97,8 @@ Index of all architecture decision records; the full texts are in [`adr/`](adr/)
 | 0096 | Memory per PHP request | Accepted on 2026-12-08 ([adr/0096](adr/0096-memory-per-php-request.md)) | |
 | 0097 | PHP `mail()` per site, delivered directly from the server | Accepted on 2026-12-09 ([adr/0097](adr/0097-php-mail-per-site.md)) | |
 | 0099 | Notes per site | Accepted on 2026-12-17 ([adr/0099](adr/0099-notes-per-site.md)) | Option B chosen: internal note plus agency note |
+| 0101 | Preview address for a site before its DNS points here | Proposed on 2026-12-27 ([adr/0101](adr/0101-preview-address-before-dns-switch.md)) | |
+| 0102 | TYPO3 tab: version, caches and scheduler | Proposed on 2026-12-27 ([adr/0102](adr/0102-typo3-tab.md)) | |
 
 ---
 
