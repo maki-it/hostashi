@@ -11663,6 +11663,79 @@
         ],
         "type": "object"
       },
+      "Typo3": {
+        "additionalProperties": false,
+        "properties": {
+          "backendLocked": {
+            "type": "boolean"
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Typo3Release"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "schedulerInstalled": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "backendLocked",
+          "installed",
+          "schedulerInstalled"
+        ],
+        "type": "object"
+      },
+      "Typo3Release": {
+        "additionalProperties": false,
+        "properties": {
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ended": {
+            "type": "boolean"
+          },
+          "freeUntil": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "latest": {
+            "type": "string"
+          },
+          "paidUntil": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "security": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "checkedAt",
+          "ended",
+          "freeUntil",
+          "latest",
+          "security"
+        ],
+        "type": "object"
+      },
       "Upload": {
         "additionalProperties": false,
         "properties": {
@@ -31136,6 +31209,59 @@
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "sites.type:write"
+      }
+    },
+    "/api/v1/sites/{name}/typo3": {
+      "get": {
+        "operationId": "getSiteTYPO3",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Typo3"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:read"
+            ]
+          }
+        ],
+        "summary": "The TYPO3 of a PHP site: version, newest release and end of support",
+        "tags": [
+          "sites"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites:read"
       }
     },
     "/api/v1/sites/{name}/usage": {

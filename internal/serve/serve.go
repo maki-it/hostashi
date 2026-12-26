@@ -34,6 +34,7 @@ import (
 	"github.com/maki-it/hostashi/internal/servermon"
 	"github.com/maki-it/hostashi/internal/sitemail"
 	"github.com/maki-it/hostashi/internal/store"
+	"github.com/maki-it/hostashi/internal/typo3rel"
 	"github.com/maki-it/hostashi/internal/ui"
 )
 
@@ -293,6 +294,7 @@ func handler(cfg Config, deps Deps) (http.Handler, *routeMux) {
 			registerNotes(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
 			registerProfiles(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
 			registerWordPress(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
+			registerTYPO3(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
 			registerClones(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
 			registerMoves(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
 			registerRealIP(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Sites, log)
@@ -700,6 +702,7 @@ func Run(ctx context.Context, cfg Config) error {
 	deps.Sites.EnableDeploys(hosting.RPCAgent{C: client})
 	deps.Sites.EnableWordPress(hosting.RPCAgent{C: client})
 	deps.Sites.EnableWordPressTasks(hosting.RPCAgent{C: client})
+	deps.Sites.EnableTYPO3(hosting.RPCAgent{C: client}, &typo3rel.Source{})
 	deps.Sites.EnableClones(hosting.RPCAgent{C: client})
 	deps.Sites.EnableMoves(hosting.RPCAgent{C: client})
 	deps.Sites.EnableScans(hosting.RPCAgent{C: client})

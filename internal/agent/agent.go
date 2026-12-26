@@ -708,6 +708,7 @@ func (h *siteOps) register(s *agentrpc.Server) {
 	h.registerApps(s)
 	h.registerDeploy(s)
 	h.registerWordPress(s)
+	h.registerTYPO3(s)
 	h.registerScan(s)
 	h.registerFiles(s)
 	h.registerPermissions(s)

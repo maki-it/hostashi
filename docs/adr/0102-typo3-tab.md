@@ -80,3 +80,10 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 2. ~~Show that an update is due, but do not install it?~~ Decided (Kim, 2026-12-26): yes.
 
 The ADR as a whole was accepted by Kim on 2026-12-26.
+
+## Implementation notes
+
+- The version is read from the core's own `Classes/Information/Typo3Version.php` in both modes, not from `composer.lock`: a lock file can be newer than what is installed, and a Git deploy may leave it out. TYPO3 9 and older do not have this file and are shown without a version. Nothing of it is executed; reads are bounded and stay inside the site's home.
+- The scheduler extension counts as installed when its files are there (`vendor/typo3/cms-scheduler`); in classic mode, which always has the files, when `typo3conf/PackageStates.php` lists it.
+- Whether the backend is locked is read from the lock file: the one `lockBackendFile` in `settings.php` names, else TYPO3's default places.
+- The newest release is the newest one with free updates. Paid (ELTS) releases only count for a site that already runs one.

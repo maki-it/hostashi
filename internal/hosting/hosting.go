@@ -190,6 +190,8 @@ type Service struct {
 	wp          WordPressAgent // nil: no WordPress installs (ADR-0069)
 	wptask      WPTaskAgent    // nil: no WordPress tasks (ADR-0080)
 	wpov        wpOverviews
+	typo3       TYPO3Agent // nil: no TYPO3 management (ADR-0102)
+	typo3rel    TYPO3Releases
 	clones      CloneAgent    // nil: no clones (ADR-0070)
 	cloneKick   chan struct{} // wakes RunClones
 	rewriteKick chan struct{} // wakes RunWordPressRewrites
