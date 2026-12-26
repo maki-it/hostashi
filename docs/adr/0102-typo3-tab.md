@@ -1,6 +1,6 @@
 # ADR-0102 TYPO3 tab: version, caches and scheduler
 
-**Status:** Proposed. **Date drafted:** 2026-12-27. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0028 (cron), ADR-0033 (hardening), ADR-0046 (page cache), ADR-0062 (Git deploy), ADR-0069 (application profiles), ADR-0070 (staging), ADR-0073 (MCP server), ADR-0080 (WordPress management).
+**Status:** Accepted (Kim, 2026-12-26). **Date drafted:** 2026-12-26. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0028 (cron), ADR-0033 (hardening), ADR-0046 (page cache), ADR-0062 (Git deploy), ADR-0069 (application profiles), ADR-0070 (staging), ADR-0073 (MCP server), ADR-0080 (WordPress management).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
@@ -58,7 +58,7 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 - `GET /api/v1/sites/{name}/typo3`, `POST .../typo3/cache/flush`, `PUT .../typo3/scheduler`, `PUT .../typo3/backend-lock`, all in OpenAPI and the audit log.
 - Same people as the WordPress tab: admins, managers, and users or agencies on their own sites. New action `sites.typo3:manage`.
 - "Flush caches" joins the bulk actions of the sites list (ADR-0100). The MCP server gets a read-only tool in a later PR.
-- Migration for the managed job: `cron_jobs.managed` only allows `''` and `'wordpress'` today [V: migration 0075], so the table must be rebuilt with `'typo3'` added. The number comes from the coordinator.
+- Migration for the managed job: `cron_jobs.managed` only allows `''` and `'wordpress'` today [V: migration 0075], so the table must be rebuilt with `'typo3'` added. Migration 0093.
 
 ## Not in this ADR
 
@@ -76,5 +76,7 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 
 ## Open questions for Kim
 
-1. Accept option B with the new `os/exec` exception for the four fixed commands?
-2. Is "show that an update is due, but do not install it" enough? Recommended: yes, because most TYPO3 updates need Composer and a test first.
+1. ~~Option B with the new `os/exec` exception for the four fixed commands?~~ Decided (Kim, 2026-12-26): yes.
+2. ~~Show that an update is due, but do not install it?~~ Decided (Kim, 2026-12-26): yes.
+
+The ADR as a whole was accepted by Kim on 2026-12-26.
