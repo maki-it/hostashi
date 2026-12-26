@@ -10,17 +10,18 @@ import (
 )
 
 // The WordPress quick install (ADR-0069) and the management tasks
-// (ADR-0080, hostashi-wp-task@<site>) go through the same exception
+// (ADR-0080, hostashi-wp-task@<site>), and the tasks on a TYPO3
+// (ADR-0102, hostashi-typo3-task@<site>), go through the same exception
 // as the deploys: systemctl by absolute path, fixed verbs, and only unit
-// names that match wpUnitRe. The agent never runs WP-CLI or PHP itself;
-// systemd runs `hostashi wp-run` as the site user from the fixed template
+// names that match wpUnitRe. The agent never runs WP-CLI, TYPO3 or PHP itself;
+// systemd runs `hostashi wp-run` or `hostashi typo3-run` as the site user from the fixed template
 // and the agent's drop-in.
 var (
-	wpUnitRe = regexp.MustCompile(`^hostashi-wp(?:-task)?@[a-z][a-z0-9_-]{1,31}\.service$`)
+	wpUnitRe = regexp.MustCompile(`^hostashi-(?:wp|wp-task|typo3-task)@[a-z][a-z0-9_-]{1,31}\.service$`)
 	wpPropRe = regexp.MustCompile(`^(?:ActiveState|SubState|Result)$`)
 )
 
-// WPController implements wpunit.Controller.
+// WPController implements wpunit.Controller and typo3unit.Controller.
 type WPController struct{}
 
 // DaemonReload makes systemd read changed drop-ins.

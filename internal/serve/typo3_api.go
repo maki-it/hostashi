@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/auth"
 	"github.com/maki-it/hostashi/internal/hosting"
 	"github.com/maki-it/hostashi/internal/openapi"
@@ -28,6 +30,28 @@ type typo3JSON struct {
 	// Release is missing when the version is unknown or TYPO3's release
 	// service did not answer.
 	Release *typo3ReleaseJSON `json:"release,omitempty"`
+	// Task is the last task of the site, missing when none ran.
+	Task *typo3TaskJSON `json:"task,omitempty"`
+}
+
+// typo3TaskJSON is a task on a TYPO3. Kind is "cache-flush",
+// "backend-lock" or "backend-unlock", State "running", "succeeded" or
+// "failed". Log is the end of its output, which the site's code writes.
+type typo3TaskJSON struct {
+	Kind      string    `json:"kind"`
+	State     string    `json:"state"`
+	Error     string    `json:"error,omitempty"`
+	StartedAt time.Time `json:"startedAt"`
+	Log       string    `json:"log,omitempty"`
+}
+
+func toTYPO3TaskJSON(t agentapi.TYPO3Task) typo3TaskJSON {
+	return typo3TaskJSON{Kind: t.Kind, State: t.State, Error: t.Error, StartedAt: t.Started, Log: t.Log}
+}
+
+// typo3LockIn locks or unlocks the backend.
+type typo3LockIn struct {
+	Locked bool `json:"locked"`
 }
 
 // typo3ReleaseJSON is what get.typo3.org says about the installed line.
@@ -54,6 +78,11 @@ func toTYPO3JSON(t hosting.TYPO3) typo3JSON {
 		}
 	}
 
+	if t.Task != nil {
+		task := toTYPO3TaskJSON(*t.Task)
+		out.Task = &task
+	}
+
 	return out
 }
 
@@ -62,6 +91,20 @@ func typo3Fail(log *slog.Logger, w http.ResponseWriter, err error, what string) 
 		writeError(w, http.StatusConflict, "typo3_unavailable", "the TYPO3 management is not available on this panel")
 
 		return
+	}
+
+	var rpc *agentrpc.Error
+	if errors.As(err, &rpc) {
+		switch rpc.Code {
+		case agentrpc.CodeConflict:
+			writeError(w, http.StatusConflict, "typo3_busy", "another TYPO3 task of this site is running")
+
+			return
+		case agentrpc.CodePrecondition:
+			writeError(w, http.StatusConflict, "typo3_missing", rpc.Message)
+
+			return
+		}
 	}
 
 	siteFail(log, w, err, what)
@@ -82,5 +125,40 @@ func registerTYPO3(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 		}
 
 		writeJSON(w, http.StatusOK, toTYPO3JSON(t))
+	}))
+
+	task := func(w http.ResponseWriter, r *http.Request, what string, start func(context.Context) (agentapi.TYPO3Task, error)) {
+		ctx, cancel := context.WithTimeout(r.Context(), agentTimeout)
+		defer cancel()
+
+		t, err := start(ctx)
+		if err != nil {
+			typo3Fail(log, w, err, what)
+
+			return
+		}
+
+		writeJSON(w, http.StatusAccepted, toTYPO3TaskJSON(t))
+	}
+
+	mux.Op("POST /api/v1/sites/{name}/typo3/cache/flush", openapi.Operation{
+		ID: "flushSiteTYPO3Caches", Tag: "sites", Summary: "Flush all caches of a site's TYPO3 and its page cache", Out: typo3TaskJSON{}, Status: http.StatusAccepted,
+	}, a.allow("sites.typo3:manage", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		task(w, r, "flush TYPO3 caches", func(ctx context.Context) (agentapi.TYPO3Task, error) {
+			return svc.FlushTYPO3Caches(ctx, p.User.ID, r.PathValue("name"))
+		})
+	}))
+
+	mux.Op("PUT /api/v1/sites/{name}/typo3/backend-lock", openapi.Operation{
+		ID: "setSiteTYPO3BackendLock", Tag: "sites", Summary: "Lock or unlock the backend of a site's TYPO3 for everyone", In: typo3LockIn{}, Out: typo3TaskJSON{}, Status: http.StatusAccepted,
+	}, a.allow("sites.typo3:manage", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		var in typo3LockIn
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+
+		task(w, r, "lock TYPO3 backend", func(ctx context.Context) (agentapi.TYPO3Task, error) {
+			return svc.LockTYPO3Backend(ctx, p.User.ID, r.PathValue("name"), in.Locked)
+		})
 	}))
 }

@@ -74,6 +74,10 @@ linters:
         # with the pinned, root-owned WP-CLI phar and a fixed list of
         # sub-commands, only inside hostashi-wp@<site> as the site user (it
         # refuses root); passwords on standard input (ADR-0069).
+        # internal/typo3cli runs the site's PHP CLI with the site's own
+        # TYPO3 command line tool and one of three fixed commands, only
+        # inside hostashi-typo3-task@<site> as the site user (it refuses
+        # root), ADR-0102.
         no-exec:
           files:
             - "$all"
@@ -85,6 +89,7 @@ linters:
             - "!**/internal/mariadbctl/*.go"
             - "!**/internal/pgctl/*.go"
             - "!**/internal/wpcli/*.go"
+            - "!**/internal/typo3cli/*.go"
             - "!**/internal/f2bctl/*.go"
           deny:
             - pkg: os/exec

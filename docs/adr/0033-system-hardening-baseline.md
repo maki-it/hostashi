@@ -116,6 +116,7 @@ Remove `RestrictSUIDSGID=yes` from the units that run a site's own code as the s
 - `hostashi-app@`, `hostashi-node@`, `hostashi-python@` (app servers)
 - `hostashi-deploy@`, `hostashi-build@` (Git deploy and its build steps)
 - `hostashi-wp@`, `hostashi-wp-task@` (WP-CLI)
+- `hostashi-typo3-task@` (TYPO3's own command line tool, added with ADR-0102)
 
 Every other unit keeps it: panel, agent, file manager, import, restore, backup, scanner, Valkey and the installers. There, no application code decides the folder modes.
 

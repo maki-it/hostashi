@@ -10,10 +10,18 @@ import (
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/typo3rel"
 )
 
-type stubTYPO3 struct{ status agentapi.TYPO3Status }
+type stubTYPO3 struct {
+	status agentapi.TYPO3Status
+	err    error
+}
+
+func (s stubTYPO3) TYPO3TaskStart(_ context.Context, req agentapi.TYPO3TaskRequest) (agentapi.TYPO3Task, error) {
+	return agentapi.TYPO3Task{Kind: req.Kind, State: agentapi.DeployRunning}, s.err
+}
 
 func (s stubTYPO3) TYPO3Status(context.Context, agentapi.TYPO3StatusRequest) (agentapi.TYPO3Status, error) {
 	return s.status, nil
@@ -60,6 +68,27 @@ func TestTYPO3OverHTTP(t *testing.T) {
 
 	if strings.Contains(body, "paidUntil") {
 		t.Errorf("an unknown end of paid updates is shown: %s", body)
+	}
+
+	put := func(body string) (int, string) {
+		rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/sites/shop/typo3/backend-lock", cookie: c, body: body})
+
+		return rec.Code, rec.Body.String()
+	}
+
+	if code, body := put(`{"locked":true}`); code != http.StatusAccepted || !strings.Contains(body, `"kind":"backend-lock"`) {
+		t.Errorf("lock: %d %s", code, body)
+	}
+
+	if code, _ := put(`{"locked":true,"redirect":"https://example.org"}`); code != http.StatusBadRequest {
+		t.Errorf("unknown field: %d", code)
+	}
+
+	stub.err = &agentrpc.Error{Code: agentrpc.CodeConflict, Message: "a TYPO3 task of this site is running"}
+	e.sites.EnableTYPO3(stub, stub)
+
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/shop/typo3/cache/flush", cookie: c}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "typo3_busy") {
+		t.Errorf("busy: %d %s", rec.Code, rec.Body)
 	}
 
 	if code, _ := get("missing"); code != http.StatusNotFound {

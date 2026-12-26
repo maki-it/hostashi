@@ -291,6 +291,8 @@
     "site.title": "Site umbenannt",
     "site.tls.challenge": "Zertifikatsprüfung geändert",
     "site.type": "Site-Typ geändert",
+    "site.typo3.backend_lock": "TYPO3-Backend gesperrt oder entsperrt",
+    "site.typo3.cache_flush": "TYPO3-Caches geleert",
     "site.update": "Site geändert",
     "site.web": "Web-Einstellungen geändert",
     "site.wordpress.auto_updates": "WordPress-Auto-Updates geändert",

@@ -84,7 +84,7 @@ func (s *Service) followRewrite(ctx context.Context, site store.Site, rw store.W
 			}
 
 			s.audit(ctx, rw.RequestedBy, "site.wordpress.rewrite", site.Name, detail)
-			s.purgeAfterWordPress(ctx, site.Name)
+			s.purgeAfterTask(ctx, site.Name)
 
 			return nil
 		}

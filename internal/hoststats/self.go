@@ -16,7 +16,8 @@ import (
 )
 
 // siteWorkloads are the templates of units that run a site's own code
-// (ADR-0015, ADR-0045, ADR-0054, ADR-0062, ADR-0069). They normally live
+// (ADR-0015, ADR-0045, ADR-0054, ADR-0062, ADR-0069,
+// ADR-0102). They normally live
 // in the site's slice, which is never read here; before a unit has moved
 // there it is in system.slice and must not count as Hostashi's.
 var siteWorkloads = map[string]bool{
@@ -28,6 +29,7 @@ var siteWorkloads = map[string]bool{
 	"hostashi-files":       true,
 	"hostashi-wp":          true,
 	"hostashi-wp-task":     true,
+	"hostashi-typo3-task":  true,
 	"hostashi-deploy":      true,
 	"hostashi-build":       true,
 }

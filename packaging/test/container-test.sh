@@ -1987,6 +1987,73 @@ x grep -q '"empty":true' /tmp/api.out || fail "empty document root not seen: $(x
 x test ! -e /etc/fail2ban/jail.d/hostashi-wp-login.local || fail "WordPress login jail left without WordPress sites: $(x cat /etc/fail2ban/jail.d/hostashi-wp-login.local)"
 unset wppass
 
+step "TYPO3 commands through the panel API (ADR-0102)"
+# A real TYPO3 in classic mode: the panel reads its version, and its own
+# command line tool runs as the site user in hostashi-typo3-task@tq. Needs
+# get.typo3.org, like a real server.
+[ "$(api POST /api/v1/sites "{\"name\":\"tq\",\"php\":\"$ver\",\"profile\":\"typo3\",\"domains\":[\"tq.example.com\"]}")" = 201 ] ||
+  fail "create TYPO3 site: $(x cat /tmp/api.out)"
+# The profile's document root is public/; classic mode lives in it.
+[ "$(api GET /api/v1/sites/tq)" = 200 ] || fail "TYPO3 site: $(x cat /tmp/api.out)"
+tqdir=/home/tq/htdocs/$(x cat /tmp/api.out | python3 -c 'import json,sys; print(json.load(sys.stdin).get("webDir", ""))')
+tqdir=${tqdir%/}
+[ "$(api GET /api/v1/sites/tq/typo3)" = 200 ] || fail "TYPO3 state: $(x cat /tmp/api.out)"
+x grep -q '"installed":false' /tmp/api.out || fail "TYPO3 seen in an empty site: $(x cat /tmp/api.out)"
+[ "$(api POST /api/v1/sites/tq/typo3/cache/flush)" = 409 ] || fail "flush without TYPO3: $(x cat /tmp/api.out)"
+x /usr/bin/hostashi db create tq tq_db
+xi /usr/bin/hostashi db user create tq_db tq_user <<<"Test-db-pass_12345"
+xi runuser -u tq -- bash -s "$tqdir" "$ver" <<'SH' >/tmp/typo3-setup.log 2>&1 || fail "TYPO3 setup: $(tail -n 30 /tmp/typo3-setup.log)"
+set -euo pipefail
+export HOME=/home/tq
+cd /home/tq
+curl -fsSL --retry 3 -o typo3.tar.gz https://get.typo3.org/13/tar.gz
+tar -xzf typo3.tar.gz -C "$1" --strip-components=1
+rm typo3.tar.gz
+cd "$1"
+"php$2" typo3/sysext/core/bin/typo3 setup --driver=mysqli --host=localhost --port=3306 --dbname=tq_db --username=tq_user \
+  --password=Test-db-pass_12345 --admin-username=kim --admin-user-password='Adm1n-Passw0rd!' --admin-email=kim@example.com \
+  --project-name=Quick --server-type=other --no-interaction --force
+mkdir -p typo3temp/var/cache/code/core
+echo old >typo3temp/var/cache/code/core/hostashi-marker
+SH
+[ "$(api GET /api/v1/sites/tq/typo3)" = 200 ] || fail "TYPO3 state: $(x cat /tmp/api.out)"
+x cat /tmp/api.out | python3 -c '
+import json, sys
+t = json.load(sys.stdin)
+assert t["installed"] and t["mode"] == "classic" and t["version"].startswith("13.4."), t
+assert not t["backendLocked"] and "task" not in t, t
+assert t["release"]["latest"] == t["version"] and not t["release"]["security"], t
+' || fail "TYPO3 state: $(x cat /tmp/api.out)"
+# typo3_wait KIND waits for the end of the last task.
+typo3_wait() {
+  local state=running
+  for _ in $(seq 1 60); do
+    [ "$(api GET /api/v1/sites/tq/typo3)" = 200 ] || fail "TYPO3 state: $(x cat /tmp/api.out)"
+    state=$(x cat /tmp/api.out | python3 -c 'import json,sys; t=json.load(sys.stdin)["task"]; print(t["state"] if t["kind"] == sys.argv[1] else "other")' "$1")
+    [ "$state" = running ] || break
+    sleep 1
+  done
+  if [ "$state" != succeeded ]; then
+    x journalctl --no-pager -o short-precise -u hostashi-typo3-task@tq.service -n 60 || true
+    fail "TYPO3 $1 ended '$state': $(x cat /tmp/api.out)"
+  fi
+}
+[ "$(api POST /api/v1/sites/tq/typo3/cache/flush)" = 202 ] || fail "flush TYPO3 caches: $(x cat /tmp/api.out)"
+typo3_wait cache-flush
+x test ! -e "$tqdir/typo3temp/var/cache/code/core/hostashi-marker" || fail "the flush left TYPO3's cache"
+[ -z "$(x find "$tqdir" ! -user tq -print -quit)" ] || fail "the flush left files of another user"
+exposure hostashi-typo3-task@tq.service 2.8
+[ "$(api PUT /api/v1/sites/tq/typo3/backend-lock '{"locked":true}')" = 202 ] || fail "lock TYPO3 backend: $(x cat /tmp/api.out)"
+typo3_wait backend-lock
+x grep -q '"backendLocked":true' /tmp/api.out || fail "locked backend not seen: $(x cat /tmp/api.out)"
+[ "$(api PUT /api/v1/sites/tq/typo3/backend-lock '{"locked":false}')" = 202 ] || fail "unlock TYPO3 backend: $(x cat /tmp/api.out)"
+typo3_wait backend-unlock
+x grep -q '"backendLocked":false' /tmp/api.out || fail "unlocked backend not seen: $(x cat /tmp/api.out)"
+[ "$(api DELETE /api/v1/databases/tq_db)" = 204 ] || fail "delete TYPO3 database: $(x cat /tmp/api.out)"
+[ "$(api DELETE /api/v1/sites/tq)" = 204 ] || fail "delete site tq: $(x cat /tmp/api.out)"
+x test ! -e /etc/systemd/system/hostashi-typo3-task@tq.service.d || fail "unit drop-ins of the deleted TYPO3 site left"
+unset tqdir
+
 step "a second storage pool on its own volume (ADR-0016, spike S9)"
 # An ext4 file system on a loop device inside the container stands in for
 # a provider volume. Hostashi never formats or mounts: the admin does.

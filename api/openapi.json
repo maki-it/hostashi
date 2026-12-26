@@ -11688,6 +11688,16 @@
           "schedulerInstalled": {
             "type": "boolean"
           },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Typo3Task"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "version": {
             "type": "string"
           }
@@ -11697,6 +11707,15 @@
           "installed",
           "schedulerInstalled"
         ],
+        "type": "object"
+      },
+      "Typo3LockInInput": {
+        "additionalProperties": false,
+        "properties": {
+          "locked": {
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "Typo3Release": {
@@ -11733,6 +11752,33 @@
           "freeUntil",
           "latest",
           "security"
+        ],
+        "type": "object"
+      },
+      "Typo3Task": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "log": {
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "startedAt",
+          "state"
         ],
         "type": "object"
       },
@@ -31262,6 +31308,122 @@
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "sites:read"
+      }
+    },
+    "/api/v1/sites/{name}/typo3/backend-lock": {
+      "put": {
+        "operationId": "setSiteTYPO3BackendLock",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Typo3LockInInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Typo3Task"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:write"
+            ]
+          }
+        ],
+        "summary": "Lock or unlock the backend of a site's TYPO3 for everyone",
+        "tags": [
+          "sites"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.typo3:manage"
+      }
+    },
+    "/api/v1/sites/{name}/typo3/cache/flush": {
+      "post": {
+        "operationId": "flushSiteTYPO3Caches",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Typo3Task"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "sites:write"
+            ]
+          }
+        ],
+        "summary": "Flush all caches of a site's TYPO3 and its page cache",
+        "tags": [
+          "sites"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.typo3:manage"
       }
     },
     "/api/v1/sites/{name}/usage": {

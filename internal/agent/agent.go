@@ -66,6 +66,7 @@ import (
 	"github.com/maki-it/hostashi/internal/sshaccess"
 	"github.com/maki-it/hostashi/internal/sysconf"
 	"github.com/maki-it/hostashi/internal/sysuser"
+	"github.com/maki-it/hostashi/internal/typo3unit"
 	"github.com/maki-it/hostashi/internal/web"
 	"github.com/maki-it/hostashi/internal/webctl"
 	"github.com/maki-it/hostashi/internal/wpunit"
@@ -254,6 +255,10 @@ type Config struct {
 	// WordPressTasks runs the management tasks on an installed WordPress
 	// (ADR-0080); Run builds it next to WordPress, as its peer.
 	WordPressTasks *wpunit.Manager
+	// TYPO3 runs the tasks on the sites' TYPO3 (ADR-0102). Run builds it
+	// below StateDir; without it site.typo3.task.start answers
+	// failed_precondition.
+	TYPO3 *typo3unit.Manager
 	// Scan runs the sites' malware scans and Engine installs ClamAV
 	// (ADR-0064). Run builds both; without them site.scan.* and
 	// scan.engine.* answer failed_precondition.
@@ -377,7 +382,7 @@ func NewServer(cfg Config, serveUID uint32) *agentrpc.Server {
 			log = slog.New(slog.DiscardHandler)
 		}
 
-		h = &siteOps{m: cfg.Sites, backup: cfg.Backup, web: cfg.Web, php: cfg.PHP, certs: cfg.Certs, db: cfg.DB, pages: cfg.Pages, cron: cfg.Cron, ssh: cfg.SSH, quota: cfg.Quota, slices: cfg.Slices, phpi: cfg.PHPInstall, cache: cfg.PageCache, purge: cfg.PurgeUnits, objc: cfg.ObjectCache, apps: cfg.Apps, deploy: cfg.Deploy, wp: cfg.WordPress, wptask: cfg.WordPressTasks, scan: cfg.Scan, engine: cfg.Engine, realtime: cfg.Realtime, host: cfg.Host, files: cfg.Files, logs: cfg.Logs, logrotate: cfg.LogRotate, f2b: cfg.ProxyIgnore, wplogin: cfg.WPLoginJail, auth: cfg.AuthFiles, log: log}
+		h = &siteOps{m: cfg.Sites, backup: cfg.Backup, web: cfg.Web, php: cfg.PHP, certs: cfg.Certs, db: cfg.DB, pages: cfg.Pages, cron: cfg.Cron, ssh: cfg.SSH, quota: cfg.Quota, slices: cfg.Slices, phpi: cfg.PHPInstall, cache: cfg.PageCache, purge: cfg.PurgeUnits, objc: cfg.ObjectCache, apps: cfg.Apps, deploy: cfg.Deploy, wp: cfg.WordPress, wptask: cfg.WordPressTasks, typo3: cfg.TYPO3, scan: cfg.Scan, engine: cfg.Engine, realtime: cfg.Realtime, host: cfg.Host, files: cfg.Files, logs: cfg.Logs, logrotate: cfg.LogRotate, f2b: cfg.ProxyIgnore, wplogin: cfg.WPLoginJail, auth: cfg.AuthFiles, log: log}
 		h.acl = cfg.panelACL
 
 		if cfg.PHP != nil && cfg.PHP.Hidden == nil {
@@ -483,6 +488,7 @@ type siteOps struct {
 	deploy   *deployunit.Manager
 	wp       *wpunit.Manager
 	wptask   *wpunit.Manager
+	typo3    *typo3unit.Manager
 	scan     *scanunit.Manager
 	engine   *scanunit.Engine
 	realtime *scanunit.Realtime
@@ -609,6 +615,12 @@ func (h *siteOps) register(s *agentrpc.Server) {
 
 			if err := m.Remove(ctx, req.User); err != nil {
 				h.log.ErrorContext(ctx, "remove wordpress unit of site to delete", "site", req.User, "err", err)
+			}
+		}
+
+		if h.typo3 != nil {
+			if err := h.typo3.Remove(ctx, req.User); err != nil {
+				h.log.ErrorContext(ctx, "remove typo3 unit of site to delete", "site", req.User, "err", err)
 			}
 		}
 
@@ -1927,6 +1939,13 @@ func Run(ctx context.Context, cfg Config) error {
 
 		if cfg.WordPress.Peer == nil {
 			cfg.WordPress.Peer = cfg.WordPressTasks
+		}
+	}
+
+	if cfg.TYPO3 == nil {
+		cfg.TYPO3 = &typo3unit.Manager{
+			Dir: filepath.Join(cmp.Or(cfg.StateDir, DefaultStateDir), "typo3-tasks"), Site: typo3Site(cfg.Sites), Hidden: cfg.Sites.HiddenPaths,
+			Ctl: phpctl.WPController{}, Log: cfg.Log,
 		}
 	}
 

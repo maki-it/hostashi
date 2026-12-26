@@ -5,6 +5,7 @@ package hosting
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -18,12 +19,36 @@ type fakeTYPO3 struct {
 	info   typo3rel.Info
 	err    error
 	asked  []string
+
+	mu      sync.Mutex
+	tasks   []agentapi.TYPO3TaskRequest
+	taskErr error
+	// running is how many status calls still show a running task.
+	running int
 }
 
 func (f *fakeTYPO3) TYPO3Status(_ context.Context, req agentapi.TYPO3StatusRequest) (agentapi.TYPO3Status, error) {
-	f.req = req
+	f.mu.Lock()
+	defer f.mu.Unlock()
 
-	return f.status, nil
+	f.req = req
+	st := f.status
+
+	if f.running > 0 {
+		f.running--
+		st.Task = &agentapi.TYPO3Task{Kind: agentapi.TYPO3CacheFlush, State: agentapi.DeployRunning}
+	}
+
+	return st, nil
+}
+
+func (f *fakeTYPO3) TYPO3TaskStart(_ context.Context, req agentapi.TYPO3TaskRequest) (agentapi.TYPO3Task, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.tasks = append(f.tasks, req)
+
+	return agentapi.TYPO3Task{Kind: req.Kind, State: agentapi.DeployRunning}, f.taskErr
 }
 
 func (f *fakeTYPO3) Info(_ context.Context, installed string) (typo3rel.Info, error) {
@@ -86,5 +111,72 @@ func TestTYPO3(t *testing.T) {
 
 	if got, err = s.TYPO3(ctx, "shop"); err != nil || got.Release != nil || got.Ended || got.Version != "13.4.42" {
 		t.Errorf("release service down: %+v, %v", got, err)
+	}
+}
+
+func TestTYPO3Tasks(t *testing.T) {
+	s, ag, _ := newService(t)
+	ctx := t.Context()
+
+	if _, err := s.FlushTYPO3Caches(ctx, 1, "shop"); !errors.Is(err, ErrNoTYPO3) {
+		t.Fatalf("without agent: %v", err)
+	}
+
+	f := &fakeTYPO3{}
+	s.EnableTYPO3(f, f)
+
+	if _, err := s.Create(ctx, 1, CreateRequest{Name: "shop", PHP: "8.4", Domains: []string{"shop.example.com"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, lock := range []bool{true, false} {
+		if _, err := s.LockTYPO3Backend(ctx, 1, "shop", lock); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if len(f.tasks) != 2 || f.tasks[0].Kind != agentapi.TYPO3BackendLock || f.tasks[1].Kind != agentapi.TYPO3BackendUnlock || f.tasks[0].PHP != "8.4" {
+		t.Errorf("tasks: %+v", f.tasks)
+	}
+
+	f.taskErr = errors.New("busy")
+
+	if _, err := s.LockTYPO3Backend(ctx, 1, "shop", true); err == nil {
+		t.Error("the agent's error is lost")
+	}
+
+	// A site that waits for its deletion runs nothing.
+	ag.deleteErr = errors.New("processes are running")
+
+	if err := s.Delete(ctx, 1, "shop"); err == nil {
+		t.Fatal("deleted")
+	}
+
+	n := len(f.tasks)
+	if _, err := s.FlushTYPO3Caches(ctx, 1, "shop"); !errors.Is(err, ErrState) || len(f.tasks) != n {
+		t.Errorf("site being deleted: %v", err)
+	}
+}
+
+// The page cache is emptied once, after the flush has ended.
+func TestTYPO3FlushPurgesPageCache(t *testing.T) {
+	s, ag, _ := newService(t)
+	ctx := t.Context()
+	f := &fakeTYPO3{running: 3}
+	s.EnableTYPO3(f, f)
+
+	site, err := s.Create(ctx, 1, CreateRequest{Name: "shop", PHP: "8.4", Domains: []string{"shop.example.com"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.SetPageCache(ctx, 1, "shop", PageCacheSettings{Enabled: true, Preset: agentapi.PageCachePHP, Minutes: 10}); err != nil {
+		t.Fatal(err)
+	}
+
+	ag.purges = nil
+
+	if s.purgeAfterTYPO3Flush(ctx, site, time.Time{}, time.Millisecond); f.running != 0 || len(ag.purges) != 1 {
+		t.Errorf("purges %v, %d polls left", ag.purges, f.running)
 	}
 }

@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Oneshot unit that runs one fixed command of a site's own TYPO3
+# (ADR-0102), as the site user: flush the caches, lock or unlock the
+# backend. Same hardening as hostashi-wp-task@.service. The agent writes a
+# drop-in with the command, built from checked values, and one with the
+# site's slice and home.
+
+[Unit]
+Description=TYPO3 task of Hostashi site %i
+Documentation=https://github.com/maki-it/hostashi
+
+[Service]
+Type=oneshot
+# A finished run stays "active" (succeeded) or "failed" until the agent
+# stops it for the next run.
+RemainAfterExit=yes
+User=%i
+Group=%i
+# Replaced by the drop-in.
+ExecStart=/bin/false
+TimeoutStartSec=5min
+# No core dumps (ADR-0033).
+LimitCORE=0
+StandardOutput=journal
+# The run's output goes to the site's log (the drop-in), which the panel
+# shows; the runner repeats its final error on stderr, so a failure also
+# says why in the journal.
+StandardError=journal
+SyslogIdentifier=hostashi-typo3-task-%i
+KillMode=control-group
+# The files belong to the site's own group, so nginx (www-data) reads
+# them as "other", as in hostashi-wp-task@.service.
+UMask=0022
+
+PrivateTmp=yes
+PrivateDevices=yes
+# The system is read only and /home is empty: the drop-in mounts the
+# site's own home back, writable (ADR-0033).
+ProtectSystem=strict
+ProtectHome=tmpfs
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+ProtectProc=invisible
+RemoveIPC=yes
+# No MemoryDenyWriteExecute=: PHP's JIT may need it.
+
+# No [Install]: the agent runs it, it is never enabled.

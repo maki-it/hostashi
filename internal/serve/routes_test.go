@@ -178,6 +178,8 @@ var routeAccess = map[string]authz.Action{
 	"POST /api/v1/sites/{name}/wordpress/dumps/{dump}/restore": "sites.wordpress:manage",
 	"POST /api/v1/sites/{name}/wordpress/rewrite/retry":        "sites.wordpress:manage",
 	"DELETE /api/v1/sites/{name}/wordpress/rewrite":            "sites.wordpress:manage",
+	"POST /api/v1/sites/{name}/typo3/cache/flush":              "sites.typo3:manage",
+	"PUT /api/v1/sites/{name}/typo3/backend-lock":              "sites.typo3:manage",
 	"GET /api/v1/sites/{name}/typo3":                           "sites:read",
 	"POST /api/v1/sites/{name}/clone":                          "sites:clone",
 	"GET /api/v1/sites/{name}/clone":                           "sites:read",

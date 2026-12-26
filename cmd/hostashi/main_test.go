@@ -143,6 +143,21 @@ func TestPrintServices(t *testing.T) {
 	}
 }
 
+func TestRunTYPO3RunErrorInLogAndJournal(t *testing.T) {
+	args := []string{"typo3-run", "cache-flush", "8.4", "composer", "/home/blog/htdocs"}
+
+	var out, errOut bytes.Buffer
+	if code := run(context.Background(), args, 0, &out, &errOut); code != 1 {
+		t.Fatalf("exit %d, want 1", code)
+	}
+
+	for name, s := range map[string]string{"stdout": out.String(), "stderr": errOut.String()} {
+		if !strings.HasPrefix(s, "hostashi typo3-run: ") || !strings.Contains(s, "must not run as root") || strings.Count(s, "\n") != 1 {
+			t.Errorf("%s = %q", name, s)
+		}
+	}
+}
+
 // A failed wp-run writes its error to the run's log (stdout) and to
 // stderr, which the WordPress units send to the journal.
 func TestRunWPRunErrorInLogAndJournal(t *testing.T) {

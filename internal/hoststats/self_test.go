@@ -27,6 +27,7 @@ func TestSelfPart(t *testing.T) {
 		"hostashi-node@shop.service":                "",
 		"hostashi-python-venv@app.service":          "",
 		"hostashi-wp-task@blog.service":             "",
+		"hostashi-typo3-task@blog.service":          "",
 		"hostashi-deploy@blog.service":              "",
 		"hostashi-build@blog.service":               "",
 		"hostashi-files@blog.service":               "",

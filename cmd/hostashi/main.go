@@ -38,6 +38,7 @@ import (
 	"github.com/maki-it/hostashi/internal/serve"
 	"github.com/maki-it/hostashi/internal/sitemail"
 	"github.com/maki-it/hostashi/internal/store"
+	"github.com/maki-it/hostashi/internal/typo3cli"
 	"github.com/maki-it/hostashi/internal/wpcli"
 	"github.com/maki-it/hostashi/internal/wpinstall"
 )
@@ -190,6 +191,9 @@ commands:
   wp-run PHAR
             run the WordPress quick install with WP-CLI from the job in the
             unit's credentials (site user; started by hostashi-wp@SITE.service)
+  typo3-run KIND PHP MODE DIR
+            run one fixed command of the TYPO3 in DIR (site user; started by
+            hostashi-typo3-task@SITE.service, ADR-0102)
   pagecache-purge SITE
             purge the page cache of SITE after its WordPress changed, and
             once more if it changed again within a few seconds (root;
@@ -580,6 +584,12 @@ func run(ctx context.Context, args []string, euid int, stdout, stderr io.Writer)
 		if err != nil && !errors.Is(err, context.Canceled) {
 			// stdout is the run's log the panel reads; the same line
 			// goes to stderr below, which the units send to the journal.
+			fmt.Fprintf(stdout, "hostashi %s: %v\n", cmd, err)
+		}
+	case "typo3-run":
+		// Runs in hostashi-typo3-task@<site> as the site user (ADR-0102).
+		err = typo3cli.Main(ctx, args, euid, stdout)
+		if err != nil && !errors.Is(err, context.Canceled) {
 			fmt.Fprintf(stdout, "hostashi %s: %v\n", cmd, err)
 		}
 	case "pagecache-purge":

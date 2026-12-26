@@ -92,7 +92,7 @@ func TestComplete(t *testing.T) {
 // Every command and subcommand of the usage text can be completed, and the
 // completion offers nothing the usage does not name.
 func TestCompletionTreeMatchesUsage(t *testing.T) {
-	word := regexp.MustCompile(`^[a-z][a-z-]*$`)
+	word := regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 	named := map[string]bool{"help": true}
 
 	for _, line := range strings.Split(usage, "\n") {

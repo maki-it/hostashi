@@ -3,7 +3,10 @@
 package agentapi
 
 import (
+	"fmt"
 	"regexp"
+	"slices"
+	"time"
 
 	"github.com/maki-it/hostashi/internal/agentrpc"
 )
@@ -11,6 +14,62 @@ import (
 // TYPO3StatusOp looks for a TYPO3 in a site's project folder (ADR-0102).
 // It reads files only and runs nothing of the site.
 var TYPO3StatusOp = agentrpc.Op[TYPO3StatusRequest, TYPO3Status]{Name: "site.typo3.status"}
+
+// TYPO3TaskOp starts a task on a site's TYPO3 in hostashi-typo3-task@<site>
+// as the site user. site.typo3.status reports it.
+var TYPO3TaskOp = agentrpc.Op[TYPO3TaskRequest, TYPO3Task]{Name: "site.typo3.task.start"}
+
+// Task kinds; each is one fixed command of TYPO3's CLI (typo3cli).
+const (
+	TYPO3CacheFlush    = "cache-flush"
+	TYPO3BackendLock   = "backend-lock"
+	TYPO3BackendUnlock = "backend-unlock"
+)
+
+// TYPO3TaskKinds are the tasks the agent starts.
+var TYPO3TaskKinds = []string{TYPO3CacheFlush, TYPO3BackendLock, TYPO3BackendUnlock}
+
+// MaxTYPO3Log bounds the log tail of a status.
+const MaxTYPO3Log = 16 << 10
+
+// TYPO3TaskRequest starts a task.
+type TYPO3TaskRequest struct {
+	Site string `json:"site"`
+	Kind string `json:"kind"`
+	// PHP is the site's PHP version; its CLI runs TYPO3.
+	PHP string `json:"php"`
+	// WebDir is the site's document root below htdocs (ValidateWebDir).
+	WebDir string `json:"webDir,omitempty"`
+}
+
+// Validate checks every field.
+func (r TYPO3TaskRequest) Validate() error {
+	if err := ValidateSiteUser(r.Site); err != nil {
+		return err
+	}
+
+	if !slices.Contains(TYPO3TaskKinds, r.Kind) {
+		return fmt.Errorf("typo3: unknown task %q", r.Kind)
+	}
+
+	if err := ValidatePHPVersion(r.PHP); err != nil {
+		return err
+	}
+
+	return ValidateWebDir(r.WebDir)
+}
+
+// TYPO3Task is the last task of a site.
+type TYPO3Task struct {
+	Kind string `json:"kind"`
+	// State is DeployRunning, DeploySucceeded or DeployFailed.
+	State string `json:"state"`
+	// Error is one of the codes below, only for a failed task.
+	Error   string    `json:"error,omitempty"`
+	Started time.Time `json:"started"`
+	// Log is the end of the task's output. The site's code writes it.
+	Log string `json:"log,omitempty"`
+}
 
 // How a TYPO3 is installed.
 const (
@@ -49,9 +108,20 @@ type TYPO3Status struct {
 	Scheduler bool `json:"scheduler,omitempty"`
 	// Locked: the backend is locked.
 	Locked bool `json:"locked,omitempty"`
+	// Task is the last task, nil when none ran.
+	Task *TYPO3Task `json:"task,omitempty"`
 }
 
 var typo3VersionRe = regexp.MustCompile(`^[1-9][0-9]?\.[0-9]{1,3}\.[0-9]{1,3}$`)
 
 // ValidTYPO3Version reports whether v is a released version, major.minor.patch.
 func ValidTYPO3Version(v string) bool { return typo3VersionRe.MatchString(v) }
+
+// Why a TYPO3 task failed.
+const (
+	TYPO3CommandFailed = "command_failed" // see the log
+	TYPO3Timeout       = "timeout"
+	TYPO3Killed        = "killed"
+	TYPO3OutOfMemory   = "out_of_memory"
+	TYPO3NotStarted    = "not_started" // or the server restarted since
+)

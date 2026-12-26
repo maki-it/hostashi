@@ -87,3 +87,5 @@ The ADR as a whole was accepted by Kim on 2026-12-26.
 - The scheduler extension counts as installed when its files are there (`vendor/typo3/cms-scheduler`); in classic mode, which always has the files, when `typo3conf/PackageStates.php` lists it.
 - Whether the backend is locked is read from the lock file: the one `lockBackendFile` in `settings.php` names, else TYPO3's default places.
 - The newest release is the newest one with free updates. Paid (ELTS) releases only count for a site that already runs one.
+- Three commands instead of four: `list --raw` is not needed, because the files tell whether the scheduler extension is installed.
+- The page cache is emptied after TYPO3's own flush has ended, not before, so nginx cannot store an old page again.

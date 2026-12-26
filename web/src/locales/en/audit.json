@@ -291,6 +291,8 @@
     "site.title": "Site renamed",
     "site.tls.challenge": "Certificate check changed",
     "site.type": "Site type changed",
+    "site.typo3.backend_lock": "TYPO3 backend locked or unlocked",
+    "site.typo3.cache_flush": "TYPO3 caches flushed",
     "site.update": "Site changed",
     "site.web": "Web settings changed",
     "site.wordpress.auto_updates": "WordPress auto-updates changed",

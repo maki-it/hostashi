@@ -196,6 +196,10 @@ download, check and unpack the pinned Node.js build of MAJOR into /opt/hostashi/
 run the WordPress quick install with WP\-CLI from the job in the unit's credentials (site user; started by hostashi\-wp@SITE.service)
 
 .TP
+\fBtypo3\-run KIND PHP MODE DIR\fP
+run one fixed command of the TYPO3 in DIR (site user; started by hostashi\-typo3\-task@SITE.service, ADR\-0102)
+
+.TP
 \fBpagecache\-purge SITE\fP
 purge the page cache of SITE after its WordPress changed, and once more if it changed again within a few seconds (root; started by hostashi\-pagecache\-purge@SITE.service, ADR\-0080)
 

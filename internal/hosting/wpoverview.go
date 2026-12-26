@@ -131,7 +131,7 @@ func (s *Service) WordPressOverview(ctx context.Context, name string) (WordPress
 	s.wpov.mu.Unlock()
 
 	if purge {
-		s.purgeAfterWordPress(ctx, site.Name)
+		s.purgeAfterTask(ctx, site.Name)
 	}
 
 	task.Overview = nil
@@ -141,10 +141,10 @@ func (s *Service) WordPressOverview(ctx context.Context, name string) (WordPress
 	return out, nil
 }
 
-// purgeAfterWordPress empties the page cache of a site after an update or
-// a restore, when it is on. A failure is logged: the cache empties itself
+// purgeAfterTask empties the page cache of a site after a WordPress
+// update or restore or a TYPO3 cache flush, when it is on. A failure is logged: the cache empties itself
 // as its entries expire.
-func (s *Service) purgeAfterWordPress(ctx context.Context, name string) {
+func (s *Service) purgeAfterTask(ctx context.Context, name string) {
 	site, err := s.Get(ctx, name)
 	if err != nil {
 		return
@@ -156,7 +156,7 @@ func (s *Service) purgeAfterWordPress(ctx context.Context, name string) {
 	}
 
 	if err := s.ag.PageCachePurge(ctx, name); err != nil {
-		s.log.WarnContext(ctx, "page cache purge after a WordPress update failed", "site", name, "err", err)
+		s.log.WarnContext(ctx, "page cache purge after a task failed", "site", name, "err", err)
 	}
 }
 
