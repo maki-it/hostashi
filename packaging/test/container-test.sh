@@ -539,6 +539,20 @@ if x sftp "${sshopt[@]}" -P 2297 -i /root/t/r -b /root/t/batch blog@127.0.0.1 >/
 # Hardening that comes with SSH (ADR-0032): the pool cannot be listed, and
 # /proc shows a site user only its own processes.
 expect_mode /home "711 root:root"
+# systemd's own tmpfiles.d/home.conf says 0755. Neither a boot (every
+# file) nor an upgrade of the systemd package (home.conf by name) may
+# bring that back, and a pool mounted at /srv keeps its mode.
+x grep -qE '^Q /home 0755' /usr/lib/tmpfiles.d/home.conf || fail "systemd no longer ships /home 0755: is the override still needed?"
+srvmode=$(x stat -c %a /srv)
+x chmod 0711 /srv
+for files in "" home.conf; do
+  x chmod 0755 /home
+  # shellcheck disable=SC2086 # no argument means every file
+  x systemd-tmpfiles --create --boot --prefix=/home --prefix=/srv $files || fail "systemd-tmpfiles $files failed"
+  expect_mode /home "711 root:root"
+  expect_mode /srv "711 root:root"
+done
+x chmod "$srvmode" /srv
 x findmnt -no OPTIONS /proc | tr , '\n' | grep -x hidepid=invisible >/dev/null || fail "/proc without hidepid: $(x findmnt -no OPTIONS /proc)"
 x grep -qE '^proc[[:space:]]+/proc[[:space:]]+proc[[:space:]]+defaults,hidepid=invisible,gid=[0-9]+' /etc/fstab || fail "no /proc line in fstab"
 x runuser -u blog -- ls /home >/dev/null 2>&1 && fail "a site user can list /home"

@@ -453,8 +453,26 @@ do_ssh() {
 # for a monitoring agent that needs all processes). The /proc line in fstab
 # makes systemd-remount-fs apply the options at every boot; the step also
 # remounts /proc now.
+#
+# systemd ships tmpfiles.d/home.conf, which sets /home and /srv back to
+# 0755 at every boot and whenever its package is upgraded. A file of the
+# same name in /etc replaces it in both cases; a file with another name
+# would not, because the package's maintainer script names home.conf.
 PROC_GROUP=hostashi-proc
 POOL_DIRS=(/home)
+HOME_TMPFILES=/etc/tmpfiles.d/home.conf
+
+home_tmpfiles() {
+  cat <<'EOF'
+# Managed by Hostashi (ADR-0032); the installer overwrites changes.
+# Replaces /usr/lib/tmpfiles.d/home.conf of systemd, which would set /home
+# back to 0755 at every boot and let site users list each other's homes.
+Q /home 0711 root root -
+# The colon: the mode only applies when /srv is created, so a storage pool
+# mounted there keeps its own.
+q /srv :0755 - - -
+EOF
+}
 
 proc_opts() { echo "hidepid=invisible,gid=$(getent group "$PROC_GROUP" | cut -d: -f3)"; }
 proc_fstab_line() { printf 'proc\t/proc\tproc\tdefaults,%s\t0\t0\n' "$(proc_opts)"; }
@@ -467,12 +485,22 @@ proc_mounted_ok() {
 chk_harden() {
   local d
   for d in "${POOL_DIRS[@]}"; do dir_ok "$d" 711 root:root || { echo "$d is not root 0711"; return 1; }; done
+  home_tmpfiles | file_matches "$HOME_TMPFILES" 0644 root:root || { echo "$HOME_TMPFILES differs"; return 1; }
   getent group "$PROC_GROUP" >/dev/null || { echo "group $PROC_GROUP missing"; return 1; }
   grep -qxF "$(proc_fstab_line)" "$FSTAB" 2>/dev/null || { echo "/proc line in $FSTAB differs"; return 1; }
   proc_mounted_ok || { echo "/proc is not mounted with hidepid"; return 1; }
 }
 do_harden() {
   local d backup
+  install -d -m 0755 -o root -g root "${HOME_TMPFILES%/*}" || return 1
+  # An admin's own file of that name is kept as a copy.
+  if [ -f "$HOME_TMPFILES" ] && ! grep -q '^# Managed by Hostashi' "$HOME_TMPFILES"; then
+    backup="$STATE_DIR/tmpfiles-home.conf.$(date -u +%Y%m%dT%H%M%SZ)"
+    cp -p "$HOME_TMPFILES" "$backup" || { log "harden: cannot back up $HOME_TMPFILES"; return 1; }
+    note "harden: $HOME_TMPFILES backup $backup"
+  fi
+  home_tmpfiles | write_file "$HOME_TMPFILES" 0644 root:root
+  [ $? -le 1 ] || return 1
   for d in "${POOL_DIRS[@]}"; do chown root:root "$d" && chmod 0711 "$d" || return 1; done
   getent group "$PROC_GROUP" >/dev/null || groupadd --system "$PROC_GROUP" >>"$LOG" 2>&1 || return 1
   if ! grep -qxF "$(proc_fstab_line)" "$FSTAB" 2>/dev/null; then
