@@ -1,7 +1,7 @@
 ---
 tags:
   - Sites
-source_hash: fa63ce97b96c
+source_hash: 70467098cc86
 ---
 
 # Massenaktionen
@@ -41,7 +41,7 @@ Jeder Eintrag bekommt seinen eigenen Eintrag im [Audit-Log](Audit-log.md), als T
 
 | Liste | Aktionen |
 |-------|----------|
-| [Sites](Sites.md) | jetzt sichern, Seiten-Cache leeren, PHP-Version ändern, Objekt-Cache leeren, Wartung an oder aus, Virenscan starten, Zertifikat erneuern, Limit-Vorlage anwenden, aktivieren, deaktivieren |
+| [Sites](Sites.md) | jetzt sichern, Seiten-Cache leeren, PHP-Version ändern, Objekt-Cache leeren, [TYPO3](TYPO3.md)-Caches leeren, Wartung an oder aus, Virenscan starten, Zertifikat erneuern, Limit-Vorlage anwenden, aktivieren, deaktivieren |
 | [Datenbanken](Databases.md) | löschen |
 | [Benutzer](Users-and-roles.md) | erneut einladen, deaktivieren, aktivieren, löschen |
 | [API-Tokens](API-tokens.md) | widerrufen |
@@ -57,7 +57,7 @@ Manche Aktionen haben eigene Regeln:
 - **Dein eigenes Konto** wird in der Benutzerliste immer übersprungen.
 - **Erneut einladen** schickt neue Links nur per E-Mail, an die Adresse der jeweiligen Einladung. Eine Einladung ohne Adresse wird übersprungen; öffne das Konto, um ihren Link zu kopieren.
 - **Sites deaktivieren** verlangt das Eintippen der Anzahl, weil deaktivierte Sites ihre Wartungsseite zeigen.
-- Den **Cron-Job, den das Panel für WordPress anlegt**, kannst du pausieren, aber nicht löschen.
+- Einen **Cron-Job, den das Panel für WordPress oder TYPO3 anlegt**, kannst du pausieren, aber nicht löschen.
 - Solange der **Passwortschutz** an ist, bleibt ein Benutzer des Zugriffsschutzes stehen.
 - **Gesperrte Adressen** werden pro Seite der Liste ausgewählt.
 

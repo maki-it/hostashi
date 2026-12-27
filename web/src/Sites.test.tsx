@@ -979,6 +979,22 @@ describe("SitePage", () => {
     expect(within(inner).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Web", "PHP", "Email", "Cache", "Cron"]);
   });
 
+  it("shows the TYPO3 tab only when it found TYPO3", async () => {
+    const user = userEvent.setup();
+    mockFetch({
+      ...php,
+      "GET /api/v1/sites": { body: { sites: [blog] } },
+      "GET /api/v1/sites/blog/wordpress": { body: { state: "none", installed: false, empty: false } },
+      "GET /api/v1/sites/blog/typo3": { body: { installed: true, mode: "composer", version: "13.4.42", scheduler: { installed: true, enabled: false }, backendLocked: false } },
+    });
+    render(<PageHarness />);
+    await user.click(await screen.findByRole("tab", { name: "App" }));
+    const inner = screen.getByRole("tablist", { name: "App" });
+    await user.click(await within(inner).findByRole("tab", { name: "TYPO3" }));
+    expect(within(inner).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Web", "PHP", "Email", "TYPO3", "Cache", "Cron"]);
+    expect(await screen.findByRole("button", { name: "Flush caches" })).toBeInTheDocument();
+  });
+
   it("shows a site in German", async () => {
     setLanguage("de");
     mockFetch({ ...php, "GET /api/v1/sites": { body: { sites: [blog] } } });
@@ -1734,6 +1750,6 @@ describe("Sites bulk actions (ADR-0100)", () => {
     await select(user, "blog");
     await user.click(screen.getByRole("button", { name: "More" }));
     const names = screen.getAllByRole("menuitem").map((m) => m.textContent);
-    expect(names).toEqual(["Flush object cache", "Turn maintenance on", "Start virus scan"]);
+    expect(names).toEqual(["Flush object cache", "Flush TYPO3 caches", "Turn maintenance on", "Start virus scan"]);
   });
 });

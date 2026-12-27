@@ -34,7 +34,7 @@ const group = (id: keyof Catalog["sites"]["nav"]["groups"], tabs: NavTab[]): Sit
 export const siteGroups: readonly SiteGroup[] = [
   group("overview", ["overview"]),
   group("domains", ["domains", "https"]),
-  group("app", ["web", "php", "mail", "wordpress", "cache", "cron"]),
+  group("app", ["web", "php", "mail", "wordpress", "typo3", "cache", "cron"]),
   group("files", ["files", "git"]),
   group("security", ["access", "hardening", "headers", "malware", "ssh"]),
   group("ops", ["usage", "services", "limits", "logs", "realip", "nginx"]),
@@ -47,13 +47,14 @@ function visibleGroups(shown: (tab: SiteTab) => boolean): SiteGroup[] {
 
 // A site without an account (redirect, reverse proxy) has no files, cron,
 // SSH or limits (ADR-0054).
-const noAccount: readonly SiteTab[] = ["files", "malware", "php", "mail", "cache", "wordpress", "cron", "ssh", "limits", "services"];
+const noAccount: readonly SiteTab[] = ["files", "malware", "php", "mail", "cache", "wordpress", "typo3", "cron", "ssh", "limits", "services"];
 
 /**
  * groupsForSite returns the tabs a site has. The PHP, Cache and WordPress
  * tabs only for sites with PHP: both caches serve PHP (ADR-0045, ADR-0046),
  * WordPress runs on it (ADR-0069, ADR-0080). The WordPress tab only when
- * the caller found WordPress or an empty web root (useWordPressTab). A redirect or
+ * the caller found WordPress or an empty web root (useWordPressTab),
+ * the TYPO3 tab only when it found TYPO3 (ADR-0102). A redirect or
  * reverse proxy that kept its account after a type change keeps the account
  * tabs. A redirect has no nginx snippets (reverse proxy sites have them
  * since ADR-0086), and it answers before nginx checks access, so it has no
@@ -62,12 +63,13 @@ const noAccount: readonly SiteTab[] = ["files", "malware", "php", "mail", "cache
  * The services of a site (PHP, Valkey, its app; ADR-0052) are for
  * administrators of sites with an account, like the server's.
  */
-export function groupsForSite(site: Site, wordpress = false, admin = false): SiteGroup[] {
+export function groupsForSite(site: Site, wordpress = false, admin = false, typo3 = false): SiteGroup[] {
   const type = siteType(site);
   return visibleGroups(
     (t) =>
-      (!["php", "mail", "cache", "wordpress"].includes(t) || site.php !== "") &&
+      (!["php", "mail", "cache", "wordpress", "typo3"].includes(t) || site.php !== "") &&
       (t !== "wordpress" || wordpress) &&
+      (t !== "typo3" || typo3) &&
       (t !== "git" || canDeploy(site)) &&
       (hasAccount(site) || !noAccount.includes(t)) &&
       (type !== "redirect" || (t !== "nginx" && t !== "access")) &&

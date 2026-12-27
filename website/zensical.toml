@@ -41,6 +41,7 @@ nav = [
     ] },
     { "Applications" = [
       { "WordPress" = "docs/WordPress.md" },
+      { "TYPO3" = "docs/TYPO3.md" },
     ] },
     { "Domains" = [
       { "Domains and HTTPS" = "docs/Domains-and-HTTPS.md" },

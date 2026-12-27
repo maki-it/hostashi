@@ -17,6 +17,7 @@
       "php": "PHP",
       "mail": "Email",
       "wordpress": "WordPress",
+      "typo3": "TYPO3",
       "cache": "Cache",
       "cron": "Cron",
       "files": "File manager",
@@ -81,7 +82,12 @@
     "same_pool": "The site is on this pool already.",
     "no_quota": "This pool cannot enforce the site's disk limit. Confirm that the site moves without it.",
     "move_past_switch": "The move is past its switch and can no longer be canceled.",
-    "no_move": "The site has no move to show or cancel."
+    "no_move": "The site has no move to show or cancel.",
+    "typo3_unavailable": "The TYPO3 management is not available on this server.",
+    "typo3_busy": "Another TYPO3 task of this site is running. Try again when it has finished.",
+    "typo3_missing": "The site has no TYPO3.",
+    "typo3_no_scheduler": "TYPO3's “scheduler” extension is not installed.",
+    "typo3_scheduler_runs": "One of your own cron jobs runs the scheduler already."
   },
   "check": {
     "nameEmpty": "Enter a name.",
@@ -802,6 +808,70 @@
       "slow": "The change takes longer than expected. Reload the page to see the current state."
     }
   },
+  "typo3": {
+    "version": "TYPO3 version",
+    "versionUnknown": "Unknown (TYPO3 9 or older)",
+    "mode": "Installation",
+    "composer": "Composer",
+    "classic": "Classic (without Composer)",
+    "support": "Updates",
+    "freeUntil": "Free until {{date}}",
+    "freeEnded": "Free updates ended on {{date}}",
+    "paidUntil": "Paid (ELTS) until {{date}}",
+    "checked": "Checked",
+    "update": "{{version}} available",
+    "securityUpdate": "Security update {{version}}",
+    "upToDate": "Up to date",
+    "endedTitle": "TYPO3 {{version}} gets no more free updates.",
+    "endedText": "New security holes are only fixed in the paid ELTS releases. Plan the upgrade to a newer TYPO3 version.",
+    "noRelease": "The current TYPO3 releases could not be read from get.typo3.org.",
+    "missing": "No TYPO3 found.",
+    "missingText": "Hostashi looks for it in the site's document root and in the folder above.",
+    "flush": "Flush caches",
+    "flushHint": "“Flush caches” empties all caches of TYPO3 and the site's page cache. The next visits are slower until they are filled again.",
+    "updateComposer": "Hostashi only shows updates. Install them with Composer, over SSH or with a Git deploy.",
+    "updateClassic": "Hostashi only shows updates. Install them in TYPO3 under Admin Tools > Upgrade.",
+    "running": {
+      "cache-flush": "Flushing the caches …",
+      "backend-lock": "Locking the backend …",
+      "backend-unlock": "Unlocking the backend …"
+    },
+    "done": {
+      "cache-flush": "The caches are empty.",
+      "backend-lock": "The backend is locked.",
+      "backend-unlock": "The backend is open again."
+    },
+    "failed": {
+      "cache-flush": "The caches could not be flushed.",
+      "backend-lock": "The backend could not be locked.",
+      "backend-unlock": "The backend could not be unlocked."
+    },
+    "reasons": {
+      "command_failed": "TYPO3 reported an error, see the log.",
+      "timeout": "The task took too long and was stopped.",
+      "killed": "The task was stopped from outside.",
+      "out_of_memory": "The task ran out of memory.",
+      "not_started": "The task did not start, or the server restarted since."
+    },
+    "log": "Show log",
+    "logLabel": "Output of TYPO3",
+    "scheduler": {
+      "title": "Scheduler",
+      "switch": "Run the scheduler every 5 minutes",
+      "hint": "A cron job of the panel starts the tasks that are due in TYPO3's scheduler, for example the search index or clean-ups. It shows up under Cron jobs.",
+      "missing": "TYPO3's “scheduler” extension is not installed.",
+      "paused": "The cron job is paused under Cron jobs: TYPO3's tasks do not run until you resume it.",
+      "own": "One of your own cron jobs runs the scheduler already.",
+      "twice": "One of your own cron jobs runs the scheduler too.",
+      "ownText": "Delete or pause it under <a>Cron jobs</a> to use this switch instead."
+    },
+    "lock": {
+      "title": "Backend",
+      "switch": "Lock the backend",
+      "hint": "Nobody can work in the TYPO3 backend, administrators included, for example during an upgrade. The website stays online.",
+      "locked": "The backend is locked for everyone."
+    }
+  },
   "move": {
     "badge": "Moving to {{pool}}",
     "title": "Move to another storage pool",
@@ -864,6 +934,7 @@
     "backup": "Back up now",
     "pagecache": "Purge page cache",
     "objectcache": "Flush object cache",
+    "typo3cache": "Flush TYPO3 caches",
     "php": "Change PHP version",
     "maintenanceOn": "Turn maintenance on",
     "maintenanceOff": "Turn maintenance off",
@@ -887,6 +958,7 @@
       "backup": "Back up now",
       "pagecache": "Purge page cache",
       "objectcache": "Flush object cache",
+      "typo3cache": "Flush TYPO3 caches",
       "php": "Change PHP version to {{value}}",
       "maintenanceOn": "Turn maintenance on",
       "maintenanceOff": "Turn maintenance off",

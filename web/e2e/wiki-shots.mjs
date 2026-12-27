@@ -14,7 +14,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
-import { answer, runningMove, sites as allSites, updatedOverview, uploadsPath } from "./wiki-fixtures.mjs";
+import { answer, runningMove, sites as allSites, typo3Status, updatedOverview, uploadsPath } from "./wiki-fixtures.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 // SHOTS_OUT, SHOTS_SCHEME (light, dark), SHOTS_WIDTH and SHOTS_LOCALE
@@ -737,6 +737,26 @@ const shots = [
     ready: "text=Scheduled events",
     act: async (page) => {
       await page.getByRole("table", { name: "Plugins" }).waitFor();
+    },
+  },
+  { name: "site-typo3", hash: "#/sites/news/typo3", ready: "text=/Flush caches|Caches leeren/" },
+  // A line without free updates, a failed task and a locked backend.
+  {
+    name: "site-typo3-old",
+    hash: "#/sites/news/typo3",
+    ready: "text=/Flush caches|Caches leeren/",
+    full: true,
+    height: 1150,
+    answers: {
+      "**/api/v1/sites/news/typo3": {
+        ...typo3Status,
+        mode: "classic",
+        version: "12.4.41",
+        scheduler: { installed: false, enabled: false },
+        backendLocked: true,
+        release: { latest: "12.4.45", security: true, ended: true, freeUntil: "2026-04-30T00:00:00+02:00", paidUntil: "2029-04-30T00:00:00+02:00", checkedAt: "2026-11-22T14:05:00Z" },
+        task: { kind: "cache-flush", state: "failed", error: "command_failed", startedAt: "2026-11-22T17:52:00Z", log: "Uncaught Exception: Connection refused\n" },
+      },
     },
   },
   { name: "site-cron-wordpress", hash: "#/sites/shop/cron", ready: "text=Add cron job" },

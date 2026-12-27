@@ -63,6 +63,8 @@ import { Services } from "./Services";
 import { programCommand, startCommand } from "./node";
 import { pythonCommand } from "./python";
 import { SiteWebSettings } from "./SiteWeb";
+import { TYPO3Tab } from "./TYPO3";
+import { getTYPO3 } from "./typo3";
 import { WordPressCard } from "./WordPress";
 import { getWordPress } from "./wordpress";
 import { RemoveAccountCard } from "./SiteType";
@@ -146,15 +148,22 @@ function SiteAlerts({ site, groups, tab }: { site: string; groups: SiteGroup[]; 
 // shown, it stays for the page, so it does not vanish during an install.
 // null while the panel is still asking.
 function useWordPressTab(site: Site | undefined): boolean | null {
+  return useAppTab(site, hasWordPress);
+}
+
+const hasWordPress = (name: string) => getWordPress(name).then((st) => st.installed === true || st.empty === true || st.state !== "none");
+const hasTYPO3 = (name: string) => getTYPO3(name).then((st) => st.installed);
+
+// useAppTab asks for a site whether the app of a tab is there.
+function useAppTab(site: Site | undefined, has: (name: string) => Promise<boolean>): boolean | null {
   const [shown, setShown] = useState<{ name: string; on: boolean } | null>(null);
   const name = site?.name ?? "";
   const check = site !== undefined && site.state === "active" && site.php !== "" && hasAccount(site);
   useEffect(() => {
     if (!check) return;
     let live = true;
-    getWordPress(name)
-      .then((st) => {
-        const on = st.installed === true || st.empty === true || st.state !== "none";
+    has(name)
+      .then((on) => {
         if (live) setShown((s) => (s?.name === name && s.on ? s : { name, on }));
       })
       .catch(() => {
@@ -163,7 +172,7 @@ function useWordPressTab(site: Site | undefined): boolean | null {
     return () => {
       live = false;
     };
-  }, [check, name]);
+  }, [check, name, has]);
   if (!check) return false;
   return shown?.name === name ? shown.on : null;
 }
@@ -179,6 +188,7 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
   const [card, setCard] = useState<OverviewCard | null>(null);
   useEffect(() => setCard(null), [name]);
   const wordpress = useWordPressTab(site);
+  const typo3 = useAppTab(site, hasTYPO3);
 
   if (!sites) return error ? <Notice tone="err" title={error} /> : <p aria-busy="true">{t("common.status.loading")}</p>;
   if (!site) {
@@ -196,9 +206,9 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
   // HTTPS, type, Git, malware, cache sizes, copying, disabling, deleting.
   // Limits, PHP programs and the PHP mode stay with staff.
   const siteStaff = staff || role === "agency";
-  // A link straight to the WordPress tab waits for the check instead of
+  // A link straight to the WordPress or TYPO3 tab waits for the check instead of
   // showing the overview first.
-  const groups = groupsForSite(site, wordpress ?? tab === "wordpress", role === "admin");
+  const groups = groupsForSite(site, wordpress ?? tab === "wordpress", role === "admin", typo3 ?? tab === "typo3");
   const active: SiteTab = ready && groups.some((g) => g.tabs.some((t) => t.id === tab)) ? tab : "overview";
 
   const panel = (
@@ -248,6 +258,7 @@ export function SitePage({ name, tab, onTab, role = "user", path = "", onPath = 
         </>
       )}
       {active === "wordpress" && <WordPressCard site={site} />}
+      {active === "typo3" && <TYPO3Tab site={site} />}
       {active === "git" && <GitSettings site={site} canEdit={siteStaff} />}
       {active === "malware" && <SiteMalware site={site} canManage={siteStaff} admin={role === "admin"} />}
       {active === "cron" && <CronSettings site={site} />}

@@ -270,7 +270,7 @@ function JobRow({ site, job, onChange, select, cols }: { site: Site; job: CronJo
             <span className="ui-row ui-row-tight">
               <code>{job.schedule}</code>
               {job.paused && <Badge tone="warn">{t("cron.paused")}</Badge>}
-              {job.managed && <Badge tone="off">{t("cron.managed.badge")}</Badge>}
+              {job.managed && <Badge tone="off">{t(`cron.managed.${job.managed}.badge`)}</Badge>}
             </span>
             {words && <span className="ui-hint">{words}</span>}
           </div>
@@ -279,7 +279,7 @@ function JobRow({ site, job, onChange, select, cols }: { site: Site; job: CronJo
           <div className="ui-stack-tight">
             <code className="ui-cron-cmd">{job.command}</code>
             <span className="ui-hint">{t("cron.limits", { minutes: limit, nice: job.nice ?? defaultNice })}</span>
-            {job.managed && <span className="ui-hint">{t("cron.managed.hint")}</span>}
+            {job.managed && <span className="ui-hint">{t(`cron.managed.${job.managed}.hint`)}</span>}
           </div>
         </td>
         <td data-label={t("cron.columns.lastRun")}>

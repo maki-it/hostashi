@@ -21,7 +21,7 @@ tags:
 
 With `--panel-port 443`, the panel has no port of its own: nginx serves it on 443 under its host name, next to the sites. The firewall cannot tell panel and site traffic apart on a shared port, so nginx applies the panel allowlist there instead.
 
-Hostashi's firewall lets in only these ports, plus what you open in the panel or with `--firewall-allow`. Outgoing traffic is not limited. If you have a firewall at your provider as well, open the same ports there.
+Hostashi's firewall lets in only these ports, plus what you open in the panel or with `--firewall-allow`. Outgoing traffic is not limited. When a site runs TYPO3, the panel asks `get.typo3.org` for its releases, see [TYPO3](TYPO3.md#where-the-release-data-comes-from). If you have a firewall at your provider as well, open the same ports there.
 
 ## Files and directories
 
@@ -39,7 +39,7 @@ Hostashi's firewall lets in only these ports, plus what you open in the panel or
 | `/run/hostashi-valkey/<site>/valkey.sock` | the object cache (Valkey) of a site, if it is on. Only the site's own user can open it; it holds nothing worth keeping and is empty after a restart. |
 | `/var/log/nginx/sites/<site>/` | access and error logs of a site, readable only by root and in the panel |
 | `/var/log/hostashi/php/<site>/` | PHP error log of a site, readable only by root and in the panel |
-| `/var/log/hostashi/app/<site>/` | the output of a site's app (`app.log`) and of its last WordPress install (`wordpress.log`), readable only by root and in the panel |
+| `/var/log/hostashi/app/<site>/` | the output of a site's app (`app.log`) and of its last WordPress install (`wordpress.log`) and TYPO3 task (`typo3-tasks.log`), readable only by root and in the panel |
 | `/var/log/nginx/hostashi/` | access and error logs of requests for no site; `error.log` also gets the failed site passwords that fail2ban reads |
 | `/var/lib/hostashi-web-auth/` | the password files of sites with [access protection](Access-protection.md): user names and password hashes, readable by root and the web server only |
 | `/etc/logrotate.d/hostashi` | daily rotation of these logs; the panel sets how many days are kept (default 7) |

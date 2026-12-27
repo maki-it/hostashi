@@ -17,6 +17,7 @@
       "php": "PHP",
       "mail": "E-Mail",
       "wordpress": "WordPress",
+      "typo3": "TYPO3",
       "cache": "Cache",
       "cron": "Cron",
       "files": "Dateimanager",
@@ -81,7 +82,12 @@
     "same_pool": "Die Site liegt schon auf diesem Pool.",
     "no_quota": "Dieser Pool kann das Speicherlimit der Site nicht durchsetzen. Bestätige, dass die Site ohne Limit umzieht.",
     "move_past_switch": "Der Umzug hat schon umgeschaltet und lässt sich nicht mehr abbrechen.",
-    "no_move": "Die Site hat keinen Umzug, der sich anzeigen oder abbrechen lässt."
+    "no_move": "Die Site hat keinen Umzug, der sich anzeigen oder abbrechen lässt.",
+    "typo3_unavailable": "Die TYPO3-Verwaltung ist auf diesem Server nicht verfügbar.",
+    "typo3_busy": "Gerade läuft ein anderer TYPO3-Vorgang dieser Site. Versuch es erneut, wenn er fertig ist.",
+    "typo3_missing": "Die Site hat kein TYPO3.",
+    "typo3_no_scheduler": "Die TYPO3-Erweiterung „scheduler“ ist nicht installiert.",
+    "typo3_scheduler_runs": "Einer deiner eigenen Cron-Jobs führt den Scheduler schon aus."
   },
   "check": {
     "nameEmpty": "Gib einen Namen ein.",
@@ -802,6 +808,70 @@
       "slow": "Die Änderung dauert länger als erwartet. Lade die Seite neu, um den aktuellen Stand zu sehen."
     }
   },
+  "typo3": {
+    "version": "TYPO3-Version",
+    "versionUnknown": "Unbekannt (TYPO3 9 oder älter)",
+    "mode": "Installation",
+    "composer": "Composer",
+    "classic": "Klassisch (ohne Composer)",
+    "support": "Updates",
+    "freeUntil": "Kostenlos bis {{date}}",
+    "freeEnded": "Kostenlose Updates endeten am {{date}}",
+    "paidUntil": "Kostenpflichtig (ELTS) bis {{date}}",
+    "checked": "Geprüft",
+    "update": "{{version}} verfügbar",
+    "securityUpdate": "Sicherheitsupdate {{version}}",
+    "upToDate": "Aktuell",
+    "endedTitle": "TYPO3 {{version}} bekommt keine kostenlosen Updates mehr.",
+    "endedText": "Neue Sicherheitslücken werden nur noch in den kostenpflichtigen ELTS-Versionen geschlossen. Plane das Upgrade auf eine neuere TYPO3-Version.",
+    "noRelease": "Die aktuellen TYPO3-Versionen konnten nicht von get.typo3.org gelesen werden.",
+    "missing": "Kein TYPO3 gefunden.",
+    "missingText": "Hostashi sucht es im Web-Root der Site und im Ordner darüber.",
+    "flush": "Caches leeren",
+    "flushHint": "„Caches leeren“ leert alle Caches von TYPO3 und den Seiten-Cache der Site. Die nächsten Aufrufe sind langsamer, bis sie wieder gefüllt sind.",
+    "updateComposer": "Hostashi zeigt Updates nur an. Installiere sie mit Composer, per SSH oder mit einem Git-Deploy.",
+    "updateClassic": "Hostashi zeigt Updates nur an. Installiere sie in TYPO3 unter Admin Tools > Upgrade.",
+    "running": {
+      "cache-flush": "Die Caches werden geleert …",
+      "backend-lock": "Das Backend wird gesperrt …",
+      "backend-unlock": "Das Backend wird entsperrt …"
+    },
+    "done": {
+      "cache-flush": "Die Caches sind leer.",
+      "backend-lock": "Das Backend ist gesperrt.",
+      "backend-unlock": "Das Backend ist wieder offen."
+    },
+    "failed": {
+      "cache-flush": "Die Caches konnten nicht geleert werden.",
+      "backend-lock": "Das Backend konnte nicht gesperrt werden.",
+      "backend-unlock": "Das Backend konnte nicht entsperrt werden."
+    },
+    "reasons": {
+      "command_failed": "TYPO3 hat einen Fehler gemeldet, siehe Log.",
+      "timeout": "Der Vorgang dauerte zu lange und wurde beendet.",
+      "killed": "Der Vorgang wurde von außen beendet.",
+      "out_of_memory": "Dem Vorgang ging der Arbeitsspeicher aus.",
+      "not_started": "Der Vorgang ist nicht gestartet, oder der Server wurde seitdem neu gestartet."
+    },
+    "log": "Log anzeigen",
+    "logLabel": "Ausgabe von TYPO3",
+    "scheduler": {
+      "title": "Scheduler",
+      "switch": "Scheduler alle 5 Minuten ausführen",
+      "hint": "Ein Cron-Job des Panels startet die fälligen Aufgaben im TYPO3-Scheduler, zum Beispiel den Suchindex oder Aufräumarbeiten. Er steht unter Cron-Jobs.",
+      "missing": "Die TYPO3-Erweiterung „scheduler“ ist nicht installiert.",
+      "paused": "Der Cron-Job ist unter Cron-Jobs pausiert: Die Aufgaben von TYPO3 laufen erst wieder, wenn du ihn fortsetzt.",
+      "own": "Einer deiner eigenen Cron-Jobs führt den Scheduler schon aus.",
+      "twice": "Einer deiner eigenen Cron-Jobs führt den Scheduler ebenfalls aus.",
+      "ownText": "Lösche oder pausiere ihn unter <a>Cron-Jobs</a>, um stattdessen diesen Schalter zu nutzen."
+    },
+    "lock": {
+      "title": "Backend",
+      "switch": "Backend sperren",
+      "hint": "Niemand kann im TYPO3-Backend arbeiten, auch keine Administratoren, zum Beispiel während eines Upgrades. Die Website bleibt online.",
+      "locked": "Das Backend ist für alle gesperrt."
+    }
+  },
   "move": {
     "badge": "Zieht nach {{pool}} um",
     "title": "Auf einen anderen Storage-Pool umziehen",
@@ -864,6 +934,7 @@
     "backup": "Jetzt sichern",
     "pagecache": "Seiten-Cache leeren",
     "objectcache": "Objekt-Cache leeren",
+    "typo3cache": "TYPO3-Caches leeren",
     "php": "PHP-Version ändern",
     "maintenanceOn": "Wartung einschalten",
     "maintenanceOff": "Wartung ausschalten",
@@ -887,6 +958,7 @@
       "backup": "Jetzt sichern",
       "pagecache": "Seiten-Cache leeren",
       "objectcache": "Objekt-Cache leeren",
+      "typo3cache": "TYPO3-Caches leeren",
       "php": "PHP-Version auf {{value}} ändern",
       "maintenanceOn": "Wartung einschalten",
       "maintenanceOff": "Wartung ausschalten",

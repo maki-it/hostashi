@@ -18,13 +18,14 @@ import { purgePageCache } from "./pagecache";
 import { setMaintenance } from "./pages";
 import { startScan } from "./scan";
 import { hasAccount, phpChoices, setDisabled, setPHP, siteLabel, siteMessage, type PHPVersions, type Site } from "./sites";
+import { flushTYPO3Caches } from "./typo3";
 import { applyLabel, BulkChooser, BulkPanel, Button, Menu, SelectionBar, type MenuItem } from "./ui";
 
 /** How often a running backup of one site is asked for its state. */
 const backupPoll = 3000;
 
 /** The actions of the bar. php and preset first ask for their value. */
-export type SiteBulkAction = "backup" | "pagecache" | "objectcache" | "php" | "maintenanceOn" | "maintenanceOff" | "scan" | "renew" | "disable" | "enable" | "preset";
+export type SiteBulkAction = "backup" | "pagecache" | "objectcache" | "typo3cache" | "php" | "maintenanceOn" | "maintenanceOff" | "scan" | "renew" | "disable" | "enable" | "preset";
 
 const active = (s: Site) => s.state === "active";
 
@@ -37,6 +38,7 @@ export function skipReason(action: SiteBulkAction, s: Site, value = ""): string 
       return hasAccount(s) ? undefined : i18n.t("sites.bulk.skip.noFiles");
     case "pagecache":
     case "objectcache":
+    case "typo3cache":
       return s.php ? undefined : i18n.t("sites.bulk.skip.noPHP");
     case "php":
       if (!s.php) return i18n.t("sites.bulk.skip.noPHP");
@@ -102,6 +104,8 @@ export function runOf(action: SiteBulkAction, value: string, wait?: number): (s:
       return (s) => skipIf(["invalid_argument"])(purgePageCache(s.name));
     case "objectcache":
       return (s) => skipIf(["object_cache_off", "object_cache_unavailable"])(flushObjectCache(s.name));
+    case "typo3cache":
+      return (s) => skipIf(["typo3_missing", "typo3_busy", "typo3_unavailable"])(flushTYPO3Caches(s.name));
     case "php":
       return (s) => setPHP(s.name, value);
     case "maintenanceOn":
@@ -173,6 +177,7 @@ export function SiteBulk({ picked, role, php, onClose, onClear, onFinished, back
   const more: MenuItem[] = (
     [
       ["objectcache", tr("sites.bulk.objectcache")],
+      ["typo3cache", tr("sites.bulk.typo3cache")],
       ["maintenanceOn", tr("sites.bulk.maintenanceOn")],
       ["maintenanceOff", tr("sites.bulk.maintenanceOff")],
       ["scan", tr("sites.bulk.scan")],

@@ -31,6 +31,7 @@ copyright = 'Hostashi ist ein Produkt von <a href="https://maki-it.de/">Maki IT<
 "Moving a site to another pool" = "Site in einen anderen Pool umziehen"
 "Applications" = "Anwendungen"
 "WordPress" = "WordPress"
+"TYPO3" = "TYPO3"
 "Domains" = "Domains"
 "Domains and HTTPS" = "Domains und HTTPS"
 "DNS accounts" = "DNS-Konten"

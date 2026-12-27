@@ -156,8 +156,8 @@
     }
   },
   "managed": {
-    "badge": "WordPress",
-    "hint": "Vom Panel für WordPress angelegt. Ausschalten im Tab WordPress."
+    "wordpress": { "badge": "WordPress", "hint": "Vom Panel für WordPress angelegt. Ausschalten im Tab WordPress." },
+    "typo3": { "badge": "TYPO3", "hint": "Vom Panel für TYPO3 angelegt. Ausschalten im Tab TYPO3." }
   },
   "bulk": {
     "bar": "Ausgewählte Cron-Jobs",

@@ -40,7 +40,7 @@ Every item gets its own entry in the [audit log](Audit-log.md), marked as part o
 
 | List | Actions |
 |------|---------|
-| [Sites](Sites.md) | back up now, purge page cache, change PHP version, flush object cache, maintenance on or off, start virus scan, renew certificate, apply limit preset, enable, disable |
+| [Sites](Sites.md) | back up now, purge page cache, change PHP version, flush object cache, flush [TYPO3](TYPO3.md) caches, maintenance on or off, start virus scan, renew certificate, apply limit preset, enable, disable |
 | [Databases](Databases.md) | delete |
 | [Users](Users-and-roles.md) | invite again, disable, enable, delete |
 | [API tokens](API-tokens.md) | revoke |
@@ -56,7 +56,7 @@ Some actions keep their own rules:
 - **Your own account** is always skipped in the list of users.
 - **Invite again** only sends new links by email, to the address of each invitation. An invitation without an address is skipped; open the account to copy its link.
 - **Disable sites** asks you to type the count, because disabled sites show their maintenance page.
-- The **cron job the panel keeps for WordPress** can be paused, not deleted.
+- A **cron job the panel keeps for WordPress or TYPO3** can be paused, not deleted.
 - While **password protection** is on, one access user stays.
 - **Blocked addresses** are selected per page of the list.
 

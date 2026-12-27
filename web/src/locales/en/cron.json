@@ -156,8 +156,8 @@
     }
   },
   "managed": {
-    "badge": "WordPress",
-    "hint": "Kept by the panel for WordPress. Switch it off in the WordPress tab."
+    "wordpress": { "badge": "WordPress", "hint": "Kept by the panel for WordPress. Switch it off in the WordPress tab." },
+    "typo3": { "badge": "TYPO3", "hint": "Kept by the panel for TYPO3. Switch it off in the TYPO3 tab." }
   },
   "bulk": {
     "bar": "Selected cron jobs",

@@ -2,7 +2,7 @@
 tags:
   - Sites
   - Automatisierung
-source_hash: 4ad18142726b
+source_hash: 4fa4d3350c4a
 ---
 
 # Cron-Jobs
@@ -23,7 +23,7 @@ Ein Cron-Job führt einen Befehl nach Zeitplan aus, als Linux-Benutzer der Site,
 
 Die Liste zeigt den letzten und den nächsten Lauf jedes Jobs und wie der letzte Lauf geendet hat.
 
-Ein Job mit der Markierung **WordPress** ist der, den das Panel für die geplanten Ereignisse einer WordPress-Site pflegt. Er lässt sich hier ausführen und pausieren; ein- und ausschalten tust du ihn im Tab **WordPress** der Site, siehe [Geplante Ereignisse](WordPress.md#scheduled-events-a-cron-job-instead-of-wp-cron).
+Ein Job mit der Markierung **WordPress** ist der, den das Panel für die geplanten Ereignisse einer WordPress-Site pflegt. Er lässt sich hier ausführen und pausieren; ein- und ausschalten tust du ihn im Tab **WordPress** der Site, siehe [Geplante Ereignisse](WordPress.md#scheduled-events-a-cron-job-instead-of-wp-cron). Ein Job mit der Markierung **TYPO3** führt genauso den Scheduler einer TYPO3-Site aus, siehe [TYPO3](TYPO3.md#run-the-scheduler).
 
 ## Ausgabe eines Laufs ansehen {#see-the-output-of-a-run}
 

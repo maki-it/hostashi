@@ -2,7 +2,7 @@
 tags:
   - Server-Admin
   - Sicherheit
-source_hash: 5a0b097e3471
+source_hash: 5c7aa4d093c9
 ---
 
 # Ports und Dateien
@@ -22,7 +22,7 @@ source_hash: 5a0b097e3471
 
 Mit `--panel-port 443` hat das Panel keinen eigenen Port: nginx liefert es auf 443 unter seinem Hostnamen aus, neben den Sites. Die Firewall kann Panel- und Site-Verkehr auf einem gemeinsamen Port nicht unterscheiden, deshalb wendet nginx dort stattdessen die Allowlist des Panels an.
 
-Die Firewall von Hostashi lässt nur diese Ports herein, plus was du im Panel oder mit `--firewall-allow` öffnest. Ausgehender Verkehr wird nicht eingeschränkt. Hast du zusätzlich eine Firewall bei deinem Anbieter, öffne dort dieselben Ports.
+Die Firewall von Hostashi lässt nur diese Ports herein, plus was du im Panel oder mit `--firewall-allow` öffnest. Ausgehender Verkehr wird nicht eingeschränkt. Läuft auf einer Site TYPO3, fragt das Panel bei `get.typo3.org` nach dessen Releases, siehe [TYPO3](TYPO3.md#where-the-release-data-comes-from). Hast du zusätzlich eine Firewall bei deinem Anbieter, öffne dort dieselben Ports.
 
 ## Dateien und Verzeichnisse {#files-and-directories}
 
@@ -40,7 +40,7 @@ Die Firewall von Hostashi lässt nur diese Ports herein, plus was du im Panel od
 | `/run/hostashi-valkey/<site>/valkey.sock` | der Objekt-Cache (Valkey) einer Site, wenn er an ist. Nur der eigene Benutzer der Site kann ihn öffnen; er enthält nichts Aufbewahrenswertes und ist nach einem Neustart leer. |
 | `/var/log/nginx/sites/<site>/` | Zugriffs- und Fehlerlogs einer Site, nur für root und im Panel lesbar |
 | `/var/log/hostashi/php/<site>/` | PHP-Fehlerlog einer Site, nur für root und im Panel lesbar |
-| `/var/log/hostashi/app/<site>/` | die Ausgabe der App einer Site (`app.log`) und ihrer letzten WordPress-Installation (`wordpress.log`), nur für root und im Panel lesbar |
+| `/var/log/hostashi/app/<site>/` | die Ausgabe der App einer Site (`app.log`) und ihrer letzten WordPress-Installation (`wordpress.log`) und ihres letzten TYPO3-Vorgangs (`typo3-tasks.log`), nur für root und im Panel lesbar |
 | `/var/log/nginx/hostashi/` | Zugriffs- und Fehlerlogs von Anfragen, die zu keiner Site gehören; `error.log` bekommt auch die fehlgeschlagenen Site-Passwörter, die fail2ban liest |
 | `/var/lib/hostashi-web-auth/` | die Passwortdateien von Sites mit [Zugriffsschutz](Access-protection.md): Benutzernamen und Passwort-Hashes, nur für root und den Webserver lesbar |
 | `/etc/logrotate.d/hostashi` | tägliche Rotation dieser Logs; das Panel legt fest, wie viele Tage sie aufbewahrt werden (Standard 7) |

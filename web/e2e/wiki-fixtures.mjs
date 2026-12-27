@@ -638,6 +638,8 @@ const shopCron = [
     status: { running: false, result: "success", exitStatus: 0, lastStart: unix(0, 16, 55), lastEnd: unix(0, 16, 55) + 3, next: unix(0, 17, 0) },
   },
 ];
+// The scheduler of the TYPO3 of news (ADR-0102), kept by the panel.
+const newsCron = [{ ...shopCron[0], id: 9, command: "/usr/bin/php8.4 htdocs/vendor/bin/typo3 scheduler:run --no-interaction", managed: "typo3" }];
 const cronOutputs = {
   1: { ran: true, lines: [], truncated: false },
   2: {
@@ -817,6 +819,7 @@ const routes = [
   ["GET", /^\/ssh\/host-keys$/, () => ({ keys: [{ type: "ssh-ed25519", fingerprint: "SHA256:hostKeyExampleExampleExampleExample00000" }] })],
   ["GET", /^\/sites\/blog\/cron$/, () => ({ jobs: cronJobs, statusKnown: true })],
   ["GET", /^\/sites\/shop\/cron$/, () => ({ jobs: shopCron, statusKnown: true })],
+  ["GET", /^\/sites\/news\/cron$/, () => ({ jobs: newsCron, statusKnown: true })],
   ["GET", /^\/sites\/[^/]+\/cron$/, () => ({ jobs: [], statusKnown: true })],
   ["GET", /^\/sites\/blog\/cron\/(\d+)\/output$/, (m, q) => (q?.get?.("run") ? cronRunOutput(m[1], q.get("run")) : cronOutputs[m[1]])],
   ["GET", /^\/sites\/blog\/cron\/(\d+)\/runs$/, (m) => ({ runs: cronRuns[m[1]] ?? [] })],
@@ -1000,6 +1003,10 @@ const routes = [
     task: { kind: "inspect", state: "succeeded", started: "2026-11-22T17:39:52Z" },
   })],
   ["GET", /^\/sites\/shop\/wordpress$/, () => ({ state: "succeeded", installed: true, empty: false, database: "shop_wp", cron: { enabled: true, jobId: 4 }, objectCache: { connected: true }, log: "Success: WordPress installed successfully.\nwordpress installed: https://shop.example.com\n" })],
+  // news runs TYPO3 (ADR-0102).
+  ["GET", /^\/sites\/news\/typo3$/, () => typo3Status],
+  ["GET", /^\/sites\/[^/]+\/typo3$/, () => ({ installed: false, scheduler: { installed: false, enabled: false }, backendLocked: false })],
+  ["GET", /^\/sites\/news\/wordpress$/, () => ({ state: "none", installed: false, empty: false })],
   ["GET", /^\/sites\/[^/]+\/wordpress$/, () => ({ state: "none", installed: false, empty: true })],
   ["POST", /^\/sites\/[^/]+\/wordpress$/, () => ({ state: "running", database: "blog_wp", adminPassword: "Vq7mR2xK9pLt4Wz8Bn3sHc6J" })],
   ["GET", /^\/sites\/[^/]+\/access$/, () => ({
@@ -1104,6 +1111,14 @@ export function answer(method, path, query) {
 }
 
 // The shop's overview after an update of which one item failed.
+export const typo3Status = {
+  installed: true,
+  mode: "composer",
+  version: "13.4.38",
+  scheduler: { installed: true, enabled: true, jobId: 9 },
+  backendLocked: false,
+  release: { latest: "13.4.42", security: false, ended: false, freeUntil: "2027-12-31T00:00:00+01:00", paidUntil: "2030-12-31T00:00:00+01:00", checkedAt: "2026-11-22T14:05:00Z" },
+};
 export const updatedOverview = {
   overview: {
     version: "7.1.5",

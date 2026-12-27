@@ -38,7 +38,7 @@ const pages = [
 
 export type Page = (typeof pages)[number];
 
-const siteTabs = ["overview", "domains", "access", "web", "files", "git", "malware", "php", "mail", "cache", "wordpress", "databases", "cron", "ssh", "limits", "usage", "logs", "nginx", "backups", "https", "headers", "realip", "hardening", "services"] as const;
+const siteTabs = ["overview", "domains", "access", "web", "files", "git", "malware", "php", "mail", "cache", "wordpress", "typo3", "databases", "cron", "ssh", "limits", "usage", "logs", "nginx", "backups", "https", "headers", "realip", "hardening", "services"] as const;
 
 export type SiteTab = (typeof siteTabs)[number];
 
