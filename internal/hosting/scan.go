@@ -18,7 +18,8 @@ import (
 )
 
 // Malware scans of the sites (ADR-0064). ClamAV is installed on the
-// server by the agent's install unit when an admin switches the scan on. A
+// server by the agent's install unit when an admin switches the scan on;
+// without it, scans still compare WordPress with the originals (ADR-0103). A
 // scan is a row in scan_runs and a run of the site's scan unit: the panel
 // queues rows, RunScans starts one at a time, follows it until the agent
 // reports its end and stores the findings. Sites are scanned on their
@@ -193,6 +194,9 @@ type SiteScan struct {
 	// scan of another site; a queued run without it starts on the next
 	// poll.
 	WaitingForOther bool
+	// WordPress: the site has one, so a scan compares it with the
+	// originals, also while ClamAV is off.
+	WordPress bool
 }
 
 func (s *Service) scanSite(ctx context.Context, name string) (store.Site, error) {
@@ -231,7 +235,7 @@ func (s *Service) SiteScan(ctx context.Context, name string) (SiteScan, error) {
 		return SiteScan{}, err
 	}
 
-	out := SiteScan{Schedule: sched, Runs: runs, Findings: found, Progress: map[int64]agentapi.ScanProgress{}}
+	out := SiteScan{Schedule: sched, Runs: runs, Findings: found, Progress: map[int64]agentapi.ScanProgress{}, WordPress: s.comparable(ctx, site)}
 
 	for _, r := range runs {
 		if r.State != store.ScanRunning {
@@ -358,7 +362,7 @@ func (s *Service) StartScan(ctx context.Context, actor int64, name, source strin
 		return store.ScanRun{}, err
 	}
 
-	if eng.State != agentapi.ScanEngineOn {
+	if eng.State != agentapi.ScanEngineOn && (len(paths) > 0 || !s.comparable(ctx, site)) {
 		return store.ScanRun{}, ErrScanEngineOff
 	}
 
@@ -432,9 +436,7 @@ func (s *Service) pollScans(ctx context.Context) {
 		return
 	}
 
-	if eng.State == agentapi.ScanEngineOn {
-		s.queueScheduledScans(ctx, all)
-	}
+	s.queueScheduledScans(ctx, all, eng.State == agentapi.ScanEngineOn)
 
 	if eng.State == agentapi.ScanEngineOn && eng.Realtime == agentapi.ScanEngineOn {
 		s.pollRealtime(ctx, all)
@@ -478,7 +480,7 @@ func (s *Service) pollScans(ctx context.Context) {
 			continue
 		}
 
-		if eng.State != agentapi.ScanEngineOn {
+		if eng.State != agentapi.ScanEngineOn && (len(r.Paths) > 0 || !s.comparable(ctx, site)) {
 			s.failScan(ctx, r, "ClamAV is not installed")
 
 			continue
@@ -495,7 +497,18 @@ func (s *Service) pollScans(ctx context.Context) {
 			continue
 		}
 
-		if _, err := s.scans.ScanStart(ctx, agentapi.ScanStartRequest{Site: site.Name, ID: r.ID, Paths: r.Paths}); err != nil {
+		compare, send, err := s.scanCompare(ctx, site, r)
+		if err != nil {
+			s.log.WarnContext(ctx, "prepare the comparison", "site", site.Name, "id", r.ID, "err", err)
+		}
+
+		if !send && eng.State != agentapi.ScanEngineOn {
+			s.failScan(ctx, r, nothingCompared(compare))
+
+			continue
+		}
+
+		if _, err := s.scans.ScanStart(ctx, agentapi.ScanStartRequest{Site: site.Name, ID: r.ID, Paths: r.Paths, Compare: send}); err != nil {
 			if isCode(err, agentrpc.CodeConflict) && s.now().Sub(r.Created) < scanQueuedGrace {
 				return
 			}
@@ -505,7 +518,7 @@ func (s *Service) pollScans(ctx context.Context) {
 			continue
 		}
 
-		if err := s.st.StartScanRun(ctx, r.ID, s.now()); err != nil {
+		if err := s.st.StartScanRun(ctx, r.ID, compare, s.now()); err != nil {
 			s.log.ErrorContext(ctx, "mark scan running", "id", r.ID, "err", err)
 		}
 
@@ -549,7 +562,7 @@ func (s *Service) pollScan(ctx context.Context, site store.Site, r store.ScanRun
 		files = append(files, store.FoundFile{Path: f.Path, Signature: f.Signature, SHA256: f.SHA256, Size: f.Size})
 	}
 
-	r.Error, r.Dropped = st.Error, st.Dropped
+	r.Error, r.Dropped, r.Compare = st.Error, st.Dropped, compared(r.Compare, st)
 
 	fresh, err := s.st.FinishScanRun(ctx, r, files, s.now())
 	if err != nil {
@@ -665,9 +678,38 @@ func (s *Service) failScan(ctx context.Context, r store.ScanRun, msg string) {
 	}
 }
 
+// scanCompareWait bounds how long a scan waits for WordPress.org.
+const scanCompareWait = 3 * time.Minute
+
+// scanCompare prepares the comparison of a run. A scan of a selection has
+// none.
+func (s *Service) scanCompare(ctx context.Context, site store.Site, r store.ScanRun) (*store.ScanCompare, bool, error) {
+	if len(r.Paths) > 0 {
+		return nil, false, nil
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, scanCompareWait)
+	defer cancel()
+
+	return s.prepareCompare(ctx, site, r.ID)
+}
+
+// nothingCompared is why a scan without ClamAV had nothing to do.
+func nothingCompared(c *store.ScanCompare) string {
+	switch {
+	case c == nil:
+		return "WordPress could not be compared with the originals"
+	case slices.ContainsFunc(c.Items, func(it store.CompareItem) bool { return it.State == store.CompareUnreachable }):
+		return "WordPress.org could not be reached"
+	default:
+		return "WordPress.org knows neither this WordPress nor its plugins"
+	}
+}
+
 // queueScheduledScans queues a scan for every site whose slot has come and
-// that has no run since.
-func (s *Service) queueScheduledScans(ctx context.Context, sites []store.Site) {
+// that has no run since. Without ClamAV only sites with WordPress have
+// something to scan.
+func (s *Service) queueScheduledScans(ctx context.Context, sites []store.Site, clam bool) {
 	scheds, err := s.st.ScanSchedules(ctx)
 	if err != nil {
 		s.log.ErrorContext(ctx, "scan schedules", "err", err)
@@ -705,6 +747,31 @@ func (s *Service) queueScheduledScans(ctx context.Context, sites []store.Site) {
 
 		if r, ok := last[site.ID]; ok && !r.Created.Before(slot) {
 			continue
+		}
+
+		if !clam {
+			// Asked once per slot, not on every poll.
+			if s.noWPSlot[site.ID].Equal(slot) {
+				continue
+			}
+
+			// An agent that does not answer is asked again.
+			inv, err := s.inventory(ctx, site)
+			if err != nil {
+				s.log.WarnContext(ctx, "look for WordPress", "site", site.Name, "err", err)
+
+				continue
+			}
+
+			if inv.Dir == "" {
+				if s.noWPSlot == nil {
+					s.noWPSlot = map[int64]time.Time{}
+				}
+
+				s.noWPSlot[site.ID] = slot
+
+				continue
+			}
 		}
 
 		if _, err := s.st.CreateScanRun(ctx, site.ID, store.ScanSourceSchedule, 0, nil, now); err != nil && !errors.Is(err, store.ErrScanBusy) {
@@ -829,7 +896,7 @@ func (s *Service) RestoreFinding(ctx context.Context, actor int64, name string, 
 		return store.ScanFinding{}, err
 	}
 
-	if _, err := s.scans.ScanRestore(ctx, agentapi.ScanRestoreRequest{Site: site.Name, ID: f.QuarantineID}); err != nil {
+	if _, err := s.scans.ScanRestore(ctx, agentapi.ScanRestoreRequest{Site: site.Name, ID: f.QuarantineID, Replaces: f.Original}); err != nil {
 		return store.ScanFinding{}, err
 	}
 

@@ -89,6 +89,10 @@ type ScanStartRequest struct {
 	// Paths are the files and folders to scan, relative to the home; none
 	// scans the whole home. The agent checks that each is there.
 	Paths []string `json:"paths,omitempty"`
+	// Compare also compares WordPress with the originals the panel sent
+	// for this run (site.scan.originals, ADR-0103). It is what makes a
+	// scan possible while ClamAV is off.
+	Compare bool `json:"compare,omitempty"`
 }
 
 // Validate implements agentrpc's request check.
@@ -96,6 +100,10 @@ func (r ScanStartRequest) Validate() error {
 	errs := []error{ValidateSiteUser(r.Site)}
 	if r.ID <= 0 {
 		errs = append(errs, fmt.Errorf("invalid scan id %d", r.ID))
+	}
+
+	if r.Compare && len(r.Paths) > 0 {
+		errs = append(errs, errors.New("a scan of a selection does not compare with the originals"))
 	}
 
 	errs = append(errs, ValidateScanTargets(r.Paths))
@@ -160,6 +168,11 @@ type ScanStatus struct {
 	Dropped int `json:"dropped,omitempty"`
 	// Progress is set while the run is running.
 	Progress *ScanProgress `json:"progress,omitempty"`
+	// Compared is what a finished run compared with the originals; nil
+	// when it did not, or when the comparison did not finish.
+	Compared *ScanCompared `json:"compared,omitempty"`
+	// CompareOnly: ClamAV was off, so the run only looked at WordPress.
+	CompareOnly bool `json:"compareOnly,omitempty"`
 }
 
 // ScanProgress is how far a running scan is: Scanned files of Total, the
@@ -176,7 +189,8 @@ type ScanProgress struct {
 const SignatureUploadPHP = "Hostashi.WordPress.UploadPHP"
 
 // ScanFinding is one flagged file. Path is relative to the site's home.
-// Signature is ClamAV's, or SignatureUploadPHP.
+// Signature is ClamAV's, or one of SignatureUploadPHP, SignatureModified
+// and SignatureAdded.
 type ScanFinding struct {
 	Path      string `json:"path"`
 	Signature string `json:"signature"`
@@ -262,11 +276,19 @@ type QuarantineItem struct {
 type ScanRestoreRequest struct {
 	Site string `json:"site"`
 	ID   string `json:"id"`
+	// Replaces is the SHA-256 of the original site.scan.replace put in
+	// its place, which then makes way; "" if nothing may be there.
+	Replaces string `json:"replaces,omitempty"`
 }
 
 // Validate implements agentrpc's request check.
 func (r ScanRestoreRequest) Validate() error {
-	return errors.Join(ValidateSiteUser(r.Site), ValidateQuarantineID(r.ID))
+	var replaces error
+	if r.Replaces != "" {
+		replaces = ValidateSHA256(r.Replaces)
+	}
+
+	return errors.Join(ValidateSiteUser(r.Site), ValidateQuarantineID(r.ID), replaces)
 }
 
 // ScanRestored names the restored file.

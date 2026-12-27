@@ -167,6 +167,7 @@ var completionTree = &compNode{sub: cmds(
 	&compNode{name: "pagecache-purge", hidden: true},
 	&compNode{name: "wp-run", hidden: true},
 	&compNode{name: "typo3-run", hidden: true},
+	&compNode{name: "wp-compare", hidden: true},
 	&compNode{name: "python", help: "Python lines", sub: cmds(
 		leaf("status", "the installed lines and the last installation"),
 		leaf("install", "install a line"),

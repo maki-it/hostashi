@@ -197,8 +197,12 @@ type Service struct {
 	rewriteKick chan struct{} // wakes RunWordPressRewrites
 	deployKick  chan struct{} // wakes RunDeploys
 	scans       ScanAgent     // nil: no malware scans (ADR-0064)
-	mail        *siteMail     // nil: no email from sites (ADR-0097)
-	scanKick    chan struct{} // wakes RunScans
+	compare     CompareAgent  // nil: no comparison with the originals (ADR-0103)
+	originals   WordPressOriginals
+	wpSeen      wordPressSeen
+	noWPSlot    map[int64]time.Time // only RunScans: the last slot of a site without WordPress
+	mail        *siteMail           // nil: no email from sites (ADR-0097)
+	scanKick    chan struct{}       // wakes RunScans
 
 	// moves follows moves between pools (ADR-0082); nil: none. moveKick
 	// wakes RunMoves, onMoveFailed is told about a failed move

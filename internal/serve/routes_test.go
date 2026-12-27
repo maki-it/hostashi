@@ -321,6 +321,7 @@ var routeAccess = map[string]authz.Action{
 	"PUT /api/v1/sites/{name}/malware-scan":                      "sites.malware:manage",
 	"POST /api/v1/sites/{name}/malware-scans":                    "sites.malware:scan",
 	"POST /api/v1/sites/{name}/malware-findings/{id}/quarantine": "sites.malware:scan",
+	"POST /api/v1/sites/{name}/malware-findings/{id}/original":   "sites.malware:scan",
 	"POST /api/v1/sites/{name}/malware-findings/{id}/restore":    "sites.malware:manage",
 	"POST /api/v1/sites/{name}/malware-findings/{id}/ignore":     "sites.malware:manage",
 	"POST /api/v1/sites/{name}/malware-findings/{id}/reopen":     "sites.malware:manage",

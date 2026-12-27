@@ -63,7 +63,7 @@ The comparison with the originals and the check of the upload folder, each as op
 
 **2. PHP in the upload folder**
 
-- The agent looks at the files ClamAV was given, below `wp-content/uploads` and with an ending PHP may run. It reads them as text, at most 1 MiB each, through the no-link file routines.
+- The agent looks at the files ClamAV was given, below `wp-content/uploads` and with an ending PHP may run. It reads them as text, at most 1 MiB each. A link that leaves the home is not followed.
 - A file is left out when it holds no code, or when its first statement ends the script. Anything else is a finding, `Hostashi.WordPress.UploadPHP`.
 - Known harmless files of popular plugins are listed by their SHA-256.
 - The real-time scan does not do this check.
@@ -83,6 +83,9 @@ The comparison with the originals and the check of the upload folder, each as op
 - Two new outbound addresses of the panel. WordPress.org learns the server's address and which plugin versions run on it. The docs name this.
 - The checksums come over HTTPS and are not signed. Whoever controls WordPress.org could hide a change, but could also ship it as an update.
 - A clean result still does not mean a clean site.
-- No new `os/exec` exception for the comparison: systemd starts Hostashi's own binary. Restoring an original runs WP-CLI in the unit of ADR-0080.
+- No new `os/exec` exception for the comparison: systemd starts Hostashi's own binary. Restoring an original needs no WP-CLI either: the panel downloads the archive of the installed version from `downloads.wordpress.org`, takes out the one file and checks it against its published checksum; the agent moves the changed file to the quarantine and writes the original in its place.
+- An original of more than 2.5 MB is not restored in the panel: it would not fit into a message to the agent.
+- The version comes from the site's files. An attacker who changes it makes the plugin show up as not comparable, not as clean.
+- Measured with the finished code on 2026-12-27: WordPress and 48 plugins, 72,744 published files, compared in 2.6 s without a false alarm; four planted changes were all found [V].
 - Migration 0094 for the result of the comparison.
 - Effort [E]: 3 PRs.

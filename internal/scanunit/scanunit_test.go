@@ -84,7 +84,7 @@ func sum(b string) string {
 }
 
 func TestDropInContent(t *testing.T) {
-	b, err := DropInContent("blog", Site{Home: "/home/blog.example"}, []string{"/srv/pool2"}, "/var/lib/clamav", "", "/var/lib/hostashi-scan/blog.list")
+	b, err := DropInContent("blog", Site{Home: "/home/blog.example"}, []string{"/srv/pool2"}, "/var/lib/clamav", "", "/var/lib/hostashi-scan/blog.list", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,21 +106,21 @@ func TestDropInContent(t *testing.T) {
 	}
 
 	for _, bad := range []string{"/home/a b", "home/x", "/home/x/../y", "/home/$x", "/home/%i"} {
-		if _, err := DropInContent("blog", Site{Home: bad}, nil, "/var/lib/clamav", "", "/var/lib/hostashi-scan/blog.list"); err == nil {
+		if _, err := DropInContent("blog", Site{Home: bad}, nil, "/var/lib/clamav", "", "/var/lib/hostashi-scan/blog.list", nil); err == nil {
 			t.Errorf("home %q accepted", bad)
 		}
 	}
 
-	if _, err := DropInContent("Bad", Site{Home: "/home/x"}, nil, "/var/lib/clamav", "", "/var/lib/hostashi-scan/blog.list"); err == nil {
+	if _, err := DropInContent("Bad", Site{Home: "/home/x"}, nil, "/var/lib/clamav", "", "/var/lib/hostashi-scan/blog.list", nil); err == nil {
 		t.Error("bad site accepted")
 	}
 
-	if _, err := DropInContent("blog", Site{Home: "/home/x"}, nil, "/var/lib/clamav", "", "/var/lib/a b.list"); err == nil {
+	if _, err := DropInContent("blog", Site{Home: "/home/x"}, nil, "/var/lib/clamav", "", "/var/lib/a b.list", nil); err == nil {
 		t.Error("bad list accepted")
 	}
 
 	// With the real-time mode's clamd, clamdscan hands it the open files.
-	b, err = DropInContent("blog", Site{Home: "/home/blog"}, nil, "/var/lib/clamav", "/etc/hostashi-scan/blog.conf", "/var/lib/hostashi-scan/blog.list")
+	b, err = DropInContent("blog", Site{Home: "/home/blog"}, nil, "/var/lib/clamav", "/etc/hostashi-scan/blog.conf", "/var/lib/hostashi-scan/blog.list", nil)
 	if err != nil || !strings.Contains(string(b), "ExecStart=\nExecStart=/usr/bin/clamdscan --config-file=/etc/hostashi-scan/blog.conf --stream --no-summary --stdout \"--file-list=/var/lib/hostashi-scan/blog.list\"\n") {
 		t.Errorf("clamdscan drop-in: %v\n%s", err, b)
 	}

@@ -41,6 +41,7 @@ import (
 	"github.com/maki-it/hostashi/internal/typo3cli"
 	"github.com/maki-it/hostashi/internal/wpcli"
 	"github.com/maki-it/hostashi/internal/wpinstall"
+	"github.com/maki-it/hostashi/internal/wpverify"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -194,6 +195,10 @@ commands:
   typo3-run KIND PHP MODE DIR
             run one fixed command of the TYPO3 in DIR (site user; started by
             hostashi-typo3-task@SITE.service, ADR-0102)
+  wp-compare HOME ORIGINALS
+            compare the WordPress in HOME and its plugins with the published
+            checksums in ORIGINALS (site user; started by
+            hostashi-scan@SITE.service, ADR-0103)
   pagecache-purge SITE
             purge the page cache of SITE after its WordPress changed, and
             once more if it changed again within a few seconds (root;
@@ -592,6 +597,10 @@ func run(ctx context.Context, args []string, euid int, stdout, stderr io.Writer)
 		if err != nil && !errors.Is(err, context.Canceled) {
 			fmt.Fprintf(stdout, "hostashi %s: %v\n", cmd, err)
 		}
+	case "wp-compare":
+		// Runs in hostashi-scan@<site> as the site user (ADR-0103). Its
+		// stdout and stderr are both the scan log.
+		err = wpverify.Main(args, euid, stdout)
 	case "pagecache-purge":
 		if fs.Parse(args) != nil || fs.NArg() != 1 {
 			fmt.Fprint(stderr, usage)

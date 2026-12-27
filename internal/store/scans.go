@@ -62,12 +62,15 @@ type ScanRun struct {
 	// Paths are the files and folders a scan of a selection covers,
 	// relative to the home; empty for the whole home.
 	Paths []string
+	// Compare is what the run compared with the originals of WordPress,
+	// nil for a scan of a selection or an older run.
+	Compare *ScanCompare
 }
 
 // Active reports whether the run is queued or running.
 func (r ScanRun) Active() bool { return r.State == ScanQueued || r.State == ScanRunning }
 
-// ScanFinding is one file ClamAV flagged.
+// ScanFinding is one file a scan flagged.
 type ScanFinding struct {
 	ID           int64
 	SiteID       int64
@@ -82,6 +85,9 @@ type ScanFinding struct {
 	LastSeen     time.Time
 	DecidedBy    int64
 	DecidedAt    time.Time
+	// Original is the SHA-256 of the published content that took the
+	// place of a changed file, "" otherwise.
+	Original string
 }
 
 // SiteScanSchedule returns the schedule of a site, ScanScheduleDefault
@@ -153,7 +159,7 @@ ON CONFLICT (site_id) DO UPDATE SET schedule = excluded.schedule, updated_by = e
 	return nil
 }
 
-const scanRunColumns = `id, site_id, source, actor, state, error, found, new_found, dropped, created_at, started_at, finished_at, paths`
+const scanRunColumns = `id, site_id, source, actor, state, error, found, new_found, dropped, created_at, started_at, finished_at, paths, compare`
 
 func scanScanRun(sc interface{ Scan(dest ...any) error }) (ScanRun, error) {
 	var (
@@ -161,11 +167,11 @@ func scanScanRun(sc interface{ Scan(dest ...any) error }) (ScanRun, error) {
 		actor             sql.NullInt64
 		created           int64
 		started, finished sql.NullInt64
-		paths             string
+		paths, compare    string
 	)
 
 	if err := sc.Scan(&r.ID, &r.SiteID, &r.Source, &actor, &r.State, &r.Error, &r.Found, &r.NewFound, &r.Dropped,
-		&created, &started, &finished, &paths); err != nil {
+		&created, &started, &finished, &paths, &compare); err != nil {
 		return ScanRun{}, err
 	}
 
@@ -175,6 +181,12 @@ func scanScanRun(sc interface{ Scan(dest ...any) error }) (ScanRun, error) {
 
 	if len(r.Paths) == 0 {
 		r.Paths = nil
+	}
+
+	if compare != "" {
+		if err := json.Unmarshal([]byte(compare), &r.Compare); err != nil {
+			return ScanRun{}, fmt.Errorf("scan run %d: compare: %w", r.ID, err)
+		}
 	}
 
 	r.Actor = actor.Int64
@@ -255,9 +267,15 @@ func (s *Store) CreateScanRun(ctx context.Context, siteID int64, source string, 
 	return run, nil
 }
 
-// StartScanRun marks a queued run as running.
-func (s *Store) StartScanRun(ctx context.Context, id int64, now time.Time) error {
-	return s.execOne(ctx, `UPDATE scan_runs SET state = 'running', started_at = ? WHERE id = ? AND state = 'queued'`, now.Unix(), id)
+// StartScanRun marks a queued run as running, with what it is about to
+// compare.
+func (s *Store) StartScanRun(ctx context.Context, id int64, compare *ScanCompare, now time.Time) error {
+	c, err := encodeCompare(compare)
+	if err != nil {
+		return err
+	}
+
+	return s.execOne(ctx, `UPDATE scan_runs SET state = 'running', started_at = ?, compare = ? WHERE id = ? AND state = 'queued'`, now.Unix(), c, id)
 }
 
 // FailScanRun ends a queued or running run as failed.
@@ -277,7 +295,7 @@ type FoundFile struct {
 // stays ignored), a file that was quarantined, gone or restored and is
 // there again is open again, a new file is open unless the same content
 // with the same signature is ignored elsewhere in the site. Open findings
-// this run did not see are gone. It returns the findings that are newly
+// this run would have seen but did not are gone. It returns the findings that are newly
 // open.
 func (s *Store) FinishScanRun(ctx context.Context, run ScanRun, files []FoundFile, now time.Time) ([]ScanFinding, error) {
 	tx, err := s.w.BeginTx(ctx, nil)
@@ -285,6 +303,11 @@ func (s *Store) FinishScanRun(ctx context.Context, run ScanRun, files []FoundFil
 		return nil, fmt.Errorf("store: %w", err)
 	}
 	defer tx.Rollback() //nolint:errcheck // a committed transaction ignores it
+
+	compare, err := encodeCompare(run.Compare)
+	if err != nil {
+		return nil, err
+	}
 
 	fresh, err := upsertFindings(ctx, tx, run, files, now)
 	if err != nil {
@@ -295,8 +318,8 @@ func (s *Store) FinishScanRun(ctx context.Context, run ScanRun, files []FoundFil
 		return nil, err
 	}
 
-	res, err := tx.ExecContext(ctx, `UPDATE scan_runs SET state = 'succeeded', error = ?, found = ?, new_found = ?, dropped = ?, finished_at = ?
-WHERE id = ? AND state = 'running'`, clipText(run.Error, 4096), len(files), len(fresh), run.Dropped, now.Unix(), run.ID)
+	res, err := tx.ExecContext(ctx, `UPDATE scan_runs SET state = 'succeeded', error = ?, found = ?, new_found = ?, dropped = ?, finished_at = ?, compare = ?
+WHERE id = ? AND state = 'running'`, clipText(run.Error, 4096), len(files), len(fresh), run.Dropped, now.Unix(), compare, run.ID)
 	if err != nil {
 		return nil, fmt.Errorf("store: %w", err)
 	}
@@ -312,20 +335,10 @@ WHERE id = ? AND state = 'running'`, clipText(run.Error, 4096), len(files), len(
 	return fresh, nil
 }
 
-// markGone marks the open findings the run did not see as gone: all of the
-// site's for a scan of the whole home, only those inside its paths for a
-// scan of a selection.
+// markGone marks the open findings the run would have seen but did not as
+// gone (ScanRun.Sees).
 func markGone(ctx context.Context, tx *sql.Tx, run ScanRun) error {
-	if len(run.Paths) == 0 {
-		if _, err := tx.ExecContext(ctx, `UPDATE scan_findings SET state = 'gone' WHERE site_id = ? AND state = 'open' AND (last_run IS NULL OR last_run <> ?)`,
-			run.SiteID, run.ID); err != nil {
-			return fmt.Errorf("store: %w", err)
-		}
-
-		return nil
-	}
-
-	rows, err := tx.QueryContext(ctx, `SELECT id, path FROM scan_findings WHERE site_id = ? AND state = 'open' AND (last_run IS NULL OR last_run <> ?)`,
+	rows, err := tx.QueryContext(ctx, `SELECT id, path, signature FROM scan_findings WHERE site_id = ? AND state = 'open' AND (last_run IS NULL OR last_run <> ?)`,
 		run.SiteID, run.ID)
 	if err != nil {
 		return fmt.Errorf("store: %w", err)
@@ -335,17 +348,17 @@ func markGone(ctx context.Context, tx *sql.Tx, run ScanRun) error {
 
 	for rows.Next() {
 		var (
-			id int64
-			p  string
+			id     int64
+			p, sig string
 		)
 
-		if err := rows.Scan(&id, &p); err != nil {
+		if err := rows.Scan(&id, &p, &sig); err != nil {
 			rows.Close()
 
 			return fmt.Errorf("store: %w", err)
 		}
 
-		if Covers(run.Paths, p) {
+		if run.Sees(p, sig) {
 			gone = append(gone, id)
 		}
 	}
@@ -427,7 +440,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, run.SiteID, f.Path, f.Signature, f.SHA256, 
 				next = FindingOpen
 			}
 
-			if _, err := tx.ExecContext(ctx, `UPDATE scan_findings SET state = ?, quarantine_id = NULL, size = ?, last_run = ?, last_seen = ? WHERE id = ?`,
+			if _, err := tx.ExecContext(ctx, `UPDATE scan_findings SET state = ?, quarantine_id = NULL, original_sha256 = '', size = ?, last_run = ?, last_seen = ? WHERE id = ?`,
 				next, f.Size, run.ID, now.Unix(), id); err != nil {
 				return nil, fmt.Errorf("store: %w", err)
 			}
@@ -555,7 +568,7 @@ func (s *Store) queryScanRuns(ctx context.Context, q string, args ...any) ([]Sca
 	return out, nil
 }
 
-const scanFindingColumns = `id, site_id, path, signature, sha256, size, state, quarantine_id, last_run, first_seen, last_seen, decided_by, decided_at`
+const scanFindingColumns = `id, site_id, path, signature, sha256, size, state, quarantine_id, last_run, first_seen, last_seen, decided_by, decided_at, original_sha256`
 
 func scanScanFinding(sc interface{ Scan(dest ...any) error }) (ScanFinding, error) {
 	var (
@@ -565,7 +578,7 @@ func scanScanFinding(sc interface{ Scan(dest ...any) error }) (ScanFinding, erro
 		first, lastSeen int64
 	)
 
-	if err := sc.Scan(&f.ID, &f.SiteID, &f.Path, &f.Signature, &f.SHA256, &f.Size, &f.State, &qid, &run, &first, &lastSeen, &by, &dec); err != nil {
+	if err := sc.Scan(&f.ID, &f.SiteID, &f.Path, &f.Signature, &f.SHA256, &f.Size, &f.State, &qid, &run, &first, &lastSeen, &by, &dec, &f.Original); err != nil {
 		return ScanFinding{}, err
 	}
 
@@ -662,6 +675,6 @@ func (s *Store) SetScanFindingState(ctx context.Context, siteID, id int64, from,
 		actor = by
 	}
 
-	return s.execOne(ctx, `UPDATE scan_findings SET state = ?, quarantine_id = ?, decided_by = ?, decided_at = ?
+	return s.execOne(ctx, `UPDATE scan_findings SET state = ?, quarantine_id = ?, original_sha256 = '', decided_by = ?, decided_at = ?
 WHERE site_id = ? AND id = ? AND state = ?`, to, qid, actor, now.Unix(), siteID, id, from)
 }

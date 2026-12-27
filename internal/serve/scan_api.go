@@ -3,10 +3,12 @@
 package serve
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/auth"
@@ -69,8 +71,38 @@ type scanRunJSON struct {
 	// Paths are the files and folders a scan of a selection covered,
 	// relative to the site's home; empty for the whole site.
 	Paths []string `json:"paths"`
+	// WordPress is what the scan compared with the files WordPress.org
+	// published; missing when the site has no WordPress, and for a scan of
+	// a selection.
+	WordPress *scanCompareJSON `json:"wordpress,omitempty"`
 	// Progress is set while the scan runs.
 	Progress *scanProgressJSON `json:"progress,omitempty"`
+}
+
+// scanCompareJSON is the comparison of WordPress and its plugins with the
+// originals (ADR-0103).
+type scanCompareJSON struct {
+	// Only is true when ClamAV was off, so that the scan looked at nothing
+	// else.
+	Only bool `json:"only"`
+	// Skipped counts files that could not be read.
+	Skipped int               `json:"skipped"`
+	Items   []scanCompareItem `json:"items"`
+}
+
+// scanCompareItem is WordPress itself or one plugin.
+type scanCompareItem struct {
+	// Plugin is the plugin's folder name, "" for WordPress itself.
+	Plugin  string `json:"plugin"`
+	Version string `json:"version"`
+	// State is "compared" when every file was compared. Otherwise it says
+	// why not: "unknown" (WordPress.org does not have this plugin or
+	// version), "elsewhere" (the plugin is updated from somewhere else),
+	// "noversion" (its files name no version), "differs" (another plugin
+	// with the same name), "changed" (updated during the scan),
+	// "unreachable" (WordPress.org did not answer) or "failed" (the scan
+	// did not finish).
+	State string `json:"state"`
 }
 
 // scanProgressJSON is how far a running scan is: Scanned of Total files.
@@ -88,11 +120,13 @@ type scanStartRequest struct {
 	Paths []string `json:"paths,omitempty"`
 }
 
-// scanFindingJSON is one file ClamAV flagged.
+// scanFindingJSON is one flagged file.
 type scanFindingJSON struct {
 	ID int64 `json:"id"`
 	// Path is relative to the site's home.
-	Path      string `json:"path"`
+	Path string `json:"path"`
+	// Signature is ClamAV's, or one of Hostashi's own: a name that starts
+	// with "Hostashi.".
 	Signature string `json:"signature"`
 	SHA256    string `json:"sha256"`
 	Size      int64  `json:"size"`
@@ -101,6 +135,9 @@ type scanFindingJSON struct {
 	FirstSeen string `json:"firstSeen"`
 	LastSeen  string `json:"lastSeen"`
 	DecidedAt string `json:"decidedAt"`
+	// Original is true when the original from WordPress.org took the place
+	// of a changed file, which is now in the quarantine.
+	Original bool `json:"original"`
 }
 
 // siteScanJSON is the malware scan of one site.
@@ -113,9 +150,12 @@ type siteScanJSON struct {
 	NextScheduled string `json:"nextScheduled"`
 	// WaitingForOther is true while the site's queued run waits for the
 	// scan of another site; a queued run without it is about to start.
-	WaitingForOther bool              `json:"waitingForOther"`
-	Runs            []scanRunJSON     `json:"runs"`
-	Findings        []scanFindingJSON `json:"findings"`
+	WaitingForOther bool `json:"waitingForOther"`
+	// WordPress is true when the site has a WordPress. A scan compares it
+	// with the originals, also while ClamAV is off.
+	WordPress bool              `json:"wordpress"`
+	Runs      []scanRunJSON     `json:"runs"`
+	Findings  []scanFindingJSON `json:"findings"`
 }
 
 type scanScheduleRequest struct {
@@ -132,17 +172,27 @@ func toScanEngineJSON(s agentapi.ScanEngineStatus) scanEngineJSON {
 }
 
 func toScanRunJSON(r store.ScanRun) scanRunJSON {
-	return scanRunJSON{
+	out := scanRunJSON{
 		ID: r.ID, Source: r.Source, State: r.State, Error: r.Error, Found: r.Found, NewFound: r.NewFound, Dropped: r.Dropped,
 		CreatedAt: rfc3339(r.Created), StartedAt: rfc3339(r.Started), FinishedAt: rfc3339(r.Finished),
 		Paths: append([]string{}, r.Paths...),
 	}
+
+	if c := r.Compare; c != nil && c.Dir != "" {
+		out.WordPress = &scanCompareJSON{Only: c.Only, Skipped: c.Skipped, Items: make([]scanCompareItem, 0, len(c.Items))}
+
+		for _, it := range c.Items {
+			out.WordPress.Items = append(out.WordPress.Items, scanCompareItem{Plugin: it.Slug, Version: it.Version, State: it.State})
+		}
+	}
+
+	return out
 }
 
 func toScanFindingJSON(f store.ScanFinding) scanFindingJSON {
 	return scanFindingJSON{
 		ID: f.ID, Path: f.Path, Signature: f.Signature, SHA256: f.SHA256, Size: f.Size, State: f.State,
-		FirstSeen: rfc3339(f.FirstSeen), LastSeen: rfc3339(f.LastSeen), DecidedAt: rfc3339(f.DecidedAt),
+		FirstSeen: rfc3339(f.FirstSeen), LastSeen: rfc3339(f.LastSeen), DecidedAt: rfc3339(f.DecidedAt), Original: f.Original != "",
 	}
 }
 
@@ -169,6 +219,14 @@ func scanFail(log *slog.Logger, w http.ResponseWriter, err error, what string) {
 		writeError(w, http.StatusNotFound, "finding_not_found", "no such finding")
 	case errors.Is(err, hosting.ErrFindingState):
 		writeError(w, http.StatusConflict, "finding_state", "the finding is not in a state for this")
+	case errors.Is(err, hosting.ErrNotModified):
+		writeError(w, http.StatusConflict, "finding_not_modified", "only a changed file of WordPress or a plugin has an original")
+	case errors.Is(err, hosting.ErrNoOriginal):
+		writeError(w, http.StatusConflict, "no_original", "WordPress.org has no original of this file for the installed version")
+	case errors.Is(err, hosting.ErrOriginalSize):
+		writeError(w, http.StatusConflict, "original_too_large", "the original of this file is too large; reinstall the plugin or WordPress instead")
+	case errors.Is(err, hosting.ErrWordPressOrg):
+		writeError(w, http.StatusBadGateway, "wordpress_org_unreachable", "WordPress.org could not be reached; try again later")
 	case errors.Is(err, hosting.ErrScanSchedule):
 		writeError(w, http.StatusUnprocessableEntity, "invalid_argument", "schedule must be off, daily or weekly")
 	default:
@@ -186,6 +244,10 @@ func findingID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 
 	return id, true
 }
+
+// originalTimeout stays below nginx's proxy_read_timeout for the panel
+// (60 s). WordPress itself is a download of about 35 MB.
+const originalTimeout = 50 * time.Second
 
 // registerScans adds the routes of the malware scan (ADR-0064).
 func registerScans(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logger) {
@@ -249,7 +311,8 @@ func registerScans(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 
 		out := siteScanJSON{
 			Engine: agentapi.ScanEngineOff, Schedule: v.Schedule, NextScheduled: rfc3339(v.NextScheduled), WaitingForOther: v.WaitingForOther,
-			Runs: make([]scanRunJSON, 0, len(v.Runs)), Findings: make([]scanFindingJSON, 0, len(v.Findings)),
+			WordPress: v.WordPress,
+			Runs:      make([]scanRunJSON, 0, len(v.Runs)), Findings: make([]scanFindingJSON, 0, len(v.Findings)),
 		}
 
 		if eng, err := svc.ScanEngine(r.Context()); err == nil {
@@ -318,6 +381,10 @@ func registerScans(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 				return
 			}
 
+			if path == "original" {
+				_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(originalTimeout + 5*time.Second))
+			}
+
 			f, err := do(r, p, r.PathValue("name"), fid)
 			if err != nil {
 				scanFail(log, w, err, path+" finding")
@@ -332,6 +399,14 @@ func registerScans(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logge
 	finding("quarantine", "quarantineSiteMalwareFinding", "Move a flagged file into the quarantine, only if it is unchanged since the scan", "sites.malware:scan",
 		func(r *http.Request, p auth.Principal, name string, id int64) (store.ScanFinding, error) {
 			return svc.QuarantineFinding(r.Context(), p.User.ID, name, id)
+		})
+	finding("original", "replaceSiteMalwareFinding", "Put the original from WordPress.org in place of a changed file of WordPress or a plugin; the changed file moves into the quarantine", "sites.malware:scan",
+		func(r *http.Request, p auth.Principal, name string, id int64) (store.ScanFinding, error) {
+			// The first file of a version downloads its archive.
+			ctx, cancel := context.WithTimeout(r.Context(), originalTimeout)
+			defer cancel()
+
+			return svc.OriginalFinding(ctx, p.User.ID, name, id)
 		})
 	finding("restore", "restoreSiteMalwareFinding", "Put a quarantined file back where it was", "sites.malware:manage",
 		func(r *http.Request, p auth.Principal, name string, id int64) (store.ScanFinding, error) {

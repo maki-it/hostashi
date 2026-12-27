@@ -51,7 +51,7 @@ func TestScanRunsAndFindings(t *testing.T) {
 			t.Fatalf("second run: %v", err)
 		}
 
-		if err := s.StartScanRun(ctx, r.ID, now); err != nil {
+		if err := s.StartScanRun(ctx, r.ID, r.Compare, now); err != nil {
 			t.Fatal(err)
 		}
 
@@ -230,7 +230,7 @@ func TestScanRunPaths(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if err := s.StartScanRun(ctx, r.ID, now); err != nil {
+		if err := s.StartScanRun(ctx, r.ID, r.Compare, now); err != nil {
 			t.Fatal(err)
 		}
 

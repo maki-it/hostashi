@@ -38,6 +38,7 @@ import (
 	"github.com/maki-it/hostashi/internal/appunit"
 	"github.com/maki-it/hostashi/internal/sites"
 	"github.com/maki-it/hostashi/internal/statefile"
+	"github.com/maki-it/hostashi/internal/wpverify"
 )
 
 // Fixed places on a server.
@@ -50,6 +51,8 @@ const (
 	DefaultQuarantineDir = "/var/lib/hostashi-agent/quarantine"
 	// DefaultDatabaseDir is ClamAV's signature directory.
 	DefaultDatabaseDir = "/var/lib/clamav"
+	// DefaultExe is Hostashi itself, which compares with the originals.
+	DefaultExe = "/usr/bin/hostashi"
 	// Clamscan is the distribution's scanner.
 	Clamscan = "/usr/bin/clamscan"
 	// DefaultClientDir holds <site>.conf, the clamdscan configuration of
@@ -90,6 +93,9 @@ var (
 	// ErrTarget: a path of a scan of a selection is not a file or folder
 	// in the home.
 	ErrTarget = errors.New("scanunit: not a file or folder in the site")
+	// ErrNoOriginals: the originals of the run are not there, or their
+	// parts came out of order.
+	ErrNoOriginals = errors.New("scanunit: the originals for this scan are missing")
 	// ErrUnknownItem: no such file in the quarantine.
 	ErrUnknownItem = errors.New("scanunit: no such file in the quarantine")
 )
@@ -119,6 +125,7 @@ type Manager struct {
 	DatabaseDir   string // default DefaultDatabaseDir
 	ClientDir     string // default DefaultClientDir
 	ListDir       string // default DefaultListDir
+	Exe           string // default DefaultExe
 	// Site returns the account of a site user.
 	Site func(site string) (Site, error)
 	// Hidden returns the pools the unit must hide (sites.HiddenPaths).
@@ -126,8 +133,11 @@ type Manager struct {
 	// Clamd reports whether the real-time mode's clamd serves scans; nil
 	// is never.
 	Clamd func(ctx context.Context) bool
-	Ctl   Controller
-	Log   *slog.Logger
+	// Scanner reports whether ClamAV is installed; nil is always. Without
+	// it a scan only compares WordPress with the originals.
+	Scanner func() bool
+	Ctl     Controller
+	Log     *slog.Logger
 	// now is time.Now; tests set it.
 	now func() time.Time
 
@@ -136,6 +146,8 @@ type Manager struct {
 	prog map[string]*progress
 	// lists counts the list walks still going; tests wait for them.
 	lists sync.WaitGroup
+	// orig is what site.scan.originals stored so far, by site (under mu).
+	orig map[string]originals
 }
 
 // Unit is the scan unit of a site.
@@ -214,6 +226,10 @@ func (m *Manager) LogFile(site string) string {
 type run struct {
 	ID      int64     `json:"id"`
 	Started time.Time `json:"started"`
+	// Compare: the run compares with the originals; CompareOnly: it does
+	// nothing else.
+	Compare     bool `json:"compare,omitempty"`
+	CompareOnly bool `json:"compareOnly,omitempty"`
 }
 
 func (m *Manager) load() (map[string]run, error) {
@@ -263,14 +279,19 @@ func safePath(p string) bool {
 // hands each file to the running clamd of the real-time mode. Both read
 // the files to scan from list (see writeList) and print a line for each,
 // which is what the progress counts. The template holds the sandbox, the
-// slice, the log and the exit codes.
-func DropInContent(site string, acct Site, hidden []string, dbDir, clientConf, list string) ([]byte, error) {
+// slice, the log and the exit codes. With cmp, Hostashi's own comparison
+// with the originals (ADR-0103) runs first, or alone.
+func DropInContent(site string, acct Site, hidden []string, dbDir, clientConf, list string, cmp *Comparison) ([]byte, error) {
 	if err := agentapi.ValidateSiteUser(site); err != nil {
 		return nil, err
 	}
 
 	if !safePath(acct.Home) || !safePath(dbDir) || (clientConf != "" && !safePath(clientConf)) || !safePath(list) {
 		return nil, fmt.Errorf("scanunit: invalid home %q, database directory %q or list %q", acct.Home, dbDir, list)
+	}
+
+	if cmp != nil && (!safePath(cmp.Exe) || !safePath(cmp.Originals) || !safePath(cmp.Log)) {
+		return nil, fmt.Errorf("scanunit: invalid comparison %+v", *cmp)
 	}
 
 	unit, service := sites.UnitIsolation(acct.Home, hidden)
@@ -287,6 +308,23 @@ func DropInContent(site string, acct Site, hidden []string, dbDir, clientConf, l
 	w("BindReadOnlyPaths=", acct.Home)
 	w("WorkingDirectory=", acct.Home)
 	w("Environment=HOME=", acct.Home)
+
+	if cmp != nil {
+		// truncate: would empty the log again for the second command. The
+		// agent deletes the log before each run.
+		w("StandardOutput=append:", cmp.Log)
+
+		compare := strings.Join([]string{cmp.Exe, "wp-compare", acct.Home, cmp.Originals}, " ")
+		if cmp.Only {
+			w("ExecStart=")
+			w("ExecStart=", compare)
+
+			return []byte(b.String()), nil
+		}
+
+		// "-": ClamAV scans also when the comparison fails.
+		w("ExecStartPre=-", compare)
+	}
 
 	// --recursive: a list names a folder where a file name could not
 	// stand on a line, or when the home has too many files.
@@ -350,8 +388,13 @@ func (m *Manager) Start(ctx context.Context, req agentapi.ScanStartRequest) (age
 		return agentapi.ScanStatus{}, err
 	}
 
+	cmp, err := m.comparison(req)
+	if err != nil {
+		return agentapi.ScanStatus{}, err
+	}
+
 	clientConf := ""
-	if m.Clamd != nil && m.Clamd(ctx) {
+	if only := cmp != nil && cmp.Only; !only && m.Clamd != nil && m.Clamd(ctx) {
 		clientConf = m.ClientConfig(req.Site)
 
 		conf, err := ClientConfigContent(req.Site, acct.Home)
@@ -379,7 +422,7 @@ func (m *Manager) Start(ctx context.Context, req agentapi.ScanStartRequest) (age
 		}
 	}
 
-	content, err := DropInContent(req.Site, acct, hidden, m.dbDir(), clientConf, m.ListFile(req.Site))
+	content, err := DropInContent(req.Site, acct, hidden, m.dbDir(), clientConf, m.ListFile(req.Site), cmp)
 	if err != nil {
 		return agentapi.ScanStatus{}, err
 	}
@@ -412,7 +455,7 @@ func (m *Manager) Start(ctx context.Context, req agentapi.ScanStartRequest) (age
 	// The output of the last run would count as progress of this one.
 	_ = os.Remove(m.LogFile(req.Site))
 
-	st[req.Site] = run{ID: req.ID, Started: m.clock().UTC()}
+	st[req.Site] = run{ID: req.ID, Started: m.clock().UTC(), Compare: cmp != nil, CompareOnly: cmp != nil && cmp.Only}
 	if err := m.save(st); err != nil {
 		return agentapi.ScanStatus{}, err
 	}
@@ -429,7 +472,7 @@ func (m *Manager) Start(ctx context.Context, req agentapi.ScanStartRequest) (age
 		defer m.lists.Done()
 		defer cancel()
 
-		m.list(wctx, req.Site, req.ID, acct, req.Paths)
+		m.list(wctx, req.Site, req.ID, acct, req.Paths, cmp != nil && cmp.Only)
 	}()
 
 	m.log().InfoContext(ctx, "scan started", "site", req.Site, "id", req.ID)
@@ -459,7 +502,7 @@ func (m *Manager) setProgress(site string, p *progress) {
 
 // list writes the list of run id and starts its unit, unless another run
 // or the removal of the site came first.
-func (m *Manager) list(ctx context.Context, site string, id int64, acct Site, targets []string) {
+func (m *Manager) list(ctx context.Context, site string, id int64, acct Site, targets []string, compareOnly bool) {
 	n, err := writeList(ctx, m.ListFile(site), acct.Home, targets, acct.GID)
 
 	m.mu.Lock()
@@ -479,7 +522,11 @@ func (m *Manager) list(ctx context.Context, site string, id int64, acct Site, ta
 		return
 	}
 
-	p.total = n
+	// A comparison does not go through the list, which is then only for
+	// the upload folder.
+	if !compareOnly {
+		p.total = n
+	}
 
 	if err := m.Ctl.StartNoBlock(ctx, Unit(site)); err != nil {
 		m.log().ErrorContext(ctx, "start scan", "site", site, "id", id, "err", err)
@@ -592,13 +639,19 @@ func (m *Manager) Status(ctx context.Context, req agentapi.ScanStatusRequest) (a
 		return out, nil
 	}
 
+	out.CompareOnly = r.CompareOnly
+
 	switch m.phase(req.Site, props["ActiveState"], r, true) {
 	case agentapi.ScanRunning:
 		out.State = agentapi.ScanRunning
 
 		// After a restart of the agent, the list and the log tell.
 		if p == nil {
-			p = &progress{id: req.ID, total: countLines(m.ListFile(req.Site)), atStart: true}
+			p = &progress{id: req.ID, atStart: true}
+			if !r.CompareOnly {
+				p.total = countLines(m.ListFile(req.Site))
+			}
+
 			m.setProgress(req.Site, p)
 		}
 
@@ -624,6 +677,11 @@ func (m *Manager) Status(ctx context.Context, req agentapi.ScanStatusRequest) (a
 		return out, nil
 	}
 
+	// These exit codes are ClamAV's.
+	if r.CompareOnly {
+		props["ExecMainStatus"] = ""
+	}
+
 	if props["ExecMainStatus"] == exitErrors {
 		// Files deleted between the list and the scan are no error: a
 		// busy site removes cache files all the time.
@@ -641,6 +699,10 @@ func (m *Manager) Status(ctx context.Context, req agentapi.ScanStatusRequest) (a
 			out.State, out.Error = agentapi.ScanFailed, "the scan found files but left no log"
 		}
 
+		if r.CompareOnly {
+			out.State, out.Error = agentapi.ScanFailed, "the comparison with the originals left no log"
+		}
+
 		return out, nil
 	}
 	defer f.Close()
@@ -651,6 +713,17 @@ func (m *Manager) Status(ctx context.Context, req agentapi.ScanStatusRequest) (a
 		out.State, out.Error = agentapi.ScanFailed, "the scan found files but its log names none"
 
 		return out, nil
+	}
+
+	if r.Compare {
+		if m.addCompared(acct.Home, &out); r.CompareOnly && out.Compared == nil {
+			out.State, out.Error = agentapi.ScanFailed, "the comparison with the originals did not finish"
+			if t := tail(m.LogFile(req.Site)); t != "" {
+				out.Error += ": " + t
+			}
+
+			return out, nil
+		}
 	}
 
 	// PHP in WordPress's upload folder is a finding even when ClamAV does
@@ -744,8 +817,9 @@ func ParseLog(r io.Reader, home string) (findings []agentapi.ScanFinding, droppe
 	return findings, dropped
 }
 
-// openRegular opens a regular file below root without following a final
-// symlink (os.Root keeps every step inside root).
+// openRegular opens a regular file below root. os.Root keeps every step
+// inside root; a link that stays there counts as the file it points to
+// (os.Root follows it in spite of O_NOFOLLOW).
 func openRegular(root *os.Root, rel string) (*os.File, os.FileInfo, error) {
 	f, err := root.OpenFile(rel, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
 	if err != nil {
@@ -883,7 +957,7 @@ func tail(name string) string {
 	kept := lines[:0]
 
 	for _, l := range lines {
-		if !strings.HasPrefix(l, "/") {
+		if !strings.HasPrefix(l, "/") && !strings.HasPrefix(l, wpverify.Prefix) {
 			kept = append(kept, l)
 		}
 	}
@@ -919,8 +993,10 @@ func (m *Manager) Remove(ctx context.Context, site string) error {
 	_ = os.Remove(m.LogFile(site))
 	_ = os.Remove(m.ClientConfig(site))
 	_ = os.Remove(m.ListFile(site))
+	_ = os.Remove(m.OriginalsFile(site))
 
 	m.setProgress(site, nil)
+	delete(m.orig, site)
 
 	if err := os.RemoveAll(filepath.Join(m.qDir(), site)); err != nil {
 		return fmt.Errorf("scanunit: %w", err)

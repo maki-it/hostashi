@@ -44,7 +44,41 @@ export type ScanRun = {
   paths?: string[];
   /** How far a running scan is; only set while it runs. */
   progress?: ScanProgress;
+  /** What the scan compared with WordPress.org; missing without WordPress and for a selection. */
+  wordpress?: ScanCompare;
 };
+
+/** ScanCompare is the comparison of WordPress and its plugins with the originals (ADR-0103). */
+export type ScanCompare = {
+  /** ClamAV was off: the scan looked at nothing else. */
+  only: boolean;
+  /** Files that could not be read. */
+  skipped: number;
+  items: ScanCompareItem[];
+};
+
+/** ScanCompareItem is WordPress itself (plugin "") or a plugin; every state but "compared" says why it was not compared. */
+export type ScanCompareItem = {
+  plugin: string;
+  version: string;
+  state: "compared" | "unknown" | "elsewhere" | "noversion" | "differs" | "changed" | "unreachable" | "failed";
+};
+
+/** compareReason says why WordPress or a plugin could not be compared. */
+export function compareReason(i: ScanCompareItem): string {
+  switch (i.state) {
+    case "elsewhere":
+    case "noversion":
+    case "differs":
+    case "changed":
+    case "unreachable":
+      return i18n.t(`malware.wordpress.reasons.${i.state}`);
+    case "unknown":
+      return i.plugin === "" ? i18n.t("malware.wordpress.reasons.unknownCore") : i18n.t("malware.wordpress.reasons.unknown");
+    default:
+      return i18n.t("malware.wordpress.reasons.failed");
+  }
+}
 
 /**
  * ScanProgress counts files: scanned is how many ClamAV has reported on so
@@ -76,12 +110,26 @@ export type ScanFinding = {
   firstSeen: string;
   lastSeen: string;
   decidedAt: string;
+  /** The original took the place of the changed file, which is in the quarantine. */
+  original: boolean;
 };
 
 /** ownFinding names what Hostashi's own checks found (ADR-0103); "" for a signature of ClamAV. */
 export function ownFinding(signature: string): string {
-  return signature === "Hostashi.WordPress.UploadPHP" ? i18n.t("malware.own.uploadPhp") : "";
+  switch (signature) {
+    case "Hostashi.WordPress.UploadPHP":
+      return i18n.t("malware.own.uploadPhp");
+    case "Hostashi.WordPress.Modified":
+      return i18n.t("malware.own.modified");
+    case "Hostashi.WordPress.Added":
+      return i18n.t("malware.own.added");
+    default:
+      return "";
+  }
 }
+
+/** A changed file of WordPress or a plugin: the site needs it, so its original is put back instead of moving it away. */
+export const hasOriginal = (f: ScanFinding) => f.signature === "Hostashi.WordPress.Modified";
 
 export type SiteScan = {
   engine: EngineState;
@@ -90,6 +138,8 @@ export type SiteScan = {
   nextScheduled: string;
   /** A queued run waits for another site's scan; without it, it is about to start. */
   waitingForOther: boolean;
+  /** The site has a WordPress, which a scan compares with the originals, also while ClamAV is off. */
+  wordpress: boolean;
   runs: ScanRun[];
   findings: ScanFinding[];
 };
@@ -120,7 +170,7 @@ export function scopeText(paths: string[] | undefined): string {
   return paths.length > 3 ? i18n.t("malware.scope", { shown, count: paths.length - 3 }) : shown;
 }
 
-export type FindingAction = "quarantine" | "restore" | "ignore" | "reopen";
+export type FindingAction = "quarantine" | "original" | "restore" | "ignore" | "reopen";
 
 export const decideFinding = (site: string, id: number, action: FindingAction) =>
   request<ScanFinding>("POST", path(site) + "/malware-findings/" + String(id) + "/" + action);
@@ -149,7 +199,7 @@ export const scheduleLabel = (s: ScanSchedule): string => i18n.t(`malware.schedu
 export function runWord(r: ScanRun): { word: string; tone: Tone } {
   switch (r.state) {
     case "succeeded":
-      return r.found > 0 ? { word: i18n.t("malware.words.flagged", { count: r.found }), tone: "err" } : { word: i18n.t("malware.words.clean"), tone: "ok" };
+      return r.found > 0 ? { word: i18n.t("malware.words.flagged", { count: r.found }), tone: "err" } : { word: r.wordpress?.only ? i18n.t("malware.words.cleanWordPress") : i18n.t("malware.words.clean"), tone: "ok" };
     case "failed":
       return { word: i18n.t("malware.words.failed"), tone: "err" };
     case "running":

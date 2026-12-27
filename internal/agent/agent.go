@@ -1965,7 +1965,7 @@ func Run(ctx context.Context, cfg Config) error {
 	if cfg.Scan == nil {
 		cfg.Scan = &scanunit.Manager{
 			Dir: filepath.Join(cmp.Or(cfg.StateDir, DefaultStateDir), "scan"), Site: scanSite(cfg.Sites), Hidden: cfg.Sites.HiddenPaths,
-			Clamd: clamdServes(cfg.Engine), Ctl: phpctl.ScanController{}, Log: cfg.Log,
+			Clamd: clamdServes(cfg.Engine), Scanner: cfg.Engine.On, Ctl: phpctl.ScanController{}, Log: cfg.Log,
 		}
 	}
 

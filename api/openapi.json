@@ -8758,6 +8758,52 @@
         ],
         "type": "object"
       },
+      "ScanCompare": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScanCompareItem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "only": {
+            "type": "boolean"
+          },
+          "skipped": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "only",
+          "skipped"
+        ],
+        "type": "object"
+      },
+      "ScanCompareItem": {
+        "additionalProperties": false,
+        "properties": {
+          "plugin": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin",
+          "state",
+          "version"
+        ],
+        "type": "object"
+      },
       "ScanEngine": {
         "additionalProperties": false,
         "properties": {
@@ -8828,6 +8874,9 @@
           "lastSeen": {
             "type": "string"
           },
+          "original": {
+            "type": "boolean"
+          },
           "path": {
             "type": "string"
           },
@@ -8849,6 +8898,7 @@
           "firstSeen",
           "id",
           "lastSeen",
+          "original",
           "path",
           "sha256",
           "signature",
@@ -8924,6 +8974,16 @@
           },
           "state": {
             "type": "string"
+          },
+          "wordpress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScanCompare"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -10599,6 +10659,9 @@
           },
           "waitingForOther": {
             "type": "boolean"
+          },
+          "wordpress": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -10607,7 +10670,8 @@
           "nextScheduled",
           "runs",
           "schedule",
-          "waitingForOther"
+          "waitingForOther",
+          "wordpress"
         ],
         "type": "object"
       },
@@ -27746,6 +27810,67 @@
         ],
         "x-hostashi-access": "action",
         "x-hostashi-action": "sites.malware:manage"
+      }
+    },
+    "/api/v1/sites/{name}/malware-findings/{id}/original": {
+      "post": {
+        "operationId": "replaceSiteMalwareFinding",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanFinding"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": [
+              "malware:write"
+            ]
+          }
+        ],
+        "summary": "Put the original from WordPress.org in place of a changed file of WordPress or a plugin; the changed file moves into the quarantine",
+        "tags": [
+          "malware"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "sites.malware:scan"
       }
     },
     "/api/v1/sites/{name}/malware-findings/{id}/quarantine": {

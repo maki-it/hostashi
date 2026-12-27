@@ -5,13 +5,17 @@ package serve
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/hosting"
+	"github.com/maki-it/hostashi/internal/store"
 )
 
 // scanAgent is a stub agent with ClamAV that can be switched on.
@@ -136,13 +140,53 @@ func TestMalwareScanOverHTTP(t *testing.T) {
 		t.Fatalf("site scan: %d %s", rec.Code, rec.Body)
 	}
 
-	for _, path := range []string{"quarantine", "restore", "ignore", "reopen"} {
+	for _, path := range []string{"quarantine", "original", "restore", "ignore", "reopen"} {
 		if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/blog/malware-findings/99/" + path, cookie: c}); rec.Code != http.StatusNotFound || errCode(t, rec) != "finding_not_found" {
 			t.Fatalf("%s unknown finding: %d %s", path, rec.Code, rec.Body)
 		}
 	}
 
+	if !strings.Contains(rec.Body.String(), `"wordpress":false`) {
+		t.Fatalf("WordPress: %s", rec.Body)
+	}
+
 	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites/blog/malware-findings/x/ignore", cookie: c}); rec.Code != http.StatusNotFound {
 		t.Fatalf("bad id: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestScanRunJSONCompare(t *testing.T) {
+	// A site without WordPress says nothing about it.
+	if j := toScanRunJSON(store.ScanRun{Compare: &store.ScanCompare{}}); j.WordPress != nil {
+		t.Fatalf("without WordPress: %+v", j.WordPress)
+	}
+
+	j := toScanRunJSON(store.ScanRun{Compare: &store.ScanCompare{Dir: "htdocs", Only: true, Skipped: 2, Items: []store.CompareItem{
+		{Version: "6.9.1", State: store.CompareDone}, {Slug: "pro", Version: "2.0", State: store.CompareUnknown},
+	}}})
+	if j.WordPress == nil || !j.WordPress.Only || j.WordPress.Skipped != 2 || !slices.Equal(j.WordPress.Items, []scanCompareItem{
+		{Version: "6.9.1", State: "compared"}, {Plugin: "pro", Version: "2.0", State: "unknown"},
+	}) {
+		t.Fatalf("compare: %+v", j.WordPress)
+	}
+}
+
+func TestScanFailOriginal(t *testing.T) {
+	for _, tc := range []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{hosting.ErrNotModified, http.StatusConflict, "finding_not_modified"},
+		{hosting.ErrNoOriginal, http.StatusConflict, "no_original"},
+		{hosting.ErrOriginalSize, http.StatusConflict, "original_too_large"},
+		{hosting.ErrWordPressOrg, http.StatusBadGateway, "wordpress_org_unreachable"},
+	} {
+		rec := httptest.NewRecorder()
+		scanFail(slog.New(slog.DiscardHandler), rec, tc.err, "test")
+
+		if rec.Code != tc.status || errCode(t, rec) != tc.code {
+			t.Errorf("%v: %d %s", tc.err, rec.Code, rec.Body)
+		}
 	}
 }

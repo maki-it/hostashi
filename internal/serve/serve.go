@@ -36,6 +36,7 @@ import (
 	"github.com/maki-it/hostashi/internal/store"
 	"github.com/maki-it/hostashi/internal/typo3rel"
 	"github.com/maki-it/hostashi/internal/ui"
+	"github.com/maki-it/hostashi/internal/wporg"
 )
 
 // Config is the web process configuration.
@@ -706,6 +707,9 @@ func Run(ctx context.Context, cfg Config) error {
 	deps.Sites.EnableClones(hosting.RPCAgent{C: client})
 	deps.Sites.EnableMoves(hosting.RPCAgent{C: client})
 	deps.Sites.EnableScans(hosting.RPCAgent{C: client})
+	// On disk, also where /tmp is in memory; both are the unit's own
+	// (PrivateTmp=) and empty after a restart.
+	deps.Sites.EnableCompare(hosting.RPCAgent{C: client}, &wporg.Source{Dir: "/var/tmp/hostashi-wporg"})
 
 	deps.Sites.ObserveApply(m.WebApplied)
 	m.RegisterCerts(certList(deps.Sites), cfg.Log)

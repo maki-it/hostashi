@@ -158,6 +158,23 @@ func TestRunTYPO3RunErrorInLogAndJournal(t *testing.T) {
 	}
 }
 
+// wp-compare reads what a site user may read, never as root.
+func TestRunWPCompare(t *testing.T) {
+	for _, tc := range []struct {
+		euid int
+		args []string
+		want string
+	}{
+		{0, []string{"wp-compare", "/home/blog", "/nowhere"}, "root"},
+		{1000, []string{"wp-compare", "/home/blog"}, "usage"},
+	} {
+		var out, errOut bytes.Buffer
+		if code := run(context.Background(), tc.args, tc.euid, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), tc.want) || out.Len() != 0 {
+			t.Errorf("%v as %d: exit %d, stdout %q, stderr %q", tc.args, tc.euid, code, out.String(), errOut.String())
+		}
+	}
+}
+
 // A failed wp-run writes its error to the run's log (stdout) and to
 // stderr, which the WordPress units send to the journal.
 func TestRunWPRunErrorInLogAndJournal(t *testing.T) {

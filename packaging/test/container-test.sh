@@ -1653,6 +1653,42 @@ wp_wait restore
 wpq_cli option delete hostashi_marker >/dev/null || true
 [ ! -e /run/hostashi-wp-task/wpq ] || fail "credentials of the WordPress task left: $(x ls -la /run/hostashi-wp-task/wpq)"
 
+step "WordPress compared with its originals, without ClamAV (ADR-0103)"
+# ClamAV was removed above, so the scan compares only. Needs wordpress.org.
+wp_scan() { # starts a scan of wpq and waits for its end
+  local run=
+  [ "$(api POST /api/v1/sites/wpq/malware-scans)" = 202 ] || fail "start scan without ClamAV: $(x cat /tmp/api.out)"
+  for _ in $(seq 1 90); do
+    [ "$(api GET /api/v1/sites/wpq/malware-scan)" = 200 ] || fail "site scan: $(x cat /tmp/api.out)"
+    run=$(jget 'd["runs"][0]["state"]')
+    case "$run" in succeeded|failed) break;; esac
+    sleep 2
+  done
+  [ "$run" = succeeded ] || fail "comparison did not succeed ($run): $(x cat /tmp/api.out); log: $(x cat /var/log/hostashi/scan/wpq.log)"
+}
+wp_scan
+x cat /tmp/api.out | python3 -c '
+import json,sys
+d=json.load(sys.stdin); r=d["runs"][0]
+assert d["engine"]=="off" and d["wordpress"], d
+assert r["error"]=="" and r["found"]==0 and r["wordpress"]["only"], r
+state={i["plugin"]: i["state"] for i in r["wordpress"]["items"]}
+assert state[""]=="compared" and state["akismet"]=="compared", state
+' || fail "comparison of an untouched WordPress: $(x cat /tmp/api.out); log: $(x cat /var/log/hostashi/scan/wpq.log)"
+sum=$(x sha256sum /home/wpq/htdocs/wp-includes/load.php | cut -d' ' -f1)
+x sh -c 'echo "// planted" >>/home/wpq/htdocs/wp-includes/load.php && printf "<?php echo 1;\n" >/home/wpq/htdocs/wp-content/plugins/akismet/planted.php &&
+  chown wpq:wpq /home/wpq/htdocs/wp-content/plugins/akismet/planted.php'
+wp_scan
+[ "$(jget 'sorted(f["path"]+" "+f["signature"] for f in d["findings"] if f["state"]=="open")')" = "['htdocs/wp-content/plugins/akismet/planted.php Hostashi.WordPress.Added', 'htdocs/wp-includes/load.php Hostashi.WordPress.Modified']" ] ||
+  fail "planted changes: $(x cat /tmp/api.out); log: $(x cat /var/log/hostashi/scan/wpq.log)"
+fid=$(jget '[f["id"] for f in d["findings"] if f["signature"]=="Hostashi.WordPress.Modified"][0]')
+[ "$(api POST "/api/v1/sites/wpq/malware-findings/$fid/original")" = 200 ] || fail "restore the original: $(x cat /tmp/api.out)"
+[ "$(x sha256sum /home/wpq/htdocs/wp-includes/load.php | cut -d' ' -f1)" = "$sum" ] || fail "load.php is not the original again"
+[ "$(x stat -c '%U:%G' /home/wpq/htdocs/wp-includes/load.php)" = wpq:wpq ] || fail "restored original has the wrong owner"
+x rm -f /home/wpq/htdocs/wp-content/plugins/akismet/planted.php
+wp_scan
+[ "$(jget '[f["path"] for f in d["findings"] if f["state"]=="open"]')" = "[]" ] || fail "findings after the cleanup: $(x cat /tmp/api.out)"
+
 step "WordPress real cron (ADR-0080 part 3)"
 # The quick install turned WP-Cron off; a cron job of the panel runs the
 # due events instead, and follows the constant in wp-config.php.

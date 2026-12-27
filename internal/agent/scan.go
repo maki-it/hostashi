@@ -100,16 +100,49 @@ func (h *siteOps) registerScan(s *agentrpc.Server) {
 			return agentapi.ScanStatus{}, errNoScan
 		}
 
-		if !h.engine.On() {
-			return agentapi.ScanStatus{}, errEngineNotOn
+		h.mu.Lock()
+		defer h.mu.Unlock()
+
+		// Without ClamAV it only starts with something to compare.
+		st, err := h.scan.Start(ctx, req)
+
+		return st, mapScanError(err)
+	})
+
+	agentrpc.Handle(s, agentapi.ScanInventoryOp, func(_ context.Context, _ agentrpc.Caller, req agentapi.ScanInventoryRequest) (agentapi.ScanInventory, error) {
+		if h.scan == nil {
+			return agentapi.ScanInventory{}, errNoScan
+		}
+
+		inv, err := h.scan.Inventory(req)
+
+		return inv, mapScanError(err)
+	})
+
+	agentrpc.Handle(s, agentapi.ScanOriginalsOp, func(ctx context.Context, _ agentrpc.Caller, req agentapi.ScanOriginalsRequest) (agentapi.ScanOriginals, error) {
+		if h.scan == nil {
+			return agentapi.ScanOriginals{}, errNoScan
 		}
 
 		h.mu.Lock()
 		defer h.mu.Unlock()
 
-		st, err := h.scan.Start(ctx, req)
+		out, err := h.scan.Originals(ctx, req)
 
-		return st, mapScanError(err)
+		return out, mapScanError(err)
+	})
+
+	agentrpc.Handle(s, agentapi.ScanReplaceOp, func(ctx context.Context, _ agentrpc.Caller, req agentapi.ScanReplaceRequest) (agentapi.ScanReplaced, error) {
+		if h.scan == nil {
+			return agentapi.ScanReplaced{}, errNoScan
+		}
+
+		h.mu.Lock()
+		defer h.mu.Unlock()
+
+		out, err := h.scan.Replace(ctx, req)
+
+		return out, mapScanError(err)
 	})
 
 	agentrpc.Handle(s, agentapi.ScanStatusOp, func(ctx context.Context, _ agentrpc.Caller, req agentapi.ScanStatusRequest) (agentapi.ScanStatus, error) {
@@ -193,7 +226,8 @@ func mapScanError(err error) error {
 		return errEngineNotOn
 	case errors.Is(err, scanunit.ErrBusy), errors.Is(err, scanunit.ErrEngineBusy):
 		return &agentrpc.Error{Code: agentrpc.CodeConflict, Message: err.Error()}
-	case errors.Is(err, scanunit.ErrChanged), errors.Is(err, scanunit.ErrExists), errors.Is(err, scanunit.ErrNoParent), errors.Is(err, scanunit.ErrNotRegular):
+	case errors.Is(err, scanunit.ErrChanged), errors.Is(err, scanunit.ErrExists), errors.Is(err, scanunit.ErrNoParent), errors.Is(err, scanunit.ErrNotRegular),
+		errors.Is(err, scanunit.ErrNoOriginals):
 		return &agentrpc.Error{Code: agentrpc.CodePrecondition, Message: err.Error()}
 	}
 

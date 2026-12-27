@@ -47,7 +47,7 @@ Every item gets its own entry in the [audit log](Audit-log.md), marked as part o
 | [Parked domains](Parked-domains.md) | change page, change owner (admins), renew certificate, unpark |
 | [Firewall › Blocked addresses](Firewall.md) | unblock |
 | Site › [Cron jobs](Cron-jobs.md) | pause, resume, delete |
-| Site › [Virus scan](Virus-scan.md) findings | quarantine, false positive |
+| Site › [Virus scan](Virus-scan.md) findings | restore original, quarantine, false positive |
 | Site › [SSH keys](SSH-and-SFTP.md) | delete |
 | Site › [Access protection](Access-protection.md) users | remove |
 

@@ -3,7 +3,8 @@
 # agent writes one drop-in, 60-hostashi-scan.conf, from typed values it
 # checked: the site's home mounted back read only, the other pools hidden,
 # and ExecStart=/usr/bin/clamscan ... <home> with the fixed signature
-# directory. The agent starts it without waiting and asks for its state;
+# directory. For a site with WordPress, `hostashi wp-compare` runs too, or
+# alone while ClamAV is off (ADR-0103). The agent starts it without waiting and asks for its state;
 # it reads the log of a finished run and checks every line against the
 # home. It runs as the site user, so a bug in libclamav reached through a
 # hostile file gains nothing that user could not do already.

@@ -1,7 +1,7 @@
 ---
 tags:
   - Sites
-source_hash: 70467098cc86
+source_hash: a65c9ea4532d
 ---
 
 # Massenaktionen
@@ -48,7 +48,7 @@ Jeder Eintrag bekommt seinen eigenen Eintrag im [Audit-Log](Audit-log.md), als T
 | [Geparkte Domains](Parked-domains.md) | Seite ändern, Inhaber ändern (Admins), Zertifikat erneuern, Parken beenden |
 | [Firewall › Gesperrte Adressen](Firewall.md) | entsperren |
 | Site › [Cron-Jobs](Cron-jobs.md) | pausieren, fortsetzen, löschen |
-| Site › Funde des [Virenscans](Virus-scan.md) | Quarantäne, Fehlalarm |
+| Site › Funde des [Virenscans](Virus-scan.md) | Original wiederherstellen, Quarantäne, Fehlalarm |
 | Site › [SSH-Keys](SSH-and-SFTP.md) | löschen |
 | Site › Benutzer des [Zugriffsschutzes](Access-protection.md) | entfernen |
 

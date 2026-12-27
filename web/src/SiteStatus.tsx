@@ -277,7 +277,7 @@ export function StatusTiles({ site, groups, admin }: { site: Site; groups: SiteG
         icon={<Bug size={14} aria-hidden="true" />}
         head={t("sites.tiles.malware")}
         tone={open.length > 0 ? "err" : undefined}
-        value={open.length > 0 ? t("sites.tiles.flagged", { count: open.length }) : d.scan.engine !== "on" ? t("sites.tiles.scannerOff") : t("sites.tiles.noFinds")}
+        value={open.length > 0 ? t("sites.tiles.flagged", { count: open.length }) : d.scan.engine !== "on" && !d.scan.wordpress ? t("sites.tiles.scannerOff") : t("sites.tiles.noFinds")}
         sub={open.length > 0 ? open[0]!.path : last ? t("sites.tiles.lastScan", { when: ago(last.finishedAt || last.createdAt) }) : t("sites.tiles.noScan")}
       />,
     );

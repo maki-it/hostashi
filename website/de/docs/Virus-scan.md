@@ -2,7 +2,7 @@
 tags:
   - Sicherheit
   - Dateien
-source_hash: 78bbe00a7304
+source_hash: fb40fb8a2ccf
 ---
 
 # Virenscan
@@ -12,11 +12,13 @@ source_hash: 78bbe00a7304
 
 Der Virenscan prüft die Dateien deiner Sites mit [ClamAV](https://www.clamav.net/), dem quelloffenen Scanner aus der Distribution des Servers. Er findet bekannte Schadsoftware wie Web-Shells, Mailer und infizierte Uploads, listet die auffälligen Dateien auf und lässt dich sie in eine Quarantäne verschieben. Er löscht nie eine Datei.
 
+Bei Sites mit WordPress [vergleicht ein Scan außerdem WordPress und seine Plugins mit den Originalen](#wordpress-compared-with-the-originals) von WordPress.org. Das findet Änderungen, die ClamAV nicht kennt, und geht auch ohne ClamAV.
+
 Ein sauberes Ergebnis heißt nicht, dass die Site sauber ist: ClamAV findet nur bekannte Muster. Halte die Software der Sites aktuell und die [Firewall](Firewall.md) an.
 
 ## Einschalten {#switch-it-on}
 
-Auf einem neuen Server ist der Scan aus. Ein Admin schaltet ihn unter **System → Logs & Virenscan** ein. Hostashi installiert dann ClamAV und seinen Signatur-Updater aus der Distribution; das dauert ein bis zwei Minuten.
+Auf einem neuen Server ist ClamAV aus; bis es an ist, werden nur Sites mit WordPress geprüft. Ein Admin schaltet es unter **System → Logs & Virenscan** ein. Hostashi installiert dann ClamAV und seinen Signatur-Updater aus der Distribution; das dauert ein bis zwei Minuten.
 
 ![Den Virenscan einschalten](images/system-malware.png)
 
@@ -64,12 +66,30 @@ Jede auffällige Datei zeigt ihren Pfad, den Namen der passenden Signatur, ihre 
 |---|---|
 | **Quarantäne** | Verschiebt die Datei nach deiner Bestätigung aus der Site. Besucher und die Site bekommen dafür ein 404. Verschoben wird nur eine Datei, die seit dem Scan unverändert ist. |
 | **Fehlalarm** | Markiert die Datei als harmlos. Derselbe Inhalt mit derselben Signatur wird nicht wieder gemeldet, unter keinem Pfad. Eine geänderte Datei wird wieder gemeldet. |
+| **Original wiederherstellen** | Bei einer geänderten Datei von WordPress oder einem Plugin, statt **Quarantäne**: Legt das Original von WordPress.org an ihren Platz. Die geänderte Datei kommt in die Quarantäne; **Geänderte Datei zurückholen** macht das rückgängig. |
 | **Wiederherstellen** | Legt eine Datei aus der Quarantäne zurück an ihren Platz, im Besitz des Site-Benutzers. Das schlägt fehl, wenn dort jetzt eine andere Datei liegt. |
 | **Wieder melden** | Macht **Fehlalarm** rückgängig. |
 
+### WordPress im Vergleich mit den Originalen {#wordpress-compared-with-the-originals}
+
+Ein Scan einer ganzen Site vergleicht WordPress und seine Plugins mit dem, was WordPress.org für die installierten Versionen veröffentlicht hat. Er meldet:
+
+- **Weicht vom Original auf WordPress.org ab**: Eine Datei wurde geändert. Die Site braucht sie noch, nimm deshalb **Original wiederherstellen**, statt sie zu verschieben.
+- **Zusätzliche PHP-Datei, die nicht zum Original gehört**: Eine PHP-Datei mit Code in einem Ordner von WordPress oder einem Plugin, die dort nicht hingehört. Verschieb sie in die Quarantäne, wenn du sie nicht kennst.
+
+Das braucht kaum Arbeitsspeicher und funktioniert auch, solange ClamAV aus ist: **Jetzt prüfen** und den Zeitplan gibt es dann nur für Sites mit WordPress.
+
+Die Karte **WordPress-Originale** zeigt, was der letzte Scan verglichen hat, und nennt, was er nicht prüfen konnte und warum. Das sind meist Bezahl-Plugins, Plugins mit eigener Update-Quelle und Versionen, die WordPress.org nicht kennt. *Nicht prüfbar* heißt nicht *sauber*: Steht dort ein Plugin, das von WordPress.org kommt, sieh es dir an.
+
+Nicht verglichen werden Themes, Must-Use-Plugins, `wp-config.php`, andere Dateien im Web-Root und in `wp-content` und ein WordPress in einem Unterordner des Document-Roots. ClamAV liest sie alle trotzdem.
+
+**Original wiederherstellen** lädt die installierte Version von WordPress.org herunter, bei WordPress selbst kann das einige Sekunden dauern. Dateien über 2,5 MB lassen sich hier nicht wiederherstellen; installiere dann das Plugin neu. Eine wiederhergestellte Datei schließt nicht die Lücke, durch die sie geändert wurde: Aktualisiere WordPress und seine Plugins und ändere die Passwörter.
+
+Für den Vergleich spricht der Server `api.wordpress.org` und `downloads.wordpress.org` über HTTPS an. Er schickt Version und Sprache von WordPress und Namen und Versionen der Plugins, nie eine Domain oder einen Site-Namen. Um das für eine Site abzustellen, setz ihren Zeitplan auf **Nur auf Wunsch**.
+
 ### PHP im Upload-Ordner von WordPress {#php-in-the-wordpress-upload-folder}
 
-Nachdem ClamAV eine Site gelesen hat, sieht sich Hostashi die PHP-Dateien unter `wp-content/uploads` an. WordPress legt dort Bilder und Dokumente ab, ein Skript an dieser Stelle ist oft das, was ein Angreifer hinterlassen hat. Eine Datei mit Code wird als **PHP-Code im Upload-Ordner von WordPress** gemeldet, auch wenn ClamAV sie nicht kennt. Leere Platzhalter wie `<?php // Silence is golden.` werden nicht gemeldet.
+Bei jedem Scan sieht sich Hostashi außerdem die PHP-Dateien unter `wp-content/uploads` an. WordPress legt dort Bilder und Dokumente ab, ein Skript an dieser Stelle ist oft das, was ein Angreifer hinterlassen hat. Eine Datei mit Code wird als **PHP-Code im Upload-Ordner von WordPress** gemeldet, auch wenn ClamAV sie nicht kennt. Leere Platzhalter wie `<?php // Silence is golden.` werden nicht gemeldet.
 
 Einzelne Plugins legen dort wirklich PHP-Dateien mit Code ab. Wenn du die Datei kennst, markiere sie als **Fehlalarm**. Die Regeln des [WordPress-Profils](Application-profiles.md) verhindern, dass nginx in diesem Ordner PHP ausführt, egal was darin liegt.
 
@@ -83,7 +103,7 @@ Meldet ein Scan Dateien, die er vorher nicht gemeldet hatte, bekommen Admins ein
 
 Die Seite **Zustand** listet jede Site mit offenen Funden und warnt, wenn die Signaturen älter als drei Tage sind: Dann kann freshclam sie nicht mehr aktualisieren.
 
-Mehrere Dateien lassen sich auf einmal in Quarantäne verschieben oder als Fehlalarm markieren: siehe [Massenaktionen](Bulk-actions.md).
+Mehrere Dateien lassen sich auf einmal in Quarantäne verschieben, durch ihre Originale ersetzen oder als Fehlalarm markieren: siehe [Massenaktionen](Bulk-actions.md).
 
 ## Kommandozeile und API {#command-line-and-api}
 
@@ -97,6 +117,7 @@ hostashi api malware start-site-scan blog
 hostashi api malware start-site-scan blog paths=htdocs/wp-content/uploads
 hostashi api malware get-site-scan blog
 hostashi api malware quarantine-site-finding blog 21
+hostashi api malware replace-site-finding blog 22
 ```
 
 Tokens brauchen den Scope `malware:read` zum Lesen, `malware:write` zum Prüfen und für Aktionen an Funden und `malware.engine:write`, um ClamAV ein- oder auszuschalten.
