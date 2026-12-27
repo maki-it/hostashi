@@ -1,4 +1,4 @@
-# ADR-0103 Virus scan for WordPress: originals, uploads, extra signatures
+# ADR-0103 Virus scan for WordPress: originals and PHP in uploads
 
 **Status:** Accepted (Kim, 2026-12-27). **Date drafted:** 2026-12-27. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0017 (hardening presets), ADR-0033 (hardening), ADR-0061 (oneshot unit as the site user), ADR-0064 (virus scan), ADR-0069 (application profiles), ADR-0080 (WordPress management).
 
@@ -43,12 +43,13 @@ Not tested: sites that have run for years, imports, translation and template cac
 | Option | Pro | Contra |
 |--------|-----|--------|
 | A. Always on | Nothing to decide | A third party gets a say in what is flagged; little gain in the test |
-| **B. A switch, off by default** | Admins who want it have it | One more setting |
+| B. A switch, off by default | Admins who want it have it | One more setting |
 | C. A paid feed (malware.expert, 50 EUR a month) | Made for PHP | Cost; needs an account |
+| **D. None** | Nothing to maintain, no third party | Small web shells outside WordPress stay unseen by ClamAV |
 
 ## Decision
 
-All three, each as option B. Kim decided this on 2026-12-27.
+The comparison with the originals and the check of the upload folder, each as option B, and no extra signatures. Kim decided this on 2026-12-27.
 
 **1. Core and plugins against the originals**
 
@@ -67,11 +68,9 @@ All three, each as option B. Kim decided this on 2026-12-27.
 - Known harmless files of popular plugins are listed by their SHA-256.
 - The real-time scan does not do this check.
 
-**3. Extra signatures**
+**3. Extra signatures: not used**
 
-- A switch next to the real-time scan adds `rfxn.ndb` and `rfxn.hdb` from `cdn.rfxn.com` to freshclam. The server downloads them itself; Hostashi does not ship them. The project is licensed under the GPL v2 and names no separate license for the signatures [V].
-- Switching it off removes the files.
-- The YARA rules are not used.
+- Kim first approved the switch and dropped it the same day, after learning that the signatures of Linux Malware Detect were last changed on 2026-05-24, by the date the server reports [V: 2026-12-27]. With one of five small web shells found, they are not worth a setting and a third party.
 
 ## Not in this ADR
 
@@ -81,10 +80,9 @@ All three, each as option B. Kim decided this on 2026-12-27.
 
 ## Consequences
 
-- Two new outbound addresses of the panel, and one of freshclam when the switch is on. WordPress.org learns the server's address and which plugin versions run on it. The docs name this.
+- Two new outbound addresses of the panel. WordPress.org learns the server's address and which plugin versions run on it. The docs name this.
 - The checksums come over HTTPS and are not signed. Whoever controls WordPress.org could hide a change, but could also ship it as an update.
 - A clean result still does not mean a clean site.
-- The signatures of Linux Malware Detect were last changed on 2026-05-24 when this was written, by the date the server reports [V: 2026-12-27]. If that stays so, the switch is worth little.
 - No new `os/exec` exception for the comparison: systemd starts Hostashi's own binary. Restoring an original runs WP-CLI in the unit of ADR-0080.
 - Migration 0094 for the result of the comparison.
-- Effort [E]: 4 to 5 PRs.
+- Effort [E]: 3 PRs.
