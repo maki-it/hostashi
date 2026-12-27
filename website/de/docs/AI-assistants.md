@@ -2,7 +2,7 @@
 tags:
   - API
   - Sicherheit
-source_hash: 52b5f527e6bd
+source_hash: 5e31e70b0a9c
 ---
 
 # KI-Assistenten (MCP)
@@ -48,7 +48,7 @@ Mit der Vorgabe „nur lesen“ kann der Assistent lesen:
 - Sites, ihre Einstellungen, Zertifikate, Caches, Limits und Nutzung und welche Site den Server am meisten nutzt
 - das Zertifikat des Panels selbst und geparkter Domains (Admins und Manager)
 - Datenbanken und ihre Größen (nie Passwörter)
-- Backups und ihre Snapshots, Git-Deploys, Cronjobs, den Virenscan und WordPress-Updates
+- Backups und ihre Snapshots, Git-Deploys, Cronjobs, den Virenscan, WordPress-Updates und Version und Support von TYPO3
 - die Logs einer Site
 - Dienste, das Dashboard, Systemdetails und die Ergebnisse der Zustandsprüfungen
 - das Audit-Log

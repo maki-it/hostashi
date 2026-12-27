@@ -152,6 +152,11 @@ var catalog = []spec{
 		Description: "The WordPress of one site: core version, plugins, themes and the updates on offer.",
 	},
 	{
+		// The last task holds output the site's code writes.
+		Name: "get_site_typo3", Op: "getSiteTYPO3",
+		Description: "The TYPO3 of one site: version, newest release, end of free support, scheduler, backend lock and the last task.", Untrusted: true,
+	},
+	{
 		Name: "list_services", Op: "listServices",
 		Description: "The server's managed services (nginx, PHP-FPM, MariaDB, Valkey, the sites' apps and others) with their state and restarts.",
 	},

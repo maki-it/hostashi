@@ -47,7 +47,7 @@ With the read-only preset, the assistant can read:
 - sites, their settings, certificates, caches, limits and usage, and which site uses the server most
 - the certificate of the panel itself and of parked domains (admins and managers)
 - databases and their sizes (never passwords)
-- backups and their snapshots, Git deploys, cron jobs, the virus scan and WordPress updates
+- backups and their snapshots, Git deploys, cron jobs, the virus scan, WordPress updates and the version and support of TYPO3
 - the logs of a site
 - services, the dashboard, system details and the results of the health checks
 - the audit log
