@@ -78,6 +78,11 @@ export type ScanFinding = {
   decidedAt: string;
 };
 
+/** ownFinding names what Hostashi's own checks found (ADR-0103); "" for a signature of ClamAV. */
+export function ownFinding(signature: string): string {
+  return signature === "Hostashi.WordPress.UploadPHP" ? i18n.t("malware.own.uploadPhp") : "";
+}
+
 export type SiteScan = {
   engine: EngineState;
   schedule: ScanSchedule;

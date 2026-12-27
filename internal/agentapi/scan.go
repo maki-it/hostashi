@@ -170,8 +170,13 @@ type ScanProgress struct {
 	Total   int64 `json:"total"`
 }
 
-// ScanFinding is one file ClamAV flagged. Path is relative to the site's
-// home.
+// SignatureUploadPHP is the signature of a finding that does not come from
+// ClamAV: a PHP file with code in the upload folder of WordPress
+// (ADR-0103).
+const SignatureUploadPHP = "Hostashi.WordPress.UploadPHP"
+
+// ScanFinding is one flagged file. Path is relative to the site's home.
+// Signature is ClamAV's, or SignatureUploadPHP.
 type ScanFinding struct {
 	Path      string `json:"path"`
 	Signature string `json:"signature"`

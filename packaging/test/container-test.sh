@@ -742,7 +742,10 @@ x test ! -e /home/blog/htdocs/eicar.com || fail "quarantined file still in the s
 [ "$(x stat -c '%U:%G' /home/blog/htdocs/eicar.com)" = blog:blog ] || fail "restored file has the wrong owner"
 x rm -f /home/blog/htdocs/eicar.com
 # Without a flagged file, clamscan's exit code shows any file it could not
-# read (exit 1 for a finding hides exit 2).
+# read (exit 1 for a finding hides exit 2). PHP code in a WordPress upload
+# folder is flagged without a signature, a placeholder is not (ADR-0103).
+x sh -c 'mkdir -p /home/blog/htdocs/wp-content/uploads/2026 && cd /home/blog/htdocs/wp-content/uploads &&
+  printf "<?php\n// Silence is golden.\n" >index.php && printf "<?php echo 1;\n" >2026/x.php && chown -R blog:blog /home/blog/htdocs/wp-content'
 [ "$(api POST /api/v1/sites/blog/malware-scans)" = 202 ] || fail "start clean scan: $(x cat /tmp/api.out)"
 for _ in $(seq 1 60); do
   [ "$(api GET /api/v1/sites/blog/malware-scan)" = 200 ] || fail "site scan: $(x cat /tmp/api.out)"
@@ -752,6 +755,9 @@ for _ in $(seq 1 60); do
 done
 [ "$run" = succeeded ] || fail "clean scan did not succeed ($run): $(x cat /tmp/api.out)"
 [ "$(jget 'd["runs"][0]["error"]')" = "" ] || fail "clean scan reported an error: $(x cat /tmp/api.out); log: $(x cat /var/log/hostashi/scan/blog.log)"
+[ "$(jget '[f["path"]+" "+f["signature"] for f in d["findings"] if f["state"]=="open"]')" = "['htdocs/wp-content/uploads/2026/x.php Hostashi.WordPress.UploadPHP']" ] ||
+  fail "PHP in the upload folder: $(x cat /tmp/api.out)"
+x rm -rf /home/blog/htdocs/wp-content
 
 step "malware scan: real-time mode reports a new file (ADR-0064)"
 # clamd starts only once the official signatures are there; the test has

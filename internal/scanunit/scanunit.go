@@ -649,6 +649,19 @@ func (m *Manager) Status(ctx context.Context, req agentapi.ScanStatusRequest) (a
 
 	if props["ExecMainStatus"] == exitFound && len(out.Findings) == 0 && out.Dropped == 0 {
 		out.State, out.Error = agentapi.ScanFailed, "the scan found files but its log names none"
+
+		return out, nil
+	}
+
+	// PHP in WordPress's upload folder is a finding even when ClamAV does
+	// not know the file (ADR-0103).
+	if list, err := os.Open(m.ListFile(req.Site)); err == nil {
+		defer list.Close()
+
+		var dropped int
+
+		out.Findings, dropped = addUploads(list, acct.Home, out.Findings)
+		out.Dropped += dropped
 	}
 
 	return out, nil

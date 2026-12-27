@@ -980,7 +980,7 @@ const shots = [
       await page.getByRole("heading", { name: "Webhook" }).evaluate((h) => h.scrollIntoView({ block: "start" }));
     },
   },
-  { name: "site-malware", hash: "#/sites/blog/malware", ready: "text=Flagged files", full: true },
+  { name: "site-malware", hash: "#/sites/blog/malware", ready: "text=/Flagged files|Auffällige Dateien/", full: true },
   {
     name: "files-virus-scan",
     hash: "#/sites/blog/files",

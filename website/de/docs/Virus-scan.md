@@ -2,7 +2,7 @@
 tags:
   - Sicherheit
   - Dateien
-source_hash: f8c8c7df72e0
+source_hash: 78bbe00a7304
 ---
 
 # Virenscan
@@ -66,6 +66,16 @@ Jede auffällige Datei zeigt ihren Pfad, den Namen der passenden Signatur, ihre 
 | **Fehlalarm** | Markiert die Datei als harmlos. Derselbe Inhalt mit derselben Signatur wird nicht wieder gemeldet, unter keinem Pfad. Eine geänderte Datei wird wieder gemeldet. |
 | **Wiederherstellen** | Legt eine Datei aus der Quarantäne zurück an ihren Platz, im Besitz des Site-Benutzers. Das schlägt fehl, wenn dort jetzt eine andere Datei liegt. |
 | **Wieder melden** | Macht **Fehlalarm** rückgängig. |
+
+### PHP im Upload-Ordner von WordPress {#php-in-the-wordpress-upload-folder}
+
+Nachdem ClamAV eine Site gelesen hat, sieht sich Hostashi die PHP-Dateien unter `wp-content/uploads` an. WordPress legt dort Bilder und Dokumente ab, ein Skript an dieser Stelle ist oft das, was ein Angreifer hinterlassen hat. Eine Datei mit Code wird als **PHP-Code im Upload-Ordner von WordPress** gemeldet, auch wenn ClamAV sie nicht kennt. Leere Platzhalter wie `<?php // Silence is golden.` werden nicht gemeldet.
+
+Einzelne Plugins legen dort wirklich PHP-Dateien mit Code ab. Wenn du die Datei kennst, markiere sie als **Fehlalarm**. Die Regeln des [WordPress-Profils](Application-profiles.md) verhindern, dass nginx in diesem Ordner PHP ausführt, egal was darin liegt.
+
+Der [Echtzeit-Scan](#real-time-scan) macht diese Prüfung nicht; das übernimmt der nächste Scan der Site.
+
+### Nicht mehr vorhandene Dateien {#files-that-are-gone}
 
 Eine auffällige Datei, die bei einem späteren Scan fehlt, wird als nicht mehr da geführt; **Nicht mehr vorhandene Dateien zeigen** zeigt auch diese.
 

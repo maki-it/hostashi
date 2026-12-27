@@ -66,6 +66,16 @@ Each flagged file shows its path, the name of the signature that matched, its si
 | **Restore** | Puts a quarantined file back where it was, owned by the site's user. It fails if another file is at that path now. |
 | **Report again** | Undoes **False positive**. |
 
+### PHP in the WordPress upload folder
+
+After ClamAV has read a site, Hostashi looks at the PHP files below `wp-content/uploads`. WordPress keeps images and documents there, so a script in it is often what an attacker left behind. A file with code is flagged as **PHP code in the WordPress upload folder**, even when ClamAV does not know it. Empty placeholders such as `<?php // Silence is golden.` are not flagged.
+
+A few plugins do keep PHP files with code there. If you know the file, mark it as **False positive**. The rules of the [WordPress profile](Application-profiles.md) stop nginx from running PHP in that folder, whatever is in it.
+
+The [real-time scan](#real-time-scan) does not do this check; the next scan of the site does.
+
+### Files that are gone
+
 A flagged file that is not there in a later scan is listed as gone; **Show files that are gone** shows those too.
 
 When a scan flags files it had not reported before, admins get an email (see [Email notifications](Email-notifications.md)).
