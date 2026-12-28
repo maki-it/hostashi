@@ -205,6 +205,36 @@
 }
 .md-typeset .hs-for strong { color: var(--md-default-fg-color); font-weight: 600; }
 
+/* Cards by task on the docs start page: a list, each card one big link. */
+.md-typeset .hs-tasks > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
+  gap: 0.6rem;
+  margin: 0.8rem 0 1.6rem;
+  padding: 0;
+  list-style: none;
+}
+.md-typeset .hs-tasks > ul > li {
+  position: relative;
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 10px;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.md-typeset .hs-tasks > ul > li:is(:hover, :focus-within) {
+  border-color: var(--md-accent-fg-color);
+  background: var(--md-accent-fg-color--transparent);
+}
+.md-typeset .hs-tasks li > p { margin: 0; }
+.md-typeset .hs-tasks li > p:first-child > a { position: static; font-weight: 600; text-decoration: none; }
+/* No hover preview mark: the whole card is the link. */
+.md-typeset .hs-tasks a[data-preview]::after { display: none; }
+/* The title link covers the card; links in the text stay above it. */
+.md-typeset .hs-tasks li > p:first-child > a::before { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.md-typeset .hs-tasks li > p + p { margin-top: 0.2rem; font-size: 0.7rem; line-height: 1.5; color: var(--md-default-fg-color--light); }
+.md-typeset .hs-tasks li > p + p a { position: relative; }
+
 /* Screenshots: a frame so they stand off the page. */
 .md-content .md-typeset p > img,
 .md-content .md-typeset figure > img {

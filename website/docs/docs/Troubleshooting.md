@@ -58,7 +58,7 @@ With [PHP on demand](PHP-on-demand.md), the first request after a quiet period t
 The site's PHP code stopped with an error. Visitors see no details, because PHP does not show errors in pages by default.
 
 1. Read the PHP error log on the site's **Operations › Logs** tab. The last lines name the file and the error.
-2. If it started after an update or a change, take that back: switch off the plugin or theme the log names, [roll back the deploy](Git-deploy.md) or [restore a backup](Backups.md#restore-a-backup).
+2. If it started after an update or a change, take that back: switch off the plugin or theme the log names, [roll back the deploy](Git-deploy.md) or [restore a backup](Restore-a-backup.md).
 3. If the log says `Allowed memory size … exhausted`, a request needed more than PHP's memory limit. Raise it in the [PHP settings](PHP-settings.md).
 
 ### A site is slow

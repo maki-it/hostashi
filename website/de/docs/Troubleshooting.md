@@ -3,7 +3,7 @@ tags:
   - Fehlersuche
   - Monitoring
   - Server-Admin
-source_hash: 109f77f7a4ad
+source_hash: ae49ec061e22
 ---
 
 # Fehlersuche
@@ -59,7 +59,7 @@ Mit [PHP bei Bedarf](PHP-on-demand.md) dauert die erste Anfrage nach einer ruhig
 Der PHP-Code der Site ist mit einem Fehler abgebrochen. Besucher sehen keine Details, weil PHP Fehler standardmäßig nicht in Seiten anzeigt.
 
 1. Lies das PHP-Fehlerlog im Tab **Betrieb › Logs** der Site. Die letzten Zeilen nennen die Datei und den Fehler.
-2. Fing es nach einem Update oder einer Änderung an, mach sie rückgängig: Schalte das Plugin oder Theme aus, das im Log steht, [roll den Deploy zurück](Git-deploy.md) oder [stell ein Backup wieder her](Backups.md#restore-a-backup).
+2. Fing es nach einem Update oder einer Änderung an, mach sie rückgängig: Schalte das Plugin oder Theme aus, das im Log steht, [roll den Deploy zurück](Git-deploy.md) oder [stell ein Backup wieder her](Restore-a-backup.md).
 3. Steht im Log `Allowed memory size … exhausted`, hat eine Anfrage mehr gebraucht als das Speicherlimit von PHP. Erhöh es in den [PHP-Einstellungen](PHP-settings.md).
 
 ### Eine Site ist langsam {#a-site-is-slow}

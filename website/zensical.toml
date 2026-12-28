@@ -91,6 +91,7 @@ nav = [
     ] },
     { "Data" = [
       { "Backups" = "docs/Backups.md" },
+      { "Restore a backup" = "docs/Restore-a-backup.md" },
       { "Moving from CloudPanel" = "docs/CloudPanel-import.md" },
       { "Moving to a new server" = "docs/Moving-to-a-new-server.md" },
     ] },
@@ -107,6 +108,12 @@ nav = [
       { "Checkmk" = "docs/Checkmk.md" },
     ] },
   ] },
+  { "Troubleshooting" = [
+    { "Problems and recovery" = [
+      { "Troubleshooting" = "docs/Troubleshooting.md" },
+      { "Recovery" = "docs/Recovery.md" },
+    ] },
+  ] },
   { "API" = [
     { "Overview" = [
       { "Overview" = "docs/api/index.md" },
@@ -121,6 +128,13 @@ nav = [
     ] },
     { "Sites" = [
       { "Sites" = "docs/api/sites.md" },
+      { "Domains and HTTPS" = "docs/api/sites-domains.md" },
+      { "PHP and apps" = "docs/api/sites-runtime.md" },
+      { "WordPress and TYPO3" = "docs/api/sites-wordpress.md" },
+      { "Caches" = "docs/api/sites-cache.md" },
+      { "Site security" = "docs/api/sites-security.md" },
+      { "Logs and usage" = "docs/api/sites-usage.md" },
+      { "Staging and moves" = "docs/api/sites-copy.md" },
       { "Files" = "docs/api/files.md" },
       { "Git deploy" = "docs/api/git.md" },
       { "Cron jobs" = "docs/api/cron.md" },
@@ -154,10 +168,6 @@ nav = [
     { "Command line and files" = [
       { "Command line" = "docs/Command-line.md" },
       { "Ports and files" = "docs/Ports-and-files.md" },
-    ] },
-    { "Troubleshooting" = [
-      { "Troubleshooting" = "docs/Troubleshooting.md" },
-      { "Recovery" = "docs/Recovery.md" },
     ] },
     { "Maintainers" = [
       { "Releases" = "docs/Releases.md" },

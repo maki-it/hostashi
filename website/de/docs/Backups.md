@@ -2,7 +2,7 @@
 tags:
   - Backups
   - Datenbanken
-source_hash: bbb5de1fecc2
+source_hash: da18c4196f0c
 ---
 
 # Backups
@@ -10,19 +10,11 @@ source_hash: bbb5de1fecc2
 **Für:** Panel-Admins.
 { .hs-for }
 
-Hostashi sichert die Dateien jeder Site und jede Datenbank einmal am Tag mit restic, verschlüsselt, auf einen SFTP-Server oder in S3-kompatiblen Objektspeicher. Eine Wiederherstellung landet in einem neuen Ordner neben der Live-Site, außer du wählst, die Live-Site zu ersetzen; Hostashi sichert dann zuerst den aktuellen Stand.
-
-Jeder SSH-Server, der SFTP anbietet und Schlüssel-Login annimmt, funktioniert: eine Hetzner Storage Box, ein NAS oder ein anderer Linux-Server. Das Konto braucht nur Schreibzugriff auf das Backup-Verzeichnis, keine Shell. Für Objektspeicher siehe [S3-Objektspeicher](#s3-object-storage).
-
-Ein Server hat immer ein Ziel, entweder SFTP oder S3.
-
-Die PHP-Sitzungen (der Ordner `.sessions` im Home-Verzeichnis einer Site) werden nicht gesichert: Sie gelten nur Minuten, enthalten die Logins von Besuchern, und eine Wiederherstellung könnte alte Logins wieder gültig machen.
-
-Bei einer Site mit [Git-Deploy](Git-deploy.md) sichert das Backup das Live-Release, das Release `0-initial`, die geteilten Dateien und die Datenbanken. Ältere Releases und der Git-Cache bleiben draußen: Ein Deploy bringt sie zurück. Siehe [Backups](Git-deploy.md#backups) auf der Seite zu Git-Deploy.
-
-Ein Lauf sichert eine Site nach der anderen. Ab 51 Sites sichert er zwei gleichzeitig, ab 200 Sites vier, damit ein Lauf auf einem Server mit vielen kleinen Sites kurz bleibt. Dafür musst du nichts einstellen.
+Hostashi sichert die Dateien jeder Site und jede Datenbank einmal am Tag mit restic, verschlüsselt, auf einen SFTP-Server oder in S3-kompatiblen Objektspeicher. Wie du Daten zurückholst, steht unter [Backup wiederherstellen](Restore-a-backup.md).
 
 ## Ziel einrichten {#set-up-the-target}
+
+Jeder SSH-Server, der SFTP anbietet und Schlüssel-Login annimmt, funktioniert: eine Hetzner Storage Box, ein NAS oder ein anderer Linux-Server. Das Konto braucht nur Schreibzugriff auf das Backup-Verzeichnis, keine Shell. Für Objektspeicher siehe [S3-Objektspeicher](#s3-object-storage). Ein Server hat immer ein Ziel, entweder SFTP oder S3.
 
 1. Leg auf dem SFTP-Server ein Konto für die Backups an. Schalte bei einer Hetzner Storage Box in ihren Einstellungen den SSH-Zugang ein (ein Unterkonto, das auf ein Verzeichnis beschränkt ist, eignet sich gut).
 2. Öffne **Server → Backups**; bis zur ersten Einrichtung zeigt die Seite nur den Status und die Einrichtung. Sind Backups eingerichtet, hat sie zwei Tabs: **Status und Backups** und **Konfiguration** mit Ziel, Zeitplan und Host-Key. Lass unter **Ziel und Zeitplan** **SFTP-Server** gewählt und gib Benutzer, Host (DNS-Name oder IP-Adresse), Port und ein Verzeichnis ein. Der Port ist meist 22; eine Storage Box nutzt 23. Das Verzeichnis ist relativ zum Login-Verzeichnis oder absolut, wenn es mit `/` beginnt. Es wird beim ersten Lauf angelegt.
@@ -34,6 +26,30 @@ Ein Lauf sichert eine Site nach der anderen. Ab 51 Sites sichert er zwei gleichz
    ![Stündliche Backups, die 48 stündliche und 3 jährliche Snapshots behalten](images/backups-hourly.png)
 
 **Jetzt sichern** startet sofort ein Backup; es läuft im Hintergrund.
+
+**Verbindung testen** prüft das Ziel ohne Backup: Es öffnet das Repository mit dem Passwort des Servers und sagt, ob es bereit ist, noch leer (das erste Backup legt es an) oder was fehlgeschlagen ist, zum Beispiel ein abgelehnter Login oder ein Host, der nicht antwortet. Bei SFTP funktioniert es, sobald der Host-Key bestätigt ist.
+
+## Schlüssel außerhalb des Servers aufbewahren {#keep-the-keys-outside-the-server}
+
+Die Backups sind mit einem Repository-Passwort verschlüsselt. Eine Wiederherstellung auf einem neuen Server braucht außerdem den Panel-Schlüssel. Gib beide einmal aus und bewahre sie in einem Passwortmanager auf:
+
+```sh
+sudo hostashi backup key show
+```
+
+Ohne sie sind die Backups nutzlos, wenn der Server verloren geht. Sie werden nie im Panel oder in der API gezeigt.
+
+![Die Seite „Backups“ mit Status und Backups](images/backups.png)
+
+## Was gesichert wird {#what-is-saved}
+
+Jedes Backup enthält die Dateien einer Site und ihre Datenbanken.
+
+Bei einer Site mit [Git-Deploy](Git-deploy.md) sichert das Backup das Live-Release, das Release `0-initial`, die geteilten Dateien und die Datenbanken. Ältere Releases und der Git-Cache bleiben draußen: Ein Deploy bringt sie zurück. Siehe [Backups](Git-deploy.md#backups) auf der Seite zu Git-Deploy.
+
+Die PHP-Sitzungen (der Ordner `.sessions` im Home-Verzeichnis einer Site) werden nicht gesichert: Sie gelten nur Minuten, enthalten die Logins von Besuchern, und eine Wiederherstellung könnte alte Logins wieder gültig machen.
+
+Ein Lauf sichert eine Site nach der anderen. Ab 51 Sites sichert er zwei gleichzeitig, ab 200 Sites vier, damit ein Lauf auf einem Server mit vielen kleinen Sites kurz bleibt. Dafür musst du nichts einstellen.
 
 ## Eine Site jetzt sichern {#back-up-one-site-now}
 
@@ -49,7 +65,9 @@ Auf der Seite der Site macht **Aktionen → Backup erstellen** dasselbe, ohne di
 
 Auf der Kommandozeile: `hostashi backup site-run ID` ist das, was die systemd-Unit `hostashi-backup-site@ID.service` ausführt; starte ein Site-Backup über das Panel oder die API (`POST /api/v1/sites/{name}/backups/run`).
 
-**Verbindung testen** prüft das Ziel ohne Backup: Es öffnet das Repository mit dem Passwort des Servers und sagt, ob es bereit ist, noch leer (das erste Backup legt es an) oder was fehlgeschlagen ist, zum Beispiel ein abgelehnter Login oder ein Host, der nicht antwortet. Bei SFTP funktioniert es, sobald der Host-Key bestätigt ist.
+## Backup wiederherstellen {#restore-a-backup}
+
+Siehe [Backup wiederherstellen](Restore-a-backup.md): als Kopie neben der Live-Site oder an ihrer Stelle, mit einem Weg zurück. Dort stehen auch die Backups gelöschter Sites.
 
 ## S3-Objektspeicher {#s3-object-storage}
 
@@ -103,65 +121,9 @@ Wählst du eine andere Art, einen anderen Host, Bucket oder ein anderes Verzeich
 
 ![Umzug von einem SFTP-Server zu S3, mit dem einzutippenden Bucket](images/backups-s3-move.png)
 
-## Schlüssel außerhalb des Servers aufbewahren {#keep-the-keys-outside-the-server}
-
-Die Backups sind mit einem Repository-Passwort verschlüsselt. Eine Wiederherstellung auf einem neuen Server braucht außerdem den Panel-Schlüssel. Gib beide einmal aus und bewahre sie in einem Passwortmanager auf:
-
-```sh
-sudo hostashi backup key show
-```
-
-Ohne sie sind die Backups nutzlos, wenn der Server verloren geht. Sie werden nie im Panel oder in der API gezeigt.
-
-![Die Seite „Backups“ mit Status und Backups](images/backups.png)
-
 ## Datenprüfung {#data-check}
 
 Einmal im Monat liest Hostashi einen Teil der gespeicherten Daten zurück und prüft ihn, jeden Monat einen anderen Teil. **Teile der Datenprüfung** im Tab **Konfiguration** legt fest, wie viel: Jeden Monat wird 1 von so vielen Teilen gelesen; `0` schaltet sie aus. **Status** zeigt das letzte Backup und die letzte Datenprüfung.
-
-## Backup wiederherstellen {#restore-a-backup}
-
-Um eine Sicherung wiederherzustellen, wähle unter **Backups** die Site. Jede Zeile ist ein Backup: die Dateien der Site und ihre Datenbanken aus demselben Lauf. **Größe** zeigt, wie groß sie beim Backup waren; Backups teilen sich unveränderte Daten, zusammen belegen sie im Repository also weit weniger Platz.
-
-Auf der Seite der Site öffnet **Aktionen → Backup wiederherstellen…** dieselbe Liste für diese Site. Der Eintrag erscheint, sobald die Site ein Backup hat.
-
-![Backup wiederherstellen im Aktionsmenü einer Site](images/site-restore-menu.png)
-
-Wähle in einer Zeile **Wiederherstellen**. Hak unter **Was wiederherstellen** die Teile an, die du brauchst: die Dateien, jede Datenbank oder alles; jeder Teil zeigt seine Größe. Wähle dann **Als Kopie** oder **Live-Site ersetzen**.
-
-### Als Kopie {#as-a-copy}
-
-1. Hostashi schreibt die Dateien in einen neuen Ordner `restore-<Zeit>` im Home-Verzeichnis der Site und die Datenbank-Dumps (`<datenbank>.sql`, bei PostgreSQL `.dump`) daneben in `restore-<Zeit>-db`. Ohne die Dateien kommen die Dumps in `restore-<Zeit>`. In der Live-Site ändert sich nichts.
-2. Für jeden Dump bietet das Panel **In eine neue Datenbank importieren** an: Der Dump kommt in eine neue Datenbank, und die alte bleibt, wie sie ist. Prüf die neue Datenbank und richte dann die Konfiguration der Site auf sie aus. Du kannst einen Dump auch selbst in eine bestehende Datenbank importieren, siehe [Datenbanken](Databases.md).
-3. Kopier die Dateien, die du brauchst, an ihren Platz, mit [SFTP](SSH-and-SFTP.md) oder dem [Dateimanager](File-manager.md), und lösch die Ordner danach. Sie zählen zum Speicherlimit der Site.
-
-## Live-Site ersetzen {#replace-the-live-site}
-
-Um komplett zu einem Backup zurückzukehren, wähle **Wiederherstellen**, hak die Teile an, wähle **Live-Site ersetzen** und tipp den Namen der Site ein. Der Dialog listet auf, was ersetzt wird.
-
-![Dateien und Datenbank eines Backups über die Live-Site wiederherstellen](images/backups-restore-in-place-user.png)
-
-1. Hostashi sichert zuerst den aktuellen Stand jedes Teils, der ersetzt wird: die Dateien der Site und jede angehakte Datenbank. Diese **Sicherheits-Backups** bilden ein Backup in der Liste. Schlägt eins davon fehl, wird nichts ersetzt.
-2. Bei Dateien enthält das Home-Verzeichnis der Site danach genau die Dateien des Backups. Seitdem angelegte Dateien sind weg. `.ssh` und die PHP-Sitzungen bleiben, wie sie sind, und bei [Git-Deploy](Git-deploy.md) bleiben auch der Git-Cache und die Deploy-Ergebnisse. Schlägt ein Verschieben fehl, kommen die alten Dateien zurück.
-3. Bei jeder Datenbank wird die Datenbank geleert und der Dump hineingeladen. Änderungen seit dem Backup sind weg.
-
-Während es läuft, zeigt das Panel jeden Schritt und ob er fertig ist.
-
-![Die Schritte einer Wiederherstellung: aktuellen Stand sichern, Dump entpacken, Dateien ersetzen, Datenbank laden](images/backups-restore-steps-user.png)
-
-Eine Datenbank auf einem [externen Server](Databases.md#external-database-servers) lässt sich nur als Kopie wiederherstellen; bei **Live-Site ersetzen** ist sie nicht anhakbar. Die Dateien einer ersetzten Site brauchen eventuell **Dateirechte zurücksetzen** im Tab **Dateien** der Site, zum Beispiel nach der Wiederherstellung eines alten Backups.
-
-### Wiederherstellung rückgängig machen {#undo-a-restore}
-
-Ist es fertig, stellt **Wiederherstellung rückgängig machen** die Sicherheits-Backups auf demselben Weg wieder her, nachdem du den Namen der Site noch einmal eingetippt hast. Damit ist jeder Teil wieder so wie kurz davor.
-
-![Die Live-Site ist ersetzt; Wiederherstellung rückgängig machen und das Sicherheits-Backup in der Liste](images/backups-restore-in-place-done-user.png)
-
-Schlägt ein Teil fehl, nachdem andere schon ersetzt sind, bleiben die anderen ersetzt. Die Meldung nennt den fehlgeschlagenen Teil und bietet ebenfalls **Wiederherstellung rückgängig machen** an.
-
-Benutzer, Agenturen und Manager können ihre eigenen Sites ebenfalls ersetzen. Jede Wiederherstellung, mit den wiederhergestellten Teilen, und jede ersetzte Datenbank steht im [Audit-Log](Audit-log.md).
-
-Auf der Kommandozeile stellt `hostashi backup restore SITE SNAPSHOT` einen Teil als Kopie wieder her. Mehrere Teile zusammen gehen über das Panel oder die API: `include` bei `POST /api/v1/sites/{name}/backups/{snapshot}/restore` nennt die anderen Snapshots desselben Backups.
 
 ## Backups einer Site deaktivieren {#disable-backups-of-a-site}
 
@@ -177,25 +139,3 @@ Ab dem nächsten Lauf sichert Hostashi weder die Dateien noch die Datenbanken de
 ![Eine Site mit deaktivierten Backups auf der Seite „Backups“](images/backups-excluded.png)
 
 Wird eine ausgeschlossene Site gelöscht, fällt der Ausschluss weg, eine neue Site mit demselben Namen wird also gesichert. Auf der Kommandozeile: `hostashi backup exclude SITE` und `hostashi backup include SITE`.
-
-## Backups gelöschter Sites {#backups-of-deleted-sites}
-
-Das Löschen einer Site löscht ihre Snapshots nicht, außer ein Admin hakt beim Löschen **Backups der Site auch löschen** an ([Site löschen](Sites.md#delete-a-site)). Admins finden sie unter **Backups** in der Site-Liste, in der Gruppe **Gelöschte Sites**.
-
-![Backups einer gelöschten Site mit der Wahl der Site, in die wiederhergestellt wird](images/backups-deleted.png)
-
-1. Wähle die gelöschte Site.
-2. Wähle unter **Wiederherstellen in** eine bestehende Site, zum Beispiel eine neue Site, die du dafür angelegt hast.
-3. Stell ein Backup wieder her, mit den Teilen, die du anhakst. Dateien kommen in einen neuen Ordner `restore-<Zeit>` im Home-Verzeichnis dieser Site und die Dumps daneben; jeder Dump lässt sich dann wie oben in eine neue Datenbank dieser Site importieren. Backups einer gelöschten Site werden nur als Kopie wiederhergestellt.
-
-Legst du eine neue Site mit dem Namen einer gelöschten an, zeigt die neue Site nur die Snapshots seit ihrem Anlegen. Die älteren stehen als **(frühere Site)** unter **Gelöschte Sites** und lassen sich in die gleichnamige Site wiederherstellen.
-
-### Backups einer gelöschten Site löschen {#delete-the-backups-of-a-deleted-site}
-
-Die Snapshots einer gelöschten Site bleiben, bis du sie löschst. Tipp unter den Backups einer gelöschten Site ihren Namen ein und wähle **Backups von … löschen**. Der nächste Backup-Lauf entfernt sie; **Jetzt sichern** entfernt sie sofort. Bis zu diesem Lauf nimmt **Backups behalten** das zurück. Der Platz wird bei der nächsten wöchentlichen Aufräumung des Repositorys frei. Bei einer früheren Site werden nur die Snapshots von vor dem Anlegen der aktuellen Site gelöscht.
-
-![Die Backups einer gelöschten Site löschen, mit dem einzutippenden Namen](images/backups-deleted-remove.png)
-
-Um sie automatisch zu entfernen, setz **Gelöschte Sites (Tage)** unter **Snapshots behalten**. Ein Backup-Lauf entfernt dann die Snapshots einer gelöschten Site, sobald ihr neuester Snapshot älter als so viele Tage ist. 0, der Standard, behält sie, bis du sie löschst. Frühere Sites eines wiederverwendeten Namens werden nie automatisch entfernt. Der Status zeigt, was der letzte Lauf entfernt hat.
-
-Auf der Kommandozeile: `hostashi backup deleted` listet gelöschte Sites mit Snapshots, `hostashi backup deleted SITE` deren Snapshots, und `hostashi backup restore-deleted SITE SNAPSHOT TARGET` stellt einen in die Site `TARGET` wieder her. `hostashi backup delete-deleted SITE` markiert die Backups einer gelöschten Site zum Entfernen beim nächsten Lauf, und `hostashi backup keep-deleted SITE` nimmt das zurück.

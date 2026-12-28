@@ -1,7 +1,7 @@
 ---
 tags:
   - Sites
-source_hash: b8a07889c929
+source_hash: a6909260b953
 ---
 
 # Sites
@@ -102,7 +102,7 @@ Unter **Wartungsseiten** kannst du eine eigene Seite hochladen: eine `.html`-Dat
 
 ## Site löschen {#delete-a-site}
 
-Unter **Übersicht → Site löschen**. Das löscht die Site **mit ihren Dateien und Datenbanken** und lässt sich nicht rückgängig machen. Backups bleiben, bis du sie löschst oder sie ablaufen, siehe [Backups gelöschter Sites](Backups.md#backups-of-deleted-sites).
+Unter **Übersicht → Site löschen**. Das löscht die Site **mit ihren Dateien und Datenbanken** und lässt sich nicht rückgängig machen. Backups bleiben, bis du sie löschst oder sie ablaufen, siehe [Backups gelöschter Sites](Restore-a-backup.md#backups-of-deleted-sites).
 
 Admins können die Backups im selben Schritt löschen: Hak **Backups der Site auch löschen** an. Das ist standardmäßig aus und erscheint nur, wenn die Site Snapshots hat. Der nächste Backup-Lauf entfernt jeden Snapshot der Site; bis dahin nimmt **Backups behalten** auf der Seite Backups das zurück. Einmal entfernt, lassen sich die Snapshots nicht wiederherstellen.
 
