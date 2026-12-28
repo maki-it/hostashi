@@ -24,7 +24,7 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 
 ## Recommendation
 
-**Option A.** Option C can build on it with its own ADR.
+**Option A** (scope chosen by Kim, 2026-12-28). Option C can build on it with its own ADR.
 
 1. **Settings.** Name (1 to 40 characters, no control or format characters, no `<>"`), a square logo, one accent colour, and up to three links: support (`https:` or `mailto:`), imprint and privacy (`https:`). Every field is optional; an empty field means the Hostashi default.
 2. **Who.** Only admins, with a new action `branding:write`. Changes go to the audit log, for the logo only its hash.
@@ -51,5 +51,4 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 
 ## Open questions for Kim
 
-1. Scope: option A, B or C?
-2. License link: as in item 10?
+1. License link: as in item 10?
