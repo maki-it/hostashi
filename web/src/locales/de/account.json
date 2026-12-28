@@ -21,7 +21,7 @@
   "saved": "Gespeichert. So sieht das Panel in jedem Browser aus, mit dem du dich anmeldest.",
   "email": {
     "title": "E-Mail",
-    "intro": "Für Einladungen, Sicherheitshinweise zu deinem Konto und die Benachrichtigungen, die du auswählst. Hostashi nutzt sie erst, wenn du den Link öffnest, den es dorthin schickt.",
+    "intro": "Für Einladungen, Sicherheitshinweise zu deinem Konto und die Benachrichtigungen, die du auswählst. {{brand}} nutzt sie erst, wenn du den Link öffnest, den es dorthin schickt.",
     "yours": "Deine Adresse: <b>{{email}}</b>",
     "pending": "Wartet auf Bestätigung: {{email}}",
     "openLink": "Öffne den Link in der E-Mail, die wir dorthin geschickt haben.",

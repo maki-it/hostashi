@@ -65,7 +65,7 @@
   "view": {
     "details": "Details",
     "sha256": "SHA-256",
-    "builtinNotice": "Mitgelieferte Seiten kommen mit Hostashi und lassen sich nicht ändern.",
+    "builtinNotice": "Mitgelieferte Seiten kommen mit {{brand}} und lassen sich nicht ändern.",
     "replace": "Dateien ersetzen",
     "newFile": "Neue Datei für {{name}}",
     "newFileHint": "Eine .html- oder .zip-Datei. Sie ersetzt alle Dateien der Seite.",

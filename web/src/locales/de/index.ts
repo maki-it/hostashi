@@ -7,6 +7,7 @@ import account from "./account.json";
 import audit from "./audit.json";
 import auth from "./auth.json";
 import backups from "./backups.json";
+import branding from "./branding.json";
 import certificate from "./certificate.json";
 import common from "./common.json";
 import cron from "./cron.json";
@@ -43,6 +44,6 @@ import ui from "./ui.json";
 import usage from "./usage.json";
 import users from "./users.json";
 
-const de: Catalog = { account, audit, auth, backups, certificate, common, cron, databases, dnsAccounts, errors, files, git, hardening, instance, limits, logs, mail, malware, metrics, migrate, overview, pages, parked, permissions, profiles, realIp, server, shell, siteAccess, siteApp, siteDomains, siteHeaders, siteMail, sites, ssh, tokens, ui, usage, users };
+const de: Catalog = { account, audit, auth, backups, branding, certificate, common, cron, databases, dnsAccounts, errors, files, git, hardening, instance, limits, logs, mail, malware, metrics, migrate, overview, pages, parked, permissions, profiles, realIp, server, shell, siteAccess, siteApp, siteDomains, siteHeaders, siteMail, sites, ssh, tokens, ui, usage, users };
 
 export default de;

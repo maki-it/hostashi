@@ -68,6 +68,7 @@ var InstanceTables = map[string]InstanceTable{
 
 	// Server-wide settings.
 	"settings":          {Move: true, Why: "panel settings; keys that name this server are filtered on import"},
+	"branding":          {Move: true, Why: "name, logo, color and links of the panel (ADR-0104)"},
 	"limit_presets":     {Move: true, Why: "limit presets"},
 	"profiles":          {Move: true, Why: "own app profiles"},
 	"parked_domains":    {Move: true, Why: "parked domains with owners"},

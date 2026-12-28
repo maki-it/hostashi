@@ -3,6 +3,7 @@
 import { PencilSimple, Power } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { BrandingSettingsCards } from "./BrandingSettings";
 import { PanelCertificate } from "./Certificate";
 import { SiteDiskWarningsCard } from "./DiskWarnings";
 import { HostashiUsage } from "./HostashiUsage";
@@ -35,11 +36,11 @@ import { Badge, Button, Card, CopyButton, Field, Notice, PageHead, Switch, tabPa
 
 type RebootState = { phase: "idle" } | { phase: "going-down" | "starting" } | { phase: "back" } | { phase: "lost" };
 
-export type SystemTab = "server" | "panel" | "logs";
+export type SystemTab = "server" | "panel" | "logs" | "branding";
 
 function systemTab(query?: URLSearchParams): SystemTab {
   const tab = query?.get("tab");
-  return tab === "panel" || tab === "logs" ? tab : "server";
+  return tab === "panel" || tab === "logs" || tab === "branding" ? tab : "server";
 }
 
 type SystemProps = {
@@ -56,7 +57,7 @@ type SystemProps = {
  * warns about the certificate.
  *
  * The cards sit on three tabs: the server itself, the panel's own address
- * and metrics, and the server-wide logs and virus scan settings. The tab is
+ * the server-wide logs and virus scan settings, and the brand (ADR-0104). The tab is
  * part of the address (?tab=panel, ?tab=logs), so other pages and e-mails
  * can link to a card.
  */
@@ -74,6 +75,7 @@ export function System({ query, onQuery = () => {}, wait = waitForPanel }: Syste
     { id: "server", label: t("server.system.tabs.server") },
     { id: "panel", label: t("server.system.tabs.panel") },
     { id: "logs", label: t("server.system.tabs.logs") },
+    { id: "branding", label: t("server.system.tabs.branding") },
   ] as const;
   const [info, setInfo] = useState<SystemInfo | null>(null);
   const [zones, setZones] = useState<string[]>([]);
@@ -156,6 +158,7 @@ export function System({ query, onQuery = () => {}, wait = waitForPanel }: Syste
             <MetricsCard />
           </>
         )}
+        {tab === "branding" && <BrandingSettingsCards />}
         {tab === "logs" && (
           <>
             <LogRetentionCard />

@@ -69,6 +69,11 @@
   /* QR codes stay dark on white in both schemes: scanners need it. */
   --qr-dark: #000;
   --qr-light: #fff;
+  /* The surfaces of both schemes, for previews of an own logo and colour. */
+  --ground-light: #ffffff;
+  --ground-light-fg: #0d1f1a;
+  --ground-dark: #1a2c22;
+  --ground-dark-fg: #fdfcfa;
   --ok: #0e6f8c;
   --ok-bg: #e3f1f6;
   --selection: #b6d8ee;

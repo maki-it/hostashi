@@ -1,0 +1,59 @@
+{
+  "intro": "Dein eigenes Branding für alle, die dieses Panel nutzen: Name, Logo, Farbe und Links. Leere Felder behalten das Aussehen von Hostashi.",
+  "loading": "Branding wird geladen …",
+  "saved": "Branding gespeichert. Andere offene Tabs zeigen es nach dem Neuladen.",
+  "save": "Branding speichern",
+  "name": "Name",
+  "nameHint": "Steht im Panel, beim Login und im Browser-Titel. Höchstens 40 Zeichen.",
+  "color": "Akzentfarbe",
+  "colorHint": "Für Hauptbuttons, Links und Markierungen. Warnungen und Fehler behalten ihre Farben.",
+  "pick": "Farbe auswählen",
+  "colorReset": "Zurücksetzen",
+  "support": "Support",
+  "supportHint": "Eine https://-Adresse oder mailto: mit einer E-Mail-Adresse. Alle Links stehen beim Login und in der Seitenleiste.",
+  "imprint": "Impressum",
+  "privacy": "Datenschutz",
+  "linkHint": "Eine https://-Adresse.",
+  "look": {
+    "title": "Name, Farbe und Links"
+  },
+  "logo": {
+    "title": "Logo",
+    "hint": "PNG bis 1024 × 1024 Pixel oder SVG, höchstens 512 KiB. Ein quadratisches Logo passt am besten; es ist auch das Browser-Icon.",
+    "none": "Kein eigenes Logo.",
+    "file": "Logo-Datei",
+    "upload": "Logo hochladen",
+    "replace": "Logo ersetzen",
+    "remove": "Logo entfernen",
+    "saved": "Logo gespeichert.",
+    "removed": "Logo entfernt.",
+    "onLight": "Logo auf hellem Hintergrund",
+    "onDark": "Logo auf dunklem Hintergrund"
+  },
+  "preview": {
+    "title": "Vorschau der Farbe",
+    "button": "Hauptbutton",
+    "link": "Link",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "and": " und ",
+    "shifted": "Damit alles lesbar bleibt, wird <code>{{color}}</code> in diesen Farbschemas angepasst: {{schemes}}."
+  },
+  "problem": {
+    "name": "Anführungszeichen und spitze Klammern sind nicht erlaubt.",
+    "color": "Schreib die Farbe als #rrggbb, zum Beispiel #1f6b55.",
+    "support": "Gib eine https://-Adresse ein oder mailto: mit einer E-Mail-Adresse.",
+    "https": "Gib eine https://-Adresse ein."
+  },
+  "errors": {
+    "too_large": "Das Logo ist größer als 512 KiB.",
+    "logo_rejected": "Dieses Logo geht nicht. Es muss ein gültiges PNG bis 1024 × 1024 Pixel sein oder ein SVG ohne DOCTYPE.",
+    "invalid_argument": "Einer der Werte ist nicht erlaubt. Prüf Name, Farbe und Links."
+  },
+  "links": {
+    "support": "Support",
+    "imprint": "Impressum",
+    "privacy": "Datenschutz",
+    "licenses": "Open-Source-Lizenzen"
+  }
+}

@@ -1,6 +1,6 @@
 {
   "title": "Databases",
-  "description": "Databases of your sites. Hostashi stores no database password.",
+  "description": "Databases of your sites. {{brand}} stores no database password.",
   "allDatabases": "All databases",
   "servers": "Servers",
   "new": "New database",
@@ -36,7 +36,7 @@
   },
   "secret": {
     "title": "Save this password now",
-    "text": "Hostashi does not store it and cannot show it again. If it is lost, set a new one.",
+    "text": "{{brand}} does not store it and cannot show it again. If it is lost, set a new one.",
     "database": "Database",
     "user": "User",
     "host": "Host",

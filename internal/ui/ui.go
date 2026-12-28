@@ -8,6 +8,7 @@ package ui
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/rand"
 	"embed"
 	"encoding/base64"
@@ -18,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/maki-it/hostashi/internal/branding"
 )
 
 //go:embed all:dist
@@ -68,17 +71,18 @@ type file struct {
 // Handler serves the frontend. Files under assets/ have content hashes in
 // their names and are cached for a year. Every other path that does not look
 // like a file gets index.html, so client-side routes work on reload. The
-// caller keeps /api away from it.
-func Handler() http.Handler {
+// caller keeps /api away from it. brand is the operator's brand (ADR-0104),
+// read for every index.html; nil is Hostashi's own.
+func Handler(brand func(context.Context) branding.Brand) http.Handler {
 	sub, err := fs.Sub(embedded, "dist")
 	if err != nil {
 		panic(err) // the embed pattern guarantees dist exists
 	}
 
-	return newHandler(sub)
+	return newHandler(sub, brand)
 }
 
-func newHandler(root fs.FS) http.Handler {
+func newHandler(root fs.FS, brand func(context.Context) branding.Brand) http.Handler {
 	var (
 		once  sync.Once
 		files map[string]file
@@ -126,6 +130,11 @@ func newHandler(root fs.FS) http.Handler {
 		}
 
 		h.Set("Cache-Control", "no-store")
+
+		if brand != nil {
+			index.data = brandIndex(index.data, brand(r.Context()))
+			index.gz = nil
+		}
 
 		// With a nonce meta tag, every response gets its own nonce; the
 		// page is small, so it is sent uncompressed.

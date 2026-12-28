@@ -6,6 +6,7 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import { ApiError, request } from "./api";
+import { brandName, onBrandChange } from "./branding";
 import de from "./locales/de";
 import en, { type Catalog } from "./locales/en";
 
@@ -89,10 +90,16 @@ void i18n.use(initReactI18next).init({
   // The catalogs are in the bundle: no loading, no waiting.
   initAsync: false,
   // React escapes what it renders; escaping here would show "&amp;".
-  interpolation: { escapeValue: false },
+  // {{brand}} is the own name of the panel (ADR-0104) in every text.
+  interpolation: { escapeValue: false, defaultVariables: { brand: brandName() } },
   returnNull: false,
 });
 document.documentElement.lang = i18n.language;
+onBrandChange(() => {
+  if (i18n.options.interpolation) i18n.options.interpolation.defaultVariables = { brand: brandName() };
+  // The texts on the page are rendered again, as after a language switch.
+  void i18n.changeLanguage(i18n.language);
+});
 
 /** currentLang is the language shown now. */
 export const currentLang = (): Lang => (isLang(i18n.language) ? i18n.language : "en");

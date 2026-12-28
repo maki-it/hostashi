@@ -82,7 +82,7 @@
   },
   "problem": {
     "title": "The last certificate attempt failed: {{summary}}",
-    "retry": "Hostashi tries again within an hour.",
+    "retry": "{{brand}} tries again within an hour.",
     "raw": "Technical message",
     "copy": "Copy the technical message",
     "more_one": "{{count}} more name had a problem too.",

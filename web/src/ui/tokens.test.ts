@@ -93,8 +93,8 @@ describe("component styles", () => {
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(/i);
   });
 
-  // Measured sizes that components set at runtime, not design tokens.
-  const runtime = new Set(["--app-top-h", "--files-bar-h", "--files-compact-h", "--files-sticky-h"]);
+  // Measured sizes and the brand preview that components set at runtime, not design tokens.
+  const runtime = new Set(["--app-top-h", "--files-bar-h", "--files-compact-h", "--files-sticky-h", "--sample", "--on-sample"]);
 
   it.each(sheets)("%s uses only defined tokens", (file) => {
     const css = readFileSync(resolve(dir, file), "utf8");

@@ -29,7 +29,7 @@
     }
   },
   "account": "Dein Konto",
-  "brandHome": "Hostashi, Übersicht",
+  "brandHome": "{{brand}}, Übersicht",
   "openMenu": "Menü öffnen",
   "closeMenu": "Menü schließen",
   "breadcrumb": "Brotkrümelnavigation",

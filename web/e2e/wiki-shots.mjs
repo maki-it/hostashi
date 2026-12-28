@@ -10,11 +10,11 @@
 // picture. CHROMIUM_PATH selects a browser binary. An API call without
 // sample data fails the run, so a page that changed its calls is noticed.
 
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
-import { answer, runningMove, sites as allSites, typo3Status, updatedOverview, uploadsPath } from "./wiki-fixtures.mjs";
+import { answer, runningMove, sampleBrand, sampleLogo, sites as allSites, typo3Status, updatedOverview, uploadsPath } from "./wiki-fixtures.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 // SHOTS_OUT, SHOTS_SCHEME (light, dark), SHOTS_WIDTH and SHOTS_LOCALE
@@ -41,6 +41,23 @@ const pickSites = async (page) => {
     console.log("pick", n);
     await page.getByRole("checkbox", { name: new RegExp(`^(Select ${n}|${n} auswählen)$`) }).check({ timeout: 5000 });
   }
+};
+
+// branded opens the page with an own brand, as the server writes it into
+// index.html (internal/ui/brand.go).
+const branded = async (page) => {
+  const { name, logo, supportUrl, imprintUrl, privacyUrl } = sampleBrand;
+  const colors = (accent, on) => `--accent:${accent};--focus:${accent};--primary:${accent};--on-primary:${on};--active-bar:${accent};--brand:#7a3cc8;--on-brand:#ffffff`;
+  await page.route("**/api/branding/logo*", (route) => route.fulfill({ contentType: "image/svg+xml", body: sampleLogo }));
+  await page.route("**/api/branding/theme.css*", (route) =>
+    route.fulfill({ contentType: "text/css", body: `:root:root[data-theme="default"]{${colors("#7a3cc8", "#ffffff")}}:root:root[data-theme="default"][data-scheme="dark"]{${colors("#a77edb", "#0d1f1a")}}@media (prefers-color-scheme:dark){:root:root[data-theme="default"]:not([data-scheme="light"]){${colors("#a77edb", "#0d1f1a")}}}` }),
+  );
+  await page.route(/:5179\/$/, async (route) => {
+    const meta = JSON.stringify({ name, logo, supportUrl, imprintUrl, privacyUrl }).replaceAll('"', "&quot;");
+    const head = `<meta name="hostashi-brand" content="${meta}" /><link rel="stylesheet" id="hostashi-theme" href="/api/branding/theme.css" />`;
+    const html = await server.transformIndexHtml("/", readFileSync(resolve(root, "index.html"), "utf8"));
+    return route.fulfill({ contentType: "text/html", body: html.replace("</head>", head + "</head>") });
+  });
 };
 
 // selectAll turns on the select mode of a list and selects the rows shown.
@@ -1024,6 +1041,20 @@ const shots = [
         h.scrollIntoView({ block: "start" });
       }),
   },
+  { name: "system-branding", hash: "#/system?tab=branding", height: 1400, before: branded, ready: "text=/Accent colour|Akzentfarbe/" },
+  {
+    name: "login-branding",
+    hash: "#/",
+    before: async (page) => {
+      await branded(page);
+      await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: { code: "unauthenticated", message: "sign in" } }) }));
+    },
+    ready: "text=Northwind Hosting",
+    act: async (page) => {
+      await page.getByLabel(/^(Username|Benutzername)$/).fill("anna");
+      await page.getByLabel(/^(Password|Passwort)$/).fill("correct horse battery");
+    },
+  },
   {
     name: "system-metrics",
     hash: "#/system?tab=panel",
@@ -1363,7 +1394,9 @@ await server.listen();
 
 const browser = await chromium.launch({
   ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
-  args: [`--host-resolver-rules=MAP ${host} 127.0.0.1`],
+  // The page of `branded` is answered here, so for Chromium it does not come
+  // from 127.0.0.1 and may not load the rest from there.
+  args: [`--host-resolver-rules=MAP ${host} 127.0.0.1`, "--disable-features=LocalNetworkAccessChecks"],
 });
 const context = await browser.newContext({ viewport: { width, height: width < 600 ? 844 : 820 }, deviceScaleFactor: 2, colorScheme: scheme, locale, timezoneId: "Europe/Berlin" });
 const missing = new Set();

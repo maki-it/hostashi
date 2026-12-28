@@ -21,7 +21,7 @@
   "saved": "Saved. The panel looks like this in every browser you log in with.",
   "email": {
     "title": "Email",
-    "intro": "For invitations, security notes about your account and the notifications you choose. Hostashi uses it only after you open the link it sends there.",
+    "intro": "For invitations, security notes about your account and the notifications you choose. {{brand}} uses it only after you open the link it sends there.",
     "yours": "Your address: <b>{{email}}</b>",
     "pending": "Waiting for confirmation: {{email}}",
     "openLink": "Open the link in the email we sent there.",

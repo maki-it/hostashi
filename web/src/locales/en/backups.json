@@ -218,7 +218,7 @@
     "hint": "Disabling backups leaves out this site's files and databases from the next run on. Snapshots that exist stay and can still be restored.",
     "start": "Disable backups…",
     "confirmTitle": "Disable backups of {{site}}?",
-    "confirmText": "From the next run on, Hostashi no longer backs up <code>{{site}}</code>: neither its files nor its databases. If the server or the site is lost, only the snapshots from before today can be restored. You can enable backups again at any time.",
+    "confirmText": "From the next run on, {{brand}} no longer backs up <code>{{site}}</code>: neither its files nor its databases. If the server or the site is lost, only the snapshots from before today can be restored. You can enable backups again at any time.",
     "confirm": "Disable backups of {{site}}",
     "isExcluded": "Backups of this site are disabled",
     "isExcludedText": "Since {{since}}, new backups leave out <code>{{site}}</code> with its files and databases. The snapshots below are from before that.",
@@ -270,7 +270,7 @@
     "replace": "Replace the live site",
     "replaceFiles": "Replaces the files in the home of <code>{{site}}</code> with those of the backup. <code>.ssh</code> and the PHP sessions stay. Files created since the backup are gone.",
     "replaceDb": "Replaces the content of the database <code>{{database}}</code> with the backup. Changes since the backup are gone.",
-    "safety": "Before anything is replaced, Hostashi backs up the current state. That safety backup appears in this list, so you can go back to it.",
+    "safety": "Before anything is replaced, {{brand}} backs up the current state. That safety backup appears in this list, so you can go back to it.",
     "copyName": "Copy {{name}}",
     "submitCopy": "Restore as a copy",
     "submitReplace": "Replace now",
@@ -292,7 +292,7 @@
     "partlyDone": "The other parts were replaced. The safety backups from just before hold the earlier state of every part; restore them together to go back.",
     "safetyNoteParts": "The safety backups <code>{{id}}</code> hold the state from before.",
     "undo": "Undo restore",
-    "safetyParts": "Before anything is replaced, Hostashi backs up the current state of each part. These safety backups show in this list, so you can go back."
+    "safetyParts": "Before anything is replaced, {{brand}} backs up the current state of each part. These safety backups show in this list, so you can go back."
   },
   "steps": {
     "label": "Progress of the restore",

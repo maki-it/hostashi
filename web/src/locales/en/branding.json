@@ -1,0 +1,59 @@
+{
+  "intro": "Your own branding for everyone who uses this panel: name, logo, colour and links. Empty fields keep the Hostashi look.",
+  "loading": "Loading the branding…",
+  "saved": "Branding saved. Other open tabs show it after a reload.",
+  "save": "Save branding",
+  "name": "Name",
+  "nameHint": "Shown in the panel, at login and in the browser title. At most 40 characters.",
+  "color": "Accent colour",
+  "colorHint": "For main buttons, links and markers. Warnings and errors keep their colours.",
+  "pick": "Pick a colour",
+  "colorReset": "Reset",
+  "support": "Support",
+  "supportHint": "An https:// address or mailto: with an email address. All links show at login and in the sidebar.",
+  "imprint": "Imprint",
+  "privacy": "Privacy",
+  "linkHint": "An https:// address.",
+  "look": {
+    "title": "Name, colour and links"
+  },
+  "logo": {
+    "title": "Logo",
+    "hint": "PNG up to 1024 × 1024 pixels or SVG, at most 512 KiB. A square logo fits best; it is the browser icon too.",
+    "none": "No own logo.",
+    "file": "Logo file",
+    "upload": "Upload logo",
+    "replace": "Replace logo",
+    "remove": "Remove logo",
+    "saved": "Logo saved.",
+    "removed": "Logo removed.",
+    "onLight": "Logo on a light background",
+    "onDark": "Logo on a dark background"
+  },
+  "preview": {
+    "title": "Preview of the colour",
+    "button": "Main button",
+    "link": "Link",
+    "light": "light",
+    "dark": "dark",
+    "and": " and ",
+    "shifted": "To stay readable, <code>{{color}}</code> is adjusted in these colour schemes: {{schemes}}."
+  },
+  "problem": {
+    "name": "Quotes and angle brackets are not allowed.",
+    "color": "Write the colour as #rrggbb, for example #1f6b55.",
+    "support": "Enter an https:// address or mailto: with an email address.",
+    "https": "Enter an https:// address."
+  },
+  "errors": {
+    "too_large": "The logo is larger than 512 KiB.",
+    "logo_rejected": "This logo cannot be used. It must be a valid PNG up to 1024 × 1024 pixels, or an SVG without a DOCTYPE.",
+    "invalid_argument": "One of the values is not allowed. Check name, colour and links."
+  },
+  "links": {
+    "support": "Support",
+    "imprint": "Imprint",
+    "privacy": "Privacy",
+    "licenses": "Open-source licenses"
+  }
+}

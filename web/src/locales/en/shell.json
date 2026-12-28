@@ -29,7 +29,7 @@
     }
   },
   "account": "Your account",
-  "brandHome": "Hostashi, overview",
+  "brandHome": "{{brand}}, overview",
   "openMenu": "Open menu",
   "closeMenu": "Close menu",
   "breadcrumb": "Breadcrumb",

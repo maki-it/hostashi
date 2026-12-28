@@ -222,7 +222,8 @@
     "tabs": {
       "server": "Server",
       "panel": "Panel",
-      "logs": "Logs & virus scan"
+      "logs": "Logs & virus scan",
+      "branding": "Branding"
     },
     "loading": "Loading the server settings…",
     "hostnameDone": "The hostname is now {{name}}.",

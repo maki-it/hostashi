@@ -59,7 +59,7 @@
   },
   "secret": {
     "title": "Speichere dieses Passwort jetzt",
-    "text": "Hostashi speichert nur einen Hash und kann es nicht noch einmal anzeigen. Geht es verloren, setze ein neues.",
+    "text": "{{brand}} speichert nur einen Hash und kann es nicht noch einmal anzeigen. Geht es verloren, setze ein neues.",
     "site": "Site",
     "copy": "Passwort kopieren",
     "saved": "Ich habe es gespeichert"

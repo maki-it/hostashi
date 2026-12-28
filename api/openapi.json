@@ -1402,6 +1402,58 @@
         },
         "type": "object"
       },
+      "Branding": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "colors": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Colors"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "imprintUrl": {
+            "type": "string"
+          },
+          "logo": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "privacyUrl": {
+            "type": "string"
+          },
+          "supportUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "color",
+          "imprintUrl",
+          "logo",
+          "name",
+          "privacyUrl",
+          "supportUrl"
+        ],
+        "type": "object"
+      },
+      "BrandingLogoRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "format": "binary",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Ceremony": {
         "additionalProperties": false,
         "properties": {
@@ -2206,6 +2258,30 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "Colors": {
+        "additionalProperties": false,
+        "properties": {
+          "brand": {
+            "type": "string"
+          },
+          "dark": {
+            "type": "string"
+          },
+          "light": {
+            "type": "string"
+          },
+          "onBrand": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "brand",
+          "dark",
+          "light",
+          "onBrand"
+        ],
         "type": "object"
       },
       "CopyResult": {
@@ -9384,6 +9460,27 @@
           "installed",
           "unit"
         ],
+        "type": "object"
+      },
+      "SettingsInput": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "imprintUrl": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "privacyUrl": {
+            "type": "string"
+          },
+          "supportUrl": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "SetupRequest": {
@@ -22271,6 +22368,174 @@
           }
         ],
         "summary": "Set the addresses API tokens may be used from; empty: anywhere. 127.0.0.1 and ::1 are always allowed",
+        "tags": [
+          "settings"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "settings:write"
+      }
+    },
+    "/api/v1/settings/branding": {
+      "get": {
+        "operationId": "getBranding",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Branding"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The own name, logo, color and links of the panel",
+        "tags": [
+          "settings"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "settings:read"
+      },
+      "put": {
+        "operationId": "setBranding",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Branding"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Set the own name, color and links of the panel",
+        "tags": [
+          "settings"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "settings:write"
+      }
+    },
+    "/api/v1/settings/branding/logo": {
+      "delete": {
+        "operationId": "deleteBrandingLogo",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Branding"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Remove the own logo of the panel",
+        "tags": [
+          "settings"
+        ],
+        "x-hostashi-access": "action",
+        "x-hostashi-action": "settings:write"
+      },
+      "put": {
+        "operationId": "setBrandingLogo",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/BrandingLogoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Branding"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Upload the own logo of the panel, a PNG or SVG file up to 512 KiB",
         "tags": [
           "settings"
         ],

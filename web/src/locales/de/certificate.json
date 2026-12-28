@@ -82,7 +82,7 @@
   },
   "problem": {
     "title": "Der letzte Zertifikatsversuch ist fehlgeschlagen: {{summary}}",
-    "retry": "Hostashi versucht es innerhalb einer Stunde erneut.",
+    "retry": "{{brand}} versucht es innerhalb einer Stunde erneut.",
     "raw": "Technische Meldung",
     "copy": "Technische Meldung kopieren",
     "more_one": "Bei {{count}} weiteren Namen gab es ebenfalls ein Problem.",

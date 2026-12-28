@@ -220,6 +220,7 @@
     "python.remove": "Python version removed",
     "service.action": "Service started, stopped or restarted",
     "settings.api_ip_allowlist": "API address allowlist changed",
+    "settings.branding": "Branding of the panel changed",
     "settings.logs": "Log retention changed",
     "settings.mail": "Mail settings saved",
     "settings.mail.clear": "Mail settings removed",

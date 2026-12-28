@@ -1,0 +1,62 @@
+[
+  {
+    "brand": "#1f6b55",
+    "onBrand": "#ffffff",
+    "light": "#1f6b55",
+    "dark": "#679a8b"
+  },
+  {
+    "brand": "#ff6f61",
+    "onBrand": "#0d1f1a",
+    "light": "#b34e44",
+    "dark": "#ff6f61"
+  },
+  {
+    "brand": "#3355ff",
+    "onBrand": "#ffffff",
+    "light": "#3355ff",
+    "dark": "#6c85ff"
+  },
+  {
+    "brand": "#ffdd00",
+    "onBrand": "#0d1f1a",
+    "light": "#7a6a00",
+    "dark": "#ffdd00"
+  },
+  {
+    "brand": "#000000",
+    "onBrand": "#ffffff",
+    "light": "#000000",
+    "dark": "#8f8f8f"
+  },
+  {
+    "brand": "#ffffff",
+    "onBrand": "#0d1f1a",
+    "light": "#6b6b6b",
+    "dark": "#ffffff"
+  },
+  {
+    "brand": "#808080",
+    "onBrand": "#0d1f1a",
+    "light": "#6e6e6e",
+    "dark": "#8f8f8f"
+  },
+  {
+    "brand": "#7a1fa2",
+    "onBrand": "#ffffff",
+    "light": "#7a1fa2",
+    "dark": "#b27dc9"
+  },
+  {
+    "brand": "#00a0d0",
+    "onBrand": "#0d1f1a",
+    "light": "#00769a",
+    "dark": "#00a0d0"
+  },
+  {
+    "brand": "#c2185b",
+    "onBrand": "#ffffff",
+    "light": "#c2185b",
+    "dark": "#d86b96"
+  }
+]

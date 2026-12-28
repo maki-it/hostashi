@@ -552,3 +552,60 @@ a.app-user-name[aria-current="page"] {
     display: none;
   }
 }
+
+/* An own logo (ADR-0104) stands on the ground as it is, without a tile. */
+.app-mark-logo {
+  background: none;
+}
+.app-mark-logo img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+.app-mark-letter {
+  font-family: var(--font-head);
+  font-size: 17px;
+  font-weight: 700;
+}
+.app-brand-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A long own name stays on one line beside the mark, a little smaller. */
+.app-brand .app-brand-text {
+  white-space: nowrap;
+}
+.app-brand .app-brand-text[data-long="true"] {
+  font-size: 15px;
+}
+.app-brand-links,
+.ui-auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+  list-style: none;
+}
+.app-brand-links {
+  margin-top: -8px;
+  padding: 0 12px;
+  color: var(--side-muted);
+}
+@media (max-width: 800px) {
+  .app-side[data-open="false"] .app-brand-links {
+    display: none;
+  }
+}
+.app-brand-links a,
+.ui-auth-links a,
+.ui-auth-license a {
+  color: inherit;
+  text-decoration: none;
+}
+.app-brand-links a:hover,
+.ui-auth-links a:hover,
+.ui-auth-license a:hover {
+  text-decoration: underline;
+}

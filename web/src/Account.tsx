@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { LicenseLink } from "./Brand";
 import { EmailCard } from "./AccountEmail";
 import { SecurityCard } from "./AccountSecurity";
 import { NotificationsCard } from "./Notifications";
@@ -87,6 +88,9 @@ export function Account({ user, onScheme, onLanguage }: Props) {
       <EmailCard />
       <NotificationsCard />
       <TokensCard admin={user.role === "admin"} />
+      <p className="ui-hint ui-flush">
+        <LicenseLink />
+      </p>
     </>
   );
 }

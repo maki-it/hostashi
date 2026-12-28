@@ -937,6 +937,7 @@ const routes = [
   ["GET", /^\/system\/timezones$/, () => ({ zones: ["Europe/Berlin", "UTC"] })],
   ["GET", /^\/settings\/metrics$/, () => ({ enabled: true })],
   ["GET", /^\/settings\/site-disk-warnings$/, () => ({ enabled: true, warning: 80, critical: 95, mail: 90, defaults: { enabled: true, warning: 80, critical: 95, mail: 90 } })],
+  ["GET", /^\/settings\/branding$/, () => sampleBrand],
   ["GET", /^\/settings\/logs$/, () => ({ days: 14, minDays: 1, maxDays: 365, defaultDays: 14 })],
   ["GET", /^\/sites\/([^/]+)\/git$/, (m) => git[m[1]] ?? gitBase],
   ["GET", /^\/sites\/([^/]+)\/deploys$/, (m) => deploys[m[1]] ?? []],
@@ -1123,6 +1124,18 @@ export function answer(method, path, query) {
   }
   return undefined;
 }
+
+// An own brand (ADR-0104) of a made-up agency.
+export const sampleBrand = {
+  name: "Northwind Hosting",
+  color: "#7a3cc8",
+  supportUrl: "mailto:support@northwind.example",
+  imprintUrl: "https://northwind.example/imprint",
+  privacyUrl: "https://northwind.example/privacy",
+  logo: "/api/branding/logo?v=1",
+};
+export const sampleLogo =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#7a3cc8"/><path d="M14 40c8-14 14-14 20-6s10 6 16-6" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><circle cx="46" cy="18" r="5" fill="#ffd166"/></svg>';
 
 // The shop's overview after an update of which one item failed.
 export const typo3Status = {

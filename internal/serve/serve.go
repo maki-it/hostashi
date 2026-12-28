@@ -23,6 +23,7 @@ import (
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
 	"github.com/maki-it/hostashi/internal/auth"
+	"github.com/maki-it/hostashi/internal/branding"
 	"github.com/maki-it/hostashi/internal/cpmigrate"
 	"github.com/maki-it/hostashi/internal/hosting"
 	"github.com/maki-it/hostashi/internal/mail"
@@ -258,6 +259,9 @@ func handler(cfg Config, deps Deps) (http.Handler, *routeMux) {
 		_ = json.NewEncoder(w).Encode(h)
 	})
 
+	// The operator's brand for index.html (ADR-0104).
+	var brand func(context.Context) branding.Brand
+
 	if deps.Auth != nil {
 		var m *mailer
 		if deps.Mail != nil && deps.Outbox != nil {
@@ -441,12 +445,18 @@ func handler(cfg Config, deps Deps) (http.Handler, *routeMux) {
 			registerSiteDiskWarnings(mux, authn{svc: deps.Auth, fail: newFail(log)}, sd, log)
 		}
 
+		if bs, ok := deps.Settings.(brandingStore); ok {
+			registerBranding(mux, authn{svc: deps.Auth, fail: newFail(log)}, bs, log)
+
+			brand = brandOf(bs, log)
+		}
+
 		if deps.Metrics != nil && deps.Settings != nil {
 			registerMetrics(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Metrics, deps.Settings, log)
 		}
 	}
 
-	h := secure(withUI(mux, ui.Handler()))
+	h := secure(withUI(mux, ui.Handler(brand)))
 	if deps.Metrics != nil {
 		h = deps.Metrics.Instrument(h)
 	}

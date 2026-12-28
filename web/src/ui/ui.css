@@ -1101,7 +1101,14 @@ a.ui-btn {
 /* The language picker below the login card: small, centred, quiet. */
 .ui-auth-foot {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: center;
+  color: var(--muted);
+}
+.ui-auth-license {
+  margin: 0;
+  font-size: 12px;
 }
 .ui-auth-lang {
   display: inline-flex;
@@ -3687,4 +3694,81 @@ html:has(.ui-files) {
   height: 18px;
   margin-inline-end: var(--space-2);
   vertical-align: 0;
+}
+
+/* The brand settings (ADR-0104). The two grounds are the panel's light and
+   dark surfaces, whatever scheme the page has. */
+.ui-brand-preview {
+  display: grid;
+  gap: var(--space-3);
+}
+.ui-brand-logo,
+.ui-brand-samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.ui-brand-ground {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.ui-brand-ground img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+[data-ground="light"] {
+  color: var(--ground-light-fg);
+  background: var(--ground-light);
+}
+[data-ground="dark"] {
+  color: var(--ground-dark-fg);
+  background: var(--ground-dark);
+}
+.ui-brand-sample {
+  display: flex;
+  flex: 1 1 260px;
+  gap: var(--space-4);
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.ui-brand-sample code {
+  margin-left: auto;
+  color: inherit;
+  background: none;
+}
+.ui-brand-sample-button {
+  padding: 6px 14px;
+  font-weight: 600;
+  color: var(--on-sample);
+  background: var(--sample);
+  border-radius: var(--radius);
+}
+.ui-brand-sample-link {
+  color: var(--sample);
+  text-decoration: underline;
+}
+.ui-brand-picker::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.ui-brand-picker::-webkit-color-swatch,
+.ui-brand-picker::-moz-color-swatch {
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+}
+.ui-brand-picker {
+  width: 36px;
+  height: 28px;
+  padding: 0;
+  margin-right: 4px;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
 }

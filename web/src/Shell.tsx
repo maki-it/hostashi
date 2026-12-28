@@ -4,6 +4,8 @@ import { BookOpen, CaretDown, CaretRight, List, MagnifyingGlass, Moon, SignOut, 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { logout, type User } from "./auth";
+import { BrandLinks, BrandName, Mark } from "./Brand";
+import { brandName, useBrand } from "./branding";
 import i18n, { docsUrl } from "./i18n";
 import { groupLabel, navFor, navItem, pageLabel } from "./nav";
 import { runtimes } from "./Runtimes";
@@ -26,17 +28,6 @@ type ShellProps = {
   onScheme: (s: ColorScheme) => void;
   children: ReactNode;
 };
-
-/** The Hostashi mark: the brand colour with an "H". */
-export function Mark() {
-  return (
-    <span className="app-mark" aria-hidden="true">
-      <svg viewBox="0 0 32 32" width="18" height="18">
-        <path d="M9 8v16M23 8v16M9 16h14" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" fill="none" />
-      </svg>
-    </span>
-  );
-}
 
 /**
  * SunMoon is the icon for "follow the system": a sun whose body is half
@@ -104,7 +95,7 @@ export function pageTitle(route: Route, host: string): string {
     if (item && tab) parts.push(tab.label);
     if (item) parts.push(pageLabel(item));
   }
-  parts.push(host || "Hostashi");
+  parts.push(host || brandName());
   return parts.join(" · ");
 }
 
@@ -165,12 +156,13 @@ export function Shell({ user, route, onLogout, onScheme, children }: ShellProps)
       clearInterval(t);
     };
   }, [isAdmin, onCountPage]);
+  const brand = useBrand();
   const trail = crumbs(route, user.role);
   const title = pageTitle(route, window.location.hostname);
   useEffect(() => {
     document.title = title;
     return () => {
-      document.title = "Hostashi";
+      document.title = brandName();
     };
   }, [title]);
 
@@ -261,7 +253,7 @@ export function Shell({ user, route, onLogout, onScheme, children }: ShellProps)
           <a className="app-brand-link" href={formatHash({ page: "home" })} aria-label={t("shell.brandHome")} onClick={() => setMenuOpen(false)}>
             <Mark />
             <span className="app-brand-name">
-              Hostashi
+              <BrandName />
               <span className="app-host">{window.location.hostname}</span>
             </span>
           </a>
@@ -334,18 +326,22 @@ export function Shell({ user, route, onLogout, onScheme, children }: ShellProps)
               {error}
             </p>
           )}
-          {/* Everyone gets the docs; only admins see the running version. */}
+          {/* Only admins see the running version. The docs name Hostashi, so with
+              an own name (ADR-0104) only admins get the link. */}
           <p className="app-version">
             {isAdmin && version && (
               <a href={releaseUrl(version)} target="_blank" rel="noopener noreferrer" title={t("shell.releaseNotes")}>
                 {versionLabel(version)}
               </a>
             )}
-            <a href={docsUrl()} target="_blank" rel="noopener noreferrer" className="app-docs">
-              <BookOpen size={14} aria-hidden="true" />
-              {t("shell.docs")}
-            </a>
+            {(isAdmin || brand.name === "") && (
+              <a href={docsUrl()} target="_blank" rel="noopener noreferrer" className="app-docs">
+                <BookOpen size={14} aria-hidden="true" />
+                {t("shell.docs")}
+              </a>
+            )}
           </p>
+          <BrandLinks className="app-brand-links" />
         </div>
       </aside>
       <div className="app-main">

@@ -12,11 +12,12 @@ source_hash: 178c48830329
 
 Hostashi zeigt Hostname, Zeitzone, Uhr und Laufzeit des Servers, ändert Hostname und Zeitzone und startet den Server neu ([ADR-0060](https://github.com/maki-it/hostashi/blob/main/docs/adr/0060-time-zone-hostname-and-reboot.md)). Die Seite enthält auch die eigenen Einstellungen des Panels und die serverweiten Einstellungen für Logs und Virenscan.
 
-Öffne **System** im Serverteil des Menüs. Die Seite hat drei Tabs:
+Öffne **System** im Serverteil des Menüs. Die Seite hat vier Tabs:
 
 - **Server**: die Daten des Servers, Hostname, Zeitzone, Updates und Neustart.
 - **Panel**: das Zertifikat des Panels, seine echte IP, die Speicherwarnungen der Sites und die [Metriken](Metrics.md).
 - **Logs & Virenscan**: wie lange [Site-Logs](Site-logs.md) aufbewahrt werden, und der [Virenscan](Virus-scan.md).
+- **Branding**: dein eigener Name, dein Logo, deine Farbe und deine Links.
 
 Links von der Seite **Zustand** und aus E-Mails öffnen den passenden Tab, zum Beispiel `#/system?tab=panel`.
 
@@ -95,13 +96,36 @@ Die Platten des Servers selbst gehören nicht zu dieser Einstellung und behalten
 
 ![Die Speicherwarnungen der Sites im Tab Panel](images/system-site-disk-warnings.png)
 
+## Branding {#branding}
+
+Im Tab **Branding**. Dein eigenes Branding für alle, die das Panel nutzen ([ADR-0104](https://github.com/maki-it/hostashi/blob/main/docs/adr/0104-branding-of-the-panel.md)). Es gibt ein Branding pro Server, es erscheint schon beim Login, und leere Felder behalten das Aussehen von Hostashi.
+
+| Feld | Wirkung |
+|---|---|
+| Logo | Ein PNG bis 1024 × 1024 Pixel oder ein SVG, höchstens 512 KiB. Steht in der Seitenleiste, beim Login und als Browser-Icon. Ein quadratisches Logo passt am besten |
+| Name | Ersetzt *Hostashi* in der Seitenleiste, beim Login, im Browser-Titel und in den Texten, die Agenturen und User lesen. Höchstens 40 Zeichen |
+| Akzentfarbe | Die Farbe von Hauptbuttons, Links und Markierungen, als `#rrggbb`. Wäre eine Farbe auf hellem oder dunklem Grund schlecht lesbar, passt Hostashi sie an, und die Vorschau zeigt das Ergebnis. Warnungen und Fehler behalten ihre Farben |
+| Support, Impressum, Datenschutz | Links unter dem Login-Formular und in der Seitenleiste. `https://`-Adressen; beim Support geht auch `mailto:` |
+
+![Der Tab Branding mit eigenem Logo, Namen und eigener Farbe](images/system-branding.png)
+
+![Die Login-Seite mit eigenem Branding](images/login-branding.png)
+
+Gut zu wissen:
+
+- Texte für Admins über das Produkt selbst, zum Beispiel zu Updates und zum Zustand des Servers, nennen weiter Hostashi.
+- Mit eigenem Namen sehen nur Admins den Link zu dieser Dokumentation in der Seitenleiste.
+- **Open-Source-Lizenzen** unter dem Login-Formular und auf der Kontoseite führt immer zum Quellcode von Hostashi. Die Lizenz (AGPL-3.0) will, dass Nutzer ihn bekommen können. Betreibst du eine geänderte Version, bau sie mit `VITE_SOURCE_URL` und der Adresse deines Quellcodes.
+- Wer die Adresse des Panels öffnet, sieht das Branding, auch ohne Login.
+- Ein SVG wird unverändert gespeichert. Browser führen Skripte darin nicht aus: Das Panel zeigt es nur als Bild und liefert es mit einer Richtlinie aus, die Skripte sperrt.
+
 ## Neustart {#reboot}
 
 **Server neu starten …** verlangt, dass du den Hostnamen eintippst. Jede Site, die Datenbanken und das Panel stehen, bis der Server wieder da ist, meist innerhalb von ein bis zwei Minuten. Die Seite wartet und verbindet sich von selbst neu. Antwortet das Panel zehn Minuten lang nicht, prüf den Server in der Konsole deines Hosting-Anbieters.
 
 ## Audit-Log {#audit-log}
 
-Jede Änderung steht im [Audit-Log](Audit-log.md): `system.hostname` und `system.timezone` mit altem und neuem Wert, `system.reboot` mit dem Hostnamen und ob Updates darauf gewartet haben.
+Jede Änderung steht im [Audit-Log](Audit-log.md): `system.hostname` und `system.timezone` mit altem und neuem Wert, `system.reboot` mit dem Hostnamen und ob Updates darauf gewartet haben, `settings.branding` mit den geänderten Feldern des Brandings.
 
 ## API und Kommandozeile {#api-and-command-line}
 

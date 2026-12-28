@@ -218,7 +218,7 @@
     "hint": "Deaktivierst du die Backups, lassen sie ab dem nächsten Lauf Dateien und Datenbanken dieser Site aus. Vorhandene Snapshots bleiben und lassen sich weiter wiederherstellen.",
     "start": "Backups deaktivieren…",
     "confirmTitle": "Backups von {{site}} deaktivieren?",
-    "confirmText": "Ab dem nächsten Lauf sichert Hostashi <code>{{site}}</code> nicht mehr: weder Dateien noch Datenbanken. Geht der Server oder die Site verloren, lassen sich nur die Snapshots von vor heute wiederherstellen. Du kannst die Backups jederzeit wieder aktivieren.",
+    "confirmText": "Ab dem nächsten Lauf sichert {{brand}} <code>{{site}}</code> nicht mehr: weder Dateien noch Datenbanken. Geht der Server oder die Site verloren, lassen sich nur die Snapshots von vor heute wiederherstellen. Du kannst die Backups jederzeit wieder aktivieren.",
     "confirm": "Backups von {{site}} deaktivieren",
     "isExcluded": "Backups dieser Site sind deaktiviert",
     "isExcludedText": "Seit {{since}} lassen neue Backups <code>{{site}}</code> mit Dateien und Datenbanken aus. Die Snapshots unten sind von davor.",
@@ -270,7 +270,7 @@
     "replace": "Live-Site ersetzen",
     "replaceFiles": "Ersetzt die Dateien im Home von <code>{{site}}</code> durch die aus dem Backup. <code>.ssh</code> und die PHP-Sessions bleiben. Dateien, die seit dem Backup dazugekommen sind, sind weg.",
     "replaceDb": "Ersetzt den Inhalt der Datenbank <code>{{database}}</code> durch das Backup. Änderungen seit dem Backup sind weg.",
-    "safety": "Bevor etwas ersetzt wird, sichert Hostashi den aktuellen Stand. Dieses Sicherheits-Backup erscheint in dieser Liste, du kannst also dorthin zurück.",
+    "safety": "Bevor etwas ersetzt wird, sichert {{brand}} den aktuellen Stand. Dieses Sicherheits-Backup erscheint in dieser Liste, du kannst also dorthin zurück.",
     "copyName": "{{name}} kopieren",
     "submitCopy": "Als Kopie wiederherstellen",
     "submitReplace": "Jetzt ersetzen",
@@ -292,7 +292,7 @@
     "partlyDone": "Die übrigen Teile wurden ersetzt. Die Sicherheits-Backups von direkt davor enthalten den vorherigen Stand aller Teile; stelle sie zusammen wieder her, um zurückzugehen.",
     "safetyNoteParts": "Die Sicherheits-Backups <code>{{id}}</code> enthalten den Stand von vorher.",
     "undo": "Wiederherstellung rückgängig machen",
-    "safetyParts": "Bevor etwas ersetzt wird, sichert Hostashi den aktuellen Stand jedes Teils. Diese Sicherheits-Backups erscheinen in dieser Liste, du kannst also dorthin zurück."
+    "safetyParts": "Bevor etwas ersetzt wird, sichert {{brand}} den aktuellen Stand jedes Teils. Diese Sicherheits-Backups erscheinen in dieser Liste, du kannst also dorthin zurück."
   },
   "steps": {
     "label": "Fortschritt der Wiederherstellung",

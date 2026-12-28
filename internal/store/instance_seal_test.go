@@ -436,6 +436,7 @@ func TestKeptTablesReferenceNothing(t *testing.T) {
 var notSealed = map[string]bool{
 	"users.password_hash": true, "recovery_codes.code_hash": true, "passkeys.credential_id": true,
 	"webauthn_handles.handle": true, "api_tokens.token_hash": true, "status_page_files.content": true,
+	"branding.logo": true,
 }
 
 // TestSealedColumnsComplete fails when a moving table gets a BLOB column

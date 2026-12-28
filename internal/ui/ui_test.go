@@ -40,7 +40,7 @@ func get(t *testing.T, h http.Handler, method, target string, hdr map[string]str
 }
 
 func TestIndexAndSPAFallback(t *testing.T) {
-	h := newHandler(testFS())
+	h := newHandler(testFS(), nil)
 
 	for _, p := range []string{"/", "/login", "/sites/blog/settings", "/index.html", "/a/../b", "/%2e%2e/etc/passwd"} {
 		rec := get(t, h, http.MethodGet, p, nil)
@@ -67,7 +67,7 @@ func TestIndexAndSPAFallback(t *testing.T) {
 }
 
 func TestAssets(t *testing.T) {
-	h := newHandler(testFS())
+	h := newHandler(testFS(), nil)
 
 	rec := get(t, h, http.MethodGet, "/assets/app-abc.js", nil)
 	if rec.Code != http.StatusOK || rec.Body.String() != bigJS {
@@ -92,7 +92,7 @@ func TestAssets(t *testing.T) {
 }
 
 func TestGzip(t *testing.T) {
-	h := newHandler(testFS())
+	h := newHandler(testFS(), nil)
 
 	rec := get(t, h, http.MethodGet, "/assets/app-abc.js", map[string]string{"Accept-Encoding": "br, gzip;q=0.8"})
 	if rec.Header().Get("Content-Encoding") != "gzip" {
@@ -128,7 +128,7 @@ func TestGzip(t *testing.T) {
 }
 
 func TestNotFound(t *testing.T) {
-	h := newHandler(testFS())
+	h := newHandler(testFS(), nil)
 
 	for _, p := range []string{"/missing.ico", "/assets/missing.js", "/.gitkeep"} {
 		if rec := get(t, h, http.MethodGet, p, nil); rec.Code != http.StatusNotFound {
@@ -138,7 +138,7 @@ func TestNotFound(t *testing.T) {
 }
 
 func TestMethods(t *testing.T) {
-	h := newHandler(testFS())
+	h := newHandler(testFS(), nil)
 
 	if rec := get(t, h, http.MethodPost, "/login", nil); rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("POST: status %d", rec.Code)
@@ -151,7 +151,7 @@ func TestMethods(t *testing.T) {
 }
 
 func TestNotBuilt(t *testing.T) {
-	h := newHandler(fstest.MapFS{".gitkeep": {Data: nil}})
+	h := newHandler(fstest.MapFS{".gitkeep": {Data: nil}}, nil)
 
 	rec := get(t, h, http.MethodGet, "/", nil)
 	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "npm run build") {
@@ -162,7 +162,7 @@ func TestNotBuilt(t *testing.T) {
 // TestEmbedded checks the real embedded directory: it must at least
 // compile and answer, whether or not the frontend was built.
 func TestEmbedded(t *testing.T) {
-	rec := get(t, Handler(), http.MethodGet, "/", nil)
+	rec := get(t, Handler(nil), http.MethodGet, "/", nil)
 	if rec.Code != http.StatusOK && rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status %d", rec.Code)
 	}
@@ -199,7 +199,7 @@ func TestAcceptsGzip(t *testing.T) {
 func TestStyleNonce(t *testing.T) {
 	fsys := testFS()
 	fsys["index.html"] = &fstest.MapFile{Data: []byte("<!doctype html><head>" + nonceMeta + "<title>Hostashi</title>")}
-	h := newHandler(fsys)
+	h := newHandler(fsys, nil)
 
 	seen := map[string]bool{}
 

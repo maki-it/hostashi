@@ -59,7 +59,7 @@
   },
   "secret": {
     "title": "Save this password now",
-    "text": "Hostashi stores only a hash and cannot show it again. If it is lost, set a new one.",
+    "text": "{{brand}} stores only a hash and cannot show it again. If it is lost, set a new one.",
     "site": "Site",
     "copy": "Copy password",
     "saved": "I have saved it"

@@ -1,6 +1,6 @@
 {
   "title": "Datenbanken",
-  "description": "Datenbanken deiner Sites. Hostashi speichert keine Datenbank-Passwörter.",
+  "description": "Datenbanken deiner Sites. {{brand}} speichert keine Datenbank-Passwörter.",
   "allDatabases": "Alle Datenbanken",
   "servers": "Server",
   "new": "Neue Datenbank",
@@ -36,7 +36,7 @@
   },
   "secret": {
     "title": "Speichere dieses Passwort jetzt",
-    "text": "Hostashi speichert es nicht und kann es nicht noch einmal zeigen. Geht es verloren, setze ein neues.",
+    "text": "{{brand}} speichert es nicht und kann es nicht noch einmal zeigen. Geht es verloren, setze ein neues.",
     "database": "Datenbank",
     "user": "Benutzer",
     "host": "Host",

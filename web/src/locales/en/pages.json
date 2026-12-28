@@ -65,7 +65,7 @@
   "view": {
     "details": "Details",
     "sha256": "SHA-256",
-    "builtinNotice": "Built-in pages come with Hostashi and cannot be changed.",
+    "builtinNotice": "Built-in pages come with {{brand}} and cannot be changed.",
     "replace": "Replace files",
     "newFile": "New file for {{name}}",
     "newFileHint": "An .html or .zip file. It replaces all files of the page.",

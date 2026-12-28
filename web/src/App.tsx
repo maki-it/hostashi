@@ -35,7 +35,8 @@ import { Pools } from "./Pools";
 import { System } from "./System";
 import { canSee } from "./nav";
 import { formatHash, parseHash, type Page } from "./routes";
-import { Mark, Shell } from "./Shell";
+import { BrandLinks, BrandName, LicenseLink, Mark } from "./Brand";
+import { Shell } from "./Shell";
 import { SitePage } from "./SitePage";
 import { Users } from "./Users";
 import { Button, Notice } from "./ui";
@@ -223,7 +224,7 @@ export function App() {
       <header className="app-brand ui-auth-brand">
         <Mark />
         <span className="app-brand-name">
-          Hostashi
+          <BrandName />
           <span className="app-host">{window.location.hostname}</span>
         </span>
       </header>
@@ -254,6 +255,10 @@ export function App() {
       {view.kind !== "home" && (
         <footer className="ui-auth-foot">
           <LanguagePicker />
+          <BrandLinks className="ui-auth-links" />
+          <p className="ui-auth-license">
+            <LicenseLink />
+          </p>
         </footer>
       )}
     </main>
