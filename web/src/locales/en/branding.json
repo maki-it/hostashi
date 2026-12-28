@@ -14,6 +14,8 @@
   "imprint": "Imprint",
   "privacy": "Privacy",
   "linkHint": "An https:// address.",
+  "docs": "Show the documentation link to users too",
+  "docsHint": "The documentation names Hostashi. Admins always see the link.",
   "look": {
     "title": "Name, colour and links"
   },

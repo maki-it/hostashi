@@ -1418,6 +1418,9 @@
               }
             ]
           },
+          "hideDocs": {
+            "type": "boolean"
+          },
           "imprintUrl": {
             "type": "string"
           },
@@ -1436,6 +1439,7 @@
         },
         "required": [
           "color",
+          "hideDocs",
           "imprintUrl",
           "logo",
           "name",
@@ -9467,6 +9471,9 @@
         "properties": {
           "color": {
             "type": "string"
+          },
+          "hideDocs": {
+            "type": "boolean"
           },
           "imprintUrl": {
             "type": "string"

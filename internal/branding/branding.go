@@ -33,6 +33,9 @@ type Settings struct {
 	SupportURL string `json:"supportUrl"` // https: or mailto:
 	ImprintURL string `json:"imprintUrl"` // https:
 	PrivacyURL string `json:"privacyUrl"` // https:
+	// HideDocs takes the link to the Hostashi documentation out of the
+	// sidebar of everyone but admins.
+	HideDocs bool `json:"hideDocs"`
 }
 
 // Brand is the brand in use: the settings and which logo is stored.

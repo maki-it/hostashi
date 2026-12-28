@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { applyBranding } from "./branding";
 import { mockFetch } from "./test-utils";
 
 const noSetup = { "GET /api/v1/setup": { body: { required: false } } };
@@ -500,7 +501,21 @@ describe("Roles", () => {
     expect(await screen.findByRole("link", { name: "Documentation" })).toHaveAttribute("href", "https://hostashi.com/docs/");
     expect(screen.queryByRole("link", { name: /^v\d/ })).not.toBeInTheDocument();
   });
+
+  it.each([
+    ["user", false],
+    ["admin", true],
+  ])("hides the documentation from everyone but admins when set (%s)", async (role, shown) => {
+    applyBranding({ ...noBrand, supportUrl: "https://example.com/help", hideDocs: true });
+    mockFetch({ ...noSetup, "GET /api/v1/auth/me": { body: { username: "uma", role } }, "GET /api/v1/sites": { body: { sites: [] } } });
+    render(<App />);
+    expect(await screen.findByRole("link", { name: "Support" })).toHaveAttribute("href", "https://example.com/help");
+    expect(screen.queryAllByRole("link", { name: "Documentation" })).toHaveLength(shown ? 1 : 0);
+    act(() => applyBranding(noBrand));
+  });
 });
+
+const noBrand = { name: "", color: "", supportUrl: "", imprintUrl: "", privacyUrl: "", hideDocs: false, logo: "" };
 
 describe("Shell", () => {
   const session = { ...noSetup, "GET /api/v1/auth/me": { body: { ...admin, auth: "session" } } };

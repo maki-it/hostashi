@@ -26,6 +26,7 @@ const fieldsOf = (b: Branding): BrandingSettings => ({
   supportUrl: b.supportUrl,
   imprintUrl: b.imprintUrl,
   privacyUrl: b.privacyUrl,
+  hideDocs: b.hideDocs,
 });
 
 // The accent of the default look, as an example and the start of the picker.
@@ -38,7 +39,7 @@ const isMailto = (s: string) => /^mailto:[^\s"'<>\\`?&%@]+@[^\s"'<>\\`?&%@]+$/.t
 export function BrandingSettingsCards() {
   const { t } = useTranslation();
   const [cur, setCur] = useState<Branding | null>(null);
-  const [f, setF] = useState<BrandingSettings>({ name: "", color: "", supportUrl: "", imprintUrl: "", privacyUrl: "" });
+  const [f, setF] = useState<BrandingSettings>({ name: "", color: "", supportUrl: "", imprintUrl: "", privacyUrl: "", hideDocs: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
@@ -81,7 +82,7 @@ export function BrandingSettingsCards() {
     privacyUrl: f.privacyUrl.trim() !== "" && !isHttps(f.privacyUrl.trim()) ? t("branding.problem.https") : undefined,
   };
   const keys = ["name", "color", "supportUrl", "imprintUrl", "privacyUrl"] as const;
-  const changed = cur !== null && keys.some((k) => f[k].trim() !== cur[k]);
+  const changed = cur !== null && (f.hideDocs !== cur.hideDocs || keys.some((k) => f[k].trim() !== cur[k]));
   const invalid = keys.some((k) => problems[k] !== undefined);
 
   function save(e: FormEvent) {
@@ -185,6 +186,13 @@ export function BrandingSettingsCards() {
               {field("supportUrl", t("branding.support"), t("branding.supportHint"), "mailto:support@example.com")}
               {field("imprintUrl", t("branding.imprint"), t("branding.linkHint"), "https://example.com/imprint")}
               {field("privacyUrl", t("branding.privacy"), t("branding.linkHint"), "https://example.com/privacy")}
+              <div>
+                <label className="ui-check">
+                  <input type="checkbox" checked={!f.hideDocs} onChange={(e) => setF({ ...f, hideDocs: !e.target.checked })} />
+                  {t("branding.docs")}
+                </label>
+                <p className="ui-hint">{t("branding.docsHint")}</p>
+              </div>
               <div className="ui-row">
                 <Button type="submit" variant="primary" disabled={busy || !changed || invalid}>
                   {busy ? t("common.status.saving") : t("branding.save")}

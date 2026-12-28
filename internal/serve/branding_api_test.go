@@ -51,7 +51,7 @@ func TestBrandingAPI(t *testing.T) {
 	brandingBody(t, e, reqOpts{method: "PUT", path: path, body: `{"supportUrl":"javascript:alert(1)"}`, cookie: c}, 422)
 	brandingBody(t, e, reqOpts{method: "PUT", path: path, body: `{"name":"X"}`}, 401)
 
-	got := brandingBody(t, e, reqOpts{method: "PUT", path: path, body: `{"name":" Acme ","color":"#FFDD00","supportUrl":"mailto:help@example.com"}`, cookie: c}, 200)
+	got := brandingBody(t, e, reqOpts{method: "PUT", path: path, body: `{"name":" Acme ","color":"#FFDD00","supportUrl":"mailto:help@example.com","hideDocs":true}`, cookie: c}, 200)
 	if got.Name != "Acme" || got.Color != "#ffdd00" || got.Colors == nil || got.Colors.Light == got.Color {
 		t.Fatalf("stored: %+v", got)
 	}

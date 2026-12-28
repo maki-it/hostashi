@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { Lifebuoy } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { brandName, sourceUrl, useBrand } from "./branding";
 
@@ -41,28 +42,66 @@ export function BrandName() {
   );
 }
 
-/** The operator's links: support, imprint and privacy, those that are set. */
-export function BrandLinks({ className }: { className: string }) {
+/** The operator's support link, beside the docs in the sidebar's foot. */
+export function SupportLink({ className }: { className: string }) {
   const { t } = useTranslation();
-  const b = useBrand();
-  const links = [
-    { href: b.supportUrl, label: t("branding.links.support") },
-    { href: b.imprintUrl, label: t("branding.links.imprint") },
-    { href: b.privacyUrl, label: t("branding.links.privacy") },
-  ].filter((l) => l.href !== "");
-  if (links.length === 0) return null;
+  const { supportUrl } = useBrand();
+  if (supportUrl === "") return null;
   return (
-    <ul className={className}>
-      {links.map((l) => (
-        <li key={l.label}>
-          <a href={l.href} {...(l.href.startsWith("mailto:") ? {} : { target: "_blank", rel: "noopener noreferrer" })}>
-            {l.label}
+    <a href={supportUrl} className={className} {...newTab(supportUrl)}>
+      <Lifebuoy size={14} aria-hidden="true" />
+      {t("branding.links.support")}
+    </a>
+  );
+}
+
+/** The operator's imprint and privacy links, those that are set, as list items. */
+export function LegalItems() {
+  const { t } = useTranslation();
+  const { imprintUrl, privacyUrl } = useBrand();
+  return (
+    <>
+      {imprintUrl !== "" && (
+        <li>
+          <a href={imprintUrl} {...newTab(imprintUrl)}>
+            {t("branding.links.imprint")}
           </a>
         </li>
-      ))}
+      )}
+      {privacyUrl !== "" && (
+        <li>
+          <a href={privacyUrl} {...newTab(privacyUrl)}>
+            {t("branding.links.privacy")}
+          </a>
+        </li>
+      )}
+    </>
+  );
+}
+
+/** One line below the login form: the operator's links and the licenses. */
+export function LoginLinks() {
+  const { t } = useTranslation();
+  const { supportUrl } = useBrand();
+  return (
+    <ul className="ui-link-row">
+      {supportUrl !== "" && (
+        <li>
+          <a href={supportUrl} {...newTab(supportUrl)}>
+            {t("branding.links.support")}
+          </a>
+        </li>
+      )}
+      <LegalItems />
+      <li>
+        <LicenseLink />
+      </li>
     </ul>
   );
 }
+
+// A mail program opens beside the panel anyway.
+const newTab = (href: string) => (href.startsWith("mailto:") ? {} : { target: "_blank", rel: "noopener noreferrer" });
 
 /** The link to the source and its license (AGPL-3.0). It stays with an own brand. */
 export function LicenseLink() {

@@ -1132,6 +1132,7 @@ export const sampleBrand = {
   supportUrl: "mailto:support@northwind.example",
   imprintUrl: "https://northwind.example/imprint",
   privacyUrl: "https://northwind.example/privacy",
+  hideDocs: false,
   logo: "/api/branding/logo?v=1",
 };
 export const sampleLogo =

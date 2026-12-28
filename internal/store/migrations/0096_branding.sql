@@ -10,6 +10,7 @@ CREATE TABLE branding (
     support_url TEXT    NOT NULL DEFAULT '',
     imprint_url TEXT    NOT NULL DEFAULT '',
     privacy_url TEXT    NOT NULL DEFAULT '',
+    hide_docs   INTEGER NOT NULL DEFAULT 0 CHECK (hide_docs IN (0, 1)),
     logo        BLOB    CHECK (logo IS NULL OR length(logo) <= 524288),
     logo_type   TEXT    NOT NULL DEFAULT '' CHECK (logo_type IN ('', 'image/png', 'image/svg+xml')),
     logo_sha256 TEXT    NOT NULL DEFAULT '',

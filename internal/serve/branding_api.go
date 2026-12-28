@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"strconv"
 
 	"github.com/maki-it/hostashi/internal/authz"
 	"github.com/maki-it/hostashi/internal/branding"
@@ -34,6 +35,7 @@ type brandingJSON struct {
 	SupportURL string           `json:"supportUrl"`       // https: or mailto:
 	ImprintURL string           `json:"imprintUrl"`       // https:
 	PrivacyURL string           `json:"privacyUrl"`       // https:
+	HideDocs   bool             `json:"hideDocs"`         // the docs link shows for admins only
 	Logo       string           `json:"logo"`             // address of the logo below the panel's own, empty without one
 	Colors     *branding.Colors `json:"colors,omitempty"` // what the panel draws for color, shifted until it reads well
 }
@@ -44,7 +46,7 @@ type brandingLogoRequest struct {
 
 func toBrandingJSON(b branding.Brand) brandingJSON {
 	out := brandingJSON{
-		Name: b.Name, Color: b.Color, SupportURL: b.SupportURL, ImprintURL: b.ImprintURL, PrivacyURL: b.PrivacyURL, Logo: b.LogoPath(),
+		Name: b.Name, Color: b.Color, SupportURL: b.SupportURL, ImprintURL: b.ImprintURL, PrivacyURL: b.PrivacyURL, HideDocs: b.HideDocs, Logo: b.LogoPath(),
 	}
 
 	if b.Color != "" {
@@ -57,7 +59,7 @@ func toBrandingJSON(b branding.Brand) brandingJSON {
 
 func brandingMap(b branding.Settings) map[string]string {
 	return map[string]string{
-		"name": b.Name, "color": b.Color, "supportUrl": b.SupportURL, "imprintUrl": b.ImprintURL, "privacyUrl": b.PrivacyURL,
+		"name": b.Name, "color": b.Color, "supportUrl": b.SupportURL, "imprintUrl": b.ImprintURL, "privacyUrl": b.PrivacyURL, "hideDocs": strconv.FormatBool(b.HideDocs),
 	}
 }
 

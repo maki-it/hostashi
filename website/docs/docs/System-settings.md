@@ -113,7 +113,7 @@ On the **Branding** tab. Your own branding for everyone who uses the panel ([ADR
 Good to know:
 
 - Texts for admins about the product itself, for example updates and the server's health, still say Hostashi.
-- With an own name, only admins see the link to this documentation in the sidebar.
+- The link to this documentation in the sidebar shows for everyone. The documentation names Hostashi: clear **Show the documentation link to users too** and only admins see the link.
 - **Open-source licenses** below the login form and on the account page always links to the source code of Hostashi. The license (AGPL-3.0) wants users to be able to get it. If you run a changed version, build it with `VITE_SOURCE_URL` set to the address of your source.
 - Everyone who opens the panel's address can see the branding, also without a login.
 - An SVG is stored as it is. Browsers do not run scripts in it: the panel only shows it as an image and serves it with a policy that blocks scripts.

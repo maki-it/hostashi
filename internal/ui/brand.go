@@ -20,6 +20,7 @@ type brandMeta struct {
 	SupportURL string `json:"supportUrl,omitempty"`
 	ImprintURL string `json:"imprintUrl,omitempty"`
 	PrivacyURL string `json:"privacyUrl,omitempty"`
+	HideDocs   bool   `json:"hideDocs,omitempty"`
 }
 
 var (
@@ -37,7 +38,7 @@ func brandIndex(page []byte, b branding.Brand) []byte {
 	}
 
 	meta, err := json.Marshal(brandMeta{
-		Name: b.Name, Logo: b.LogoPath(), SupportURL: b.SupportURL, ImprintURL: b.ImprintURL, PrivacyURL: b.PrivacyURL,
+		Name: b.Name, Logo: b.LogoPath(), SupportURL: b.SupportURL, ImprintURL: b.ImprintURL, PrivacyURL: b.PrivacyURL, HideDocs: b.HideDocs,
 	})
 	if err != nil {
 		return page

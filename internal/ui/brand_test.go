@@ -36,7 +36,7 @@ func TestBrandIndex(t *testing.T) {
 	}
 
 	got := brandedIndex(t, branding.Brand{
-		Settings: branding.Settings{Name: "A & B's", Color: "#3355ff", SupportURL: "mailto:a@example.com"},
+		Settings: branding.Settings{Name: "A & B's", Color: "#3355ff", SupportURL: "mailto:a@example.com", HideDocs: true},
 		LogoType: "image/svg+xml", LogoSHA256: strings.Repeat("ab", 32),
 	})
 
@@ -45,6 +45,7 @@ func TestBrandIndex(t *testing.T) {
 		`<link rel="stylesheet" id="hostashi-theme" href="/api/branding/theme.css?v=3355ff" />`,
 		`<link rel="icon" href="/api/branding/logo?v=abababababababab" type="image/svg+xml" />`,
 		`mailto:a@example.com`,
+		`&#34;hideDocs&#34;:true`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %s in %s", want, got)

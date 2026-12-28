@@ -6,11 +6,11 @@
 import { useSyncExternalStore } from "react";
 import { request } from "./api";
 
-export type Brand = { name: string; logo: string; supportUrl: string; imprintUrl: string; privacyUrl: string };
+export type Brand = { name: string; logo: string; supportUrl: string; imprintUrl: string; privacyUrl: string; hideDocs: boolean };
 
 export type Colors = { brand: string; onBrand: string; light: string; dark: string };
 
-export type BrandingSettings = { name: string; color: string; supportUrl: string; imprintUrl: string; privacyUrl: string };
+export type BrandingSettings = { name: string; color: string; supportUrl: string; imprintUrl: string; privacyUrl: string; hideDocs: boolean };
 export type Branding = BrandingSettings & { logo: string; colors?: Colors };
 
 export const defaultName = "Hostashi";
@@ -18,15 +18,18 @@ export const defaultName = "Hostashi";
 /** Where the source and its license are (AGPL-3.0). A changed build names its own source here. */
 export const sourceUrl: string = (import.meta.env["VITE_SOURCE_URL"] as string | undefined) || "https://github.com/maki-it/hostashi";
 
-const none: Brand = { name: "", logo: "", supportUrl: "", imprintUrl: "", privacyUrl: "" };
+const none: Brand = { name: "", logo: "", supportUrl: "", imprintUrl: "", privacyUrl: "", hideDocs: false };
 
 /** parseBrand reads the content of <meta name="hostashi-brand">. */
 export function parseBrand(json: string | null | undefined): Brand {
   if (!json) return none;
   try {
     const v = JSON.parse(json) as Partial<Record<keyof Brand, unknown>>;
-    const s = (k: keyof Brand) => (typeof v[k] === "string" ? v[k] : "");
-    return { name: s("name"), logo: s("logo"), supportUrl: s("supportUrl"), imprintUrl: s("imprintUrl"), privacyUrl: s("privacyUrl") };
+    const s = (k: Exclude<keyof Brand, "hideDocs">): string => {
+      const x = v[k];
+      return typeof x === "string" ? x : "";
+    };
+    return { name: s("name"), logo: s("logo"), supportUrl: s("supportUrl"), imprintUrl: s("imprintUrl"), privacyUrl: s("privacyUrl"), hideDocs: v.hideDocs === true };
   } catch {
     return none;
   }
@@ -57,7 +60,7 @@ export const useBrand = (): Brand => useSyncExternalStore(onBrandChange, current
  * browser icon and colours. Other tabs follow with their next load.
  */
 export function applyBranding(b: Branding) {
-  current = { name: b.name, logo: b.logo, supportUrl: b.supportUrl, imprintUrl: b.imprintUrl, privacyUrl: b.privacyUrl };
+  current = { name: b.name, logo: b.logo, supportUrl: b.supportUrl, imprintUrl: b.imprintUrl, privacyUrl: b.privacyUrl, hideDocs: b.hideDocs };
 
   document.getElementById("hostashi-theme")?.remove();
   if (b.color) {

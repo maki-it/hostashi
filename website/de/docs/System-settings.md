@@ -2,7 +2,7 @@
 tags:
   - Server-Admin
   - Panel-Admin
-source_hash: 0ea099976885
+source_hash: 9aecda91ac04
 ---
 
 # Systemeinstellungen
@@ -114,7 +114,7 @@ Im Tab **Branding**. Dein eigenes Branding für alle, die das Panel nutzen ([ADR
 Gut zu wissen:
 
 - Texte für Admins über das Produkt selbst, zum Beispiel zu Updates und zum Zustand des Servers, nennen weiter Hostashi.
-- Mit eigenem Namen sehen nur Admins den Link zu dieser Dokumentation in der Seitenleiste.
+- Den Link zu dieser Dokumentation in der Seitenleiste sehen alle. Die Dokumentation nennt Hostashi: Schalte **Doku-Link auch für Benutzer zeigen** aus, dann sehen ihn nur Admins.
 - **Open-Source-Lizenzen** unter dem Login-Formular und auf der Kontoseite führt immer zum Quellcode von Hostashi. Die Lizenz (AGPL-3.0) will, dass Nutzer ihn bekommen können. Betreibst du eine geänderte Version, bau sie mit `VITE_SOURCE_URL` und der Adresse deines Quellcodes.
 - Wer die Adresse des Panels öffnet, sieht das Branding, auch ohne Login.
 - Ein SVG wird unverändert gespeichert. Browser führen Skripte darin nicht aus: Das Panel zeigt es nur als Bild und liefert es mit einer Richtlinie aus, die Skripte sperrt.

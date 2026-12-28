@@ -15,8 +15,8 @@ import (
 func (s *Store) Branding(ctx context.Context) (branding.Brand, error) {
 	var b branding.Brand
 
-	err := s.db.QueryRowContext(ctx, `SELECT name, color, support_url, imprint_url, privacy_url, logo_type, logo_sha256 FROM branding WHERE id = 1`).
-		Scan(&b.Name, &b.Color, &b.SupportURL, &b.ImprintURL, &b.PrivacyURL, &b.LogoType, &b.LogoSHA256)
+	err := s.db.QueryRowContext(ctx, `SELECT name, color, support_url, imprint_url, privacy_url, hide_docs, logo_type, logo_sha256 FROM branding WHERE id = 1`).
+		Scan(&b.Name, &b.Color, &b.SupportURL, &b.ImprintURL, &b.PrivacyURL, &b.HideDocs, &b.LogoType, &b.LogoSHA256)
 	if errors.Is(err, sql.ErrNoRows) {
 		return branding.Brand{}, nil
 	}
@@ -30,10 +30,10 @@ func (s *Store) Branding(ctx context.Context) (branding.Brand, error) {
 
 // SetBranding stores the settings; the logo stays.
 func (s *Store) SetBranding(ctx context.Context, b branding.Settings) error {
-	_, err := s.w.ExecContext(ctx, `INSERT INTO branding (id, name, color, support_url, imprint_url, privacy_url) VALUES (1, ?, ?, ?, ?, ?)
+	_, err := s.w.ExecContext(ctx, `INSERT INTO branding (id, name, color, support_url, imprint_url, privacy_url, hide_docs) VALUES (1, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET name = excluded.name, color = excluded.color, support_url = excluded.support_url,
-			imprint_url = excluded.imprint_url, privacy_url = excluded.privacy_url`,
-		b.Name, b.Color, b.SupportURL, b.ImprintURL, b.PrivacyURL)
+			imprint_url = excluded.imprint_url, privacy_url = excluded.privacy_url, hide_docs = excluded.hide_docs`,
+		b.Name, b.Color, b.SupportURL, b.ImprintURL, b.PrivacyURL, b.HideDocs)
 	if err != nil {
 		return fmt.Errorf("store: %w", err)
 	}

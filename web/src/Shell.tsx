@@ -4,7 +4,7 @@ import { BookOpen, CaretDown, CaretRight, List, MagnifyingGlass, Moon, SignOut, 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { logout, type User } from "./auth";
-import { BrandLinks, BrandName, Mark } from "./Brand";
+import { BrandName, LegalItems, Mark, SupportLink } from "./Brand";
 import { brandName, useBrand } from "./branding";
 import i18n, { docsUrl } from "./i18n";
 import { groupLabel, navFor, navItem, pageLabel } from "./nav";
@@ -326,22 +326,30 @@ export function Shell({ user, route, onLogout, onScheme, children }: ShellProps)
               {error}
             </p>
           )}
-          {/* Only admins see the running version. The docs name Hostashi, so with
-              an own name (ADR-0104) only admins get the link. */}
-          <p className="app-version">
-            {isAdmin && version && (
-              <a href={releaseUrl(version)} target="_blank" rel="noopener noreferrer" title={t("shell.releaseNotes")}>
-                {versionLabel(version)}
-              </a>
-            )}
-            {(isAdmin || brand.name === "") && (
-              <a href={docsUrl()} target="_blank" rel="noopener noreferrer" className="app-docs">
-                <BookOpen size={14} aria-hidden="true" />
-                {t("shell.docs")}
-              </a>
-            )}
-          </p>
-          <BrandLinks className="app-brand-links" />
+          {/* Help first, then the operator's legal links beside the version,
+              which only admins see. The docs name Hostashi, so an admin can
+              hide them from everyone else (ADR-0104). */}
+          <div className="app-links">
+            <p>
+              {(isAdmin || !brand.hideDocs) && (
+                <a href={docsUrl()} target="_blank" rel="noopener noreferrer" className="app-help">
+                  <BookOpen size={14} aria-hidden="true" />
+                  {t("shell.docs")}
+                </a>
+              )}
+              <SupportLink className="app-help" />
+            </p>
+            <div>
+              <ul className="ui-link-row">
+                <LegalItems />
+              </ul>
+              {isAdmin && version && (
+                <a className="app-version" href={releaseUrl(version)} target="_blank" rel="noopener noreferrer" title={t("shell.releaseNotes")}>
+                  {versionLabel(version)}
+                </a>
+              )}
+            </div>
+          </div>
         </div>
       </aside>
       <div className="app-main">

@@ -1041,7 +1041,7 @@ const shots = [
         h.scrollIntoView({ block: "start" });
       }),
   },
-  { name: "system-branding", hash: "#/system?tab=branding", height: 1400, before: branded, ready: "text=/Accent colour|Akzentfarbe/" },
+  { name: "system-branding", hash: "#/system?tab=branding", height: 1600, before: branded, ready: "text=/Accent colour|Akzentfarbe/" },
   {
     name: "login-branding",
     hash: "#/",

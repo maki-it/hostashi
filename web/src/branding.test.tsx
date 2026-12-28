@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
-import { BrandLinks, BrandName, LicenseLink, Mark } from "./Brand";
+import { BrandName, LoginLinks, Mark } from "./Brand";
 import { applyBranding, brandName, deriveColors, maxLogoBytes, parseBrand, type Branding, type Colors } from "./branding";
 import { BrandingSettingsCards } from "./BrandingSettings";
 import i18n from "./i18n";
@@ -12,14 +12,16 @@ import en from "./locales/en";
 import de from "./locales/de";
 import { mockFetch } from "./test-utils";
 
-const none: Branding = { name: "", color: "", supportUrl: "", imprintUrl: "", privacyUrl: "", logo: "" };
+const none: Branding = { name: "", color: "", supportUrl: "", imprintUrl: "", privacyUrl: "", hideDocs: false, logo: "" };
 const acme: Branding = { ...none, name: "Acme", color: "#3355ff", supportUrl: "mailto:help@example.com", imprintUrl: "https://example.com/imprint" };
 
 afterEach(() => act(() => applyBranding(none)));
 
 describe("brand from index.html", () => {
   it("reads known text values only", () => {
-    expect(parseBrand('{"name":"Acme","logo":5}')).toMatchObject({ name: "Acme", logo: "" });
+    expect(parseBrand('{"name":"Acme","logo":5}')).toMatchObject({ name: "Acme", logo: "", hideDocs: false });
+    expect(parseBrand('{"hideDocs":true}')).toMatchObject({ hideDocs: true });
+    expect(parseBrand('{"hideDocs":"yes"}')).toMatchObject({ hideDocs: false });
     expect(parseBrand("{")).toMatchObject({ name: "" });
     expect(parseBrand(null)).toMatchObject({ name: "" });
   });
@@ -39,8 +41,7 @@ describe("applyBranding", () => {
       <>
         <Mark />
         <BrandName />
-        <BrandLinks className="x" />
-        <LicenseLink />
+        <LoginLinks />
       </>,
     );
     expect(screen.getByText("Hostashi")).toBeInTheDocument();
@@ -99,9 +100,10 @@ describe("settings", () => {
     expect(screen.getByText(/is adjusted/)).toHaveTextContent("#3355ff is adjusted in these colour schemes: dark.");
     await userEvent.type(screen.getByLabelText("Support"), "mailto:help@example.com");
     await userEvent.type(screen.getByLabelText("Imprint"), "https://example.com/imprint");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Show the documentation link to users too" }));
     await userEvent.click(save);
     expect(await screen.findByText(/^Branding saved/)).toBeInTheDocument();
-    expect(calls.at(-1)?.body).toEqual({ name: "Acme", color: "#3355ff", supportUrl: "mailto:help@example.com", imprintUrl: "https://example.com/imprint", privacyUrl: "" });
+    expect(calls.at(-1)?.body).toEqual({ name: "Acme", color: "#3355ff", supportUrl: "mailto:help@example.com", imprintUrl: "https://example.com/imprint", privacyUrl: "", hideDocs: true });
     expect(screen.getByText("Acme")).toBeInTheDocument();
   });
 
