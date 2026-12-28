@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/maki-it/hostashi/internal/branding"
 	"github.com/maki-it/hostashi/internal/secrets"
 	"github.com/maki-it/hostashi/internal/store"
 )
@@ -87,6 +88,9 @@ type Outbox struct {
 	// Send and Now are replaced by tests.
 	Send func(ctx context.Context, c Config, m Message) (messageID string, err error)
 	Now  func() time.Time
+	// Brand, when set, returns the operator's brand (ADR-0104). Set it
+	// before the first Enqueue.
+	Brand func(ctx context.Context) branding.Brand
 }
 
 // NewOutbox returns an outbox; call Run to send.
@@ -103,6 +107,8 @@ type sealedMessage struct {
 	Body    string `json:"b"`
 	Lang    Lang   `json:"l,omitempty"`
 	Action  string `json:"a,omitempty"`
+	Name    string `json:"n,omitempty"`
+	Color   string `json:"c,omitempty"`
 }
 
 // sealContext binds a stored message to its recipient, so a row's body
@@ -120,6 +126,13 @@ func (o *Outbox) Enqueue(ctx context.Context, m Message, e Envelope) (bool, erro
 	if _, err := o.relay.Load(ctx); err != nil {
 		return false, err
 	}
+
+	if o.Brand != nil {
+		b := o.Brand(ctx)
+		m.Name, m.Color = b.Name, b.Color
+	}
+
+	m = m.named()
 
 	if err := m.check(); err != nil {
 		return false, err
@@ -139,7 +152,7 @@ func (o *Outbox) Enqueue(ctx context.Context, m Message, e Envelope) (bool, erro
 		}
 	}
 
-	pt, err := json.Marshal(sealedMessage{Subject: m.Subject, Body: m.Body, Lang: m.Lang, Action: m.Action})
+	pt, err := json.Marshal(sealedMessage{Subject: m.Subject, Body: m.Body, Lang: m.Lang, Action: m.Action, Name: m.Name, Color: m.Color})
 	if err != nil {
 		return false, fmt.Errorf("mail: %w", err)
 	}
@@ -286,7 +299,7 @@ func (o *Outbox) one(ctx context.Context, cfg Config, configured bool, m store.O
 		return o.fail(ctx, m, "the stored message cannot be opened", false)
 	}
 
-	msgID, err := o.Send(ctx, cfg, Message{To: m.Recipient, Subject: sm.Subject, Body: sm.Body, Lang: sm.Lang, Action: sm.Action})
+	msgID, err := o.Send(ctx, cfg, Message{To: m.Recipient, Subject: sm.Subject, Body: sm.Body, Lang: sm.Lang, Action: sm.Action, Name: sm.Name, Color: sm.Color})
 	if err == nil {
 		if err := o.st.MailSent(ctx, m.ID, o.Now(), cut(msgID)); err != nil {
 			return err

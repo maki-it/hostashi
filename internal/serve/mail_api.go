@@ -14,6 +14,7 @@ import (
 	"github.com/maki-it/hostashi/internal/openapi"
 
 	"github.com/maki-it/hostashi/internal/authz"
+	"github.com/maki-it/hostashi/internal/branding"
 	"github.com/maki-it/hostashi/internal/mail"
 	"github.com/maki-it/hostashi/internal/store"
 )
@@ -104,7 +105,7 @@ func (w *window) take(now time.Time, limit int) bool {
 // registerMail adds the relay settings and the test button. Admins only,
 // with a browser session: the relay account can send in the operator's
 // name, so no token reaches it.
-func registerMail(mux *routeMux, a authn, relay MailRelay, send MailSender, st Settings, log *slog.Logger) {
+func registerMail(mux *routeMux, a authn, relay MailRelay, send MailSender, st Settings, brand func(context.Context) branding.Brand, log *slog.Logger) {
 	tests := &window{}
 
 	load := func(w http.ResponseWriter, r *http.Request) (mail.Config, bool, bool) {
@@ -279,11 +280,16 @@ func registerMail(mux *routeMux, a authn, relay MailRelay, send MailSender, st S
 
 		msg := mail.Message{
 			To:      to,
-			Subject: "Test email from Hostashi",
-			Body: "This is a test email from the Hostashi panel.\n\n" +
+			Subject: "Test email from " + mail.Product,
+			Body: "This is a test email from the " + mail.Product + " panel.\n\n" +
 				"It was sent by " + u.Username + " through " + c.Host + ":" + strconv.Itoa(c.Port) + ".\n" +
 				"If you did not expect it, you can ignore it.\n",
 			Lang: mail.English,
+		}
+
+		if brand != nil {
+			b := brand(r.Context())
+			msg.Name, msg.Color = b.Name, b.Color
 		}
 
 		uid := u.ID

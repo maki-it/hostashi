@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/maki-it/hostashi/internal/branding"
 	"github.com/maki-it/hostashi/internal/mail/smtptest"
 	"github.com/maki-it/hostashi/internal/secrets"
 	"github.com/maki-it/hostashi/internal/store"
@@ -422,4 +423,31 @@ func TestOutboxRun(t *testing.T) {
 
 	cancel()
 	<-done
+}
+
+// The name is put in when the message is queued; a value that holds the
+// word Hostashi, like a site's name, stays as it is.
+func TestOutboxBrand(t *testing.T) {
+	e := newOutbox(t)
+	brand := branding.Brand{Settings: branding.Settings{Name: "Acme", Color: "#7a3cc8"}}
+	e.o.Brand = func(context.Context) branding.Brand { return brand }
+
+	m, env := OperationsMail(English, "kim@example.com", "kim", "backups", OpsEvent{Template: "x", Subject: "Site Hostashi-blog", Lines: []string{Product + " tries again."}}, "", "panel.example.com")
+	if ok, err := e.o.Enqueue(t.Context(), m, env); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+
+	brand = branding.Brand{}
+
+	e.process(t)
+
+	if len(e.sent) != 1 {
+		t.Fatalf("sent: %+v", e.sent)
+	}
+
+	got := e.sent[0]
+	if got.Subject != "Site Hostashi-blog" || got.Name != "Acme" || got.Color != "#7a3cc8" ||
+		!strings.Contains(got.Body, "Acme tries again.") || !strings.Contains(got.Body, "Sent by the Acme panel") || strings.Contains(got.Body, Product) {
+		t.Fatalf("%+v", got)
+	}
 }

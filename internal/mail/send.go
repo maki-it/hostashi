@@ -13,6 +13,8 @@ import (
 	"unicode/utf8"
 
 	gomail "github.com/wneessen/go-mail"
+
+	"github.com/maki-it/hostashi/internal/branding"
 )
 
 // sendTimeout bounds one connection to the relay (ADR-0044); tests make it
@@ -35,6 +37,19 @@ type Message struct {
 	Body    string
 	Lang    Lang
 	Action  string
+	// Name and Color are the operator's brand (ADR-0104): the header of the
+	// HTML part and what Product becomes. Empty means Hostashi's own.
+	Name  string
+	Color string
+}
+
+// named puts the name of the panel where a template left Product.
+func (m Message) named() Message {
+	name := branding.Brand{Settings: branding.Settings{Name: m.Name}}.DisplayName()
+	m.Subject = strings.ReplaceAll(m.Subject, Product, name)
+	m.Body = strings.ReplaceAll(m.Body, Product, name)
+
+	return m
 }
 
 func (m Message) check() error {
@@ -178,6 +193,8 @@ func deliver(ctx context.Context, c Config, msgs []Message) ([]string, error) {
 	ids := make([]string, 0, len(msgs))
 
 	for _, m := range msgs {
+		m = m.named()
+
 		if err := m.check(); err != nil {
 			return nil, err
 		}

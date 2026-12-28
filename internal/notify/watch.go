@@ -297,12 +297,12 @@ func (w *Watcher) certEvents(c Cert) []Event {
 	var out []Event
 
 	if c.Error != "" && !c.FailedAt.IsZero() && now.Sub(c.FailedAt) <= recent {
-		lines := []string{"Hostashi could not renew " + name + " on " + when(c.FailedAt) + ".", "Error: " + firstLine(c.Error)}
-		de := []string{"Hostashi konnte " + name2 + " am " + wann(c.FailedAt) + " nicht erneuern.", "Fehler: " + firstLine(c.Error)}
+		lines := []string{mail.Product + " could not renew " + name + " on " + when(c.FailedAt) + ".", "Error: " + firstLine(c.Error)}
+		de := []string{mail.Product + " konnte " + name2 + " am " + wann(c.FailedAt) + " nicht erneuern.", "Fehler: " + firstLine(c.Error)}
 
 		if !c.NotAfter.IsZero() {
-			lines = append(lines, "The current certificate is valid until "+when(c.NotAfter)+". Hostashi tries again.")
-			de = append(de, "Das aktuelle Zertifikat ist bis "+wann(c.NotAfter)+" gültig. Hostashi versucht es erneut.")
+			lines = append(lines, "The current certificate is valid until "+when(c.NotAfter)+". "+mail.Product+" tries again.")
+			de = append(de, "Das aktuelle Zertifikat ist bis "+wann(c.NotAfter)+" gültig. "+mail.Product+" versucht es erneut.")
 		}
 
 		out = append(out, Event{

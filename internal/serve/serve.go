@@ -261,6 +261,9 @@ func handler(cfg Config, deps Deps) (http.Handler, *routeMux) {
 
 	// The operator's brand for index.html (ADR-0104).
 	var brand func(context.Context) branding.Brand
+	if bs, ok := deps.Settings.(brandingStore); ok {
+		brand = brandOf(bs, log)
+	}
 
 	if deps.Auth != nil {
 		var m *mailer
@@ -388,7 +391,7 @@ func handler(cfg Config, deps Deps) (http.Handler, *routeMux) {
 		}
 
 		if deps.Mail != nil && deps.MailSend != nil && deps.Settings != nil {
-			registerMail(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Mail, deps.MailSend, deps.Settings, log)
+			registerMail(mux, authn{svc: deps.Auth, fail: newFail(log)}, deps.Mail, deps.MailSend, deps.Settings, brand, log)
 		}
 
 		if deps.Mail != nil && deps.Outbox != nil {
@@ -447,8 +450,6 @@ func handler(cfg Config, deps Deps) (http.Handler, *routeMux) {
 
 		if bs, ok := deps.Settings.(brandingStore); ok {
 			registerBranding(mux, authn{svc: deps.Auth, fail: newFail(log)}, bs, log)
-
-			brand = brandOf(bs, log)
 		}
 
 		if deps.Metrics != nil && deps.Settings != nil {
@@ -608,7 +609,12 @@ func Run(ctx context.Context, cfg Config) error {
 
 	m := metrics.New()
 
-	svc := auth.NewService(auth.Config{Store: st, SetupTokenPath: tokenPath, Box: box, Observer: m, FailLog: cfg.Log})
+	brand := brandOf(st, cfg.Log)
+
+	svc := auth.NewService(auth.Config{
+		Store: st, SetupTokenPath: tokenPath, Box: box, Observer: m, FailLog: cfg.Log,
+		Name: func(ctx context.Context) string { return brand(ctx).DisplayName() },
+	})
 	if err := svc.EnablePasskeys(auth.PasskeyConfig{PublicURL: cfg.PublicURL}); err != nil {
 		return err
 	}
@@ -630,6 +636,8 @@ func Run(ctx context.Context, cfg Config) error {
 	// Outgoing email (ADR-0044): nothing is queued while no relay is set.
 	relay := mail.NewStore(st, box)
 	outbox := mail.NewOutbox(st, relay, box, cfg.Log)
+
+	outbox.Brand = brand
 
 	go outbox.Run(ctx)
 

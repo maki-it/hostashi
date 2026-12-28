@@ -36,6 +36,12 @@ func Language(setting string) Lang {
 	return English
 }
 
+// Product stands for the panel's name in the text of an email: a character
+// of the private use area that the own name, or Hostashi, replaces
+// when the message is queued (ADR-0104). A placeholder instead of the word
+// keeps values that happen to hold the word as they are.
+const Product = "\uE000"
+
 // clean makes a value safe for a subject or a line: no control characters,
 // at most n characters.
 func clean(s string, n int) string {
@@ -112,14 +118,14 @@ type words struct {
 var common = map[Lang]words{
 	English: {
 		hello: "Hello ", helloAll: "Hello,",
-		footer:    "\n-- \nSent by the Hostashi panel at %s. You get this email because of your account there.\n",
-		opsFooter: "\n-- \nSent by the Hostashi panel at %s. You get this email because notifications about %s are on in your account. You can turn them off under Account, Notifications.\n",
+		footer:    "\n-- \nSent by the " + Product + " panel at %s. You get this email because of your account there.\n",
+		opsFooter: "\n-- \nSent by the " + Product + " panel at %s. You get this email because notifications about %s are on in your account. You can turn them off under Account, Notifications.\n",
 		details:   "Details in the panel: ",
 	},
 	German: {
 		hello: "Hallo ", helloAll: "Hallo,",
-		footer:    "\n-- \nGesendet vom Hostashi-Panel auf %s. Du bekommst diese E-Mail wegen deines Kontos dort.\n",
-		opsFooter: "\n-- \nGesendet vom Hostashi-Panel auf %s. Du bekommst diese E-Mail, weil Benachrichtigungen zu %s in deinem Konto eingeschaltet sind. Du kannst sie unter Konto, Benachrichtigungen ausschalten.\n",
+		footer:    "\n-- \nGesendet von " + Product + " auf %s. Du bekommst diese E-Mail wegen deines Kontos dort.\n",
+		opsFooter: "\n-- \nGesendet von " + Product + " auf %s. Du bekommst diese E-Mail, weil Benachrichtigungen zu %s in deinem Konto eingeschaltet sind. Du kannst sie unter Konto, Benachrichtigungen ausschalten.\n",
 		details:   "Details im Panel: ",
 	},
 }
@@ -144,19 +150,19 @@ func withFooter(l Lang, body, panel string) string {
 // ConfirmEmail asks the user to confirm a new address.
 func ConfirmEmail(l Lang, to, username, link, panel string, expires time.Time) (Message, Envelope) {
 	host := clean(panel, 253)
-	subject := "Confirm your email address for Hostashi"
+	subject := "Confirm your email address for " + Product
 	action := "Confirm email address"
 	body := greet(l, username) +
-		"please confirm that this is your email address for the Hostashi panel at " + host + ":\n\n" +
+		"please confirm that this is your email address for the " + Product + " panel at " + host + ":\n\n" +
 		link + "\n\n" +
 		"The link works once, until " + FormatTime(expires, l) + ".\n" +
 		"If you did not ask for this, ignore this email. The address will not be used.\n"
 
 	if l == German {
-		subject = "Bestätige deine E-Mail-Adresse für Hostashi"
+		subject = "Bestätige deine E-Mail-Adresse für " + Product
 		action = "E-Mail-Adresse bestätigen"
 		body = greet(l, username) +
-			"bitte bestätige, dass dies deine E-Mail-Adresse für das Hostashi-Panel auf " + host + " ist:\n\n" +
+			"bitte bestätige, dass dies deine E-Mail-Adresse für " + Product + " auf " + host + " ist:\n\n" +
 			link + "\n\n" +
 			"Der Link funktioniert einmal, bis " + FormatTime(expires, l) + ".\n" +
 			"Wenn du das nicht angefordert hast, ignoriere diese E-Mail. Die Adresse wird dann nicht verwendet.\n"
@@ -168,17 +174,17 @@ func ConfirmEmail(l Lang, to, username, link, panel string, expires time.Time) (
 
 // EmailChanged tells the old address that the account uses another one now.
 func EmailChanged(l Lang, to, username, newAddress, panel string, at time.Time) (Message, Envelope) {
-	subject := "Your Hostashi email address was changed"
+	subject := "Your " + Product + " email address was changed"
 	body := greet(l, username) +
-		"the email address of your Hostashi account was changed on " + FormatTime(at, l) + ".\n" +
+		"the email address of your " + Product + " account was changed on " + FormatTime(at, l) + ".\n" +
 		"New address: " + clean(newAddress, 254) + "\n\n" +
 		"Notifications go to the new address from now on. If you did not do this, " +
 		"log in, check your account and tell an administrator.\n"
 
 	if l == German {
-		subject = "Die E-Mail-Adresse deines Hostashi-Kontos wurde geändert"
+		subject = "Die E-Mail-Adresse deines Kontos bei " + Product + " wurde geändert"
 		body = greet(l, username) +
-			"die E-Mail-Adresse deines Hostashi-Kontos wurde am " + FormatTime(at, l) + " geändert.\n" +
+			"die E-Mail-Adresse deines Kontos bei " + Product + " wurde am " + FormatTime(at, l) + " geändert.\n" +
 			"Neue Adresse: " + clean(newAddress, 254) + "\n\n" +
 			"Benachrichtigungen gehen ab jetzt an die neue Adresse. Wenn du das nicht warst, " +
 			"melde dich an, prüf dein Konto und sag einem Admin Bescheid.\n"
@@ -194,10 +200,10 @@ var germanRoles = map[string]string{"admin": "Admin", "manager": "Manager", "age
 // Invitation sends the one-time link of a new account (ADR-0035).
 func Invitation(l Lang, to, invitedBy, username, role, link, panel string, expires time.Time) (Message, Envelope) {
 	host := clean(panel, 253)
-	subject := "You are invited to Hostashi"
+	subject := "You are invited to " + Product
 	action := "Choose your password"
 	body := wordsOf(l).helloAll + "\n\n" +
-		clean(invitedBy, 64) + " invited you to the Hostashi panel at " + host + ".\n" +
+		clean(invitedBy, 64) + " invited you to the " + Product + " panel at " + host + ".\n" +
 		"Your user name: " + clean(username, 64) + " (role " + clean(role, 16) + ")\n\n" +
 		"Choose your password here:\n\n" +
 		link + "\n\n" +
@@ -209,10 +215,10 @@ func Invitation(l Lang, to, invitedBy, username, role, link, panel string, expir
 			role = r
 		}
 
-		subject = "Du bist zu Hostashi eingeladen"
+		subject = "Du bist zu " + Product + " eingeladen"
 		action = "Passwort wählen"
 		body = wordsOf(l).helloAll + "\n\n" +
-			clean(invitedBy, 64) + " hat dich zum Hostashi-Panel auf " + host + " eingeladen.\n" +
+			clean(invitedBy, 64) + " hat dich zu " + Product + " auf " + host + " eingeladen.\n" +
 			"Dein Benutzername: " + clean(username, 64) + " (Rolle " + clean(role, 16) + ")\n\n" +
 			"Wähle hier dein Passwort:\n\n" +
 			link + "\n\n" +
@@ -227,20 +233,20 @@ func Invitation(l Lang, to, invitedBy, username, role, link, panel string, expir
 // ResetLink sends the new link after an admin reset the account.
 func ResetLink(l Lang, to, resetBy, username, link, panel string, expires time.Time) (Message, Envelope) {
 	host := clean(panel, 253)
-	subject := "Your Hostashi account was reset"
+	subject := "Your " + Product + " account was reset"
 	action := "Choose a new password"
 	body := greet(l, username) +
-		clean(resetBy, 64) + " reset your Hostashi account at " + host + ".\n" +
+		clean(resetBy, 64) + " reset your " + Product + " account at " + host + ".\n" +
 		"Your password, second factors and sessions were removed. Choose a new password here:\n\n" +
 		link + "\n\n" +
 		"The link works once, until " + FormatTime(expires, l) + ".\n" +
 		"If you did not ask for this, tell an administrator.\n"
 
 	if l == German {
-		subject = "Dein Hostashi-Konto wurde zurückgesetzt"
+		subject = "Dein Konto bei " + Product + " wurde zurückgesetzt"
 		action = "Neues Passwort wählen"
 		body = greet(l, username) +
-			clean(resetBy, 64) + " hat dein Hostashi-Konto auf " + host + " zurückgesetzt.\n" +
+			clean(resetBy, 64) + " hat dein Konto bei " + Product + " auf " + host + " zurückgesetzt.\n" +
 			"Dein Passwort, deine zweiten Faktoren und deine Sitzungen wurden entfernt. Wähle hier ein neues Passwort:\n\n" +
 			link + "\n\n" +
 			"Der Link funktioniert einmal, bis " + FormatTime(expires, l) + ".\n" +
@@ -295,8 +301,8 @@ func AccountSecurity(l Lang, to, username, kind, name, ip, panel string, at time
 	}
 
 	host := clean(panel, 253)
-	subject := "Security change in your Hostashi account"
-	body := greet(l, username) + "your Hostashi account at " + host + " changed on " + FormatTime(at, l) + ".\n" + what + "\n"
+	subject := "Security change in your " + Product + " account"
+	body := greet(l, username) + "your " + Product + " account at " + host + " changed on " + FormatTime(at, l) + ".\n" + what + "\n"
 
 	if ip != "" {
 		body += "From the address " + clean(ip, 45) + ".\n"
@@ -305,8 +311,8 @@ func AccountSecurity(l Lang, to, username, kind, name, ip, panel string, at time
 	body += "\nIf this was you, nothing needs to be done. If not, log in, check your account and tell an administrator.\n"
 
 	if l == German {
-		subject = "Sicherheitsänderung in deinem Hostashi-Konto"
-		body = greet(l, username) + "dein Hostashi-Konto auf " + host + " wurde am " + FormatTime(at, l) + " geändert.\n" + what + "\n"
+		subject = "Sicherheitsänderung in deinem Konto bei " + Product
+		body = greet(l, username) + "dein Konto bei " + Product + " auf " + host + " wurde am " + FormatTime(at, l) + " geändert.\n" + what + "\n"
 
 		if ip != "" {
 			body += "Von der Adresse " + clean(ip, 45) + ".\n"

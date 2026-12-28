@@ -2,7 +2,7 @@
 tags:
   - Monitoring
   - Panel-Admin
-source_hash: ea984acbd240
+source_hash: 448c13a8a6c2
 ---
 
 # E-Mail-Benachrichtigungen
@@ -71,7 +71,7 @@ Gib unter **Dein Konto → E-Mail** deine Adresse ein. Hostashi schickt einen Li
 
 ### Sprache {#language}
 
-E-Mails sind auf Englisch oder Deutsch. Jede hat einen Textteil und eine HTML-Version desselben Texts in den Farben des Panels, mit einem Button für ihren Link und dem ausgeschriebenen Link darunter; es gibt keine Bilder, externen Ressourcen oder Tracking, und Mailprogramme, die nur Text zeigen, sehen den Textteil. Jeder Empfänger bekommt die Sprache, die unter **Dein Konto → Darstellung → Sprache** eingestellt ist; *Wie der Browser* heißt Englisch, weil eine E-Mail keinen Browser hat, dem sie folgen könnte. Eine Einladung geht an ein Konto, das noch keine Einstellung hat, sie ist also in der Sprache des Admins, der sie verschickt hat. Zeiten sind in der Zeitzone des Servers (Server → System). Die Texte der Server-Prüfungen sind ebenfalls übersetzt, in den E-Mails zu Speicherplatz, Datenbankgröße, PHP-Version und Hostashi-Update genauso wie in der täglichen Liste fehlgeschlagener Prüfungen. Fehlermeldungen von Programmen wie restic, nginx oder dem ACME-Client bleiben auf Englisch.
+E-Mails sind auf Englisch oder Deutsch. Jede hat einen Textteil und eine HTML-Version desselben Texts in den Farben des Panels, mit einem Button für ihren Link und dem ausgeschriebenen Link darunter; mit [eigenem Branding](System-settings.md#branding) stehen dein Name und deine Farbe an der Stelle von Hostashi. Es gibt keine Bilder, externen Ressourcen oder Tracking, und Mailprogramme, die nur Text zeigen, sehen den Textteil. Jeder Empfänger bekommt die Sprache, die unter **Dein Konto → Darstellung → Sprache** eingestellt ist; *Wie der Browser* heißt Englisch, weil eine E-Mail keinen Browser hat, dem sie folgen könnte. Eine Einladung geht an ein Konto, das noch keine Einstellung hat, sie ist also in der Sprache des Admins, der sie verschickt hat. Zeiten sind in der Zeitzone des Servers (Server → System). Die Texte der Server-Prüfungen sind ebenfalls übersetzt, in den E-Mails zu Speicherplatz, Datenbankgröße, PHP-Version und Hostashi-Update genauso wie in der täglichen Liste fehlgeschlagener Prüfungen. Fehlermeldungen von Programmen wie restic, nginx oder dem ACME-Client bleiben auf Englisch.
 
 Pro Stunde gehen höchstens 10 E-Mails pro Empfänger und 100 pro Server hinaus. Darüber warten Benachrichtigungen auf die nächste Stunde; Konto-E-Mails werden immer verschickt.
 

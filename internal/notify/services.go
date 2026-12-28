@@ -244,8 +244,8 @@ func downEvent(e store.ServiceEvent) Event {
 		de = append(de, "Ergebnis: "+e.Detail)
 	}
 
-	lines = append(lines, "", "Hostashi sends another email when it runs again. The services page shows its state and recent restarts.")
-	de = append(de, "", "Hostashi schickt eine weitere E-Mail, sobald der Dienst wieder läuft. Die Seite Dienste zeigt seinen Zustand und die letzten Neustarts.")
+	lines = append(lines, "", mail.Product+" sends another email when it runs again. The services page shows its state and recent restarts.")
+	de = append(de, "", mail.Product+" schickt eine weitere E-Mail, sobald der Dienst wieder läuft. Die Seite Dienste zeigt seinen Zustand und die letzten Neustarts.")
 
 	return Event{
 		Category: Services, Site: e.Site, Window: longWindow, Fragment: fragment,
@@ -268,11 +268,11 @@ func crashingEvent(e store.ServiceEvent, n int) Event {
 		Mail: mail.OpsEvent{Template: "service-crashing", Subject: "Service keeps crashing: " + subjectName(e.Service, e.Site), Lines: []string{
 			name + where + " crashed " + strconv.Itoa(n) + " times in the last " + minutes + " minutes. systemd restarted it each time.",
 			"",
-			"Hostashi sends another email when it runs steadily again.",
+			mail.Product + " sends another email when it runs steadily again.",
 		}, German: mail.OpsText{Subject: "Dienst stürzt immer wieder ab: " + germanSubjectName(e.Service, e.Site), Lines: []string{
 			name2 + where2 + " ist in den letzten " + minutes + " Minuten " + strconv.Itoa(n) + "-mal abgestürzt. systemd hat den Dienst jedes Mal neu gestartet.",
 			"",
-			"Hostashi schickt eine weitere E-Mail, sobald der Dienst wieder stabil läuft.",
+			mail.Product + " schickt eine weitere E-Mail, sobald der Dienst wieder stabil läuft.",
 		}}},
 	}
 }

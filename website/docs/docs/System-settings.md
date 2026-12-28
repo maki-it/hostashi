@@ -115,6 +115,8 @@ Good to know:
 - Texts for admins about the product itself, for example updates and the server's health, still say Hostashi.
 - The link to this documentation in the sidebar shows for everyone. The documentation names Hostashi: clear **Show the documentation link to users too** and only admins see the link.
 - **Open-source licenses** below the login form and on the account page always links to the source code of Hostashi. The license (AGPL-3.0) wants users to be able to get it. If you run a changed version, build it with `VITE_SOURCE_URL` set to the address of your source.
+- Emails from the panel use the name and the colour, with the first letter of the name instead of the logo: emails hold no images. The sender name is a separate field under [Email](Email-notifications.md).
+- Authenticator apps and passkey dialogs show the new name for logins set up from then on. Existing ones keep working and keep their old label.
 - Everyone who opens the panel's address can see the branding, also without a login.
 - An SVG is stored as it is. Browsers do not run scripts in it: the panel only shows it as an image and serves it with a policy that blocks scripts.
 

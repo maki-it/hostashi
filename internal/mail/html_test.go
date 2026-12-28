@@ -54,7 +54,7 @@ func TestHTMLGerman(t *testing.T) {
 	m, _ := ResetLink(German, "ada@example.com", "kim", "ada", "https://panel.example.com/#/invite/x", "panel.example.com", at)
 	h := mustHTML(t, m)
 
-	for _, want := range []string{`<html lang="de"`, ">Neues Passwort wählen</a>", "Wenn der Button nicht funktioniert", "Gesendet vom Hostashi-Panel"} {
+	for _, want := range []string{`<html lang="de"`, ">Neues Passwort wählen</a>", "Wenn der Button nicht funktioniert", "Gesendet von Hostashi"} {
 		if !strings.Contains(h, want) {
 			t.Errorf("missing %q", want)
 		}
@@ -183,11 +183,50 @@ func TestHTMLPreview(t *testing.T) {
 		mails := accountMails(l)
 		mails["operations"], _ = OperationsMail(l, "kim@example.com", "kim", map[Lang]string{English: "Backups", German: "Backups"}[l], ops, "https://panel.example.com/#/backups", "panel.example.com")
 
+		for name, m := range accountMails(l, "Northwind Hosting", "#7a3cc8") {
+			mails["brand-"+name] = m
+		}
+
 		for name, m := range mails {
 			h := mustHTML(t, m)
 			if err := os.WriteFile(filepath.Join(dir, string(l)+"-"+name+".html"), []byte(h), 0o600); err != nil {
 				t.Fatal(err)
 			}
 		}
+	}
+}
+
+func TestHTMLBrand(t *testing.T) {
+	m, _ := Invitation(German, "ada@example.com", "kim", "ada", "user", "https://panel.example.com/#/invite/x", "panel.example.com", at)
+
+	plain := mustHTML(t, m)
+	for _, want := range []string{">H</td>", ">Hostashi</td>", "#ff6f61", "#1f6b55", "#5cbc9d"} {
+		if !strings.Contains(plain, want) {
+			t.Errorf("default look: missing %q", want)
+		}
+	}
+
+	m.Name, m.Color = "ärzte & Co", "#7a3cc8"
+
+	h := mustHTML(t, m)
+	for _, want := range []string{
+		">Ä</td>", ">ärzte &amp; Co</td>", "<title>Du bist zu ärzte &amp; Co eingeladen</title>", "Gesendet von ärzte &amp; Co auf panel.example.com.",
+		`bgcolor="#7a3cc8"`, "background-color:#7a3cc8", "background-color: #a77edb !important",
+	} {
+		if !strings.Contains(h, want) {
+			t.Errorf("own brand: missing %q", want)
+		}
+	}
+
+	for _, bad := range []string{"Hostashi", Product, "#ff6f61", "#1f6b55", "#5cbc9d", "ZgotmplZ", "<img"} {
+		if strings.Contains(h, bad) {
+			t.Errorf("own brand: has %q", bad)
+		}
+	}
+
+	// A color that is none never reaches the styles.
+	m.Color = "red;background:url(https://example.com)"
+	if h := mustHTML(t, m); strings.Contains(h, "red;") || !strings.Contains(h, "#1f6b55") {
+		t.Error("bad color used")
 	}
 }

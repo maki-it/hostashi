@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -333,6 +335,30 @@ func TestPasskeyConfig(t *testing.T) {
 	for _, u := range []string{"http://localhost:8080", "https://panel.example.com:8443", "https://panel.example.com/"} {
 		if err := e.svc.EnablePasskeys(PasskeyConfig{PublicURL: u}); err != nil {
 			t.Errorf("%q: %v", u, err)
+		}
+	}
+}
+
+// Authenticator apps and passkey dialogs show the own name (ADR-0104) at
+// once; the RP ID stays, so older passkeys keep working.
+func TestOwnName(t *testing.T) {
+	e := passkeyEnv(t)
+	ctx := context.Background()
+	name := "Hostashi"
+	e.svc.name = func(context.Context) string { return name }
+
+	for _, name = range []string{"Hostashi", "Acme Hosting"} {
+		_, opts, err := e.svc.PasskeyRegisterBegin(ctx, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if rp := opts.Response.RelyingParty; rp.Name != name || rp.ID != "panel.example.com" {
+			t.Errorf("%s: relying party %+v", name, rp)
+		}
+
+		if _, uri, err := e.svc.TOTPEnroll(ctx, 1); err != nil || !strings.Contains(uri, "issuer="+url.QueryEscape(name)) {
+			t.Errorf("%s: %s %v", name, uri, err)
 		}
 	}
 }

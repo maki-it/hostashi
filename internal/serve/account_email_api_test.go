@@ -352,7 +352,7 @@ func TestAccountSecurityEmail(t *testing.T) {
 	msgs = e.mailSent.messages()
 	last = msgs[len(msgs)-1]
 
-	if last.Subject != "Sicherheitsänderung in deinem Hostashi-Konto" || !strings.Contains(last.Body, "Ein neues API-Token wurde erstellt: nachher.") {
+	if last.Subject != "Sicherheitsänderung in deinem Konto bei Hostashi" || !strings.Contains(last.Body, "Ein neues API-Token wurde erstellt: nachher.") {
 		t.Fatalf("%+v", last)
 	}
 }

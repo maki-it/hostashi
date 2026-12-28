@@ -13,7 +13,7 @@
 :root { color-scheme: light dark; supported-color-schemes: light dark; }
 body { margin: 0; padding: 0; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
 table { border-collapse: collapse; }
-a { color: #1f6b55; }
+a { color: {{$.Accent}}; }
 @media (max-width: 620px) {
   .hx-outer { padding: 16px 8px !important; }
   .hx-pad { padding-left: 20px !important; padding-right: 20px !important; }
@@ -24,19 +24,19 @@ a { color: #1f6b55; }
   .hx-card { background-color: #1a2c22 !important; border-color: #2f4337 !important; }
   .hx-fg { color: #fdfcfa !important; }
   .hx-muted { color: #9db3ab !important; }
-  .hx-link { color: #5cbc9d !important; }
+  .hx-link { color: {{$.AccentAlt}} !important; }
   .hx-code { background-color: #0a1814 !important; color: #fdfcfa !important; border-color: #2f4337 !important; }
-  .hx-btn { background-color: #5cbc9d !important; }
+  .hx-btn { background-color: {{$.AccentAlt}} !important; }
   .hx-btn a { color: #0d1f1a !important; }
   .hx-rule { border-color: #2f4337 !important; }
 }
 [data-ogsc] .hx-fg { color: #fdfcfa !important; }
 [data-ogsc] .hx-muted { color: #9db3ab !important; }
-[data-ogsc] .hx-link { color: #5cbc9d !important; }
+[data-ogsc] .hx-link { color: {{$.AccentAlt}} !important; }
 [data-ogsc] .hx-btn a { color: #0d1f1a !important; }
 [data-ogsb] .hx-bg { background-color: #0a1814 !important; }
 [data-ogsb] .hx-card { background-color: #1a2c22 !important; }
-[data-ogsb] .hx-btn { background-color: #5cbc9d !important; }
+[data-ogsb] .hx-btn { background-color: {{$.AccentAlt}} !important; }
 </style>
 </head>
 <body class="hx-bg" style="margin:0;padding:0;background-color:#eef3ef;">
@@ -48,8 +48,8 @@ a { color: #1f6b55; }
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;border-collapse:separate;">
 <tr><td style="padding:0 4px 16px 4px;">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-<td width="28" height="28" align="center" valign="middle" bgcolor="#ff6f61" style="width:28px;height:28px;background-color:#ff6f61;border-radius:6px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;line-height:28px;font-weight:700;color:#0d1f1a;mso-line-height-rule:exactly;">H</td>
-<td class="hx-fg" style="padding-left:10px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:28px;font-weight:700;letter-spacing:-0.02em;color:#0d1f1a;">Hostashi</td>
+<td width="28" height="28" align="center" valign="middle" bgcolor="{{.Tile}}" style="width:28px;height:28px;background-color:{{.Tile}};border-radius:6px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;line-height:28px;font-weight:700;color:{{.OnTile}};mso-line-height-rule:exactly;">{{.Initial}}</td>
+<td class="hx-fg" style="padding-left:10px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:28px;font-weight:700;letter-spacing:-0.02em;color:#0d1f1a;">{{.Name}}</td>
 </tr></table>
 </td></tr>
 <tr><td class="hx-card hx-pad" style="background-color:#ffffff;border:1px solid #d6dfda;border-radius:10px;padding:28px 32px;">
@@ -57,7 +57,7 @@ a { color: #1f6b55; }
 {{- range .Blocks}}
 {{- if .Link}}
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 12px 0;"><tr>
-<td class="hx-btn" bgcolor="#1f6b55" style="background-color:#1f6b55;border-radius:6px;padding:12px 22px;">
+<td class="hx-btn" bgcolor="{{$.Accent}}" style="background-color:{{$.Accent}};border-radius:6px;padding:12px 22px;">
 <a href="{{.Link}}" target="_blank" rel="noopener" style="font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;display:inline-block;">{{.Label}}</a>
 </td></tr></table>
 <p class="hx-muted" style="margin:0 0 6px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#3b4a44;">{{$.Fallback}}</p>

@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/maki-it/hostashi/internal/branding"
 )
 
 // The HTML part of an email (ADR-0044 Addendum 1). It is rendered from the
@@ -57,6 +59,36 @@ type htmlData struct {
 	Blocks    []htmlBlock
 	Fallback  string
 	Footer    []string
+	Name      string
+	Initial   string
+	Tile      string // background of the tile with the initial
+	OnTile    string
+	Accent    string // buttons and links in a light client; white text
+	AccentAlt string // the same in a dark client; dark text
+}
+
+// The look without an own brand: the tile and the accents of the panel.
+const (
+	defaultTile      = "#ff6f61"
+	defaultOnTile    = "#0d1f1a"
+	defaultAccent    = "#1f6b55"
+	defaultAccentAlt = "#5cbc9d"
+)
+
+// brandedData fills in the header and the colors. Only a valid "#rrggbb"
+// reaches the template.
+func brandedData(d htmlData, m Message) htmlData {
+	d.Name = branding.Brand{Settings: branding.Settings{Name: m.Name}}.DisplayName()
+	first, _ := utf8.DecodeRuneInString(d.Name)
+	d.Initial = strings.ToUpper(string(first))
+	d.Tile, d.OnTile, d.Accent, d.AccentAlt = defaultTile, defaultOnTile, defaultAccent, defaultAccentAlt
+
+	if s, err := branding.Clean(branding.Settings{Color: m.Color}); err == nil && s.Color != "" {
+		c := branding.Derive(s.Color)
+		d.Tile, d.OnTile, d.Accent, d.AccentAlt = c.Brand, c.OnBrand, c.Light, c.Dark
+	}
+
+	return d
 }
 
 // linkOf returns s as a link when it is a plain http or https URL.
@@ -129,6 +161,8 @@ func renderHTML(m Message) (string, error) {
 		return "", nil
 	}
 
+	m = m.named()
+
 	w, ok := htmlText[m.Lang]
 	if !ok {
 		w, m.Lang = htmlText[English], English
@@ -153,10 +187,10 @@ func renderHTML(m Message) (string, error) {
 
 	var b bytes.Buffer
 
-	err := htmlTemplate.Execute(&b, htmlData{
+	err := htmlTemplate.Execute(&b, brandedData(htmlData{
 		Lang: string(m.Lang), Title: m.Subject, Preheader: preheaderOf(blocks),
 		Blocks: blocks, Fallback: w.fallback, Footer: foot,
-	})
+	}, m))
 	if err != nil {
 		return "", err
 	}

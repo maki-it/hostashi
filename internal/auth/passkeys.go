@@ -18,6 +18,7 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 
+	"github.com/maki-it/hostashi/internal/branding"
 	"github.com/maki-it/hostashi/internal/store"
 )
 
@@ -45,8 +46,7 @@ var (
 // open the panel at, for example https://panel.example.com. The RP ID is its
 // host name, so passkeys stay bound to that name.
 type PasskeyConfig struct {
-	PublicURL   string
-	DisplayName string // default "Hostashi"
+	PublicURL string
 }
 
 type ceremonyKind int
@@ -144,14 +144,9 @@ func newWebAuthn(c *PasskeyConfig) (*webauthn.WebAuthn, error) {
 		return nil, fmt.Errorf("auth: passkeys need https unless the panel runs on localhost, got %q", c.PublicURL)
 	}
 
-	name := c.DisplayName
-	if name == "" {
-		name = "Hostashi"
-	}
-
 	wa, err := webauthn.New(&webauthn.Config{
 		RPID:          u.Hostname(),
-		RPDisplayName: name,
+		RPDisplayName: branding.DefaultName,
 		RPOrigins:     []string{u.Scheme + "://" + u.Host},
 	})
 	if err != nil {
@@ -219,6 +214,10 @@ func (s *Service) PasskeyRegisterBegin(ctx context.Context, userID int64) (strin
 	if err != nil {
 		return "", nil, fmt.Errorf("auth: %w", err)
 	}
+
+	// The dialog of the browser shows the panel's name (ADR-0104); the RP ID
+	// that binds the passkey stays the host name.
+	opts.Response.RelyingParty.Name = s.name(ctx)
 
 	id, err := s.cer.put(ceremony{kind: kindRegister, userID: userID, session: *sess})
 	if err != nil {

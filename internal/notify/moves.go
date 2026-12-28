@@ -26,8 +26,8 @@ func MoveFailed(site string, m store.SiteMove) Event {
 
 	switch {
 	case reverting:
-		lines = append(lines, "Hostashi switches the site back to its old home on "+m.FromPool+". It stays in maintenance until that worked; the site's page shows the state.")
-		de = append(de, "Hostashi schaltet die Site auf ihr altes Verzeichnis auf "+m.FromPool+" zurück. Bis das geklappt hat, bleibt sie im Wartungsmodus; die Seite der Site zeigt den Stand.")
+		lines = append(lines, mail.Product+" switches the site back to its old home on "+m.FromPool+". It stays in maintenance until that worked; the site's page shows the state.")
+		de = append(de, mail.Product+" schaltet die Site auf ihr altes Verzeichnis auf "+m.FromPool+" zurück. Bis das geklappt hat, bleibt sie im Wartungsmodus; die Seite der Site zeigt den Stand.")
 	default:
 		lines = append(lines, "The site runs from its home on "+m.FromPool+" as before. You can start the move again.")
 		de = append(de, "Die Site läuft wie vorher aus ihrem Verzeichnis auf "+m.FromPool+". Du kannst den Umzug erneut starten.")

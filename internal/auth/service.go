@@ -18,6 +18,7 @@ import (
 
 	"github.com/go-webauthn/webauthn/webauthn"
 
+	"github.com/maki-it/hostashi/internal/branding"
 	"github.com/maki-it/hostashi/internal/secrets"
 	"github.com/maki-it/hostashi/internal/store"
 )
@@ -47,11 +48,13 @@ var (
 type Config struct {
 	Store          *store.Store
 	SetupTokenPath string
-	Box            *secrets.Box     // encrypts TOTP seeds; nil disables TOTP
-	Issuer         string           // shown in authenticator apps, default "Hostashi"
-	Now            func() time.Time // default time.Now
-	Observer       Observer         // failed and throttled logins; nil: none
-	FailLog        *slog.Logger     // gets the FailedEvent line for fail2ban; nil: none
+	Box            *secrets.Box // encrypts TOTP seeds; nil disables TOTP
+	// Name returns the panel's name for authenticator apps and passkey
+	// dialogs (ADR-0104); nil: Hostashi.
+	Name     func(context.Context) string
+	Now      func() time.Time // default time.Now
+	Observer Observer         // failed and throttled logins; nil: none
+	FailLog  *slog.Logger     // gets the FailedEvent line for fail2ban; nil: none
 }
 
 // Service is the login, session and setup logic.
@@ -59,7 +62,7 @@ type Service struct {
 	st        *store.Store
 	tokenPath string
 	box       *secrets.Box
-	issuer    string
+	name      func(context.Context) string
 	now       func() time.Time
 	obs       Observer
 	flog      *slog.Logger
@@ -88,9 +91,9 @@ func NewService(c Config) *Service {
 		now = time.Now
 	}
 
-	issuer := c.Issuer
-	if issuer == "" {
-		issuer = "Hostashi"
+	name := c.Name
+	if name == nil {
+		name = func(context.Context) string { return branding.DefaultName }
 	}
 
 	obs := c.Observer
@@ -110,7 +113,7 @@ func NewService(c Config) *Service {
 		st:        c.Store,
 		tokenPath: c.SetupTokenPath,
 		box:       c.Box,
-		issuer:    issuer,
+		name:      name,
 		now:       now,
 		ipLimit:   NewLimiter(10, 15*time.Minute, now),
 		userLimit: NewLimiter(20, 15*time.Minute, now),
@@ -436,7 +439,7 @@ func (s *Service) TOTPEnroll(ctx context.Context, userID int64) (secret, uri str
 		return "", "", fmt.Errorf("auth: %w", err)
 	}
 
-	return TOTPSecretString(seed), TOTPURI(s.issuer, u.Username, seed), nil
+	return TOTPSecretString(seed), TOTPURI(s.name(ctx), u.Username, seed), nil
 }
 
 // TOTPConfirm finishes enrollment with the first valid code. It turns TOTP
@@ -539,7 +542,7 @@ func (s *Service) TOTPReplaceStart(ctx context.Context, userID int64, password, 
 		return "", "", fmt.Errorf("auth: %w", err)
 	}
 
-	return TOTPSecretString(seed), TOTPURI(s.issuer, u.Username, seed), nil
+	return TOTPSecretString(seed), TOTPURI(s.name(ctx), u.Username, seed), nil
 }
 
 // TOTPReplaceConfirm finishes the move with the first valid code from the

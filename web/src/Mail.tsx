@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { brandName } from "./branding";
 import { clearMail, defaultPort, getMail, mailMessage, setMail, testMail, type MailInput, type MailSettings, type TLSMode } from "./mail";
 import { Button, Card, Field, Notice, PageHead } from "./ui";
 
@@ -27,7 +28,7 @@ const toDraft = (s: MailSettings): Draft => ({
   password: "",
   replacePassword: !s.password_set,
   from: s.from,
-  fromName: s.configured ? s.from_name : "Hostashi",
+  fromName: s.configured ? s.from_name : brandName(),
   replyTo: s.reply_to,
   caPEM: s.ca_pem,
 });
