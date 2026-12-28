@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next";
 import { logout, type User } from "./auth";
 import { BrandName, LegalItems, Mark, SupportLink } from "./Brand";
-import { brandName, useBrand } from "./branding";
+import { brandName, currentBrand, useBrand } from "./branding";
 import i18n, { docsUrl } from "./i18n";
 import { groupLabel, navFor, navItem, pageLabel } from "./nav";
 import { runtimes } from "./Runtimes";
@@ -78,7 +78,8 @@ function crumbs(route: Route, role: string): Crumb[] {
 
 /**
  * pageTitle names the browser tab after the page, most specific first, and
- * ends in the panel's host name, so tabs of several servers stay apart:
+ * ends in the operator's own name (ADR-0104) or, without one, the panel's
+ * host name, so tabs of several servers stay apart:
  * "Logs · blog · panel.example.com".
  */
 export function pageTitle(route: Route, host: string): string {
@@ -95,7 +96,7 @@ export function pageTitle(route: Route, host: string): string {
     if (item && tab) parts.push(tab.label);
     if (item) parts.push(pageLabel(item));
   }
-  parts.push(host || brandName());
+  parts.push(currentBrand().name || host || brandName());
   return parts.join(" · ");
 }
 
