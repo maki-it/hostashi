@@ -3031,6 +3031,7 @@ UNIT
   # The look: Adminer's own styles and scripts load, then adminer.css with
   # the panel's fonts and the user's colour scheme from the address.
   grep -q 'adminer\.css?v=' <<<"$page" || fail "the tool does not load adminer.css"
+  grep -q 'hostashiSidebar' <<<"$page" || fail "the tool's sidebar has no resize handle"
   statics=$(grep -o '?file=[a-z]*\.\(css\|js\)&amp;version=[^"'"'"']*' <<<"$page" | sed 's/&amp;/\&/g' | sort -u)
   [ -n "$statics" ] || fail "the tool page names no styles or scripts"
   while read -r f; do

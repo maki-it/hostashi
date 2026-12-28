@@ -36,6 +36,8 @@ If the web database tool is installed, **Open in Adminer** opens the database in
 
 The top bar in Adminer shows when the session ends. **+30 min** opens the panel in a new tab, where one click extends the session; the Adminer tab shows the new time when you go back to it. **Logout** in Adminer opens the panel, where one click ends the session: the temporary user is removed and its connections close. The database's page in the panel lists the open sessions with the same two actions.
 
+To read long table names, drag the right edge of the sidebar in Adminer. Your browser remembers the width; a double click on the edge resets it. The eye next to a table shows its data, the name its structure.
+
 ## Delete a database
 
 On the database's page, **Delete database** removes it together with its users. This cannot be undone. Databases of a site are also deleted when the site is deleted.

@@ -25,7 +25,8 @@ html {
   --radius: 6px;
   --radius-card: 10px;
   --control-h: 34px;
-  --side-w: 248px;
+  /* --side-user: the width chosen with the handle (tool.php) */
+  --side-w: min(var(--side-user, 248px), 50vw);
   --top-h: 66px;
 
   --h-bg: #fcfcfa;
@@ -333,6 +334,7 @@ a.doc { display: none; }
 }
 #h1, #h1:visited { font-style: normal; color: var(--side-fg); text-decoration: none; }
 #menu p, #logins, #tables { padding: 0 12px; border: 0; }
+#h1 { min-width: 0; overflow-wrap: anywhere; }
 #dbs { display: none; }
 #menu p.links {
   display: grid;
@@ -376,7 +378,8 @@ a.doc { display: none; }
 #menu .active, #tables a.active { font-weight: 600; color: var(--side-fg); background: var(--side-active-bg); box-shadow: inset 3px 0 0 var(--active-bar); }
 #tables { margin: 12px 0 0; padding: 0 12px; }
 #tables li { position: relative; }
-/* "select" becomes a small data icon at the end of the row */
+/* "select" becomes a small eye at the end of the row; the table
+   icon at its start is the structure */
 #tables a.select {
   position: absolute;
   right: 6px;
@@ -386,8 +389,8 @@ a.doc { display: none; }
   height: 24px;
   font-size: 0;
   background: var(--side-muted);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M32 48h192v160H32zM32 104h192M32 160h192M88 104v104' fill='none' stroke='%23000' stroke-width='16' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M32 48h192v160H32zM32 104h192M32 160h192M88 104v104' fill='none' stroke='%23000' stroke-width='16' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M128 56C56 56 24 128 24 128s32 72 104 72 104-72 104-72-32-72-104-72zM128 92a36 36 0 1 0 0 72 36 36 0 0 0 0-72z' fill='none' stroke='%23000' stroke-width='16' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M128 56C56 56 24 128 24 128s32 72 104 72 104-72 104-72-32-72-104-72zM128 92a36 36 0 1 0 0 72 36 36 0 0 0 0-72z' fill='none' stroke='%23000' stroke-width='16' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat;
 }
 #tables a.select:hover { background: var(--accent); }
 #tables a.select.active { box-shadow: none; background: var(--accent); }
@@ -434,7 +437,7 @@ a.doc { display: none; }
 .logout input[type="submit"] { min-height: 32px; }
 
 #breadcrumb .crumbs { display: flex; flex: 1 1 auto; align-items: center; gap: 6px; min-width: 0; margin: 0; padding: 0; overflow: hidden; list-style: none; line-height: 1.4; color: var(--muted); }
-#breadcrumb .crumbs li { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 2.5em; }
+#breadcrumb .crumbs li { display: inline-flex; flex: 0 3 auto; align-items: center; gap: 6px; min-width: 2.5em; }
 #breadcrumb .crumbs a, #breadcrumb .crumbs span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #breadcrumb .crumbs a, #breadcrumb .crumbs a:visited { color: var(--muted); text-decoration: none; }
 #breadcrumb .crumbs a:hover { color: var(--accent); }
@@ -444,7 +447,7 @@ a.doc { display: none; }
    database keep their width; the table's name gives way before the page. */
 #breadcrumb .crumbs li:nth-child(-n + 3) { flex-shrink: 0; min-width: 0; }
 #breadcrumb .crumbs li:nth-child(3) > * { max-width: 16ch; }
-#breadcrumb .crumbs li:last-child { flex-shrink: 0.3; }
+#breadcrumb .crumbs li:last-child { flex-shrink: 1; }
 #breadcrumb.hostashi { line-height: 1.4; }
 #breadcrumb.hostashi #jump { order: 0; flex: 0 1 14em; min-width: 8em; margin: 0; }
 #breadcrumb.hostashi form { flex: none; }
@@ -534,10 +537,31 @@ html[data-scheme="dark"] .jush {
     bottom: 0;
     left: 0;
     z-index: 4;
+    box-sizing: border-box;
     width: var(--side-w);
+    overflow-x: hidden;
     overflow-y: auto;
+    /* The panel's sidebar scrollbar (web/src/ui/shell.css) */
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
     border-inline-end: 1px solid var(--line);
   }
+  #menu:hover, #menu:focus-within { scrollbar-color: var(--line-strong) transparent; }
+  /* The handle sits beside the edge, so it does not cover the scrollbar. */
+  #hostashi-resize {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--side-w) - 1px);
+    z-index: 5;
+    width: 9px;
+    cursor: col-resize;
+    touch-action: none;
+  }
+  #hostashi-resize::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; }
+  #hostashi-resize:hover::before, #hostashi-resize:focus-visible::before, .hostashi-resizing #hostashi-resize::before { background: var(--accent); }
+  #hostashi-resize:focus-visible { outline: none; }
+  .hostashi-resizing { cursor: col-resize; user-select: none; }
   #content { margin: 0; margin-inline-start: var(--side-w); padding: calc(var(--top-h) + 32px) 40px 40px; }
   #breadcrumb { position: fixed; top: 0; left: var(--side-w); right: 0; z-index: 2; padding: 0 24px 0 40px; }
   /* Without JavaScript the logout keeps Adminer's place at the right. */
@@ -551,5 +575,5 @@ html[data-scheme="dark"] .jush {
   #content { padding-top: calc(var(--top-h) + 16px); }
   #breadcrumb { position: absolute; top: 0; left: 0 !important; right: 0; padding: 0 12px 0 52px; }
   #menuopen { top: 16px; left: 12px; }
-  #breadcrumb.hostashi #jump, #hostashi-panel { display: none; }
+  #breadcrumb.hostashi #jump, #hostashi-panel, #hostashi-resize { display: none; }
 }

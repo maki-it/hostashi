@@ -7,7 +7,8 @@
 // for PostgreSQL, pgsql), one database, no permanent login and nothing
 // loaded from adminer.org. index.php checks the ticket and the session before this
 // class is used. adminer.css gives it the panel's look; the script in
-// head() rebuilds the top bar like the panel's.
+// head() rebuilds the top bar like the panel's and makes the sidebar's
+// width adjustable.
 
 namespace Hostashi;
 
@@ -31,7 +32,8 @@ class Tool extends \Adminer\Adminer
 
     // The scheme on <html> for adminer.css, and the top bar in the panel's
     // words: "Hosting › Databases › <db> › …" instead of driver and server,
-    // with the session's end, the way back and the logout in one row.
+    // with the session's end, the way back and the logout in one row. The
+    // sidebar gets the width this browser last gave it before it is drawn.
     public function head($dark = null)
     {
         $scheme = json_encode(LOGIN['scheme'], JSON_HEX_TAG | JSON_HEX_AMP);
@@ -39,7 +41,9 @@ class Tool extends \Adminer\Adminer
         $db = json_encode(LOGIN['database'], JSON_HEX_TAG | JSON_HEX_AMP);
         echo \Adminer\script(<<<JS
             if ($scheme) document.documentElement.dataset.scheme = $scheme;
+            const hostashiSide = hostashiSidebar();
             document.addEventListener('DOMContentLoaded', () => {
+                hostashiSide();
                 const b = document.getElementById('breadcrumb');
                 if (b) hostashiCrumbs(b, $panel, $db);
                 const end = document.getElementById('hostashi-ends');
@@ -85,6 +89,91 @@ class Tool extends \Adminer\Adminer
                 addEventListener('focus', refresh);
                 document.addEventListener('visibilitychange', refresh);
             });
+
+            // The sidebar's width: applied now from this browser's storage, and
+            // with a handle on its edge once the returned function runs. Drag
+            // it or use the arrow keys; a double click or Home resets it.
+            // adminer.css keeps the sidebar within half the window.
+            function hostashiSidebar() {
+                const key = 'hostashi.sidebar', min = 200, limit = 800, step = 16;
+                const root = document.documentElement;
+                const clamp = (w) => Math.round(Math.min(limit, Math.max(min, w)));
+                const apply = (w) => root.style.setProperty('--side-user', w + 'px');
+                try {
+                    const saved = localStorage.getItem(key);
+                    if (saved !== null && /^[0-9]{1,4}$/.test(saved)) apply(clamp(Number(saved)));
+                } catch {
+                    // Without storage the width lasts for this page.
+                }
+
+                return () => {
+                    const menu = document.getElementById('menu');
+                    if (!menu) return;
+                    const h = document.createElement('div');
+                    h.id = 'hostashi-resize';
+                    h.tabIndex = 0;
+                    h.title = 'Drag to resize, double-click to reset';
+                    h.setAttribute('role', 'separator');
+                    h.setAttribute('aria-orientation', 'vertical');
+                    h.setAttribute('aria-label', 'Sidebar width');
+                    h.setAttribute('aria-controls', 'menu');
+                    h.setAttribute('aria-valuemin', min);
+
+                    const width = () => Math.round(menu.getBoundingClientRect().width);
+                    const max = () => Math.max(min, Math.min(limit, Math.floor(innerWidth / 2)));
+                    const report = () => {
+                        h.setAttribute('aria-valuemax', max());
+                        h.setAttribute('aria-valuenow', width());
+                    };
+                    const set = (w) => { apply(clamp(Math.min(max(), w))); report(); };
+                    const save = () => {
+                        try { localStorage.setItem(key, width()); } catch { /* see above */ }
+                    };
+                    const reset = () => {
+                        root.style.removeProperty('--side-user');
+                        try { localStorage.removeItem(key); } catch { /* see above */ }
+                        report();
+                    };
+
+                    let grab = null;
+                    let moved = false;
+                    h.addEventListener('pointerdown', (e) => {
+                        if (e.button !== 0) return;
+                        e.preventDefault();
+                        h.focus({ preventScroll: true });
+                        h.setPointerCapture(e.pointerId);
+                        grab = e.clientX - width();
+                        moved = false;
+                        root.classList.add('hostashi-resizing');
+                    });
+                    h.addEventListener('pointermove', (e) => {
+                        if (grab === null) return;
+                        moved = true;
+                        set(e.clientX - grab);
+                    });
+                    h.addEventListener('lostpointercapture', () => {
+                        grab = null;
+                        root.classList.remove('hostashi-resizing');
+                        if (moved) save();
+                    });
+                    h.addEventListener('dblclick', reset);
+                    h.addEventListener('keydown', (e) => {
+                        if (e.ctrlKey || e.altKey || e.metaKey) return;
+                        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                            set(width() + (e.key === 'ArrowRight' ? step : -step));
+                            save();
+                        } else if (e.key === 'Home') {
+                            reset();
+                        } else {
+                            return;
+                        }
+                        e.preventDefault();
+                    });
+                    addEventListener('resize', report);
+                    menu.after(h);
+                    report();
+                };
+            }
 
             // Adminer's breadcrumb is "driver » server » db » … » page", as
             // links and text. Driver and server go; the panel's levels lead.
@@ -152,8 +241,9 @@ class Tool extends \Adminer\Adminer
                     if (cut()) items[0].hidden = true;
                     if (cut()) items[1].firstChild.textContent = '…';
                 };
+                // The bar's width changes with the window and the sidebar.
                 fit();
-                addEventListener('resize', fit);
+                new ResizeObserver(fit).observe(b);
             }
             JS);
 
