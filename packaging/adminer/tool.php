@@ -39,12 +39,15 @@ class Tool extends \Adminer\Adminer
         $scheme = json_encode(LOGIN['scheme'], JSON_HEX_TAG | JSON_HEX_AMP);
         $panel = json_encode(LOGIN['panel'] === '' ? '' : LOGIN['panel'] . '/#/databases', JSON_HEX_TAG | JSON_HEX_AMP);
         $db = json_encode(LOGIN['database'], JSON_HEX_TAG | JSON_HEX_AMP);
+        $cookie = json_encode(SCHEME_COOKIE);
         echo \Adminer\script(<<<JS
             if ($scheme) document.documentElement.dataset.scheme = $scheme;
             const hostashiSide = hostashiSidebar();
             document.addEventListener('DOMContentLoaded', () => {
                 hostashiSide();
+                hostashiTables();
                 const b = document.getElementById('breadcrumb');
+                hostashiSchemeButton($cookie);
                 if (b) hostashiCrumbs(b, $panel, $db);
                 const end = document.getElementById('hostashi-ends');
                 if (!end) return;
@@ -89,6 +92,48 @@ class Tool extends \Adminer\Adminer
                 addEventListener('focus', refresh);
                 document.addEventListener('visibilitychange', refresh);
             });
+
+            // The panel's colour scheme button: light, dark, system in turn.
+            // It changes the page in place, so a typed query stays, and a
+            // cookie tells the next page. The panel's own setting stays.
+            function hostashiSchemeButton(cookie) {
+                const bar = document.getElementById('hostashi-bar');
+                if (!bar) return;
+                const root = document.documentElement;
+                const names = { light: 'Light', dark: 'Dark', system: 'System' };
+                const order = Object.keys(names);
+                const current = () => root.dataset.scheme || 'system';
+                const next = () => order[(order.indexOf(current()) + 1) % order.length];
+
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.id = 'hostashi-scheme';
+                const label = () => {
+                    b.title = 'Colour scheme: ' + names[current()] + ' (next: ' + names[next()] + ')';
+                    b.setAttribute('aria-label', b.title);
+                };
+                b.addEventListener('click', () => {
+                    const s = next();
+                    if (s === 'system') delete root.dataset.scheme; else root.dataset.scheme = s;
+                    document.cookie = cookie + '=' + s + '; path=/; secure; samesite=strict';
+
+                    // Adminer's dark styles belong between its own and
+                    // adminer.css; it leaves them out of a light page.
+                    let dark = document.querySelector('link[href*="dark.css"]');
+                    if (!dark) {
+                        const base = document.querySelector('link[href*="default.css"]');
+                        dark = base.cloneNode();
+                        dark.setAttribute('href', base.getAttribute('href').replace('default.css', 'dark.css'));
+                        base.after(dark);
+                    }
+                    dark.media = s === 'dark' ? 'all' : s === 'light' ? 'not all' : '(prefers-color-scheme: dark)';
+                    const meta = document.querySelector('meta[name="color-scheme"]');
+                    if (meta) meta.content = s === 'system' ? 'light dark' : s;
+                    label();
+                });
+                label();
+                bar.insertBefore(b, document.getElementById('hostashi-panel'));
+            }
 
             // The sidebar's width: applied now from this browser's storage, and
             // with a handle on its edge once the returned function runs. Drag
@@ -173,6 +218,34 @@ class Tool extends \Adminer\Adminer
                     menu.after(h);
                     report();
                 };
+            }
+
+            // The table list stays where it was on the page before, with the
+            // open table in view, and its tooltips carry the full name.
+            function hostashiTables() {
+                const menu = document.getElementById('menu');
+                const list = document.getElementById('tables');
+                if (!menu || !list) return;
+                for (const li of list.children) {
+                    const name = li.querySelector('.structure')?.textContent;
+                    if (!name) continue;
+                    for (const a of li.querySelectorAll('[title]')) a.title = name + '\\n' + a.title;
+                }
+
+                const key = 'hostashi.tables';
+                try {
+                    menu.scrollTop = Number(sessionStorage.getItem(key)) || 0;
+                } catch {
+                    // Without storage only the open table is brought into view.
+                }
+                const open = list.querySelector('.active')?.closest('li');
+                if (open) {
+                    const m = menu.getBoundingClientRect(), o = open.getBoundingClientRect();
+                    if (o.top < m.top || o.bottom > m.bottom) menu.scrollTop += o.top - m.top - (m.height - o.height) / 2;
+                }
+                addEventListener('pagehide', () => {
+                    try { sessionStorage.setItem(key, Math.round(menu.scrollTop)); } catch { /* see above */ }
+                });
             }
 
             // Adminer's breadcrumb is "driver » server » db » … » page", as

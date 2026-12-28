@@ -23,6 +23,7 @@ namespace Hostashi {
 
 const TICKET_DIR = '/run/hostashi-adminer/tickets';
 const SESSION_DIR = '/run/hostashi-adminer/sessions';
+const SCHEME_COOKIE = 'hostashi_adminer_scheme';
 
 // The drivers the tool runs, and the parameter of every driver in
 // adminer.php (Adminer picks its driver by which one the address has).
@@ -147,6 +148,12 @@ function session_login(): ?array
         return null;
     }
 
+    // The scheme chosen with the button in the tool's top bar.
+    $scheme = $_COOKIE[SCHEME_COOKIE] ?? null;
+    if (is_string($scheme) && in_array($scheme, ['light', 'dark', 'system'], true)) {
+        $s['scheme'] = $scheme === 'system' ? '' : $scheme;
+    }
+
     return $s;
 }
 
@@ -257,6 +264,10 @@ if (is_string($ticket)) {
         'password' => $t['password'], 'db' => $t['database'], 'permanent' => '',
     ];
     $ticketLogin = true;
+
+    // Opened from the panel, the tool looks like the panel again.
+    setcookie(SCHEME_COOKIE, '', ['expires' => 1, 'path' => '/', 'secure' => true, 'samesite' => 'Strict']);
+    unset($_COOKIE[SCHEME_COOKIE]);
 
     // The ticket leaves the address; Adminer redirects to its own.
     unset($_GET['ticket'], $_GET['scheme'], $_GET['panel']);

@@ -1,7 +1,7 @@
 ---
 tags:
   - Datenbanken
-source_hash: c53f028d5ccd
+source_hash: 012d2a692800
 ---
 
 # Datenbanken
@@ -38,6 +38,8 @@ Ist das Web-Datenbankwerkzeug installiert, öffnet **In Adminer öffnen** die Da
 Die obere Leiste in Adminer zeigt, wann die Sitzung endet. **+30 min** öffnet das Panel in einem neuen Tab, wo ein Klick die Sitzung verlängert; der Adminer-Tab zeigt die neue Zeit, wenn du zu ihm zurückkehrst. **Logout** in Adminer öffnet das Panel, wo ein Klick die Sitzung beendet: Der temporäre Benutzer wird entfernt und seine Verbindungen werden geschlossen. Die Seite der Datenbank im Panel listet die offenen Sitzungen mit denselben beiden Aktionen.
 
 Um lange Tabellennamen zu lesen, ziehst du in Adminer den rechten Rand der Seitenleiste breiter. Dein Browser merkt sich die Breite; ein Doppelklick auf den Rand setzt sie zurück. Das Auge neben einer Tabelle zeigt ihre Daten, der Name ihre Struktur.
+
+Adminer öffnet sich im Farbschema, das du im Panel verwendest. Der Sonne- oder Mond-Button in der oberen Leiste wechselt für diese Sitzung zwischen hell, dunkel und dem Schema des Systems; das Panel behält seine eigene Einstellung.
 
 ## Datenbank löschen {#delete-a-database}
 

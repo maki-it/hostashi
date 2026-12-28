@@ -3025,6 +3025,8 @@ UNIT
   page=$(p8444 -L "$url&scheme=dark&panel=443") || fail "tool did not answer"
   grep -q 'Tables and views' <<<"$page" || fail "tool did not log in: $(head -c 400 <<<"$page")"
   grep -q 'dataset.scheme = "dark"' <<<"$page" || fail "the tool ignores the panel's colour scheme"
+  # The tool's own scheme button wins until the next ticket.
+  p8444 -b hostashi_adminer_scheme=light "https://other.example.com:8444/?username=$user&db=tooldb_wp" | grep 'dataset.scheme = "light"' >/dev/null || fail "the tool ignores its scheme cookie"
   grep -q "href='https://other.example.com/#/databases?db=tooldb_wp'" <<<"$page" || fail "no way back to the panel"
   if grep -q 'auth\[password\]' <<<"$page"; then fail "the tool shows a login form"; fi
   [ "$(p8444 -o /dev/null -w '%{http_code}' "$url")" = 403 ] || fail "a ticket worked twice"
