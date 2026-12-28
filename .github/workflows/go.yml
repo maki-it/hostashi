@@ -173,6 +173,7 @@ jobs:
         run: go test -c -o "$RUNNER_TEMP/mariadb.test" ./internal/mariadb/
       - name: Run against the distribution's MariaDB
         run: |
+          packaging/test/docker-pull.sh debian:trixie
           docker run --rm -v "$RUNNER_TEMP/mariadb.test:/mariadb.test:ro" debian:trixie bash -euc '
             apt-get update -qq
             DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends mariadb-server >/dev/null
@@ -234,6 +235,7 @@ jobs:
           if [ "$MODE" = verify-ca ]; then
             tls=(--ssl-ca=/certs/ca.pem --ssl-cert=/certs/server.pem --ssl-key=/certs/server.key)
           fi
+          packaging/test/docker-pull.sh "$IMAGE"
           docker run -d --name db -p 127.0.0.1:3306:3306 -v "$d:/certs:ro" -e "$env=rootpw" "$IMAGE" "${tls[@]}"
           # Over TCP: the images first run a temporary server for their
           # setup that listens only on the socket, then restart.
@@ -294,6 +296,7 @@ jobs:
           if [ "$MODE" = verify-ca ]; then
             args=(-c ssl=on -c ssl_cert_file=/certs/server.pem -c ssl_key_file=/certs/server.key)
           fi
+          packaging/test/docker-pull.sh "$IMAGE"
           docker run -d --name db -p 127.0.0.1:5432:5432 -v "$d:/certs:ro" -e POSTGRES_PASSWORD=rootpw "$IMAGE" postgres "${args[@]}"
           # Over TCP: the image first runs a temporary server for its setup
           # that listens only on the socket, then restarts.
@@ -351,6 +354,7 @@ jobs:
             tls=(-c ssl=on -c ssl_cert_file=/certs/server.pem -c ssl_key_file=/certs/server.key)
           fi
           # initdb's default trusts TCP from 127.0.0.1; passwords are what is tested.
+          packaging/test/docker-pull.sh "postgres:$SERVER" debian:trixie
           docker run -d --name pg --network host -v "$d:/certs:ro" -e POSTGRES_PASSWORD=rootpw \
             -e POSTGRES_INITDB_ARGS="--auth-host=scram-sha-256 --auth-local=trust" "postgres:$SERVER" "${tls[@]}"
           for _ in $(seq 1 60); do docker exec pg pg_isready -h 127.0.0.1 -q && break; sleep 1; done
@@ -405,6 +409,7 @@ jobs:
           s3_region = "garage"
           api_bind_addr = "[::]:3900"
           EOF
+          packaging/test/docker-pull.sh dxflrs/garage:v2.6.0 debian:trixie
           docker run -d --name garage --network s3net -v "$RUNNER_TEMP/garage/garage.toml:/etc/garage.toml:ro" dxflrs/garage:v2.6.0
           for _ in $(seq 1 30); do docker exec garage /garage status >/dev/null 2>&1 && break; sleep 1; done
           node=$(docker exec garage /garage node id -q | cut -d@ -f1)
@@ -500,6 +505,7 @@ jobs:
         env:
           IMAGE: ${{ matrix.image }}
         run: |
+          packaging/test/docker-pull.sh "$IMAGE"
           docker run --rm -v "$RUNNER_TEMP/transfer.test:/transfer.test:ro" "$IMAGE" bash -euo pipefail -c '
             apt-get update -qq
             DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends openssh-server >/dev/null
@@ -701,7 +707,9 @@ jobs:
           persist-credentials: false
       - name: Build an initramfs and run the hook on a loop device
         # --privileged for losetup; the container is thrown away afterwards.
-        run: docker run --rm --privileged -v "$PWD:/src:ro" ubuntu:26.04 /src/packaging/test/dracut-test.sh
+        run: |
+          packaging/test/docker-pull.sh ubuntu:26.04
+          docker run --rm --privileged -v "$PWD:/src:ro" ubuntu:26.04 /src/packaging/test/dracut-test.sh
 
   # The firewall step in its own systemd container, beside the installer
   # job instead of before it.
@@ -775,7 +783,7 @@ jobs:
         run: go build -trimpath -o hostashi ./cmd/hostashi
       - name: shellcheck
         if: matrix.part == 'core'
-        run: shellcheck -x packaging/install.sh packaging/ssh/wp packaging/php/php-install packaging/postgresql/pg-client-install packaging/clamav/clamav-install packaging/mail/mail-install packaging/checkmk/hostashi packaging/test/container-test.sh packaging/test/deb-test.sh packaging/test/quota-test.sh packaging/test/dracut-test.sh packaging/test/firewall-test.sh packaging/test/ipv6-test.sh packaging/test/apt-update-test.sh packaging/test/upgrade-test.sh packaging/test/release-upgrade-test.sh packaging/deb/preinst packaging/deb/postinst packaging/deb/prerm packaging/deb/hostashi-rollback tools/release-key/new.sh tools/release-key/renew.sh tools/release-key/set-public.sh packaging/apt-repo/build.sh packaging/runtimes/build-deb.sh packaging/runtimes/postinst packaging/test/apt-repo-test.sh packaging/get/install.sh packaging/get/wpcli-mirror.sh packaging/test/wpcli-mirror-test.sh packaging/test/get-test.sh packaging/test/apt-redirect-test.sh packaging/test/key-test.sh packaging/test/each-distro.sh packaging/test/perf-baseline.sh packaging/apt/php-restart packaging/test/php-restart-test.sh
+        run: shellcheck -x packaging/install.sh packaging/ssh/wp packaging/php/php-install packaging/postgresql/pg-client-install packaging/clamav/clamav-install packaging/mail/mail-install packaging/checkmk/hostashi packaging/test/container-test.sh packaging/test/deb-test.sh packaging/test/quota-test.sh packaging/test/dracut-test.sh packaging/test/firewall-test.sh packaging/test/ipv6-test.sh packaging/test/apt-update-test.sh packaging/test/upgrade-test.sh packaging/test/release-upgrade-test.sh packaging/deb/preinst packaging/deb/postinst packaging/deb/prerm packaging/deb/hostashi-rollback tools/release-key/new.sh tools/release-key/renew.sh tools/release-key/set-public.sh packaging/apt-repo/build.sh packaging/runtimes/build-deb.sh packaging/runtimes/postinst packaging/test/apt-repo-test.sh packaging/get/install.sh packaging/get/wpcli-mirror.sh packaging/test/wpcli-mirror-test.sh packaging/test/get-test.sh packaging/test/apt-redirect-test.sh packaging/test/key-test.sh packaging/test/each-distro.sh packaging/test/docker-pull.sh packaging/test/docker-pull-test.sh packaging/test/perf-baseline.sh packaging/apt/php-restart packaging/test/php-restart-test.sh
       - name: No pipes into grep -q
         if: matrix.part == 'core'
         # grep -q exits at the first match; the writer then dies of SIGPIPE
@@ -795,6 +803,9 @@ jobs:
       - name: apt-get update waits out an out-of-sync mirror (stubbed apt)
         if: matrix.part == 'core'
         run: packaging/test/apt-update-test.sh
+      - name: Image pulls are tried again when the registry fails (stubbed docker)
+        if: matrix.part == 'core'
+        run: packaging/test/docker-pull-test.sh
       - name: PHP restart hook (stubbed systemctl and /proc)
         if: matrix.part == 'core'
         run: packaging/test/php-restart-test.sh

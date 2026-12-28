@@ -38,6 +38,7 @@ x() { docker exec "$NAME" "$@"; }
 # pipefail turns that into a failed check.
 
 step "prepare $IMG with systemd, nftables and sshd"
+"$(dirname "$0")/docker-pull.sh" "$IMG"
 docker run -d --name "$NAME-prep" "$IMG" sleep infinity >/dev/null
 if [ -n "${HOSTASHI_TEST_CA:-}" ]; then
   docker exec "$NAME-prep" mkdir -p /etc/ssl/certs

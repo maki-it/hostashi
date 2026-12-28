@@ -55,6 +55,7 @@ drop4() {
 # Pipes into grep use grep >/dev/null, not grep -q (see firewall-test.sh).
 
 step "prepare $IMG with systemd"
+"$(dirname "$0")/docker-pull.sh" "$IMG"
 docker run -d --name "$NAME-prep" "$IMG" sleep infinity >/dev/null
 if [ -n "${HOSTASHI_TEST_CA:-}" ]; then
   docker exec "$NAME-prep" mkdir -p /etc/ssl/certs

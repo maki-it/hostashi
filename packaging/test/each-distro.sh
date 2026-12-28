@@ -12,6 +12,7 @@ set -euo pipefail
 [ $# -gt 0 ] || { echo "usage: $0 COMMAND [ARG|{}]..." >&2; exit 2; }
 
 images=(debian:trixie ubuntu:26.04)
+"$(dirname "$0")/docker-pull.sh" "${images[@]}"
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 

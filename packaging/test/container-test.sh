@@ -55,6 +55,7 @@ net=()
 if [ -n "${HOSTASHI_TEST_CA:-}" ]; then net=(--network host); fi
 
 step "prepare $IMG with systemd"
+"$(dirname "$0")/docker-pull.sh" "$IMG"
 docker run -d --name "$NAME-prep" "${net[@]}" "$IMG" sleep infinity >/dev/null
 if [ -n "${HOSTASHI_TEST_CA:-}" ]; then
   docker exec "$NAME-prep" mkdir -p /etc/ssl/certs
@@ -3669,6 +3670,7 @@ openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=$ext_i
 openssl x509 -req -in "$pgcerts/server.csr" -CA "$pgcerts/ca.pem" -CAkey "$pgcerts/ca.key" -CAcreateserial -days 1 \
   -extfile <(printf 'subjectAltName=IP:%s' "$ext_ip") -out "$pgcerts/server.pem" 2>/dev/null
 chmod 0644 "$pgcerts"/*
+"$(dirname "$0")/docker-pull.sh" "postgres:$PG_NEWEST"
 # shellcheck disable=SC2016 # expanded by the container's shell
 docker run -d --name "$pgname" --network "container:$NAME" -v "$pgcerts:/certs:ro" \
   -e POSTGRES_PASSWORD=Pg-super-pw-1234 -e POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256 --entrypoint sh "postgres:$PG_NEWEST" -c '
@@ -3753,6 +3755,7 @@ mycert() { # NAME: the server's certificate for NAME, from the test CA
   chmod 0644 "$mycerts"/*
 }
 mycert mysql8.test
+"$(dirname "$0")/docker-pull.sh" mysql:8.4
 docker run -d --name "$myname" --network "container:$NAME" -v "$mycerts:/certs:ro" -e MYSQL_ROOT_PASSWORD=My-root-pw-1234 mysql:8.4 \
   --bind-address="$ext_ip" --port=33306 --mysqlx=OFF --require-secure-transport=ON \
   --ssl-ca=/certs/ca.pem --ssl-cert=/certs/server.pem --ssl-key=/certs/server.key >/dev/null || fail "MySQL container did not start"
