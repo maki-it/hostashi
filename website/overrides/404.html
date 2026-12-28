@@ -1,0 +1,26 @@
+{#- SPDX-License-Identifier: AGPL-3.0-or-later #}
+{#-
+  Page for addresses that do not exist. The web server serves it from any
+  path, so the links are absolute. Both languages build it (ADR-0093).
+-#}
+{% extends "main.html" %}
+{% set de = config.theme.language == "de" %}
+{% set docs = "/de/docs/" if de else "/docs/" %}
+{% block content %}
+  <h1>{{ "Seite nicht gefunden" if de else "Page not found" }}</h1>
+  {% if de %}
+  <p>Unter dieser Adresse gibt es keine Seite. Vielleicht wurde sie verschoben, oder in der Adresse ist ein Tippfehler. Mit der Suche oben findest du alle Seiten.</p>
+  <ul>
+    <li><a href="{{ docs }}">Startseite der Dokumentation</a></li>
+    <li><a href="{{ docs }}Install/">Hostashi installieren</a></li>
+    <li><a href="{{ docs }}Troubleshooting/">Fehlerbehebung</a></li>
+  </ul>
+  {% else %}
+  <p>There is no page at this address. It may have moved, or the address has a typo. The search at the top finds every page.</p>
+  <ul>
+    <li><a href="{{ docs }}">Documentation start page</a></li>
+    <li><a href="{{ docs }}Install/">Install Hostashi</a></li>
+    <li><a href="{{ docs }}Troubleshooting/">Troubleshooting</a></li>
+  </ul>
+  {% endif %}
+{% endblock %}
