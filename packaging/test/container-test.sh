@@ -3039,7 +3039,7 @@ UNIT
   bpage=$(x curl -sSk --resolve other.example.com:8444:127.0.0.1 -c /tmp/brand.jar -b /tmp/brand.jar -L "$burl") || fail "branded tool did not answer"
   grep -q -- '--accent:#7a3cc8' <<<"$bpage" || fail "the tool ignores the brand's colour"
   grep -qF 'content:"\41 "' <<<"$bpage" || fail "the tool does not show the brand's letter"
-  [ "$(p8444 -o /tmp/logo.out -w '%{http_code}' https://other.example.com:8444/brand/logo)" = 404 ] || fail "a logo nobody set"
+  [ "$(p8444 -o /tmp/logo.out -w '%{http_code}' https://other.example.com:8444/brand/logo)" = 404 ] || fail "logo without a brand: $(x cat /tmp/logo.out)"
   x grep -q 'no own logo' /tmp/logo.out || fail "the tool port does not reach the panel's logo: $(x cat /tmp/logo.out)"
   [ "$(api PUT /api/v1/settings/branding '{"name":"","color":""}')" = 200 ] || fail "reset branding: $(x cat /tmp/api.out)"
   buser=$(x mariadb -N -e "SELECT User FROM mysql.user WHERE User LIKE 'hostashi\_tool\_%' AND User <> '$user'")

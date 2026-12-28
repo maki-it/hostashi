@@ -589,7 +589,8 @@ server {
     }
 
     # The operator's logo (ADR-0104), from the panel: one public image,
-    # without the visitor's cookies or anything else of the request.
+    # without the visitor's cookies or other headers. The panel refuses a
+    # request without the client's address.
     location = /brand/logo {
         limit_except GET {
             deny all;
@@ -601,6 +602,7 @@ server {
         proxy_set_header Host $host;
         proxy_set_header Connection "";
         proxy_set_header Content-Length "";
+        proxy_set_header X-Real-IP $remote_addr;
         proxy_hide_header X-Content-Type-Options;
         proxy_hide_header X-Frame-Options;
         proxy_hide_header Referrer-Policy;

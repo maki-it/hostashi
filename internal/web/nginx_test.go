@@ -1724,7 +1724,7 @@ func TestDBToolServer(t *testing.T) {
 	panelSrv := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Security-Policy", "sandbox")
-		_, _ = fmt.Fprintf(w, "%s %s cookie=%q auth=%q", r.Method, r.URL.RequestURI(), r.Header.Get("Cookie"), r.Header.Get("Authorization"))
+		_, _ = fmt.Fprintf(w, "%s %s ip=%s cookie=%q auth=%q", r.Method, r.URL.RequestURI(), r.Header.Get("X-Real-IP"), r.Header.Get("Cookie"), r.Header.Get("Authorization"))
 	})}
 
 	go func() { _ = panelSrv.Serve(pln) }()
@@ -1850,8 +1850,8 @@ func TestDBToolServer(t *testing.T) {
 
 	// The operator's logo comes from the panel, which sees nothing of the
 	// visitor; nothing else of the panel is reachable.
-	resp, body, err = get("/brand/logo?v=abababababababab", map[string]string{"Cookie": "hostashi_adminer=x", "Authorization": "Bearer x"})
-	if err != nil || resp.StatusCode != http.StatusOK || body != `GET /api/branding/logo?v=abababababababab cookie="" auth=""` {
+	resp, body, err = get("/brand/logo?v=abababababababab", map[string]string{"Cookie": "hostashi_adminer=x", "Authorization": "Bearer x", "X-Real-IP": "192.0.2.9"})
+	if err != nil || resp.StatusCode != http.StatusOK || body != `GET /api/branding/logo?v=abababababababab ip=127.0.0.1 cookie="" auth=""` {
 		t.Errorf("logo: %v %q %v", resp, body, err)
 	}
 
