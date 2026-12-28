@@ -90,6 +90,8 @@ function take_ticket(string $id): ?array
 
     $login = ['database' => $t['database'], 'user' => $t['user'], 'password' => $t['password'], 'expires' => $expires, 'server' => '', 'tls' => '', 'ca' => '', 'driver' => $driver];
 
+    $login['brand'] = ticket_brand($t['brand'] ?? null);
+
     // An external server (ADR-0041 addendum 1): the agent took host and
     // port from the panel's server list, the pool reaches only its
     // addresses.
@@ -103,6 +105,48 @@ function take_ticket(string $id): ?array
     }
 
     return $login;
+}
+
+/**
+ * The operator's brand (ADR-0104): name, colours and the logo's version,
+ * each empty when it is Hostashi's own or malformed. The colours and the
+ * version go into the page's styles, so nothing but hex digits passes.
+ */
+function ticket_brand(mixed $b): array
+{
+    $brand = ['name' => '', 'colors' => [], 'logo' => ''];
+    if (!is_array($b)) {
+        return $brand;
+    }
+
+    $name = $b['name'] ?? '';
+    if (is_string($name) && preg_match('/^[^\p{Cc}\p{Cf}\p{Co}\p{Zl}\p{Zp}<>"]{1,40}$/Du', $name)) {
+        $brand['name'] = $name;
+    }
+
+    $logo = $b['logo'] ?? '';
+    if (is_string($logo) && preg_match('/^[0-9a-f]{16}$/D', $logo)) {
+        $brand['logo'] = $logo;
+    }
+
+    $colors = [];
+    foreach (['brand', 'onBrand', 'light', 'dark'] as $k) {
+        $c = is_array($b['colors'] ?? null) ? ($b['colors'][$k] ?? '') : '';
+        if (is_string($c) && preg_match('/^#[0-9a-f]{6}$/D', $c)) {
+            $colors[$k] = $c;
+        }
+    }
+    if (count($colors) === 4) {
+        $brand['colors'] = $colors;
+    }
+
+    return $brand;
+}
+
+/** "the Hostashi panel", with the operator's own name if there is one. */
+function panel_name(array $login): string
+{
+    return 'the ' . ($login['brand']['name'] !== '' ? $login['brand']['name'] : 'Hostashi') . ' panel';
 }
 
 /** The server, TLS mode and CA of an external ticket; null if malformed. */
@@ -142,8 +186,9 @@ function session_login(): ?array
     $s['expires'] = session_end($s['user'] ?? '', $s['expires'] ?? 0);
 
     // Sessions from before the look (ADR-0038) have no scheme and panel,
-    // from before PostgreSQL no driver: they are MySQL's.
-    $s += ['scheme' => '', 'panel' => '', 'driver' => 'server'];
+    // from before PostgreSQL no driver: they are MySQL's. From before the
+    // brand (ADR-0104) they look like Hostashi.
+    $s += ['scheme' => '', 'panel' => '', 'driver' => 'server', 'brand' => ticket_brand(null)];
     if (!in_array($s['driver'], DRIVERS, true)) {
         return null;
     }
@@ -244,7 +289,7 @@ $ticketLogin = false;
 if (is_string($ticket)) {
     $t = take_ticket($ticket);
     if ($t === null) {
-        stop(403, 'This link is used up or expired. Open the database again from the Hostashi panel.');
+        stop(403, 'This link is used up or expired. Open the database again from the panel.');
     }
 
     // A ticket replaces whatever session this browser had.
@@ -256,7 +301,7 @@ if (is_string($ticket)) {
     $_SESSION['token'] = bin2hex(random_bytes(16));
     $_SESSION['hostashi'] = [
         'database' => $t['database'], 'user' => $t['user'], 'expires' => $t['expires'],
-        'server' => $t['server'], 'tls' => $t['tls'], 'ca' => $t['ca'], 'driver' => $t['driver'],
+        'server' => $t['server'], 'tls' => $t['tls'], 'ca' => $t['ca'], 'driver' => $t['driver'], 'brand' => $t['brand'],
     ] + panel_look();
 
     $_POST['auth'] = [
@@ -278,13 +323,13 @@ if (is_string($ticket)) {
 $login = session_login();
 
 if ($login === null) {
-    stop(403, 'Open a database from the Hostashi panel to use this tool.');
+    stop(403, 'Open a database from the panel to use this tool.');
 }
 
 if ($login['expires'] < time()) {
     $_SESSION = [];
     session_destroy();
-    stop(403, 'The session has ended. Open the database again from the Hostashi panel.');
+    stop(403, 'The session has ended. Open the database again from ' . panel_name($login) . '.');
 }
 
 // Adminer's logout only forgets this browser's login: the temporary user
@@ -294,7 +339,7 @@ if (isset($_POST['logout']) && !$ticketLogin) {
     $_SESSION = [];
     session_destroy();
     if ($login['panel'] === '') {
-        stop(200, 'Logged out of this browser. End the session under Databases in the Hostashi panel; it also ends by itself at its time.');
+        stop(200, 'Logged out of this browser. End the session under Databases in ' . panel_name($login) . '; it also ends by itself at its time.');
     }
 
     header('Location: ' . panel_session_link($login, 'end'), true, 303);

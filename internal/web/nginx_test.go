@@ -1711,6 +1711,26 @@ func TestDBToolServer(t *testing.T) {
 		}
 	}
 
+	// The panel: echoes what nginx passes on for the logo.
+	pln, err := net.Listen("unix", e.r.Driver.PanelUpstream)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Chmod(e.r.Driver.PanelUpstream, 0o666); err != nil {
+		t.Fatal(err)
+	}
+
+	panelSrv := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Content-Security-Policy", "sandbox")
+		_, _ = fmt.Fprintf(w, "%s %s cookie=%q auth=%q", r.Method, r.URL.RequestURI(), r.Header.Get("Cookie"), r.Header.Get("Authorization"))
+	})}
+
+	go func() { _ = panelSrv.Serve(pln) }()
+
+	t.Cleanup(func() { _ = panelSrv.Close() })
+
 	// The tool's PHP-FPM: echoes what nginx passes on.
 	ln, err := net.Listen("unix", e.r.Driver.DBToolSocket)
 	if err != nil {
@@ -1825,6 +1845,23 @@ func TestDBToolServer(t *testing.T) {
 
 		if resp.Header.Get("Strict-Transport-Security") == "" || resp.Header.Get("X-Content-Type-Options") == "" {
 			t.Errorf("%s: headers %v", p, resp.Header)
+		}
+	}
+
+	// The operator's logo comes from the panel, which sees nothing of the
+	// visitor; nothing else of the panel is reachable.
+	resp, body, err = get("/brand/logo?v=abababababababab", map[string]string{"Cookie": "hostashi_adminer=x", "Authorization": "Bearer x"})
+	if err != nil || resp.StatusCode != http.StatusOK || body != `GET /api/branding/logo?v=abababababababab cookie="" auth=""` {
+		t.Errorf("logo: %v %q %v", resp, body, err)
+	}
+
+	if got := resp.Header.Values("X-Content-Type-Options"); len(got) != 1 || resp.Header.Get("Content-Security-Policy") != "sandbox" {
+		t.Errorf("logo headers %v", resp.Header)
+	}
+
+	for _, p := range []string{"/brand/", "/brand/logo/x", "/brand/logo/../../v1/sites", "/api/branding/logo", "/api/v1/sites"} {
+		if resp, _, err := get(p, nil); err != nil || resp.StatusCode != http.StatusNotFound {
+			t.Errorf("%s: %v %v", p, resp, err)
 		}
 	}
 

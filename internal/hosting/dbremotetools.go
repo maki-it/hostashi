@@ -36,7 +36,7 @@ func (a RPCAgent) DBToolRemote(ctx context.Context, req agentapi.DBToolRemoteReq
 const remoteToolMargin = time.Minute
 
 // openRemoteTool opens a session on d's external server.
-func (s *Service) openRemoteTool(ctx context.Context, d store.Database, minutes int) (agentapi.DBToolOpenResponse, error) {
+func (s *Service) openRemoteTool(ctx context.Context, d store.Database, minutes int, brand agentapi.DBToolBrand) (agentapi.DBToolOpenResponse, error) {
 	if s.dbs == nil {
 		return agentapi.DBToolOpenResponse{}, ErrDBServersOff
 	}
@@ -54,7 +54,7 @@ func (s *Service) openRemoteTool(ctx context.Context, d store.Database, minutes 
 
 	req := agentapi.DBToolRemoteRequest{
 		Database: d.Name, Minutes: minutes, ServerID: srv.ID, Host: srv.Host, Port: srv.Port, TLS: srv.TLSMode,
-		User: user, Password: password,
+		User: user, Password: password, Brand: brand,
 	}
 
 	if IsPostgres(srv) {

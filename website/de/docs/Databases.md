@@ -1,7 +1,7 @@
 ---
 tags:
   - Datenbanken
-source_hash: b7df11d5a9ed
+source_hash: 8e886fdc247b
 ---
 
 # Datenbanken
@@ -39,7 +39,7 @@ Die obere Leiste in Adminer zeigt, wann die Sitzung endet. **+30 min** öffnet d
 
 Um lange Tabellennamen zu lesen, ziehst du in Adminer den rechten Rand der Seitenleiste breiter. Dein Browser merkt sich die Breite; ein Doppelklick auf den Rand setzt sie zurück. Das Auge neben einer Tabelle zeigt ihre Daten, der Name ihre Struktur.
 
-Adminer öffnet sich im Farbschema, das du im Panel verwendest. Der Sonne- oder Mond-Button in der oberen Leiste wechselt für diese Sitzung zwischen hell, dunkel und dem Schema des Systems; das Panel behält seine eigene Einstellung.
+Adminer öffnet sich im Farbschema, das du im Panel verwendest. Der Sonne- oder Mond-Button in der oberen Leiste wechselt für diese Sitzung zwischen hell, dunkel und dem Schema des Systems; das Panel behält seine eigene Einstellung. Hat das Panel ein eigenes [Branding](System-settings.md#branding), zeigt auch Adminer dessen Farbe und Logo.
 
 ## Datenbank löschen {#delete-a-database}
 

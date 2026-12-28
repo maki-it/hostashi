@@ -3030,6 +3030,20 @@ UNIT
   grep -q "href='https://other.example.com/#/databases?db=tooldb_wp'" <<<"$page" || fail "no way back to the panel"
   if grep -q 'auth\[password\]' <<<"$page"; then fail "the tool shows a login form"; fi
   [ "$(p8444 -o /dev/null -w '%{http_code}' "$url")" = 403 ] || fail "a ticket worked twice"
+  # The operator's brand (ADR-0104): colours and letter from the ticket,
+  # the logo through nginx from the panel. Without one, Hostashi's look.
+  if grep -q -- '--accent:' <<<"$page"; then fail "the tool shows a brand nobody set"; fi
+  [ "$(api PUT /api/v1/settings/branding '{"name":"Acme Hosting","color":"#7a3cc8"}')" = 200 ] || fail "set branding: $(x cat /tmp/api.out)"
+  [ "$(api POST /api/v1/databases/tooldb_wp/tool '{"minutes":30}')" = 201 ] || fail "open branded tool: $(x cat /tmp/api.out)"
+  burl=$(x sed -n 's/.*"url":"\([^"]*\)".*/\1/p' /tmp/api.out)
+  bpage=$(x curl -sSk --resolve other.example.com:8444:127.0.0.1 -c /tmp/brand.jar -b /tmp/brand.jar -L "$burl") || fail "branded tool did not answer"
+  grep -q -- '--accent:#7a3cc8' <<<"$bpage" || fail "the tool ignores the brand's colour"
+  grep -qF 'content:"\41 "' <<<"$bpage" || fail "the tool does not show the brand's letter"
+  [ "$(p8444 -o /tmp/logo.out -w '%{http_code}' https://other.example.com:8444/brand/logo)" = 404 ] || fail "a logo nobody set"
+  x grep -q 'no own logo' /tmp/logo.out || fail "the tool port does not reach the panel's logo: $(x cat /tmp/logo.out)"
+  [ "$(api PUT /api/v1/settings/branding '{"name":"","color":""}')" = 200 ] || fail "reset branding: $(x cat /tmp/api.out)"
+  buser=$(x mariadb -N -e "SELECT User FROM mysql.user WHERE User LIKE 'hostashi\_tool\_%' AND User <> '$user'")
+  [ "$(api DELETE "/api/v1/databases/tooldb_wp/tool/sessions/$buser")" = 204 ] || fail "end branded session: $(x cat /tmp/api.out)"
   # The look: Adminer's own styles and scripts load, then adminer.css with
   # the panel's fonts and the user's colour scheme from the address.
   grep -q 'adminer\.css?v=' <<<"$page" || fail "the tool does not load adminer.css"

@@ -286,7 +286,7 @@ func (t *dbTool) remote(ctx context.Context, _ agentrpc.Caller, req agentapi.DBT
 		Database: req.Database, User: req.User, Password: req.Password,
 		Expires:       t.now().Add(time.Duration(req.Minutes) * time.Minute).UTC(),
 		TicketExpires: t.now().Add(agentapi.DBToolTicketTTL).UTC(),
-		Host:          req.Host, Port: req.Port, TLS: req.TLS,
+		Host:          req.Host, Port: req.Port, TLS: req.TLS, Brand: req.Brand.ForTicket(),
 	}
 
 	if req.Engine == agentapi.DBToolEnginePostgreSQL {

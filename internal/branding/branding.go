@@ -57,11 +57,21 @@ func (b Brand) DisplayName() string {
 // LogoPath is the public address of the logo, or "". The hash makes a new
 // logo a new address, so browsers may keep the old one forever.
 func (b Brand) LogoPath() string {
+	v := b.LogoVersion()
+	if v == "" {
+		return ""
+	}
+
+	return "/api/branding/logo?v=" + v
+}
+
+// LogoVersion names the stored logo in its address, or "".
+func (b Brand) LogoVersion() string {
 	if len(b.LogoSHA256) < 16 {
 		return ""
 	}
 
-	return "/api/branding/logo?v=" + b.LogoSHA256[:16]
+	return b.LogoSHA256[:16]
 }
 
 // ThemePath is the public address of the stylesheet, or "" without a color.

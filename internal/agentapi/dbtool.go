@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentrpc"
+	"github.com/maki-it/hostashi/internal/branding"
 )
 
 // Web database tool (ADR-0038). The agent creates a temporary MariaDB user
@@ -114,6 +115,7 @@ var DBToolDurations = []int{30, 120}
 var (
 	dbToolTicketRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
 	dbToolUserRe   = regexp.MustCompile(`^hostashi_tool_[0-9a-f]{16}$`)
+	dbToolLogoRe   = regexp.MustCompile(`^[0-9a-f]{16}$`)
 )
 
 // ValidDBToolTicket reports whether id has the form of a ticket id.
@@ -122,10 +124,41 @@ func ValidDBToolTicket(id string) bool { return dbToolTicketRe.MatchString(id) }
 // ValidDBToolUser reports whether name is a temporary user of the tool.
 func ValidDBToolUser(name string) bool { return dbToolUserRe.MatchString(name) }
 
+// DBToolBrand is the operator's brand (ADR-0104) for the tool. Empty fields
+// are Hostashi's own.
+type DBToolBrand struct {
+	Name  string `json:"name,omitempty"`
+	Color string `json:"color,omitempty"` // "#rrggbb"
+	// Logo is the version of the panel's logo, the start of its hash. The
+	// image itself comes from the panel, through nginx.
+	Logo string `json:"logo,omitempty"`
+}
+
+// Validate checks the brand like the panel's settings.
+func (b DBToolBrand) Validate() error {
+	in := branding.Settings{Name: b.Name, Color: b.Color}
+
+	out, err := branding.Clean(in)
+	if err != nil {
+		return fmt.Errorf("brand: %w", err)
+	}
+
+	if out != in {
+		return errors.New("brand: name or color is not in its stored form")
+	}
+
+	if b.Logo != "" && !dbToolLogoRe.MatchString(b.Logo) {
+		return errors.New("brand: logo must be 16 hexadecimal digits")
+	}
+
+	return nil
+}
+
 // DBToolOpenRequest asks for a session on one database.
 type DBToolOpenRequest struct {
-	Database string `json:"database"`
-	Minutes  int    `json:"minutes"`
+	Database string      `json:"database"`
+	Minutes  int         `json:"minutes"`
+	Brand    DBToolBrand `json:"brand,omitzero"`
 }
 
 // Validate checks the request.
@@ -138,7 +171,7 @@ func (r DBToolOpenRequest) Validate() error {
 		return fmt.Errorf("minutes: must be one of %v", DBToolDurations)
 	}
 
-	return nil
+	return r.Brand.Validate()
 }
 
 // DBToolOpenResponse names the ticket. Expires is the end of the session;
@@ -169,6 +202,32 @@ type DBToolTicket struct {
 	// Driver is Adminer's driver: DBToolDriverPgSQL for a PostgreSQL
 	// server (ADR-0051), empty for MariaDB and MySQL.
 	Driver string `json:"driver,omitempty"`
+
+	Brand *DBToolTicketBrand `json:"brand,omitempty"`
+}
+
+// DBToolTicketBrand is a DBToolBrand as the tool draws it, with every color
+// it needs.
+type DBToolTicketBrand struct {
+	Name   string           `json:"name,omitempty"`
+	Colors *branding.Colors `json:"colors,omitempty"`
+	Logo   string           `json:"logo,omitempty"`
+}
+
+// ForTicket derives the colors; nil without a brand.
+func (b DBToolBrand) ForTicket() *DBToolTicketBrand {
+	if b == (DBToolBrand{}) {
+		return nil
+	}
+
+	t := &DBToolTicketBrand{Name: b.Name, Logo: b.Logo}
+
+	if b.Color != "" {
+		c := branding.Derive(b.Color)
+		t.Colors = &c
+	}
+
+	return t
 }
 
 // DBToolDriverPgSQL is Adminer's PostgreSQL driver. Hostashi's wrapper
@@ -264,7 +323,8 @@ type DBToolRemoteRequest struct {
 	User     string `json:"user"`
 	Password string `json:"password"`
 	// Engine is DBToolEnginePostgreSQL or empty.
-	Engine string `json:"engine,omitempty"`
+	Engine string      `json:"engine,omitempty"`
+	Brand  DBToolBrand `json:"brand,omitzero"`
 }
 
 // Validate checks the request.
@@ -273,7 +333,7 @@ func (r DBToolRemoteRequest) Validate() error {
 		return errors.New("engine: must be empty or postgresql")
 	}
 
-	if err := (DBToolOpenRequest{Database: r.Database, Minutes: r.Minutes}).Validate(); err != nil {
+	if err := (DBToolOpenRequest{Database: r.Database, Minutes: r.Minutes, Brand: r.Brand}).Validate(); err != nil {
 		return err
 	}
 

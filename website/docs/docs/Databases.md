@@ -38,7 +38,7 @@ The top bar in Adminer shows when the session ends. **+30 min** opens the panel 
 
 To read long table names, drag the right edge of the sidebar in Adminer. Your browser remembers the width; a double click on the edge resets it. The eye next to a table shows its data, the name its structure.
 
-Adminer opens in the colour scheme you use in the panel. The sun or moon button in its top bar switches between light, dark and the system's scheme for this session; the panel keeps its own setting.
+Adminer opens in the colour scheme you use in the panel. The sun or moon button in its top bar switches between light, dark and the system's scheme for this session; the panel keeps its own setting. If the panel has its own [branding](System-settings.md#branding), Adminer shows its colour and logo too.
 
 ## Delete a database
 

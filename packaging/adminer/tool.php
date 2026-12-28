@@ -34,6 +34,8 @@ class Tool extends \Adminer\Adminer
     // words: "Hosting › Databases › <db> › …" instead of driver and server,
     // with the session's end, the way back and the logout in one row. The
     // sidebar gets the width this browser last gave it before it is drawn.
+    // Before that, the operator's brand. Returning false leaves out
+    // Adminer's own icon.
     public function head($dark = null)
     {
         $scheme = json_encode(LOGIN['scheme'], JSON_HEX_TAG | JSON_HEX_AMP);
@@ -329,7 +331,41 @@ class Tool extends \Adminer\Adminer
             }
             JS);
 
-        return true;
+        return !self::brand();
+    }
+
+    // The operator's colours and logo or first letter (ADR-0104) over
+    // adminer.css, whichever of the two loads last: ":root:root" outranks
+    // its selectors. index.php let only hex digits through. Says whether
+    // it wrote the page's icon.
+    private static function brand(): bool
+    {
+        $b = LOGIN['brand'];
+        $css = '';
+        if ($b['colors'] !== []) {
+            $c = $b['colors'];
+            $set = fn(string $accent, string $on): string => "{--accent:$accent;--focus:$accent;--primary:$accent;--on-primary:$on;--active-bar:$accent;--brand:{$c['brand']};--on-brand:{$c['onBrand']}}";
+            $dark = $set($c['dark'], '#0d1f1a');
+            $css = ':root:root' . $set($c['light'], '#ffffff') . ":root:root[data-scheme=\"dark\"]$dark"
+                . "@media (prefers-color-scheme:dark){:root:root:not([data-scheme=\"light\"])$dark}";
+        }
+
+        $logo = $b['logo'] === '' ? '' : '/brand/logo?v=' . $b['logo'];
+        if ($logo !== '') {
+            $css .= ":root #menu h1::before{content:\"\";background:url(\"$logo\") center/contain no-repeat}";
+        } elseif ($b['name'] !== '') {
+            // Escaped by code point, so no letter ends the string.
+            $css .= sprintf(':root #menu h1::before{content:"\\%x "}', mb_ord(mb_strtoupper(mb_substr($b['name'], 0, 1, 'UTF-8'), 'UTF-8'), 'UTF-8'));
+        }
+
+        if ($css !== '') {
+            echo '<style', \Adminer\nonce(), ">$css</style>\n";
+        }
+        if ($logo !== '') {
+            echo "<link rel='icon' href='$logo'>\n";
+        }
+
+        return $logo !== '';
     }
 
     // The session's end and the way back to the panel, moved into the top
@@ -360,7 +396,7 @@ class Tool extends \Adminer\Adminer
     public function credentials()
     {
         if (\Adminer\DRIVER !== LOGIN['driver']) {
-            stop(403, 'Open the database from the Hostashi panel.');
+            stop(403, 'Open the database from ' . panel_name(LOGIN) . '.');
         }
 
         return [LOGIN['server'] ?? '', LOGIN['user'], \Adminer\get_password()];
@@ -406,11 +442,11 @@ class Tool extends \Adminer\Adminer
     public function login($login, $password)
     {
         if (\Adminer\DRIVER !== LOGIN['driver']) {
-            return 'Open the database from the Hostashi panel.';
+            return 'Open the database from ' . \Adminer\h(panel_name(LOGIN)) . '.';
         }
 
         if ($login !== LOGIN['user'] || !is_string($password) || $password === '') {
-            return 'Open the database from the Hostashi panel.';
+            return 'Open the database from ' . \Adminer\h(panel_name(LOGIN)) . '.';
         }
 
         return true;
@@ -426,7 +462,7 @@ class Tool extends \Adminer\Adminer
 
     public function loginForm()
     {
-        echo '<p>Open the database from the Hostashi panel.</p>';
+        echo '<p>Open the database from ', \Adminer\h(panel_name(LOGIN)), '.</p>';
     }
 
     public function permanentLogin($create = false)

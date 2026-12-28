@@ -6,11 +6,13 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
+	"github.com/maki-it/hostashi/internal/branding"
 )
 
 type fakeDBTool struct {
@@ -83,15 +85,15 @@ func (f *fakeDBTool) DBToolRemote(_ context.Context, req agentapi.DBToolRemoteRe
 	return agentapi.DBToolOpenResponse{Ticket: "fedcba9876543210fedcba9876543210", User: req.User, Expires: time.Now().Add(time.Duration(req.Minutes) * time.Minute)}, nil
 }
 
-func (f *fakeDBTool) DBToolOpen(_ context.Context, database string, minutes int) (agentapi.DBToolOpenResponse, error) {
-	f.calls = append(f.calls, agentapi.DBToolOpenRequest{Database: database, Minutes: minutes})
+func (f *fakeDBTool) DBToolOpen(_ context.Context, req agentapi.DBToolOpenRequest) (agentapi.DBToolOpenResponse, error) {
+	f.calls = append(f.calls, req)
 
 	if f.err == nil {
 		if f.local == nil {
 			f.local = map[string]agentapi.DBToolSessionInfo{}
 		}
 
-		f.local[f.res.User] = agentapi.DBToolSessionInfo{User: f.res.User, Database: database, Expires: f.res.Expires}
+		f.local[f.res.User] = agentapi.DBToolSessionInfo{User: f.res.User, Database: req.Database, Expires: f.res.Expires}
 	}
 
 	return f.res, f.err
@@ -175,6 +177,15 @@ func TestOpenDatabaseTool(t *testing.T) {
 		t.Fatalf("agent called: %+v", tool.calls)
 	}
 
+	// The tool gets the operator's brand along (ADR-0104).
+	if err := st.SetBranding(ctx, branding.Settings{Name: "Acme", Color: "#3355ff"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := st.SetBrandingLogo(ctx, branding.Logo{Data: []byte("<svg/>"), Type: "image/svg+xml", SHA256: strings.Repeat("ab", 32)}); err != nil {
+		t.Fatal(err)
+	}
+
 	sess, err := s.OpenDatabaseTool(ctx, 1, "shop_wp", 120)
 	if err != nil {
 		t.Fatal(err)
@@ -184,7 +195,9 @@ func TestOpenDatabaseTool(t *testing.T) {
 		t.Fatalf("session %+v", sess)
 	}
 
-	if len(tool.calls) != 1 || tool.calls[0] != (agentapi.DBToolOpenRequest{Database: "shop_wp", Minutes: 120}) {
+	if len(tool.calls) != 1 || tool.calls[0] != (agentapi.DBToolOpenRequest{
+		Database: "shop_wp", Minutes: 120, Brand: agentapi.DBToolBrand{Name: "Acme", Color: "#3355ff", Logo: "abababababababab"},
+	}) {
 		t.Fatalf("calls %+v", tool.calls)
 	}
 

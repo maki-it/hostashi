@@ -94,6 +94,7 @@ func (t *dbTool) open(ctx context.Context, _ agentrpc.Caller, req agentapi.DBToo
 	ticket := agentapi.DBToolTicket{
 		Database: login.Database, User: login.User, Password: login.Password,
 		Expires: login.Expires, TicketExpires: t.now().Add(agentapi.DBToolTicketTTL),
+		Brand: req.Brand.ForTicket(),
 	}
 
 	if err := t.writeSession(login.User, login.Expires); err != nil {

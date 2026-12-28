@@ -82,6 +82,10 @@ func TestDBToolOpen(t *testing.T) {
 		t.Fatalf("ticket %+v", tk)
 	}
 
+	if tk.Brand != nil || strings.Contains(string(raw), "brand") {
+		t.Errorf("brand without one: %s", raw)
+	}
+
 	// The password stays in the file; the response has none.
 	if out, _ := json.Marshal(res); strings.Contains(string(out), tk.Password) {
 		t.Fatal("password in the response")

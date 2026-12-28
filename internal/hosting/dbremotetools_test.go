@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/maki-it/hostashi/internal/agentapi"
+	"github.com/maki-it/hostashi/internal/branding"
 	"github.com/maki-it/hostashi/internal/dbserver"
 	"github.com/maki-it/hostashi/internal/store"
 )
@@ -65,6 +66,10 @@ func TestRemoteDatabaseTool(t *testing.T) {
 
 	s.afterFunc = func(d time.Duration, _ func()) { scheduled = append(scheduled, d) }
 
+	if err := s.st.SetBranding(ctx, branding.Settings{Name: "Acme"}); err != nil {
+		t.Fatal(err)
+	}
+
 	sess, err := s.OpenDatabaseTool(ctx, 1, "shop_wp", 30)
 	if err != nil {
 		t.Fatal(err)
@@ -85,7 +90,7 @@ func TestRemoteDatabaseTool(t *testing.T) {
 	}
 
 	req := tool.remote[0]
-	if req.Database != "shop_wp" || req.Minutes != 30 || req.ServerID != 2 || req.Host != "db.example.net" || req.Port != 3306 || req.TLS != "verify" {
+	if req.Database != "shop_wp" || req.Minutes != 30 || req.ServerID != 2 || req.Host != "db.example.net" || req.Port != 3306 || req.TLS != "verify" || req.Brand.Name != "Acme" {
 		t.Errorf("request %+v", req)
 	}
 

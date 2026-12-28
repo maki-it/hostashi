@@ -2,7 +2,7 @@
 tags:
   - Server-Admin
   - Panel-Admin
-source_hash: 2fdbb16884c1
+source_hash: 5d18e3798d7e
 ---
 
 # Systemeinstellungen
@@ -117,6 +117,7 @@ Gut zu wissen:
 - Den Link zu dieser Dokumentation in der Seitenleiste sehen alle. Die Dokumentation nennt Hostashi: Schalte **Doku-Link auch für Benutzer zeigen** aus, dann sehen ihn nur Admins.
 - **Open-Source-Lizenzen** unter dem Login-Formular und auf der Kontoseite führt immer zum Quellcode von Hostashi. Die Lizenz (AGPL-3.0) will, dass Nutzer ihn bekommen können. Betreibst du eine geänderte Version, bau sie mit `VITE_SOURCE_URL` und der Adresse deines Quellcodes.
 - E-Mails des Panels nutzen den Namen und die Farbe, mit dem ersten Buchstaben des Namens statt des Logos: E-Mails enthalten keine Bilder. Der Absendername ist ein eigenes Feld unter [E-Mail](Email-notifications.md).
+- [Adminer](Databases.md#browse-and-edit-the-data) zeigt die Farbe und das Logo oder den ersten Buchstaben des Namens. Eine Änderung gilt für Sitzungen, die ab dann geöffnet werden.
 - Authenticator-Apps und Passkey-Dialoge zeigen den neuen Namen bei Logins, die ab dann eingerichtet werden. Vorhandene funktionieren weiter und behalten ihre alte Bezeichnung.
 - Wer die Adresse des Panels öffnet, sieht das Branding, auch ohne Login.
 - Ein SVG wird unverändert gespeichert. Browser führen Skripte darin nicht aus: Das Panel zeigt es nur als Bild und liefert es mit einer Richtlinie aus, die Skripte sperrt.

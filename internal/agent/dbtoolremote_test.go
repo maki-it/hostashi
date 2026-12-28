@@ -18,6 +18,7 @@ import (
 
 	"github.com/maki-it/hostashi/internal/agentapi"
 	"github.com/maki-it/hostashi/internal/agentrpc"
+	"github.com/maki-it/hostashi/internal/branding"
 )
 
 type fakeToolUnits struct{ calls []string }
@@ -140,7 +141,10 @@ func TestDBToolRemote(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	res, err := tool.remote(t.Context(), agentrpc.Caller{}, remoteReq())
+	branded := remoteReq()
+	branded.Brand = agentapi.DBToolBrand{Name: "Acme", Color: "#3355ff", Logo: "abababababababab"}
+
+	res, err := tool.remote(t.Context(), agentrpc.Caller{}, branded)
 	if err != nil || !agentapi.ValidDBToolTicket(res.Ticket) || !res.Expires.Equal(now.Add(30*time.Minute)) {
 		t.Fatalf("remote %+v %v", res, err)
 	}
@@ -158,6 +162,10 @@ func TestDBToolRemote(t *testing.T) {
 	if tk.Host != "db.example.net" || tk.Port != 3306 || tk.TLS != "verify-ca" || tk.CAFile != agentapi.DBToolCAFile(3) ||
 		tk.User != remoteReq().User || tk.Password != remoteReq().Password || tk.Database != "shop_wp" {
 		t.Errorf("ticket %+v", tk)
+	}
+
+	if b := tk.Brand; b == nil || b.Name != "Acme" || b.Logo != "abababababababab" || b.Colors == nil || *b.Colors != branding.Derive("#3355ff") {
+		t.Errorf("brand %+v", tk.Brand)
 	}
 
 	if tk.Driver != "" {
@@ -214,6 +222,10 @@ func TestDBToolRemoteValidation(t *testing.T) {
 		"minutes":  func(r *agentapi.DBToolRemoteRequest) { r.Minutes = 5 },
 		"server":   func(r *agentapi.DBToolRemoteRequest) { r.ServerID = 0 },
 		"engine":   func(r *agentapi.DBToolRemoteRequest) { r.Engine = "sqlite" },
+		"name":     func(r *agentapi.DBToolRemoteRequest) { r.Brand.Name = "<b>" },
+		"color":    func(r *agentapi.DBToolRemoteRequest) { r.Brand.Color = "red;}" },
+		"case":     func(r *agentapi.DBToolRemoteRequest) { r.Brand.Color = "#AABBCC" },
+		"logo":     func(r *agentapi.DBToolRemoteRequest) { r.Brand.Logo = "../../x" },
 	} {
 		r := remoteReq()
 		mutate(&r)

@@ -23,7 +23,7 @@ var ErrNoDBTool = errors.New("hosting: the database tool is not available")
 // DBToolAgent is the part of the agent the web database tool uses
 // (ADR-0038).
 type DBToolAgent interface {
-	DBToolOpen(ctx context.Context, database string, minutes int) (agentapi.DBToolOpenResponse, error)
+	DBToolOpen(ctx context.Context, req agentapi.DBToolOpenRequest) (agentapi.DBToolOpenResponse, error)
 	// The external servers (ADR-0041 addendum 1).
 	DBToolServers(ctx context.Context, req agentapi.DBToolServersRequest) (agentapi.DBToolServersResponse, error)
 	DBToolRemote(ctx context.Context, req agentapi.DBToolRemoteRequest) (agentapi.DBToolOpenResponse, error)
@@ -34,8 +34,8 @@ type DBToolAgent interface {
 }
 
 // DBToolOpen calls db.tool.open.
-func (a RPCAgent) DBToolOpen(ctx context.Context, database string, minutes int) (agentapi.DBToolOpenResponse, error) {
-	return agentapi.DBToolOpen.Call(ctx, a.C, agentapi.DBToolOpenRequest{Database: database, Minutes: minutes})
+func (a RPCAgent) DBToolOpen(ctx context.Context, req agentapi.DBToolOpenRequest) (agentapi.DBToolOpenResponse, error) {
+	return agentapi.DBToolOpen.Call(ctx, a.C, req)
 }
 
 // EnableDBTool turns on the web database tool on port, which nginx serves
@@ -121,12 +121,17 @@ func (s *Service) OpenDatabaseTool(ctx context.Context, actor int64, database st
 		return DBToolSession{}, ErrNoDBTool
 	}
 
+	brand, err := s.toolBrand(ctx)
+	if err != nil {
+		return DBToolSession{}, err
+	}
+
 	var res agentapi.DBToolOpenResponse
 
 	if d.Server == store.LocalDBServer {
-		res, err = s.dbTool.DBToolOpen(ctx, database, minutes)
+		res, err = s.dbTool.DBToolOpen(ctx, agentapi.DBToolOpenRequest{Database: database, Minutes: minutes, Brand: brand})
 	} else {
-		res, err = s.openRemoteTool(ctx, d, minutes)
+		res, err = s.openRemoteTool(ctx, d, minutes, brand)
 	}
 
 	if err != nil {
@@ -152,4 +157,14 @@ func (s *Service) OpenDatabaseTool(ctx context.Context, actor int64, database st
 	}
 
 	return DBToolSession{URL: u.String(), Expires: res.Expires}, nil
+}
+
+// toolBrand is the operator's brand for the tool (ADR-0104).
+func (s *Service) toolBrand(ctx context.Context) (agentapi.DBToolBrand, error) {
+	b, err := s.st.Branding(ctx)
+	if err != nil {
+		return agentapi.DBToolBrand{}, err
+	}
+
+	return agentapi.DBToolBrand{Name: b.Name, Color: b.Color, Logo: b.LogoVersion()}, nil
 }
