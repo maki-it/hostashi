@@ -1,7 +1,7 @@
 ---
 tags:
   - Datenbanken
-source_hash: f1943d40a9ae
+source_hash: c53f028d5ccd
 ---
 
 # Datenbanken
