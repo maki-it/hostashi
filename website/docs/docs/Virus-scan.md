@@ -88,7 +88,7 @@ For the comparison the server contacts `api.wordpress.org` and `downloads.wordpr
 
 ### PHP in the WordPress upload folder
 
-With every scan, Hostashi also looks at the PHP files below `wp-content/uploads`. WordPress keeps images and documents there, so a script in it is often what an attacker left behind. A file with code is flagged as **PHP code in the WordPress upload folder**, even when ClamAV does not know it. Empty placeholders such as `<?php // Silence is golden.` are not flagged.
+With every scan, Hostashi also looks at the PHP files below `wp-content/uploads`. WordPress keeps images and documents there, so a script in it is often what an attacker left behind. A file with code is flagged as **PHP code in the WordPress upload folder**, even when ClamAV does not know it. Empty placeholders such as `<?php // Silence is golden.` are not flagged, and neither are files that stop at once and hold only data after that, such as `<?php die('Access denied.'); ?>` with the settings of a plugin below it.
 
 A few plugins do keep PHP files with code there. If you know the file, mark it as **False positive**. The rules of the [WordPress profile](Application-profiles.md) stop nginx from running PHP in that folder, whatever is in it.
 

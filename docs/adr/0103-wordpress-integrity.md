@@ -65,6 +65,7 @@ The comparison with the originals and the check of the upload folder, each as op
 
 - The agent looks at the files ClamAV was given, below `wp-content/uploads` and with an ending PHP may run. It reads them as text, at most 1 MiB each. A link that leaves the home is not followed.
 - A file is left out when it holds no code, or when its first statement ends the script. Anything else is a finding, `Hostashi.WordPress.UploadPHP`.
+- Since 2026-12-28 (Kim), that first statement may also print a fixed text, as in `<?php die('Access Denied.'); // <!-- ?>`, when no PHP code follows it. BackupBuddy keeps its settings in such files, and one of them was flagged on a real site. A text PHP would still have to work out, or an `exit` behind a condition, stays a finding.
 - Known harmless files of popular plugins are listed by their SHA-256.
 - The real-time scan does not do this check.
 

@@ -27,36 +27,64 @@ func File(p string) bool {
 // what harmless files consist of: text outside of PHP tags, whitespace,
 // comments, and a first statement that ends the script at once. Anything
 // else counts as code. cut says that src is only the beginning of a file.
+//
+// A first statement that prints a fixed text, as in "die('Access denied.');",
+// also ends the script. Unlike a bare exit it only counts when no PHP code
+// follows it, so what follows must have been read to its end.
 func Runs(src string, cut bool) bool {
+	code, found := firstCode(src, false)
+	if !found {
+		return cut
+	}
+
+	rest, prints, ok := cutExit(code)
+	if !ok {
+		return true
+	}
+
+	if !prints {
+		return false
+	}
+
+	_, found = firstCode(rest, true)
+
+	return found || cut
+}
+
+// firstCode returns src from the first thing on that is not text outside of
+// PHP tags, whitespace or a comment. in says that src begins inside of a
+// PHP tag.
+func firstCode(src string, in bool) (string, bool) {
 	for {
-		i := strings.Index(src, "<?")
-		if i < 0 {
-			return cut
-		}
+		if !in {
+			i := strings.Index(src, "<?")
+			if i < 0 {
+				return "", false
+			}
 
-		src = src[i+2:]
+			// Only "<?php": "<?=" prints a value, and what "<?" alone does
+			// depends on the settings.
+			tag := src[i:]
+			if len(tag) < 5 || !strings.EqualFold(tag[:5], "<?php") {
+				return tag, true
+			}
 
-		// Only "<?php": "<?=" prints a value, and what "<?" alone does
-		// depends on the settings.
-		if len(src) < 3 || !strings.EqualFold(src[:3], "php") {
-			return true
-		}
-
-		src = src[3:]
-		if src != "" && !strings.ContainsRune(" \t\r\n", rune(src[0])) {
-			return true
+			src = tag[5:]
+			if src != "" && !strings.ContainsRune(" \t\r\n", rune(src[0])) {
+				return tag, true
+			}
 		}
 
 		src = skipPHPSpace(src)
-
-		switch {
-		case src == "":
-			return cut
-		case strings.HasPrefix(src, "?>"):
-			src = src[2:]
-		default:
-			return !endsAtOnce(src)
+		if src == "" {
+			return "", false
 		}
+
+		if !strings.HasPrefix(src, "?>") {
+			return src, true
+		}
+
+		src, in = src[2:], false
 	}
 }
 
@@ -92,37 +120,62 @@ func skipPHPSpace(src string) string {
 	}
 }
 
-// endsAtOnce reports whether the first statement of src ends the script:
-// exit, die or __halt_compiler, with no argument but a number, since an
-// argument is code that runs first.
-func endsAtOnce(src string) bool {
+// cutExit cuts the first statement off src if it ends the script: exit, die
+// or __halt_compiler, with no argument but a number or a fixed text, since
+// any other argument is code that runs first. prints says that it was a text.
+func cutExit(src string) (rest string, prints, ok bool) {
 	word := src
 	if i := strings.IndexFunc(src, func(r rune) bool { return r != '_' && (r|0x20 < 'a' || r|0x20 > 'z') }); i >= 0 {
 		word = src[:i]
 	}
 
-	rest := strings.TrimLeft(src[len(word):], " \t\r\n")
+	rest = strings.TrimLeft(src[len(word):], " \t\r\n")
 	halt := strings.EqualFold(word, "__halt_compiler")
 
 	if !halt && !strings.EqualFold(word, "exit") && !strings.EqualFold(word, "die") {
-		return false
+		return "", false, false
 	}
 
-	if arg, ok := strings.CutPrefix(rest, "("); ok {
+	if arg, open := strings.CutPrefix(rest, "("); open {
 		arg = strings.TrimLeft(arg, " \t\r\n")
+
 		if !halt {
-			arg = strings.TrimLeft(arg, "0123456789")
+			if after, text := cutText(arg); text {
+				arg, prints = after, true
+			} else {
+				arg = strings.TrimLeft(arg, "0123456789")
+			}
 		}
 
-		arg, ok = strings.CutPrefix(strings.TrimLeft(arg, " \t\r\n"), ")")
-		if !ok {
-			return false
+		arg, closed := strings.CutPrefix(strings.TrimLeft(arg, " \t\r\n"), ")")
+		if !closed {
+			return "", false, false
 		}
 
 		rest = strings.TrimLeft(arg, " \t\r\n")
 	} else if halt {
-		return false
+		return "", false, false
 	}
 
-	return strings.HasPrefix(rest, ";") || strings.HasPrefix(rest, "?>")
+	if after, semicolon := strings.CutPrefix(rest, ";"); semicolon {
+		return after, prints, true
+	}
+
+	return rest, prints, strings.HasPrefix(rest, "?>")
+}
+
+// cutText cuts a quoted text off src. It refuses every text with a
+// backslash, and one in double quotes with a "$", which PHP may fill with
+// the result of a function.
+func cutText(src string) (string, bool) {
+	if src == "" || src[0] != '\'' && src[0] != '"' {
+		return "", false
+	}
+
+	text, rest, ok := strings.Cut(src[1:], src[:1])
+	if !ok || strings.Contains(text, `\`) || src[0] == '"' && strings.Contains(text, "$") {
+		return "", false
+	}
+
+	return rest, true
 }

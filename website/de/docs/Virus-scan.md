@@ -2,7 +2,7 @@
 tags:
   - Sicherheit
   - Dateien
-source_hash: fb40fb8a2ccf
+source_hash: 3c6c0c803631
 ---
 
 # Virenscan
@@ -89,7 +89,7 @@ Für den Vergleich spricht der Server `api.wordpress.org` und `downloads.wordpre
 
 ### PHP im Upload-Ordner von WordPress {#php-in-the-wordpress-upload-folder}
 
-Bei jedem Scan sieht sich Hostashi außerdem die PHP-Dateien unter `wp-content/uploads` an. WordPress legt dort Bilder und Dokumente ab, ein Skript an dieser Stelle ist oft das, was ein Angreifer hinterlassen hat. Eine Datei mit Code wird als **PHP-Code im Upload-Ordner von WordPress** gemeldet, auch wenn ClamAV sie nicht kennt. Leere Platzhalter wie `<?php // Silence is golden.` werden nicht gemeldet.
+Bei jedem Scan sieht sich Hostashi außerdem die PHP-Dateien unter `wp-content/uploads` an. WordPress legt dort Bilder und Dokumente ab, ein Skript an dieser Stelle ist oft das, was ein Angreifer hinterlassen hat. Eine Datei mit Code wird als **PHP-Code im Upload-Ordner von WordPress** gemeldet, auch wenn ClamAV sie nicht kennt. Leere Platzhalter wie `<?php // Silence is golden.` werden nicht gemeldet, ebenso wenig Dateien, die sofort abbrechen und danach nur Daten enthalten, zum Beispiel `<?php die('Access denied.'); ?>` mit den Einstellungen eines Plugins darunter.
 
 Einzelne Plugins legen dort wirklich PHP-Dateien mit Code ab. Wenn du die Datei kennst, markiere sie als **Fehlalarm**. Die Regeln des [WordPress-Profils](Application-profiles.md) verhindern, dass nginx in diesem Ordner PHP ausführt, egal was darin liegt.
 
