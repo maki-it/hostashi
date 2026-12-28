@@ -10,7 +10,7 @@ tags:
 **For:** everybody who can open a site, including users.
 { .hs-for }
 
-Each site with files has one login: its Linux user, named like the site. You log in with an **SSH key**; passwords are not accepted. A site can have several keys, for example one per person or per deploy tool.
+Each site with files has one login: its Linux user, named like the site. You log in with an **SSH key**; passwords are not accepted. A site can have several keys, for example one per person or per deploy tool. There is no plain FTP server, because FTP sends everything unencrypted; every common FTP program such as FileZilla also speaks SFTP.
 
 ## Add a key
 

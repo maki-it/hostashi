@@ -12,7 +12,7 @@ tags:
 
 Everything the panel does goes through its HTTP API, and the `hostashi` [command line](../Command-line.md) uses the same API. Whatever you can click in the panel, a script can do with an API token.
 
-The pages under **Endpoints** list every operation, generated from the OpenAPI document of the current release. The request and response bodies are on [Schemas](schemas.md).
+The pages under **Endpoints** list every operation, generated from the OpenAPI document of the current release. The request and response bodies are on [Schemas](schemas.md). The search of this site finds the pages, but not every single operation; use your browser's search on the page for that.
 
 ## Base address
 

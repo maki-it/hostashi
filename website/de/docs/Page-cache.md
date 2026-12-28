@@ -3,7 +3,7 @@ tags:
   - Leistung
   - PHP
   - WordPress
-source_hash: 631457329f43
+source_hash: 8a6885e74a72
 ---
 
 # Seiten-Cache
@@ -11,7 +11,7 @@ source_hash: 631457329f43
 **Für:** alle, die die Site ändern dürfen.
 { .hs-for }
 
-Der Seiten-Cache behält die Seiten, die PHP erzeugt, und liefert sie den nächsten Besuchern direkt aus nginx aus, ohne PHP zu starten. Eine gecachte Seite kostet fast keine CPU und keinen Arbeitsspeicher, so bleibt eine Site auch bei vielen Besuchern schnell, und PHP-Pools können öfter schlafen. Änderungen erscheinen spätestens nach der Cache-Dauer oder sofort, wenn der Cache geleert wird.
+Der Seiten-Cache behält die Seiten, die PHP erzeugt, und liefert sie den nächsten Besuchern direkt aus nginx aus, ohne PHP zu starten. Eine gecachte Seite kostet fast keine CPU und keinen Arbeitsspeicher, so bleibt eine Site auch bei vielen Besuchern schnell, und PHP-Pools können öfter schlafen. Änderungen erscheinen spätestens nach der Cache-Dauer oder sofort, wenn der Cache geleert wird. Das macht nginx selbst, Varnish ist dafür nicht nötig.
 
 Jede PHP-Site kann ihren eigenen Seiten-Cache haben. Er ist aus, bis du ihn einschaltest. Die gecachten Seiten liegen auf der Disk in einem Ordner, den nur der Webserver lesen kann, nicht im Home-Verzeichnis der Site, damit der eigene Code der Site sie nicht ändern kann.
 

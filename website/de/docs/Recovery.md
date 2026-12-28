@@ -2,7 +2,7 @@
 tags:
   - Fehlersuche
   - Server-Admin
-source_hash: cb18496c4c00
+source_hash: 6b26b65d1bc8
 ---
 
 # Wiederherstellung
@@ -14,7 +14,7 @@ Was zu tun ist, wenn du nicht mehr ins Panel kommst.
 **Für:** Server-Admins (braucht root auf dem Server).
 { .hs-for }
 
-Hast du dein Passwort, deine Authenticator-App oder deine Passkeys verloren, kann ein Admin dein Konto im Panel zurücksetzen. Bist **du der letzte Admin**, kann das niemand für dich tun, deshalb hat Hostashi dafür einen Befehl auf dem Server.
+Hast du dein Passwort vergessen oder deine Authenticator-App oder deine Passkeys verloren, kann ein Admin dein Konto im Panel zurücksetzen. Bist **du der letzte Admin**, kann das niemand für dich tun, deshalb hat Hostashi dafür einen Befehl auf dem Server.
 
 1. Melde dich per SSH am Server an und werde root.
 2. Führ aus:

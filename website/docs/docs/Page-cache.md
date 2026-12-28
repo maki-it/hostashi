@@ -10,7 +10,7 @@ tags:
 **For:** everyone who can change the site.
 { .hs-for }
 
-The page cache keeps the pages that PHP generates and serves them to the next visitors straight from nginx, without starting PHP. A cached page costs almost no CPU and memory, so a site stays fast under many visitors and PHP pools can sleep more often. Changes show up after the cache time at the latest, or at once when the cache is emptied.
+The page cache keeps the pages that PHP generates and serves them to the next visitors straight from nginx, without starting PHP. A cached page costs almost no CPU and memory, so a site stays fast under many visitors and PHP pools can sleep more often. Changes show up after the cache time at the latest, or at once when the cache is emptied. nginx does this itself, so no Varnish is needed.
 
 Every PHP site can have its own page cache. It is off until you switch it on. The cached pages are kept on disk in a folder that only the web server can read, not in the site's home, so the site's own code cannot change them.
 

@@ -68,7 +68,7 @@ Paths are relative to the web root, one per line, at most 20 per list, for examp
 
 Blocked file endings start with a dot and hold lowercase letters, digits and dots, at most 16 characters and 20 endings; upper and lower case in the address don't matter. They are not blocked by default because many sites offer such files as downloads; add an ending only if the site never does. Left-over backup archives such as `.zip` or `.tar.gz` in the web root are a common leak. PHP endings (`.php`, `.phtml`, `.phar`) can't be blocked this way, because the whole site would answer 404: use **Folders without PHP** instead.
 
-Hidden files and folders such as `.git`, `.env` or `.htaccess` are always blocked with 404, whatever the profile. `/.well-known` stays open, so Let's Encrypt and other checks keep working.
+Hidden files and folders such as `.git`, `.env` or `.htaccess` are always blocked with 404, whatever the profile. nginx does not read `.htaccess` files, so rules in them have no effect. `/.well-known` stays open, so Let's Encrypt and other checks keep working.
 
 ## AI crawlers
 

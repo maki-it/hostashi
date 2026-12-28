@@ -121,7 +121,7 @@ Einmal im Monat liest Hostashi einen Teil der gespeicherten Daten zurück und pr
 
 ## Backup wiederherstellen {#restore-a-backup}
 
-Wähle unter **Backups** die Site. Jede Zeile ist ein Backup: die Dateien der Site und ihre Datenbanken aus demselben Lauf. **Größe** zeigt, wie groß sie beim Backup waren; Backups teilen sich unveränderte Daten, zusammen belegen sie im Repository also weit weniger Platz.
+Um eine Sicherung wiederherzustellen, wähle unter **Backups** die Site. Jede Zeile ist ein Backup: die Dateien der Site und ihre Datenbanken aus demselben Lauf. **Größe** zeigt, wie groß sie beim Backup waren; Backups teilen sich unveränderte Daten, zusammen belegen sie im Repository also weit weniger Platz.
 
 Auf der Seite der Site öffnet **Aktionen → Backup wiederherstellen…** dieselbe Liste für diese Site. Der Eintrag erscheint, sobald die Site ein Backup hat.
 

@@ -3,7 +3,7 @@ tags:
   - Sicherheit
   - WordPress
   - PHP
-source_hash: 083460d15420
+source_hash: 3ee32978933c
 ---
 
 # Anwendungsprofile und Härtung
@@ -69,7 +69,7 @@ Pfade sind relativ zum Web-Root, einer pro Zeile, höchstens 20 pro Liste, zum B
 
 Gesperrte Dateiendungen beginnen mit einem Punkt und enthalten Kleinbuchstaben, Ziffern und Punkte, höchstens 16 Zeichen und 20 Endungen; Groß- und Kleinschreibung in der Adresse spielt keine Rolle. Sie sind standardmäßig nicht gesperrt, weil viele Sites solche Dateien als Download anbieten; füg eine Endung nur hinzu, wenn die Site das nie tut. Übrig gebliebene Backup-Archive wie `.zip` oder `.tar.gz` im Web-Root sind ein häufiges Datenleck. PHP-Endungen (`.php`, `.phtml`, `.phar`) lassen sich so nicht sperren, weil sonst die ganze Site mit 404 antworten würde: Nimm dafür **Ordner ohne PHP**.
 
-Versteckte Dateien und Ordner wie `.git`, `.env` oder `.htaccess` sind immer mit 404 gesperrt, egal welches Profil. `/.well-known` bleibt offen, damit Let's Encrypt und andere Prüfungen weiter funktionieren.
+Versteckte Dateien und Ordner wie `.git`, `.env` oder `.htaccess` sind immer mit 404 gesperrt, egal welches Profil. nginx liest keine `.htaccess`-Dateien, Regeln darin wirken also nicht. `/.well-known` bleibt offen, damit Let's Encrypt und andere Prüfungen weiter funktionieren.
 
 ## KI-Crawler {#ai-crawlers}
 

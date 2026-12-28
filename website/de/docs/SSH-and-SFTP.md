@@ -3,7 +3,7 @@ tags:
   - Dateien
   - SSH
   - Sicherheit
-source_hash: 8b1280542956
+source_hash: f9447f8888c3
 ---
 
 # SSH und SFTP
@@ -11,7 +11,7 @@ source_hash: 8b1280542956
 **Für:** alle, die eine Site öffnen können, auch Benutzer.
 { .hs-for }
 
-Jede Site mit Dateien hat eine Anmeldung: ihren Linux-Benutzer, benannt wie die Site. Du meldest dich mit einem **SSH-Schlüssel** an; Passwörter werden nicht akzeptiert. Eine Site kann mehrere Schlüssel haben, zum Beispiel einen pro Person oder pro Deploy-Tool.
+Jede Site mit Dateien hat eine Anmeldung: ihren Linux-Benutzer, benannt wie die Site. Du meldest dich mit einem **SSH-Schlüssel** an; Passwörter werden nicht akzeptiert. Eine Site kann mehrere Schlüssel haben, zum Beispiel einen pro Person oder pro Deploy-Tool. Einen einfachen FTP-Server gibt es nicht, weil FTP alles unverschlüsselt überträgt; gängige FTP-Programme wie FileZilla können auch SFTP.
 
 ## Schlüssel hinzufügen {#add-a-key}
 

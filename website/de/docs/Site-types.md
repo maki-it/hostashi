@@ -5,7 +5,7 @@ tags:
   - Node.js
   - Python
   - WordPress
-source_hash: 0571ff9ab693
+source_hash: fa7154ad51a8
 ---
 
 # Site-Typen
@@ -90,7 +90,7 @@ Eine App-Site betreibt statt Node.js ein eigenes Programm, zum Beispiel einen Go
 
 ![Der Tab Web einer Reverse-Proxy-Site](images/site-proxy.png)
 
-Eine Reverse-Proxy-Site gibt jede Anfrage an einen anderen Webserver weiter, zum Beispiel an eine App auf einem anderen Rechner in deinem Netzwerk. Sie hat keinen Linux-Benutzer, keine Dateien, Datenbanken, Cron-Jobs und keinen SSH-Zugang.
+Eine Reverse-Proxy-Site gibt jede Anfrage an einen anderen Webserver weiter, zum Beispiel an eine App auf einem anderen Rechner in deinem Netzwerk oder in einem Docker-Container. Sie hat keinen Linux-Benutzer, keine Dateien, Datenbanken, Cron-Jobs und keinen SSH-Zugang.
 
 - **Anfragen weitergeben an:** `http://` oder `https://`, ein Host oder eine IP-Adresse, optional Port und Pfad, zum Beispiel `http://10.0.0.5:8080`. Private Netze (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fc00::/7`) sind in Ordnung, aber nur Admins und Manager dürfen ein solches Ziel setzen; ein Konto mit der Rolle user bekommt „private_target“. Die eigenen Adressen dieses Servers, Loopback (`127.0.0.1`) und Link-Local-Adressen werden abgelehnt, damit eine Site weder das Panel noch andere lokale Dienste erreicht.
 - **Host-Namen des Ziels senden:** standardmäßig aus, damit der andere Server die Domain des Besuchers sieht, wie es die meisten Apps erwarten.

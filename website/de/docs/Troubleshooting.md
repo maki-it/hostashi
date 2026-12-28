@@ -3,7 +3,7 @@ tags:
   - Fehlersuche
   - Monitoring
   - Server-Admin
-source_hash: 8222792ec772
+source_hash: 109f77f7a4ad
 ---
 
 # Fehlersuche
@@ -53,6 +53,20 @@ Alle Dienste und Dateien stehen unter [Ports und Dateien](Ports-and-files.md).
 4. Eine Site, die an ihr Speicher- oder Prozesslimit stößt, bekommt unter Last Fehler. Der Tab **Nutzung** zeigt, wie nah sie dran ist, siehe [Site-Nutzung](Site-usage.md) und [Limits](Limits.md).
 
 Mit [PHP bei Bedarf](PHP-on-demand.md) dauert die erste Anfrage nach einer ruhigen Phase etwas länger, während PHP startet; das ist kein Fehler.
+
+### Eine Site zeigt einen 500-Fehler oder eine weiße Seite {#a-site-shows-a-500-error-or-a-white-screen}
+
+Der PHP-Code der Site ist mit einem Fehler abgebrochen. Besucher sehen keine Details, weil PHP Fehler standardmäßig nicht in Seiten anzeigt.
+
+1. Lies das PHP-Fehlerlog im Tab **Betrieb › Logs** der Site. Die letzten Zeilen nennen die Datei und den Fehler.
+2. Fing es nach einem Update oder einer Änderung an, mach sie rückgängig: Schalte das Plugin oder Theme aus, das im Log steht, [roll den Deploy zurück](Git-deploy.md) oder [stell ein Backup wieder her](Backups.md#restore-a-backup).
+3. Steht im Log `Allowed memory size … exhausted`, hat eine Anfrage mehr gebraucht als das Speicherlimit von PHP. Erhöh es in den [PHP-Einstellungen](PHP-settings.md).
+
+### Eine Site ist langsam {#a-site-is-slow}
+
+1. Öffne den Tab **Betrieb › Nutzung** der Site. Sind CPU oder Arbeitsspeicher am Limit, erhöh die [Limits](Limits.md) oder finde heraus, was so viel braucht, siehe [Site-Nutzung](Site-usage.md).
+2. Schalte bei WordPress und anderen PHP-Sites den [Seiten-Cache](Page-cache.md) und den [Objekt-Cache](Object-cache.md) ein.
+3. Verursachen Crawler viel vom Traffic, brems oder sperr sie, siehe [Anwendungsprofile](Application-profiles.md#ai-crawlers).
 
 ### PHP hat ein Update verpasst {#php-misses-an-update}
 

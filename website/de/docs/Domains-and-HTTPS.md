@@ -3,7 +3,7 @@ tags:
   - Domains
   - HTTPS
   - Sites
-source_hash: df59a9ec20e8
+source_hash: c7935d4f5496
 ---
 
 # Domains und HTTPS
@@ -20,7 +20,7 @@ Bevor du einer Site eine Domain hinzufügst, leg bei deinem DNS-Anbieter DNS-Ein
 | `A` | `example.com` und `www.example.com` | die IPv4-Adresse des Servers |
 | `AAAA` | dieselben Namen | die IPv6-Adresse des Servers, falls er eine hat |
 
-Hostashi betreibt kein DNS. Let's Encrypt prüft jeden Namen über HTTP auf Port 80, deshalb müssen die Einträge auf diesen Server auflösen, und Port 80 muss offen sein. Mit einem [DNS-Konto](DNS-accounts.md) können Admins eine Site stattdessen auf eine Prüfung über DNS umstellen.
+Hostashi betreibt kein DNS. Die kostenlosen SSL-Zertifikate kommen von Let's Encrypt (letsencrypt.org), das jeden Namen prüft über HTTP auf Port 80, deshalb müssen die Einträge auf diesen Server auflösen, und Port 80 muss offen sein. Mit einem [DNS-Konto](DNS-accounts.md) können Admins eine Site stattdessen auf eine Prüfung über DNS umstellen.
 
 ## Domains einer Site ändern {#change-the-domains-of-a-site}
 

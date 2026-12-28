@@ -1,7 +1,7 @@
 ---
 tags:
   - Datenbanken
-source_hash: 012d2a692800
+source_hash: b7df11d5a9ed
 ---
 
 # Datenbanken
@@ -33,7 +33,7 @@ Nimm in der Konfiguration der Site `localhost` als Datenbank-Host für das eigen
 
 ## Daten ansehen und bearbeiten {#browse-and-edit-the-data}
 
-Ist das Web-Datenbankwerkzeug installiert, öffnet **In Adminer öffnen** die Datenbank in einem neuen Browser-Tab. Hostashi legt dafür einen temporären Datenbankbenutzer an; dieser Benutzer und seine Verbindungen enden nach der gewählten Sitzungsdauer. Kein Passwort erreicht deinen Browser.
+Ist das Web-Datenbankwerkzeug installiert, öffnet **In Adminer öffnen** die Datenbank in einem neuen Browser-Tab. Adminer übernimmt die Aufgabe von phpMyAdmin, das Hostashi nicht mitbringt. Hostashi legt dafür einen temporären Datenbankbenutzer an; dieser Benutzer und seine Verbindungen enden nach der gewählten Sitzungsdauer. Kein Passwort erreicht deinen Browser.
 
 Die obere Leiste in Adminer zeigt, wann die Sitzung endet. **+30 min** öffnet das Panel in einem neuen Tab, wo ein Klick die Sitzung verlängert; der Adminer-Tab zeigt die neue Zeit, wenn du zu ihm zurückkehrst. **Logout** in Adminer öffnet das Panel, wo ein Klick die Sitzung beendet: Der temporäre Benutzer wird entfernt und seine Verbindungen werden geschlossen. Die Seite der Datenbank im Panel listet die offenen Sitzungen mit denselben beiden Aktionen.
 

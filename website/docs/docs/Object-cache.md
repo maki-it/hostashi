@@ -7,7 +7,7 @@ tags:
 
 # Object cache
 
-An object cache keeps the results of expensive work, such as database queries, in memory between requests. WordPress and many other PHP apps can use one through a plugin. Hostashi gives every site that wants one its own cache: a Valkey server (an open-source fork of Redis that speaks the same protocol) that runs as the site's own user.
+An object cache keeps the results of expensive work, such as database queries, in memory between requests. WordPress and many other PHP apps can use one through a plugin. Hostashi gives every site that wants one its own cache: a Valkey server (an open-source fork of Redis that speaks the same protocol) that runs as the site's own user. Memcached is not available.
 
 The cache is off until you switch it on. It listens only on a socket that the site's own user can open, with no network port and no password. Other sites and other users on the server cannot reach it. It holds nothing worth keeping: a restart or **Flush cache** empties it, and it is not backed up.
 

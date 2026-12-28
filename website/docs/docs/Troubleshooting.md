@@ -53,6 +53,20 @@ All services and files are listed under [Ports and files](Ports-and-files.md).
 
 With [PHP on demand](PHP-on-demand.md), the first request after a quiet period takes a little longer while PHP starts; that is not an error.
 
+### A site shows a 500 error or a white screen
+
+The site's PHP code stopped with an error. Visitors see no details, because PHP does not show errors in pages by default.
+
+1. Read the PHP error log on the site's **Operations › Logs** tab. The last lines name the file and the error.
+2. If it started after an update or a change, take that back: switch off the plugin or theme the log names, [roll back the deploy](Git-deploy.md) or [restore a backup](Backups.md#restore-a-backup).
+3. If the log says `Allowed memory size … exhausted`, a request needed more than PHP's memory limit. Raise it in the [PHP settings](PHP-settings.md).
+
+### A site is slow
+
+1. Open the site's **Operations › Usage** tab. If CPU or memory is at the limit, raise the [limits](Limits.md) or find out what needs so much, see [Site usage](Site-usage.md).
+2. For WordPress and other PHP sites, switch on the [page cache](Page-cache.md) and the [object cache](Object-cache.md).
+3. If crawlers cause much of the traffic, slow them down or block them, see [Application profiles](Application-profiles.md#ai-crawlers).
+
 ### PHP misses an update
 
 After an update of PHP, the health checks warn that a site's PHP runs old code and name the units to restart. Restart exactly the units in the hint, one per site:

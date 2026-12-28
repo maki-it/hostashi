@@ -3,12 +3,12 @@ tags:
   - Leistung
   - PHP
   - WordPress
-source_hash: 17a49a638063
+source_hash: 8843d095c2fb
 ---
 
 # Objekt-Cache
 
-Ein Objekt-Cache hält die Ergebnisse teurer Arbeit, etwa von Datenbankabfragen, zwischen Anfragen im Arbeitsspeicher. WordPress und viele andere PHP-Apps können über ein Plugin einen nutzen. Hostashi gibt jeder Site, die einen will, ihren eigenen Cache: einen Valkey-Server (einen quelloffenen Fork von Redis, der dasselbe Protokoll spricht), der als eigener Benutzer der Site läuft.
+Ein Objekt-Cache hält die Ergebnisse teurer Arbeit, etwa von Datenbankabfragen, zwischen Anfragen im Arbeitsspeicher. WordPress und viele andere PHP-Apps können über ein Plugin einen nutzen. Hostashi gibt jeder Site, die einen will, ihren eigenen Cache: einen Valkey-Server (einen quelloffenen Fork von Redis, der dasselbe Protokoll spricht), der als eigener Benutzer der Site läuft. Memcached gibt es nicht.
 
 Der Cache ist aus, bis du ihn einschaltest. Er lauscht nur auf einem Socket, den der eigene Benutzer der Site öffnen kann, ohne Netzwerkport und ohne Passwort. Andere Sites und andere Benutzer auf dem Server erreichen ihn nicht. Er enthält nichts, was es wert wäre, behalten zu werden: Ein Neustart oder **Cache leeren** leert ihn, und er wird nicht gesichert.
 
