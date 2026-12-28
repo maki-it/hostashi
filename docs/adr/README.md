@@ -94,7 +94,7 @@ Full drafts for the decisions that need the project owner's input. The overview 
 | [0100](0100-bulk-actions-in-lists.md) | Bulk actions in lists | Accepted |
 | [0102](0102-typo3-tab.md) | TYPO3 tab: version, caches and scheduler | Accepted |
 | [0103](0103-wordpress-integrity.md) | Virus scan for WordPress: originals and PHP in uploads | Accepted |
-| [0104](0104-branding-of-the-panel.md) | Branding of the panel | Proposed |
+| [0104](0104-branding-of-the-panel.md) | Branding of the panel | Accepted |
 
 Only the project owner sets a status to `Accepted`.
 

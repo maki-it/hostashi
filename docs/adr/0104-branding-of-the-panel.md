@@ -1,6 +1,6 @@
 # ADR-0104 Branding of the panel
 
-**Status:** Proposed. **Date drafted:** 2026-12-28. **Decides:** Kim. **Related:** ADR-0002 (license), ADR-0010 (scope), ADR-0013 (trademark), ADR-0027 (maintenance and parking pages), ADR-0037 (panel UI), ADR-0038 (web database tool), ADR-0044 (outgoing email), ADR-0071 (languages), ADR-0088 (agency role), ADR-0094 (instance migration).
+**Status:** Accepted (Kim, 2026-12-28: option A with the license link, SVG logos allowed). **Date drafted:** 2026-12-28. **Decides:** Kim. **Related:** ADR-0002 (license), ADR-0010 (scope), ADR-0013 (trademark), ADR-0027 (maintenance and parking pages), ADR-0037 (panel UI), ADR-0038 (web database tool), ADR-0044 (outgoing email), ADR-0071 (languages), ADR-0088 (agency role), ADR-0094 (instance migration).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
@@ -28,7 +28,9 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 
 1. **Settings.** Name (1 to 40 characters, no control or format characters, no `<>"`), a square logo, one accent colour, and up to three links: support (`https:` or `mailto:`), imprint and privacy (`https:`). Every field is optional; an empty field means the Hostashi default.
 2. **Who.** Only admins, with a new action `branding:write`. Changes go to the audit log, for the logo only its hash.
-3. **Logo.** PNG only, at most 512 KiB and 1024 × 1024 pixels. The dimensions are checked before decoding; the panel then decodes the image with Go's standard library, scales it and stores its own re-encoded PNGs, so nothing of the uploaded file is served as it came. No SVG: opened directly it could run scripts in the panel's origin. The same image is the browser icon.
+3. **Logo.** PNG or SVG (Kim, 2026-12-28), at most 512 KiB. The same image is the browser icon.
+   - *PNG:* at most 1024 × 1024 pixels. The dimensions are checked before decoding; the panel then decodes the image with Go's standard library, scales it and stores its own re-encoded PNG, so nothing of the uploaded file is served as it came.
+   - *SVG:* an SVG is a document that can carry scripts. The panel checks that it is well-formed XML with an `svg` root and without a document type declaration, and stores it unchanged; it does not try to clean it. The boundary is how it is served: always with `Content-Type: image/svg+xml`, `nosniff` and its own policy `default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox`. The panel uses it only in `<img>` elements and as the icon, never inline in a page. Opened directly, it runs no script, loads nothing from elsewhere and has no access to the panel's origin.
 4. **Colour.** One `#rrggbb` value. The panel derives the tokens for accent, focus and main actions in light and dark and shifts the lightness until the contrast pairs of `tokens.test.ts` hold. Colours for errors, warnings and success stay. The settings page shows a preview and says when the colour was adjusted.
 5. **Delivery.** The login page needs the brand before anyone is signed in, so name, links, logo and a generated stylesheet are public, read-only routes. The stylesheet contains only validated hex values. The CSP stays as it is.
 6. **Where it shows.** Sidebar, login, setup and invitation pages, browser title and icon; header, subjects and footer of emails (a coloured tile with the first letter, still no images, ADR-0044 addendum 1); colours and messages of the database tool, passed in the ticket; the issuer for authenticator apps and the passkey display name. The links stand below the login form and in the sidebar.
@@ -51,4 +53,4 @@ Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estim
 
 ## Open questions for Kim
 
-1. License link: as in item 10?
+None left. Decided on 2026-12-28: one brand per server (option A), the license link as in item 10, and SVG next to PNG as in item 3.
