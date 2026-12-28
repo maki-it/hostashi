@@ -2,7 +2,7 @@
 tags:
   - Sicherheit
   - Dateien
-source_hash: 3c6c0c803631
+source_hash: 0aa316cc3eb5
 ---
 
 # Virenscan
@@ -86,14 +86,6 @@ Nicht verglichen werden Themes, Must-Use-Plugins, `wp-config.php`, andere Dateie
 **Original wiederherstellen** lädt die installierte Version von WordPress.org herunter, bei WordPress selbst kann das einige Sekunden dauern. Dateien über 2,5 MB lassen sich hier nicht wiederherstellen; installiere dann das Plugin neu. Eine wiederhergestellte Datei schließt nicht die Lücke, durch die sie geändert wurde: Aktualisiere WordPress und seine Plugins und ändere die Passwörter.
 
 Für den Vergleich spricht der Server `api.wordpress.org` und `downloads.wordpress.org` über HTTPS an. Er schickt Version und Sprache von WordPress und Namen und Versionen der Plugins, nie eine Domain oder einen Site-Namen. Um das für eine Site abzustellen, setz ihren Zeitplan auf **Nur auf Wunsch**.
-
-### PHP im Upload-Ordner von WordPress {#php-in-the-wordpress-upload-folder}
-
-Bei jedem Scan sieht sich Hostashi außerdem die PHP-Dateien unter `wp-content/uploads` an. WordPress legt dort Bilder und Dokumente ab, ein Skript an dieser Stelle ist oft das, was ein Angreifer hinterlassen hat. Eine Datei mit Code wird als **PHP-Code im Upload-Ordner von WordPress** gemeldet, auch wenn ClamAV sie nicht kennt. Leere Platzhalter wie `<?php // Silence is golden.` werden nicht gemeldet, ebenso wenig Dateien, die sofort abbrechen und danach nur Daten enthalten, zum Beispiel `<?php die('Access denied.'); ?>` mit den Einstellungen eines Plugins darunter.
-
-Einzelne Plugins legen dort wirklich PHP-Dateien mit Code ab. Wenn du die Datei kennst, markiere sie als **Fehlalarm**. Die Regeln des [WordPress-Profils](Application-profiles.md) verhindern, dass nginx in diesem Ordner PHP ausführt, egal was darin liegt.
-
-Der [Echtzeit-Scan](#real-time-scan) macht diese Prüfung nicht; das übernimmt der nächste Scan der Site.
 
 ### Nicht mehr vorhandene Dateien {#files-that-are-gone}
 

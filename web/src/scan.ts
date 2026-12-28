@@ -117,6 +117,7 @@ export type ScanFinding = {
 /** ownFinding names what Hostashi's own checks found (ADR-0103); "" for a signature of ClamAV. */
 export function ownFinding(signature: string): string {
   switch (signature) {
+    // Only 1.38.0 looked for it; such a file may still be in the quarantine.
     case "Hostashi.WordPress.UploadPHP":
       return i18n.t("malware.own.uploadPhp");
     case "Hostashi.WordPress.Modified":

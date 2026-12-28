@@ -83,6 +83,8 @@ func (r ScanRun) Sees(path, signature string) bool {
 
 	switch signature {
 	case agentapi.SignatureUploadPHP:
+		// Nothing looks for it any more, so a file that was put back from
+		// the quarantine is settled with the next scan.
 		return true
 	case agentapi.SignatureModified, agentapi.SignatureAdded:
 		if r.Compare == nil {

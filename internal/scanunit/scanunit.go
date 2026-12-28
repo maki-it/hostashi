@@ -503,7 +503,15 @@ func (m *Manager) setProgress(site string, p *progress) {
 // list writes the list of run id and starts its unit, unless another run
 // or the removal of the site came first.
 func (m *Manager) list(ctx context.Context, site string, id int64, acct Site, targets []string, compareOnly bool) {
-	n, err := writeList(ctx, m.ListFile(site), acct.Home, targets, acct.GID)
+	var (
+		n   int64
+		err error
+	)
+
+	// A comparison finds its files itself.
+	if !compareOnly {
+		n, err = writeList(ctx, m.ListFile(site), acct.Home, targets, acct.GID)
+	}
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -522,11 +530,7 @@ func (m *Manager) list(ctx context.Context, site string, id int64, acct Site, ta
 		return
 	}
 
-	// A comparison does not go through the list, which is then only for
-	// the upload folder.
-	if !compareOnly {
-		p.total = n
-	}
+	p.total = n
 
 	if err := m.Ctl.StartNoBlock(ctx, Unit(site)); err != nil {
 		m.log().ErrorContext(ctx, "start scan", "site", site, "id", id, "err", err)
@@ -724,17 +728,6 @@ func (m *Manager) Status(ctx context.Context, req agentapi.ScanStatusRequest) (a
 
 			return out, nil
 		}
-	}
-
-	// PHP in WordPress's upload folder is a finding even when ClamAV does
-	// not know the file (ADR-0103).
-	if list, err := os.Open(m.ListFile(req.Site)); err == nil {
-		defer list.Close()
-
-		var dropped int
-
-		out.Findings, dropped = addUploads(list, acct.Home, out.Findings)
-		out.Dropped += dropped
 	}
 
 	return out, nil

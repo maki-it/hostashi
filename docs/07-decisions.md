@@ -98,7 +98,7 @@ Index of all architecture decision records; the full texts are in [`adr/`](adr/)
 | 0097 | PHP `mail()` per site, delivered directly from the server | Accepted on 2026-12-09 ([adr/0097](adr/0097-php-mail-per-site.md)) | |
 | 0099 | Notes per site | Accepted on 2026-12-17 ([adr/0099](adr/0099-notes-per-site.md)) | Option B chosen: internal note plus agency note |
 | 0102 | TYPO3 tab: version, caches and scheduler | Accepted on 2026-12-26 ([adr/0102](adr/0102-typo3-tab.md)) | |
-| 0103 | Virus scan for WordPress: compare with the originals, PHP in uploads | Accepted on 2026-12-27 ([adr/0103](adr/0103-wordpress-integrity.md)) | |
+| 0103 | Virus scan for WordPress: compare with the originals, PHP in uploads | Accepted on 2026-12-27 ([adr/0103](adr/0103-wordpress-integrity.md)) | Addendum 1: the check of the upload folder was removed on 2026-12-28 |
 
 ---
 

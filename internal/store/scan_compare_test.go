@@ -3,6 +3,7 @@
 package store
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -26,7 +27,7 @@ func TestScanRunSees(t *testing.T) {
 		{"ClamAV", "htdocs/a.php", "Php.Shell-1", ScanRun{}, true},
 		{"ClamAV next to a comparison", "htdocs/a.php", "Php.Shell-1", ScanRun{Compare: c}, true},
 		{"ClamAV was off", "htdocs/a.php", "Php.Shell-1", ScanRun{Compare: &only}, false},
-		{"upload while ClamAV was off", "htdocs/wp-content/uploads/a.php", agentapi.SignatureUploadPHP, ScanRun{Compare: &only}, true},
+		{"check that is gone", "htdocs/wp-content/uploads/a.php", agentapi.SignatureUploadPHP, ScanRun{Compare: &only}, true},
 		{"outside the selection", "htdocs/a.php", "Php.Shell-1", ScanRun{Paths: []string{"other"}}, false},
 		{"changed, not compared at all", "htdocs/wp-load.php", agentapi.SignatureModified, ScanRun{}, false},
 		{"changed in WordPress", "htdocs/wp-load.php", agentapi.SignatureModified, ScanRun{Compare: c}, true},
@@ -124,5 +125,58 @@ func TestScanCompareAndOriginal(t *testing.T) {
 
 	if f = finding(); f.State != FindingRestored || f.Original != "" {
 		t.Fatalf("put back: %+v", f)
+	}
+}
+
+// Migration 0095 drops what the check of the upload folder found, but not
+// what is in the quarantine, nor the findings of ClamAV.
+func TestScanNoUploadCheckMigration(t *testing.T) {
+	migrations = migrationsBefore(t, "scan_no_upload_check")
+
+	t.Cleanup(func() { migrations = embedded })
+
+	p := dbPath(t)
+	ctx := t.Context()
+
+	s, err := Open(ctx, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	site, err := s.CreateSite(ctx, "blog", "default", "8.4", []string{"blog.example.com"}, time.Unix(2_000_000, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const own = "'Hostashi.WordPress.UploadPHP'"
+
+	for path, v := range map[string]string{
+		"open.php": own + ", 'open', NULL", "ignored.php": own + ", 'ignored', NULL", "restored.php": own + ", 'restored', NULL",
+		"kept.php": own + ", 'quarantined', '" + strings.Repeat("c", 32) + "'", "virus.php": "'Php.Shell-1', 'open', NULL",
+	} {
+		if err := s.RawExec(ctx, `INSERT INTO scan_findings (site_id, path, sha256, size, first_seen, last_seen, signature, state, quarantine_id)
+VALUES (?, ?, ?, 1, 1, 1, `+v+`)`, site.ID, path, strings.Repeat("a", 64)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	_ = s.Close()
+	migrations = embedded
+	s = open(t, p)
+
+	got, err := s.ScanFindings(ctx, site.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	paths := make([]string, 0, len(got))
+	for _, f := range got {
+		paths = append(paths, f.Path)
+	}
+
+	slices.Sort(paths)
+
+	if !slices.Equal(paths, []string{"kept.php", "virus.php"}) {
+		t.Fatalf("left: %v", paths)
 	}
 }

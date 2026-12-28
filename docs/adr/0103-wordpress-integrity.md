@@ -1,6 +1,6 @@
 # ADR-0103 Virus scan for WordPress: originals and PHP in uploads
 
-**Status:** Accepted (Kim, 2026-12-27). **Date drafted:** 2026-12-27. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0017 (hardening presets), ADR-0033 (hardening), ADR-0061 (oneshot unit as the site user), ADR-0064 (virus scan), ADR-0069 (application profiles), ADR-0080 (WordPress management).
+**Status:** Accepted (Kim, 2026-12-27); the check of the upload folder was removed on 2026-12-28 ([addendum 1](#addendum-1-no-check-of-the-upload-folder-2026-12-28)). **Date drafted:** 2026-12-27. **Decides:** Kim. **Related:** ADR-0004 (web/agent privilege split), ADR-0017 (hardening presets), ADR-0033 (hardening), ADR-0061 (oneshot unit as the site user), ADR-0064 (virus scan), ADR-0069 (application profiles), ADR-0080 (WordPress management).
 
 Evidence tags as in [README](README.md): [V] verified, [A] assumption, [E] estimate, [U] unverified general knowledge.
 
@@ -61,11 +61,10 @@ The comparison with the originals and the check of the upload folder, each as op
 - What cannot be compared is named: paid plugins, plugins that update from elsewhere, versions WordPress.org does not know.
 - A changed file gets **Restore original** instead of quarantine, because WordPress may not run without it. An added file goes to the quarantine as any other.
 
-**2. PHP in the upload folder**
+**2. PHP in the upload folder** (removed, see addendum 1)
 
 - The agent looks at the files ClamAV was given, below `wp-content/uploads` and with an ending PHP may run. It reads them as text, at most 1 MiB each. A link that leaves the home is not followed.
 - A file is left out when it holds no code, or when its first statement ends the script. Anything else is a finding, `Hostashi.WordPress.UploadPHP`.
-- Since 2026-12-28 (Kim), that first statement may also print a fixed text, as in `<?php die('Access Denied.'); // <!-- ?>`, when no PHP code follows it. BackupBuddy keeps its settings in such files, and one of them was flagged on a real site. A text PHP would still have to work out, or an `exit` behind a condition, stays a finding.
 - Known harmless files of popular plugins are listed by their SHA-256.
 - The real-time scan does not do this check.
 
@@ -90,3 +89,23 @@ The comparison with the originals and the check of the upload folder, each as op
 - Measured with the finished code on 2026-12-27: WordPress and 48 plugins, 72,744 published files, compared in 2.6 s without a false alarm; four planted changes were all found [V].
 - Migration 0094 for the result of the comparison.
 - Effort [E]: 3 PRs.
+
+## Addendum 1: no check of the upload folder (2026-12-28)
+
+**Status:** Accepted (Kim, 2026-12-28).
+
+**Context**
+
+- Version 1.38.0 had the check of decision 2 for one day. On Kim's server it flagged six files on two sites, all of them left by plugins: a settings file of BackupBuddy, and five test files of WP-Optimize 3.2 that only print 0 or 1 [V: contents seen, those of WP-Optimize compared with its source].
+- Sites that have run for years hold many such leftovers. Each needs a look or an exception in Hostashi, for files nginx does not run anyway.
+
+**Decision**
+
+1. The check goes. A PHP file in the upload folder is flagged only if ClamAV knows it.
+2. What keeps such a file from doing harm is the rule of the WordPress profile that nginx runs no PHP below `wp-content/uploads` (ADR-0017, ADR-0069).
+3. The comparison with the originals stays as decided.
+4. Migration 0095 deletes the findings of the check, except for files in the quarantine, which can still be put back.
+
+**Consequences**
+
+- A web shell in the upload folder that ClamAV does not know is not reported. It cannot be called over the web while the profile's rule is on. On a site without that rule it can. Code elsewhere on the site can still include such a file.
