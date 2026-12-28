@@ -444,9 +444,10 @@ a.doc { display: none; }
 #breadcrumb .crumbs [aria-current="page"] { font-weight: 600; color: var(--h-fg); }
 #breadcrumb .crumbs svg { flex: none; width: 12px; height: 12px; }
 /* "Hosting" (hidden first when short of room), "Databases" and the
-   database keep their width; the table's name gives way before the page. */
+   database keep their width, the database until nothing else helps
+   (.tight, set by tool.php); the table's name gives way before the page. */
 #breadcrumb .crumbs li:nth-child(-n + 3) { flex-shrink: 0; min-width: 0; }
-#breadcrumb .crumbs li:nth-child(3) > * { max-width: 16ch; }
+#breadcrumb .crumbs.tight li:nth-child(3) { flex-shrink: 1000; }
 #breadcrumb .crumbs li:last-child { flex-shrink: 1; }
 #breadcrumb.hostashi { line-height: 1.4; }
 #breadcrumb.hostashi #jump { order: 0; flex: 0 1 14em; min-width: 8em; margin: 0; }

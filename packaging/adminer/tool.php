@@ -231,19 +231,28 @@ class Tool extends \Adminer\Adminer
                 if (logout) b.append(logout.closest('form'));
                 b.classList.add('hostashi');
 
-                // Short of room, "Hosting" goes first and "Databases" turns
-                // into "…"; only then does adminer.css shorten the names.
+                // Only when short of room: "Hosting" goes first, "Databases"
+                // turns into "…", then adminer.css shortens the database's
+                // name (.tight) and last the names after it.
                 const items = [...ol.children];
                 const cut = () => ol.scrollWidth > ol.clientWidth + 1 || items.some((li) => li.firstChild.scrollWidth > li.firstChild.clientWidth + 1);
                 const fit = () => {
                     items[0].hidden = false;
                     items[1].firstChild.textContent = 'Databases';
+                    items[2].style.minWidth = '';
+                    ol.classList.remove('tight');
                     if (cut()) items[0].hidden = true;
                     if (cut()) items[1].firstChild.textContent = '…';
+                    if (cut()) {
+                        // The database gives way first, down to 150px.
+                        items[2].style.minWidth = Math.min(150, items[2].offsetWidth) + 'px';
+                        ol.classList.add('tight');
+                    }
                 };
                 // The bar's width changes with the window and the sidebar.
                 fit();
                 new ResizeObserver(fit).observe(b);
+                document.fonts.ready.then(fit);
             }
             JS);
 
