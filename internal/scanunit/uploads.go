@@ -30,9 +30,18 @@ const (
 )
 
 // harmlessUploads are the SHA-256 of files that popular plugins put there
-// and that do run code, but only answer 404.
+// and that do run code, but only answer 404, 0 or 1.
 var harmlessUploads = map[string]bool{
 	"76e7cd6781911a19d14c02f36b30ef35ebf891c9bcff7bdce70b366f66d06c6f": true, // WPForms, wpforms/cache/index.php
+	// WP-Optimize up to 3.2 (uploads/wpo) tried out with these which
+	// .htaccess rules work and left them behind. They come from the library
+	// rosell-dk/htaccess-capability-tester, read in WP-Optimize 3.2.2,
+	// 3.2.10 and WebP Express.
+	"11fbcf5ac954654f0324d1488e414debd12c1c9b390295109db9280a206faa39": true, // module-loaded/*/server-signature, server-signature/on
+	"71fd3c1ad41cea7d573beb5ae8518fc511fb95acb4076800ae0513472ef200cf": true, // server-signature/off
+	"691a0860a117e07b8f3e1a2c1add9929a8914f1a4bd6b4a17bf45bdea104a8c3": true, // pass-info-from-rewrite-to-script-through-env
+	"47f96e67ab716f2ca26126e5f19e4fd85b144ce806f398fc744afe92a6b39feb": true, // pass-info-from-rewrite-to-script-through-request-header
+	"856a99ebee140fe4f2c8a7f0ad9ff60eac5fe6b303367a542e128cd81c52ed50": true, // request-header
 }
 
 // uploadPHP reports whether a path (absolute or relative to a home) is a

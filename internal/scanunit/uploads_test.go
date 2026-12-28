@@ -41,7 +41,9 @@ func TestAddUploads(t *testing.T) {
 		"photo.jpg": "<?php evil();",
 		// WPForms puts this file into its cache folder.
 		"wpforms.php": "<?php\nheader( $_SERVER['SERVER_PROTOCOL'] . ' 404 Not Found' );\nheader( 'Status: 404 Not Found' );\n",
-		"big.php":     strings.Repeat("x", maxUploadPHP+1), "late.php": strings.Repeat("x", maxUploadPHP-20) + "<?php evil();",
+		// WP-Optimize left this one in wpo/server-signature/on.
+		"wpo.php": "<?php\nif (isset($_SERVER['SERVER_SIGNATURE']) && ($_SERVER['SERVER_SIGNATURE'] != '')) {\n    echo 1;\n} else {\n    echo 0;\n}",
+		"big.php": strings.Repeat("x", maxUploadPHP+1), "late.php": strings.Repeat("x", maxUploadPHP-20) + "<?php evil();",
 	}
 
 	if err := os.MkdirAll(up, 0o750); err != nil {
