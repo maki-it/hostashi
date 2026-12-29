@@ -2441,11 +2441,25 @@ done
 x test ! -e "/home/gitsite/.deploy/releases/$fid" || fail "the release of the failed build was kept"
 x test -s "/var/log/hostashi/app/gitsite/deploy-$fid.log" || fail "the log of the failed build is gone"
 # The host key of an SSH repository: the panel reads what the server
-# presents (here a second sshd on the machine's own address) and pins the
-# key the administrator confirms.
-x sh -c "mkdir -p /run/sshd && /usr/sbin/sshd -p 2296 -o ListenAddress=$ext_ip"
-[ "$(api PUT /api/v1/sites/gitsite/git "{\"url\":\"ssh://git@$ext_ip:2296/acme/site.git\",\"branch\":\"master\",\"auth\":\"ssh\",\"deployDir\":\"htdocs\",\"keep\":2,\"buildTimeoutMinutes\":5}")" = 200 ] ||
-  fail "set SSH Git: $(x cat /tmp/api.out)"
+# presents and pins the key the administrator confirms. It refuses the
+# machine's own address, so a second sshd in a network namespace stands in
+# for another machine.
+gitset() {
+  [ "$(api PUT /api/v1/sites/gitsite/git "{\"url\":\"ssh://git@$1:2296/acme/site.git\",\"branch\":\"master\",\"auth\":\"ssh\",\"deployDir\":\"htdocs\",\"keep\":2,\"buildTimeoutMinutes\":5}")" = 200 ] ||
+    fail "set SSH Git: $(x cat /tmp/api.out)"
+}
+gitset "$ext_ip"
+[ "$(api POST /api/v1/sites/gitsite/git/hostkey/scan)" = 422 ] || fail "scan of the machine's own address: $(x cat /tmp/api.out)"
+x grep -q 'is an address of this server' /tmp/api.out || fail "scan of the machine's own address: $(x cat /tmp/api.out)"
+x sh -ec 'mkdir -p /run/sshd
+  ip netns add githost
+  ip link add githost0 type veth peer name githost1 netns githost
+  ip addr add 10.213.7.1/30 dev githost0
+  ip link set githost0 up
+  ip -n githost addr add 10.213.7.2/30 dev githost1
+  ip -n githost link set githost1 up
+  ip netns exec githost /usr/sbin/sshd -p 2296 -o ListenAddress=10.213.7.2' || fail "start the Git server's sshd"
+gitset 10.213.7.2
 [ "$(api POST /api/v1/sites/gitsite/deploys)" = 409 ] || fail "deploy without a confirmed host key: $(x cat /tmp/api.out)"
 x grep -q host_key_unconfirmed /tmp/api.out || fail "deploy without host key: $(x cat /tmp/api.out)"
 [ "$(api POST /api/v1/sites/gitsite/git/hostkey/scan)" = 200 ] || fail "scan host key: $(x cat /tmp/api.out)"
@@ -2455,6 +2469,7 @@ hkey=$(x cat /tmp/api.out | python3 -c 'import json,sys; print(json.load(sys.std
 [ "$(api PUT /api/v1/sites/gitsite/git/hostkey "{\"key\":\"$hkey\"}")" = 200 ] || fail "confirm host key: $(x cat /tmp/api.out)"
 x grep -q "\"hostKeyFingerprint\":\"$hkfp\"" /tmp/api.out || fail "confirmed host key not shown: $(x cat /tmp/api.out)"
 x pkill -f 'sshd -p 2296' || true
+x sh -c "ip link del githost0; ip netns del githost"
 # The backup learns the deploy directory from the switches (ADR-0062
 # Addendum 1); the delete forgets it.
 x grep -q '"gitsite": "htdocs"' /var/lib/hostashi-agent/deploy/dirs.json || fail "deploy directory not recorded: $(x cat /var/lib/hostashi-agent/deploy/dirs.json)"
