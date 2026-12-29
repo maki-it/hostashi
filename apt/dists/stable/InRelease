@@ -1,0 +1,46 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures: amd64 arm64
+Codename: stable
+Components: main
+Date: Tue, 29 Dec 2026 09:52:57 +0000
+Description: Hostashi hosting control panel
+Label: Hostashi
+Origin: Hostashi
+Suite: stable
+MD5Sum:
+ 802e74566ee8b5e5f0d59e44d155969f             6485 main/binary-amd64/Packages
+ 99007a9eb31e8e835c1a1b55e3ae9950             1631 main/binary-amd64/Packages.gz
+ 1ea5a0a63985a8ba0d941c05b56a3ce4             1600 main/binary-amd64/Packages.xz
+ d907c8d27c71f07bff6b7cdab4c8f2eb             6485 main/binary-arm64/Packages
+ 666639005be5803891dcf95a2e8c998e             1628 main/binary-arm64/Packages.gz
+ cb71c54d26e73525e52e49a26db826f0             1604 main/binary-arm64/Packages.xz
+SHA1:
+ 224b796eab25cb00da814ed78b8ca73db452143e             6485 main/binary-amd64/Packages
+ 366d7ce56bc4057e2cff136960eeb13ec318112f             1631 main/binary-amd64/Packages.gz
+ f372c5b3a4017e151bfc5339cd274093dbd30178             1600 main/binary-amd64/Packages.xz
+ bdd5fcf911c8b2a91be9f3da45355bbc2026b3df             6485 main/binary-arm64/Packages
+ 2c5cff9eab76041b33a3945842c1f38a940a8add             1628 main/binary-arm64/Packages.gz
+ 1a5c312b2e2304f3afbaad57f6a00b7439c4f2b5             1604 main/binary-arm64/Packages.xz
+SHA256:
+ 777c66ee78a8129b9447fb75ae6062f4421dffd8bffb1d984a2a8f8637bca934             6485 main/binary-amd64/Packages
+ 1b9b4605385a33d359aa98264eac0dfac8fa9450f83327dee8b8a4252bbfc2c7             1631 main/binary-amd64/Packages.gz
+ 70df70bdd631478b7f02eb4d691180120d5b9f350c408bc805c88c8a4f61f35d             1600 main/binary-amd64/Packages.xz
+ abaa42cc46d904d209f2a72e4c4dc58d766901eb6e331da111497de3198119d1             6485 main/binary-arm64/Packages
+ c7e47a341b688b97ffb7f7373b1c2fbec777b5574b36e2920e2854eba14abd95             1628 main/binary-arm64/Packages.gz
+ 1e9888ea52dadf85b8f769235ca17b4c98fd8f48b8fab0ad168416972d17e820             1604 main/binary-arm64/Packages.xz
+SHA512:
+ f8b2f2580f378702f8dbb20b7f37f47efac040a4f230cdc947c103071375ce84ecc2f751d5ac616cc84a217dd2238e81e52f34e2f3ce1d663e8b3dc56cd7e8a9             6485 main/binary-amd64/Packages
+ 29580fd0c3430392c69e5aabd827e7deb54df7c85ca604c093f64271cd73d4a024e05fa37bb62600ebb02afcd440016bc3c2304cd4252e0ae06dec0316a6b6e0             1631 main/binary-amd64/Packages.gz
+ 6378e48c51ba988d95f05ac37f39fb63134a3c3c97bd1a04966e2e9f248de3d87f1e7392bc8af2dc27a3804ed9d89610a1bff0a7a6f06728571de60253b8ffb1             1600 main/binary-amd64/Packages.xz
+ 9e775e249649f56b180e72cf7694c02aec339d4b052a7d58530cabfebc9a0cc7535920def49b00346e9cf42c7252d557d130c5e69a6fd72aa863fa6b605537c4             6485 main/binary-arm64/Packages
+ cf7348a541a1dca9d6e51e259179a6ebf5949ebb169b33adc143b6957d4a1772fc0777ccbc132fe19ca43e0dfda0f786ce9d3713c9a6254534cf48186fa6c92b             1628 main/binary-arm64/Packages.gz
+ ed46657c70739e375fc0b5ec224d563b7493b2ec409ded040695184b0e416f4f243123d89163fa72ce153ef6d4020ed8d3da73f23cb902def630b5730a9228e2             1604 main/binary-arm64/Packages.xz
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYKAB0WIQRk9q6NxA0SmeaKAI9zWnotdBFJ2wUCazOC+QAKCRBzWnotdBFJ
+2+lgAP0bQE6Sd8px3DmoyRQTNJkRxcO3padyDgc8RN2gMcIFDgEAhhQ8EPo1jN5+
+8RkaiDjtkn2T+TiCOWPR2xjULu2ezQc=
+=XK7D
+-----END PGP SIGNATURE-----
