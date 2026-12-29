@@ -12,6 +12,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/maki-it/hostashi/internal/auth"
+	"github.com/maki-it/hostashi/internal/authz"
 	"github.com/maki-it/hostashi/internal/hosting"
 	"github.com/maki-it/hostashi/internal/openapi"
 )
@@ -124,6 +125,8 @@ func gitFail(log *slog.Logger, w http.ResponseWriter, err error, what string) {
 			"the repository's server has only IPv4 addresses and this server has no IPv4 route: an IPv6-only server needs NAT64 to reach it")
 	case errors.Is(err, hosting.ErrHostKeyUnreachable):
 		writeError(w, http.StatusBadGateway, "unreachable", "the repository's server did not answer over SSH")
+	case errors.Is(err, hosting.ErrGitPrivate):
+		writeError(w, http.StatusForbidden, "private_target", "the host key of a Git server in a private network can only be read by an admin or manager")
 	case errors.Is(err, hosting.ErrBadHostKey):
 		writeError(w, http.StatusBadRequest, "invalid_host_key", "not a usable host key (Ed25519, ECDSA or RSA with at least 3072 bits)")
 	default:
@@ -198,11 +201,15 @@ func registerGit(mux *routeMux, a authn, svc *hosting.Service, log *slog.Logger)
 	}))
 
 	// The scan only reads what the server presents; nothing is trusted
-	// until PUT .../git/hostkey with the key the administrator confirmed.
+	// until PUT .../git/hostkey with the key the administrator confirmed. The
+	// panel itself connects, so a private network needs the same right as a
+	// proxy target there (ADR-0088).
 	mux.Op("POST /api/v1/sites/{name}/git/hostkey/scan", openapi.Operation{
 		ID: "scanSiteGitHostKey", Tag: "git", Summary: "Read the host key the SSH repository's server presents", Out: hostKeyJSON{},
-	}, a.allow("sites.git:write", func(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
-		key, err := svc.ScanGitHostKey(r.Context(), r.PathValue("name"))
+	}, a.allow("sites.git:write", func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		private := authz.Allowed(authz.Role(p.User.Role), "sites.proxy.private:write")
+
+		key, err := svc.ScanGitHostKey(r.Context(), r.PathValue("name"), private)
 		if err != nil {
 			gitFail(log, w, err, "scan git host key")
 

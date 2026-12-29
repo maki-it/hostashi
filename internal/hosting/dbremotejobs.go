@@ -50,6 +50,9 @@ type Resolver interface {
 // SetResolver replaces the resolver for the external servers' names (tests).
 func (s *Service) SetResolver(r Resolver) { s.resolver = r }
 
+// SetHostKeyScanner replaces how ScanGitHostKey reads a host key, for tests.
+func (s *Service) SetHostKeyScanner(f HostKeyScanner) { s.hostKeyScan = f }
+
 // startRemoteDump starts an import or export of d on its external server.
 // The caller holds s.mu.
 func (s *Service) startRemoteDump(ctx context.Context, actor int64, action string, d store.Database, site, path string) (agentapi.DBJob, error) {

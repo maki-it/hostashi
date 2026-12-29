@@ -3,10 +3,16 @@
 package serve
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
+
+	"golang.org/x/crypto/ssh"
 )
 
 func TestGitOverHTTP(t *testing.T) {
@@ -105,5 +111,67 @@ func TestGitOverHTTP(t *testing.T) {
 
 	if rec := e.do(t, reqOpts{method: "DELETE", path: "/api/v1/sites/blog/git", cookie: c}); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "git_not_configured") {
 		t.Errorf("delete twice: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// TestGitHostKeyScanPrivate: the panel itself connects for a host key scan,
+// so an agency or its token must not send it into a private network, by
+// address or by name; admins and managers may (ADR-0088).
+func TestGitHostKeyScanPrivate(t *testing.T) {
+	e := newAPIWithAgent(t, &stubAgent{})
+	c := e.adminCookie(t)
+
+	var asked []string
+
+	e.sites.SetHostKeyScanner(func(_ context.Context, addr, _ string) (ssh.PublicKey, error) {
+		asked = append(asked, addr)
+
+		return nil, errors.New("connection refused")
+	})
+	e.sites.SetResolver(mapResolver{
+		"internal.example.net": {netip.MustParseAddr("203.0.113.8"), netip.MustParseAddr("10.0.0.5")},
+	})
+
+	if rec := e.do(t, reqOpts{method: "POST", path: "/api/v1/sites", cookie: c, body: `{"name":"blog","domains":["blog.example.com"]}`}); rec.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+
+	ada, uid := matrixLogin(t, e, c, "ada", "agency")
+	if rec := e.do(t, reqOpts{method: "PUT", path: userPath(uid, "/grants"), cookie: c, body: `{"sites":["blog"]}`}); rec.Code != http.StatusOK {
+		t.Fatalf("grant: %d %s", rec.Code, rec.Body)
+	}
+
+	manager, _ := matrixLogin(t, e, c, "mona", "manager")
+	token := bearerHeader(e.createToken(t, ada, `{"name":"w","scopes":["git:write"]}`).Token)
+
+	scan := func(o reqOpts) *httptest.ResponseRecorder {
+		o.method, o.path = "POST", "/api/v1/sites/blog/git/hostkey/scan"
+
+		return e.do(t, o)
+	}
+
+	for _, host := range []string{"10.0.0.5", "192.168.1.10:2222", "100.64.0.10", "[fd00::1]", "internal.example.net"} {
+		body := `{"url":"ssh://git@` + host + `/acme/blog.git","auth":"ssh","branch":"main","deployDir":"htdocs","keep":5,"buildTimeoutMinutes":15}`
+		if rec := e.do(t, reqOpts{method: "PUT", path: "/api/v1/sites/blog/git", cookie: ada, body: body}); rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", host, rec.Code, rec.Body)
+		}
+
+		for who, o := range map[string]reqOpts{"agency": {cookie: ada}, "agency token": {header: token}} {
+			if rec := scan(o); rec.Code != http.StatusForbidden || errCode(t, rec) != "private_target" {
+				t.Errorf("%s, %s: %d %s, want 403 private_target", who, host, rec.Code, rec.Body)
+			}
+		}
+
+		if len(asked) != 0 {
+			t.Fatalf("%s: the panel connected to %v", host, asked)
+		}
+
+		for who, cookie := range map[string]*http.Cookie{"manager": manager, "admin": c} {
+			if rec := scan(reqOpts{cookie: cookie}); rec.Code != http.StatusBadGateway || len(asked) == 0 {
+				t.Errorf("%s, %s: %d %s, want a connection", who, host, rec.Code, rec.Body)
+			}
+
+			asked = nil
+		}
 	}
 }

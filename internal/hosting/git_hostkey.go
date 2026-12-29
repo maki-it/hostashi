@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"golang.org/x/crypto/ssh"
 
@@ -34,6 +35,9 @@ var (
 	// ErrIPv4Only: the repository's server has only IPv4 addresses and
 	// this server cannot reach IPv4 (an IPv6-only server without NAT64).
 	ErrIPv4Only = errors.New("hosting: the repository's server has only IPv4 addresses and this server has no IPv4 route (NAT64 needed)")
+	// ErrGitPrivate: the repository's server lies in a private network,
+	// which the panel contacts only for admins and managers.
+	ErrGitPrivate = errors.New("hosting: a Git server in a private network needs an admin or manager")
 	// ErrBadHostKey: not a host key Hostashi pins.
 	ErrBadHostKey = errors.New("hosting: not a usable host key (Ed25519, ECDSA or RSA with at least 3072 bits)")
 )
@@ -69,10 +73,14 @@ func (s *Service) sshGit(ctx context.Context, name string) (store.Site, store.Si
 
 // ScanGitHostKey reads the host key the repository's server presents. It
 // is not trusted by this: the administrator compares the fingerprint with
-// the one the Git host publishes and confirms it with SetGitHostKey. A
-// name is resolved here and must not lead to an address a reverse proxy
-// may not reach (loopback, link-local and the like).
-func (s *Service) ScanGitHostKey(ctx context.Context, name string) (ssh.PublicKey, error) {
+// the one the Git host publishes and confirms it with SetGitHostKey.
+//
+// The panel connects itself here, outside the site's isolation, so a name is
+// resolved first and must not lead to an address a reverse proxy may not
+// reach: loopback, link-local and the like, or an address of this server
+// (ADR-0062). Without private, an address in a private network is
+// ErrGitPrivate, as for a proxy target (ADR-0088).
+func (s *Service) ScanGitHostKey(ctx context.Context, name string, private bool) (ssh.PublicKey, error) {
 	_, _, rem, err := s.sshGit(ctx, name)
 	if err != nil {
 		return nil, err
@@ -86,6 +94,10 @@ func (s *Service) ScanGitHostKey(ctx context.Context, name string) (ssh.PublicKe
 	addrs, err := s.gitHostAddrs(ctx, rem.Host, port)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+
+	if privateProxyAddr(addrs) != "" && !private {
+		return nil, ErrGitPrivate
 	}
 
 	scan := s.hostKeyScan
@@ -117,7 +129,8 @@ func (s *Service) ScanGitHostKey(ctx context.Context, name string) (ssh.PublicKe
 	return nil, ErrHostKeyUnreachable
 }
 
-// gitHostAddrs resolves the repository's server like a proxy target.
+// gitHostAddrs resolves the repository's server like a proxy target and
+// refuses this server's own addresses.
 func (s *Service) gitHostAddrs(ctx context.Context, host string, port int) ([]string, error) {
 	var r Resolver = net.DefaultResolver
 	if s.resolver != nil {
@@ -129,9 +142,45 @@ func (s *Service) gitHostAddrs(ctx context.Context, host string, port int) ([]st
 
 	u := &url.URL{Scheme: "ssh", Host: net.JoinHostPort(strings.Trim(host, "[]"), strconv.Itoa(port))}
 
-	return agentapi.ResolveProxyTarget(lctx, u, func(ctx context.Context, host string) ([]netip.Addr, error) {
+	addrs, err := agentapi.ResolveProxyTarget(lctx, u, func(ctx context.Context, host string) ([]netip.Addr, error) {
 		return r.LookupNetIP(ctx, "ip", host)
 	}, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	own := s.ownAddr
+	if own == nil {
+		own = isOwnAddr
+	}
+
+	for _, a := range addrs {
+		ap, err := netip.ParseAddrPort(a)
+		if err != nil {
+			return nil, err
+		}
+
+		if own(ap.Addr()) {
+			return nil, fmt.Errorf("git server %s: %w: %s is an address of this server", host, agentapi.ErrProxyAddr, ap.Addr())
+		}
+	}
+
+	return addrs, nil
+}
+
+// isOwnAddr reports whether a is an address of this server. The web process
+// cannot list the interfaces (no netlink socket, RestrictAddressFamilies=),
+// but the kernel lets a socket be bound only to a local address. An
+// unexpected error counts as an own address, so the check fails closed.
+func isOwnAddr(a netip.Addr) bool {
+	c, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(netip.AddrPortFrom(a, 0)))
+	if err == nil {
+		_ = c.Close()
+
+		return true
+	}
+
+	return !errors.Is(err, syscall.EADDRNOTAVAIL) && !errors.Is(err, syscall.EAFNOSUPPORT)
 }
 
 // SetGitHostKey pins the host key the administrator confirmed for the

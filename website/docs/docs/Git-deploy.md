@@ -61,6 +61,8 @@ With a deploy key, Hostashi makes a key for the site. Copy it with **Copy deploy
 
 Before the first deploy over SSH, the panel has to know the Git server's host key, so nobody in between can pretend to be it. Click **Read the host key**: the panel connects to the server and shows the key's fingerprint.
 
+The panel refuses this server's own addresses, loopback and link-local addresses. For a Git server in a private network (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fc00::/7`), only an admin or manager can read the host key; an agency gets "private_target".
+
 ![Confirming the host key](images/site-git-hostkey.png)
 
 Compare it with the fingerprint the Git host publishes. For GitHub, GitLab and Codeberg the panel links to their page; for your own Git server, ask its administrator or run `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on it. Click **It matches: trust this key** only if it matches exactly.
