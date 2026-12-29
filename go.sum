@@ -36,6 +36,8 @@ github.com/emersion/go-msgauth v0.7.1 h1:8pWH3YzebOFVZbBcPLBimyAS2ygBoRFiDKzm9rr
 github.com/emersion/go-msgauth v0.7.1/go.mod h1:9vHeiBKZywph9DZEVdXYAFrustFrmPZ+fWdlbnGT4hc=
 github.com/emersion/go-msgauth v0.7.2 h1:yywHi5mtCj+zf9v9lBbnxqkPkEZzsFxHL/aY6Q+k9QI=
 github.com/emersion/go-msgauth v0.7.2/go.mod h1:eYO6yuggcKLFL/WoUr2dGzMn3n9HK8ubvAAJk7TLPdc=
+github.com/emersion/go-msgauth v0.7.3 h1:UrEsttBnxL9F9xrxU90M33R/0w7lKDZzM/D7f8WT0Lo=
+github.com/emersion/go-msgauth v0.7.3/go.mod h1:jaXrEl5VWPgld101uZ4GRd0bHXiQt/tY8iNsE9CNd7c=
 github.com/emirpasic/gods v1.18.1 h1:FXtiHYKDGKCW2KzwZKx0iC0PQmdlorYgdFG9jPXJ1Bc=
 github.com/emirpasic/gods v1.18.1/go.mod h1:8tpGGwCnJ5H4r6BWwaV6OrWmMoPhUl5jm/FMNAnJvWQ=
 github.com/fatih/structs v1.1.0 h1:Q7juDM0QtcnhCpeyLGQKyg4TOIghuNXrkL32pHAUMxo=

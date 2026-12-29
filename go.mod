@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/ProtonMail/go-crypto v1.5.2
 	github.com/cpuguy83/go-md2man/v2 v2.0.7
-	github.com/emersion/go-msgauth v0.7.2
+	github.com/emersion/go-msgauth v0.7.3
 	github.com/fxamacker/cbor/v2 v2.10.0
 	github.com/getkin/kin-openapi v0.154.0
 	github.com/go-acme/lego/v5 v5.10.3
