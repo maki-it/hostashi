@@ -3,7 +3,7 @@ tags:
   - Dateien
   - Git
   - Automatisierung
-source_hash: 53f42bb0b6ca
+source_hash: 62499d9b884f
 ---
 
 # Git-Deploy
