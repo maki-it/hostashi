@@ -43,6 +43,26 @@ const (
 	differsPart = 10
 )
 
+// dockerConfigName is the wp-config.php of the official Docker image of
+// WordPress. It stays behind when such a site moves here.
+const dockerConfigName = "wp-config-docker.php"
+
+// dockerConfigSums are the SHA-256 of every wp-config-docker.php in the
+// images of WordPress 5.7 to 7.2. WordPress.org publishes no checksum for
+// the file. An unknown version is reported, like any other added file.
+var dockerConfigSums = []string{
+	"7b994353fef528b6959d6332df0ed0757ae36b8c89a7a0ade8df3f38ac351d6f", // 5.7.0
+	"4f566280d28602e9147b631333134708b6775a9453eda16f85bac72565fd806b", // 5.7.2
+	"f8e340583c456306b37cea44e76840a0f5c068ab5339c5a2da5b63b24ad78fdd", // 5.8.1
+	"c91790d6ab26836b75c0f65acd9a69abdd8f855b775bb203301841088862d4fc", // 5.8.2
+	"df368ec1b31ca1d7fdb6bada3531557e9887cf7c7ba1ade9b9602acaa3c58c82", // 6.1.1
+	"ae6dcd60ec344ff42bee35264ec90ea5661625804bd7cbd0c7db84f93ebc5ea3", // 6.4.1
+	"11a8d9861581221f9b47a71595d872aad9ed794f522f555d58ff6a2251d72400", // 6.4.3
+	"2ac1cb9f2156500f267ac140d514250defbd252e26c4b1f8c8af60db869c6c39", // 6.6.2
+	"1513f88b7252f29790f0acad201b1ef0d442f0d80e88c33e4a6d473615084162", // 6.8.2
+	"ca0600c4959428e305952d998837d52599fe8ca57fd75dbd94c1178d167f63e8", // 7.1.4
+}
+
 // ErrRoot: the comparison runs as the site user only.
 var ErrRoot = errors.New("wpverify: must not run as root")
 
@@ -329,6 +349,7 @@ func (c *comparer) added(slug, base string, sums map[string][]string) []string {
 		switch {
 		case b == nil:
 			c.done.Skipped++
+		case slug == "" && rel == dockerConfigName && isDockerConfig(b):
 		case !phpcode.Runs(string(b[:min(len(b), maxPHP)]), len(b) > maxPHP):
 		case agentapi.ValidateScanPath(name) != nil:
 			c.done.Skipped++
@@ -353,6 +374,13 @@ func (c *comparer) added(slug, base string, sums map[string][]string) []string {
 	c.walk(path.Join(base, "wp-includes"), look)
 
 	return out
+}
+
+// isDockerConfig reports whether b is an unchanged wp-config-docker.php.
+func isDockerConfig(b []byte) bool {
+	h := sha256.Sum256(b)
+
+	return slices.Contains(dockerConfigSums, hex.EncodeToString(h[:]))
 }
 
 // walk calls fn for everything below dir that is not a folder. A

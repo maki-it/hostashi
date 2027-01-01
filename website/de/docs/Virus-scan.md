@@ -2,7 +2,7 @@
 tags:
   - Sicherheit
   - Dateien
-source_hash: 0aa316cc3eb5
+source_hash: 77788cba678f
 ---
 
 # Virenscan
@@ -75,7 +75,7 @@ Jede auffällige Datei zeigt ihren Pfad, den Namen der passenden Signatur, ihre 
 Ein Scan einer ganzen Site vergleicht WordPress und seine Plugins mit dem, was WordPress.org für die installierten Versionen veröffentlicht hat. Er meldet:
 
 - **Weicht vom Original auf WordPress.org ab**: Eine Datei wurde geändert. Die Site braucht sie noch, nimm deshalb **Original wiederherstellen**, statt sie zu verschieben.
-- **Zusätzliche PHP-Datei, die nicht zum Original gehört**: Eine PHP-Datei mit Code in einem Ordner von WordPress oder einem Plugin, die dort nicht hingehört. Verschieb sie in die Quarantäne, wenn du sie nicht kennst.
+- **Zusätzliche PHP-Datei, die nicht zum Original gehört**: Eine PHP-Datei mit Code in einem Ordner von WordPress oder einem Plugin, die dort nicht hingehört. Verschieb sie in die Quarantäne, wenn du sie nicht kennst. Eine unveränderte `wp-config-docker.php` aus dem offiziellen Docker-Image von WordPress wird nicht gemeldet.
 
 Das braucht kaum Arbeitsspeicher und funktioniert auch, solange ClamAV aus ist: **Jetzt prüfen** und den Zeitplan gibt es dann nur für Sites mit WordPress.
 

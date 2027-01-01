@@ -226,6 +226,42 @@ func TestCompare(t *testing.T) {
 	}
 }
 
+func TestCompareDockerConfig(t *testing.T) {
+	const config = "<?php eval(getenv('WORDPRESS_CONFIG_EXTRA'));"
+
+	for _, v := range dockerConfigSums {
+		if b, err := hex.DecodeString(v); err != nil || len(b) != sha256.Size {
+			t.Errorf("not a SHA-256: %q", v)
+		}
+	}
+
+	known := dockerConfigSums
+	dockerConfigSums = append([]string{shaOf(config)}, known...)
+
+	t.Cleanup(func() { dockerConfigSums = known })
+
+	core := Originals{Dir: "htdocs", Version: "7.2", Files: []agentapi.OriginalFile{file("wp-includes/version.php", md5Of(versionPHP))}}
+
+	for name, tc := range map[string]struct {
+		path, body string
+		found      bool
+	}{
+		"unchanged":          {"htdocs/wp-config-docker.php", config, false},
+		"changed":            {"htdocs/wp-config-docker.php", config + " shell();", true},
+		"under another name": {"htdocs/wp-tmp.php", config, true},
+		"in another folder":  {"htdocs/wp-admin/wp-config-docker.php", config, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := site(t, map[string]string{"htdocs/wp-includes/version.php": versionPHP, tc.path: tc.body})
+
+			got, done := compare(t, home, originals(t, core))
+			if _, ok := got[tc.path]; ok != tc.found || done.Skipped != 0 {
+				t.Errorf("got %v, skipped %d", got, done.Skipped)
+			}
+		})
+	}
+}
+
 func TestCompareOtherPlugin(t *testing.T) {
 	files := map[string]string{
 		"htdocs/wp-includes/version.php":          versionPHP,
