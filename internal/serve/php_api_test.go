@@ -107,17 +107,18 @@ func TestPHPInstallAPI(t *testing.T) {
 		t.Errorf("EOL with confirmation: %d", code)
 	}
 
-	if code, _ := post(`{"version":"8.3"}`); code != http.StatusAccepted {
+	if code, _ := post(`{"version":"8.5"}`); code != http.StatusAccepted {
 		t.Errorf("supported version: %d", code)
 	}
 
-	if !slices.Equal(e.php.started, []string{"8.1", "8.3"}) {
+	if !slices.Equal(e.php.started, []string{"8.1", "8.5"}) {
 		t.Errorf("started %v", e.php.started)
 	}
 
 	e.php.refuse = true
 
-	if code, ec := post(`{"version":"8.2"}`); code != http.StatusConflict || ec != "php_install_refused" {
+	// Confirmed, so that the date of the test run does not matter.
+	if code, ec := post(`{"version":"8.2","confirmEol":true}`); code != http.StatusConflict || ec != "php_install_refused" {
 		t.Errorf("busy: %d %s", code, ec)
 	}
 
