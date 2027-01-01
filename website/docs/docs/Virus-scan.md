@@ -74,7 +74,7 @@ Each flagged file shows its path, the name of the signature that matched, its si
 A scan of a whole site compares WordPress and its plugins with what WordPress.org published for the installed versions. It flags:
 
 - **Differs from the original on WordPress.org**: a file was changed. The site still needs it, so use **Restore original** instead of moving it away.
-- **Extra PHP file that is not part of the original**: a PHP file with code in a folder of WordPress or of a plugin that does not belong there. Quarantine it if you do not know it.
+- **Extra PHP file that is not part of the original**: a PHP file with code in a folder of WordPress or of a plugin that does not belong there. Quarantine it if you do not know it. An unchanged `wp-config-docker.php` from the official Docker image of WordPress is not flagged.
 
 This needs hardly any memory and works while ClamAV is off: **Scan now** and the schedule are then there for sites with WordPress only.
 
